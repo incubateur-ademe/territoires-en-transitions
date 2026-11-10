@@ -91,6 +91,16 @@ locals {
       SLACK_COMMUNITY_URL       = { value = "https://join.slack.com/t/opencarbonpractice/shared_invite/zt-3gmnrmvcg-PNPWejQ8fLSHfIsQHtqoEQ" }
     }
 
+    # Variables lues par l'entrypoint de l'image officielle (applications.tf).
+    clamav = {
+      # 25M par défaut, sous la limite de taille de Storage.
+      CLAMD_CONF_StreamMaxLength = { value = "60M" }
+      # Sans quoi clamd garde deux bases en mémoire pendant un rechargement,
+      # sur un serveur partagé. L'analyse attend la fin du rechargement.
+      CLAMD_CONF_ConcurrentDatabaseReload = { value = "no" }
+      FRESHCLAM_CHECKS                    = { value = "24" }
+    }
+
     # Variables du compose infra/observability/alloy/docker-compose.yml,
     # complétées par serveur dans services.tf (alloy_env_manifests).
     # Token et URL de push : Cockpit du projet de l'environnement, écrits par
@@ -196,6 +206,10 @@ locals {
         SMTP_URL  = { value = "smtp://tet@mailpit:1025" }
         SMTP_KEY  = { value = "mailpit" }
         SMTP_FROM = { value = "Territoires en Transitions <notifications@territoiresentransitions.fr>" }
+
+        # clamd du serveur (applications.tf), par son alias réseau. Port 3310 par
+        # défaut. Mode audit par défaut : rien n'est supprimé.
+        CLAMAV_HOST = { value = "clamav" }
       }
 
       # Toute la configuration du site est lue au runtime, comme pour l'app
@@ -272,6 +286,8 @@ locals {
         # Volume non persistant : la boîte se vide au redéploiement.
         MP_MAX_MESSAGES = { value = "5000" }
       }
+
+      clamav = local.coolify_env_common.clamav
     }
 
     prod = {
@@ -378,10 +394,10 @@ locals {
         SMTP_KEY  = { secret = "smtp-key" }
         SMTP_FROM = { value = "Territoires en Transitions <notifications@territoiresentransitions.fr>" }
 
-        # ponytail: pas de CLAMAV_HOST, faute de ClamAV sur le serveur prod :
-        # l'analyse antivirus (en audit sur Koyeb) est coupée. L'ajouter avec
-        # FICHIER_SCAN_BATCH_SIZE = 2000 quand ClamAV y tourne : prérequis de
-        # la bascule DNS du backend (plan de bascule, phase 1).
+        # clamd du serveur (applications.tf), par son alias réseau. Mode audit,
+        # lot repris de Koyeb.
+        CLAMAV_HOST             = { value = "clamav" }
+        FICHIER_SCAN_BATCH_SIZE = { value = "2000" }
       }
 
       site = {
@@ -397,6 +413,8 @@ locals {
         POSTHOG_KEY      = { secret = "posthog-key" }
         PCAET_LAUNCHED   = { value = "true" }
       }
+
+      clamav = local.coolify_env_common.clamav
 
       aldo = merge(local.coolify_env_common.aldo, {
         BASE_URL = { value = local.git_application_urls["prod/aldo"] }

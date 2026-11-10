@@ -20,7 +20,12 @@ clamd n'a **aucune authentification**. Son port 3310 ne doit être joignable que
 
 ## Image
 
-`.docker/clamav/Dockerfile` part de l'image officielle (signatures embarquées, freshclam toutes les heures). Elle relève `StreamMaxLength` à 60M, au-dessus de la limite de 50 Mio de Storage. C'est la même image en local, sur Koyeb et sur Coolify.
+Deux chemins, même image de base `clamav/clamav:1.5.4` (signatures embarquées, freshclam toutes les heures) :
+
+- **En local et sur Koyeb** : `.docker/clamav/Dockerfile`, qui pose sa configuration en `ENV` (`StreamMaxLength` relevé à 60M, au-dessus de la limite de 50 Mio de Storage).
+- **Sur Coolify** : l'image officielle telle quelle, configurée par le manifeste (`coolify_env_common.clamav` dans `infra/coolify/env-manifest.tf`). Le Dockerfile ne s'y applique pas : une modification de configuration se reporte dans les deux.
+
+Le Dockerfile disparaîtra avec le service Koyeb.
 
 ## En local
 
@@ -46,10 +51,11 @@ Le service s'appelle `clamav` et vit dans l'app du backend (`<env>-backend`). Il
 3. **Suivre l'avancement** avec la même requête 1.
 4. **Exporter les fichiers infectés et en erreur** avec les requêtes 2 et 3, et les relire. Un faux positif avéré se requalifie en `clean` (voir l'en-tête du fichier SQL).
 5. **Repasser `FICHIER_SCAN_BATCH_SIZE` à sa valeur par défaut.**
-6. **Basculer en suppression**, une fois le rapport validé et le marquage des fichiers supprimés livré dans l'app : ajouter `--env FICHIER_SCAN_MODE=enforce` dans `cd-backend.yml`. Le balayage suivant supprime les infectés de l'audit et prévient leurs administrateurs.
+6. **Basculer en suppression**, une fois le rapport validé et le marquage des fichiers supprimés livré dans l'app : ajouter `--env FICHIER_SCAN_MODE=enforce` dans `cd-backend.yml` pour le backend Koyeb, ou `FICHIER_SCAN_MODE = { value = "enforce" }` au backend de l'environnement dans `infra/coolify/env-manifest.tf` pour un backend Coolify. Le balayage suivant supprime les infectés de l'audit et prévient leurs administrateurs.
 
-## Coolify (étape B, préparée)
+## Coolify (étape B)
 
-- **Backend déjà sur Coolify** : on déploie la même image dans la stack et on pointe `CLAMAV_HOST` sur le réseau Docker interne. Le code ne change pas.
-- **Backend encore sur Koyeb** : il ne faut pas exposer clamd sur Internet. Il faut d'abord ajouter un transport HTTPS authentifié derrière l'interface `AntivirusScanner`.
+- **Backend sur Coolify** (preprod, puis prod) : `infra/coolify/applications.tf` déploie l'image officielle sur chaque serveur qui porte un backend, sans domaine, sous l'alias réseau `clamav` ; le manifeste pose `CLAMAV_HOST=clamav` au backend. L'outil de prod n'est créé qu'une fois `prod` dans `application_environments`. Après `terraform apply` : `APP_ID=<env>/clamav infra/scripts/coolify-deploy.sh`, attendre qu'il soit *healthy* (chargement des signatures, ~5 min), puis redéployer le backend.
+- **Backend encore sur Koyeb** : il ne faut pas exposer clamd sur Internet. Le clamd de Koyeb reste en service jusqu'à la bascule du backend prod.
+- **Mode** : `FICHIER_SCAN_MODE` se règle dans le manifeste du backend (`audit` sans la variable). Avant la bascule du backend prod, le manifeste prod doit reprendre le mode en service sur Koyeb, sans quoi la bascule le change.
 - **Bascule** : staging puis prod, avec un test EICAR à chaque étape, puis suppression du service Koyeb. Les verdicts sont en base, donc rien n'est à rejouer.
