@@ -1,5 +1,6 @@
-# Démon clamd de l'analyse antivirus des fichiers déposés. Même image en local,
-# sur Koyeb et sur Coolify : seule la configuration réseau change.
+# Démon clamd de l'analyse antivirus des fichiers déposés, en local et sur
+# Koyeb. Coolify prend l'image officielle, configurée par son manifeste
+# (infra/coolify/env-manifest.tf) : reporter tout changement de configuration.
 #
 # L'image officielle embarque les signatures du jour de sa publication ;
 # freshclam les tient ensuite à jour (contrôle toutes les heures, ici).

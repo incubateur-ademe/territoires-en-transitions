@@ -145,9 +145,10 @@ resource "coolify_application_docker_image" "app" {
 # Images publiques, configurées par variables (manifeste) : pas de build ni de
 # CD, la version se monte ici. Rien ne redéploie un outil : après la création,
 # un changement de tag ou de variables, lancer
-# `APP_ID=preprod/<outil> infra/scripts/coolify-deploy.sh`. Un outil par
+# `APP_ID=<env>/<outil> infra/scripts/coolify-deploy.sh`. Un outil par
 # serveur, partagé par ses environnements, rattaché à l'environnement Coolify
-# de preprod. Leur HEALTHCHECK d'image suffit.
+# listé dans `envs` (preprod pour tet-nonprod-apps). Leur HEALTHCHECK d'image
+# suffit.
 #
 # mailpit : boîte de réception des emails hors prod (backend, GoTrue). SMTP
 # publié sur le port 1025 de l'hôte, toutes interfaces, joint par l'IP privée
@@ -155,9 +156,15 @@ resource "coolify_application_docker_image" "app" {
 # passe : seul le security group, qui ne laisse entrer que 22/80/443 en
 # public, le garde hors d'Internet. Interface web derrière MP_UI_AUTH. Les
 # previews ont leur propre Mailpit (infra/preview/docker-compose.yml).
+#
+# clamav : analyse antivirus des fichiers déposés, sur chaque serveur qui
+# porte un backend. Aucun domaine, clamd n'a pas d'authentification :
+# joignable sur le seul réseau Docker coolify, alias « clamav » (CLAMAV_HOST
+# du backend). Voir .docker/clamav/README.md.
 locals {
   tool_catalog = {
     mailpit = {
+      envs    = ["preprod"]
       image   = "axllent/mailpit"
       tag     = "v1.33.1"
       port    = 8025
@@ -165,17 +172,26 @@ locals {
       ports   = "1025:1025"
       domains = { preprod = ["https://mailpit.preprod.territoiresentransitions.fr"] }
     }
+    clamav = {
+      envs    = ["preprod", "prod"]
+      image   = "clamav/clamav"
+      tag     = "1.5.4"
+      port    = 3310
+      alias   = "clamav"
+      ports   = null
+      domains = {}
+    }
   }
 
   tool_applications = merge([
-    for env in ["preprod"] : {
+    for env in var.application_environments : {
       for tool, t in local.tool_catalog : "${env}/${tool}" => merge(t, {
         env     = env
         app     = tool
         server  = local.application_environments_catalog[env].server
         domains = lookup(t.domains, env, [])
-      })
-    } if contains(var.application_environments, env)
+      }) if contains(t.envs, env)
+    }
   ]...)
 }
 
