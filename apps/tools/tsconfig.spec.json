@@ -2,6 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "out-tsc/spec",
+    "allowImportingTsExtensions": true,
     "types": [
       "vitest/globals",
       "vitest/importMeta",
@@ -12,6 +13,7 @@
   },
   "include": [
     "vitest.config.mts",
+    "src/migrations/**/*.mts",
     "src/**/*.test.ts",
     "src/**/*.spec.ts",
     "src/**/*.e2e-spec.ts"
