@@ -1,0 +1,125 @@
+-- Cas synthétique du PCAET importé dans Paris 4e. Base jetable avec pgTAP.
+\set ON_ERROR_STOP on
+BEGIN;
+DO $$ BEGIN
+    IF to_regclass('public.collectivite') IS NOT NULL THEN
+        RAISE EXCEPTION 'Une base jetable vide est requise';
+    END IF;
+END $$;
+SET LOCAL client_min_messages = warning;
+SELECT no_plan();
+CREATE SCHEMA storage;
+CREATE SCHEMA labellisation;
+CREATE SCHEMA historique;
+CREATE TABLE public.collectivite (id integer PRIMARY KEY, nom text, type text, commune_code text);
+CREATE TABLE storage.buckets (id text PRIMARY KEY);
+CREATE TABLE storage.objects (id integer PRIMARY KEY, bucket_id text REFERENCES storage.buckets, name text, metadata jsonb);
+CREATE TABLE public.collectivite_bucket (collectivite_id integer REFERENCES public.collectivite, bucket_id text REFERENCES storage.buckets, PRIMARY KEY (collectivite_id,bucket_id));
+CREATE TABLE public.axe (id integer PRIMARY KEY, collectivite_id integer REFERENCES public.collectivite, nom text, parent integer REFERENCES public.axe, plan integer REFERENCES public.axe, source text);
+CREATE TABLE public.fiche_action (id integer PRIMARY KEY, collectivite_id integer REFERENCES public.collectivite, titre text, parent_id integer REFERENCES public.fiche_action);
+CREATE TABLE public.fiche_action_axe (fiche_id integer REFERENCES public.fiche_action, axe_id integer REFERENCES public.axe);
+CREATE TABLE public.demarche (id integer PRIMARY KEY, collectivite_id integer REFERENCES public.collectivite, type text, titre text);
+CREATE TABLE public.demarche_plan_action (demarche_id integer REFERENCES public.demarche, plan_action_id integer REFERENCES public.axe);
+CREATE TABLE public.indicateur_source_metadonnee (id integer PRIMARY KEY, source_id text);
+CREATE TABLE public.demarche_pcaet_source_metadonnee (demarche_id integer REFERENCES public.demarche, collectivite_id integer REFERENCES public.collectivite, metadonnee_id integer REFERENCES public.indicateur_source_metadonnee);
+CREATE TABLE public.indicateur_valeur (id integer PRIMARY KEY, collectivite_id integer REFERENCES public.collectivite, indicateur_id integer, date_valeur date, periodicite text, metadonnee_id integer REFERENCES public.indicateur_source_metadonnee, resultat numeric, objectif numeric, resultat_commentaire text);
+CREATE TABLE labellisation.bibliotheque_fichier (id integer PRIMARY KEY, collectivite_id integer REFERENCES public.collectivite, hash text, filename text, confidentiel boolean);
+CREATE TABLE public.demarche_document_additional (id integer PRIMARY KEY, collectivite_id integer REFERENCES public.collectivite, demarche_id integer REFERENCES public.demarche, fichier_id integer REFERENCES labellisation.bibliotheque_fichier);
+CREATE TABLE public.demarche_document (LIKE public.demarche_document_additional INCLUDING ALL);
+CREATE TABLE public.annexe (id integer PRIMARY KEY, collectivite_id integer REFERENCES public.collectivite, fiche_id integer REFERENCES public.fiche_action, url text);
+CREATE TABLE public.structure_tag (id integer PRIMARY KEY, collectivite_id integer REFERENCES public.collectivite, nom text);
+CREATE TABLE public.libre_tag (LIKE public.structure_tag INCLUDING ALL);
+CREATE TABLE public.personne_tag (LIKE public.structure_tag INCLUDING ALL);
+CREATE TABLE public.fiche_action_structure_tag (fiche_id integer REFERENCES public.fiche_action, structure_tag_id integer REFERENCES public.structure_tag);
+CREATE TABLE public.fiche_action_libre_tag (fiche_id integer REFERENCES public.fiche_action, libre_tag_id integer REFERENCES public.libre_tag);
+CREATE TABLE public.demarche_pilote (demarche_id integer REFERENCES public.demarche, tag_id integer REFERENCES public.personne_tag);
+CREATE TABLE public.demarche_pcaet_vulnerabilite_valeur (demarche_id integer REFERENCES public.demarche, thematique_id integer, niveau_2050 text);
+
+INSERT INTO public.collectivite VALUES (1,'Paris 4e','commune','75104'),(2,'Paris','commune','75056'),(3,'Marseille','commune','13055');
+INSERT INTO storage.buckets VALUES ('paris-4'),('paris'),('zzz-secondary');
+INSERT INTO public.collectivite_bucket VALUES (1,'paris-4'),(2,'paris'),(2,'zzz-secondary');
+INSERT INTO storage.objects VALUES (1,'paris-4','hash-plan','{"size":6}');
+INSERT INTO public.axe VALUES (42,1,'PCAET 2018',NULL,42,'reprise_tec'),(43,1,'Axe',42,42,NULL);
+INSERT INTO public.fiche_action VALUES (100,1,'Fiche',NULL),(101,1,'Sous-action',100),(102,3,'Autre ville',NULL);
+INSERT INTO public.fiche_action_axe VALUES (100,43),(101,43);
+INSERT INTO public.demarche VALUES (20,1,'pcaet','PCAET Paris');
+INSERT INTO public.demarche_plan_action VALUES (20,42);
+INSERT INTO public.indicateur_source_metadonnee VALUES (1,'pcaet-collectivite'),(2,'insee'),(3,'pcaet-collectivite');
+INSERT INTO public.demarche_pcaet_source_metadonnee VALUES (20,1,1);
+INSERT INTO public.indicateur_valeur VALUES (1,1,10,'2020-01-01','annuelle',1,12,30,'Conserver'),(2,1,11,'2020-01-01','annuelle',2,100,NULL,NULL),(3,2,10,'2020-01-01','annuelle',NULL,99,150,'Ville');
+INSERT INTO labellisation.bibliotheque_fichier VALUES (7,1,'hash-plan','plan.pdf',false);
+INSERT INTO public.demarche_document_additional VALUES (8,1,20,7);
+INSERT INTO public.annexe VALUES (9,1,100,'https://paris.fr');
+INSERT INTO public.structure_tag VALUES (4,1,'Direction');
+INSERT INTO public.libre_tag VALUES (5,1,'Thématique');
+INSERT INTO public.personne_tag VALUES (6,1,'Pilote');
+INSERT INTO public.fiche_action_structure_tag VALUES (100,4);
+INSERT INTO public.fiche_action_libre_tag VALUES (100,5);
+INSERT INTO public.demarche_pilote VALUES (20,6);
+INSERT INTO public.demarche_pcaet_vulnerabilite_valeur VALUES (20,1,'fort');
+ALTER TABLE public.axe ADD COLUMN modified_at timestamptz NOT NULL DEFAULT '2020-01-01';
+ALTER TABLE public.indicateur_valeur ADD COLUMN modified_at timestamptz NOT NULL DEFAULT '2020-01-01';
+ALTER TABLE public.fiche_action ADD COLUMN modified_at timestamptz NOT NULL DEFAULT '2020-01-01';
+CREATE TABLE historique.fiche_action (id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, fiche_id integer, collectivite_id integer);
+CREATE FUNCTION pg_temp.save_fiche_history() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN INSERT INTO historique.fiche_action(fiche_id,collectivite_id) VALUES (NEW.id,NEW.collectivite_id); RETURN NEW; END $$;
+CREATE TRIGGER save_history AFTER UPDATE ON public.fiche_action FOR EACH ROW EXECUTE FUNCTION pg_temp.save_fiche_history();
+CREATE FUNCTION pg_temp.touch_annexe_fiche() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN UPDATE public.fiche_action SET modified_at=now() WHERE id=NEW.fiche_id; RETURN NEW; END $$;
+CREATE TRIGGER update_fiche AFTER UPDATE ON public.annexe FOR EACH ROW EXECUTE FUNCTION pg_temp.touch_annexe_fiche();
+CREATE FUNCTION pg_temp.touch_transfer() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN NEW.modified_at := now(); RETURN NEW; END $$;
+CREATE TRIGGER touch_axe BEFORE UPDATE ON public.axe FOR EACH ROW EXECUTE FUNCTION pg_temp.touch_transfer();
+CREATE TRIGGER touch_valeur BEFORE UPDATE ON public.indicateur_valeur FOR EACH ROW EXECUTE FUNCTION pg_temp.touch_transfer();
+CREATE TEMP TABLE before_city_values AS SELECT * FROM public.indicateur_valeur WHERE collectivite_id=2;
+CREATE TEMP TABLE before_source_file AS SELECT * FROM storage.objects;
+
+\ir ../../../apps/tools/src/migrations/delete-arrondissements-paris-marseille/delete-arrondissements-paris-marseille.function.sql
+
+SELECT is(pg_temp.delete_arrondissements_paris_marseille(false),0,'Inventaire disponible avant copie des fichiers');
+SELECT is((SELECT collectivite_id FROM public.axe WHERE id=42),1,'Inventaire : plan inchangé');
+SELECT throws_ok('SELECT pg_temp.delete_arrondissements_paris_marseille(true)','P0001',NULL,'Une pièce non copiée bloque tout le lot');
+INSERT INTO storage.objects VALUES (2,'zzz-secondary','hash-plan','{"size":6}');
+SELECT throws_ok('SELECT pg_temp.delete_arrondissements_paris_marseille(true)','P0001',NULL,'Une copie dans un bucket secondaire ne suffit pas au téléchargement');
+UPDATE storage.objects SET bucket_id='paris',metadata='{"size":5}' WHERE id=2;
+SELECT throws_ok('SELECT pg_temp.delete_arrondissements_paris_marseille(true)','P0001',NULL,'Une taille différente bloque le lot');
+UPDATE storage.objects SET metadata='{"size":6}' WHERE id=2;
+INSERT INTO storage.objects VALUES (3,'paris-4','hors-pcaet','{"size":6}');
+SELECT throws_ok('SELECT pg_temp.delete_arrondissements_paris_marseille(true)','P0001',NULL,'Un fichier non identifié dans Paris 4e reste bloquant');
+DELETE FROM storage.objects WHERE id=3;
+INSERT INTO public.indicateur_valeur(id,collectivite_id,indicateur_id,date_valeur,periodicite,metadonnee_id,resultat) VALUES (4,2,10,'2020-01-01','annuelle',3,55);
+SELECT throws_ok('SELECT pg_temp.delete_arrondissements_paris_marseille(true)','P0001',NULL,'Une valeur PCAET existante de même période bloque, même avec une autre version de source');
+DELETE FROM public.indicateur_valeur WHERE id=4;
+INSERT INTO public.demarche VALUES (21,2,'pcaet','PCAET déjà présent');
+SELECT throws_ok('SELECT pg_temp.delete_arrondissements_paris_marseille(true)','P0001',NULL,'Un dossier PCAET déjà présent dans Paris exige un arbitrage');
+DELETE FROM public.demarche WHERE id=21;
+INSERT INTO public.fiche_action_structure_tag VALUES (102,4);
+SELECT throws_ok('SELECT pg_temp.delete_arrondissements_paris_marseille(true)','P0001',NULL,'Un tag utilisé hors du PCAET ne peut pas être déplacé silencieusement');
+DELETE FROM public.fiche_action_structure_tag WHERE fiche_id=102;
+
+SELECT is(pg_temp.delete_arrondissements_paris_marseille(true),1,'Le dossier PCAET complet est transféré avant suppression de Paris 4e');
+SELECT results_eq('SELECT id,collectivite_id,parent,plan FROM public.axe ORDER BY id','VALUES (42,2,NULL::integer,42),(43,2,42,42)','Plan et hiérarchie conservés');
+SELECT results_eq('SELECT id,collectivite_id,parent_id FROM public.fiche_action ORDER BY id','VALUES (100,2,NULL::integer),(101,2,100),(102,3,NULL::integer)','Fiches et sous-action déplacées, autre ville intacte');
+SELECT results_eq('SELECT * FROM public.fiche_action_axe ORDER BY fiche_id','VALUES (100,43),(101,43)','Rattachements au plan conservés');
+SELECT is((SELECT collectivite_id FROM public.demarche WHERE id=20),2,'Démarche déplacée');
+SELECT results_eq('TABLE public.demarche_plan_action','VALUES (20,42)','Lien démarche-plan conservé');
+SELECT results_eq('TABLE public.demarche_pcaet_source_metadonnee','VALUES (20,2,1)','Source du dossier conservée');
+SELECT results_eq('SELECT collectivite_id,resultat,objectif,resultat_commentaire FROM public.indicateur_valeur WHERE id=1', $$VALUES (2,12::numeric,30::numeric,'Conserver'::text)$$,'Résultat, objectif et commentaire PCAET conservés');
+SELECT ok((SELECT modified_at > '2020-01-01' FROM public.axe WHERE id=42), 'Le trigger horodate le transfert du plan');
+SELECT is((SELECT count(*)::integer FROM public.indicateur_valeur WHERE id=2),0,'La population INSEE de l''arrondissement reste archivée');
+SELECT results_eq('SELECT * FROM public.indicateur_valeur WHERE id=3','TABLE before_city_values','Valeurs préexistantes de la Ville inchangées');
+SELECT results_eq('TABLE public.fiche_action_structure_tag','VALUES (100,4)','Lien structure conservé');
+SELECT results_eq('TABLE public.fiche_action_libre_tag','VALUES (100,5)','Lien thématique conservé');
+SELECT results_eq('SELECT collectivite_id FROM public.structure_tag UNION ALL SELECT collectivite_id FROM public.libre_tag UNION ALL SELECT collectivite_id FROM public.personne_tag','VALUES (2),(2),(2)','Tags et pilote rattachés à Paris');
+SELECT results_eq('TABLE public.demarche_pilote','VALUES (20,6)','Pilote de la démarche conservé');
+SELECT is((SELECT niveau_2050 FROM public.demarche_pcaet_vulnerabilite_valeur),'fort','Vulnérabilité conservée');
+SELECT is((SELECT collectivite_id FROM public.annexe),2,'Annexe de la fiche déplacée');
+SELECT is((SELECT count(*)::integer FROM historique.fiche_action WHERE collectivite_id=1),0,'Le transfert des annexes ne recrée pas d''historique dans l''arrondissement');
+SELECT is((SELECT collectivite_id FROM public.demarche_document_additional),2,'Document du dossier déplacé');
+SELECT is((SELECT collectivite_id FROM labellisation.bibliotheque_fichier),2,'Bibliothèque rattachée à Paris');
+SELECT results_eq('SELECT * FROM storage.objects WHERE id=1','TABLE before_source_file','Blob source conservé pour récupération');
+SELECT is((SELECT count(*)::integer FROM storage.objects o JOIN public.collectivite_bucket cb ON cb.bucket_id=o.bucket_id WHERE cb.collectivite_id=2 AND o.name='hash-plan'),1,'Copie accessible par le bucket de Paris');
+SELECT is((SELECT count(*)::integer FROM private.arrondissements_paris_marseille_cleanup WHERE operation='transfer' AND source_table='public.indicateur_valeur'),1,'Image initiale de la valeur PCAET conservée');
+SELECT is(pg_temp.delete_arrondissements_paris_marseille(true),0,'Rejeu sans effet après transfert du PCAET');
+SELECT * FROM finish();
+ROLLBACK;
