@@ -12,6 +12,8 @@ export type SousIndicateurNode = Readonly<{
   id: number;
   label: string;
   enfantIds: readonly number[];
+  sansValeurUtilisateur?: boolean;
+  categoryNames?: readonly string[];
 }>;
 
 export type SousIndicateurDatedValeur = Readonly<
@@ -42,6 +44,8 @@ export type SousIndicateurTableRow = Readonly<{
   rowKey: string;
   parentRowKey: string | null;
   isExpandable: boolean;
+  acceptsOwnValeurs?: boolean;
+  categoryNames?: readonly string[];
   indicateurId: number;
   label: string;
   color: string;
@@ -80,13 +84,18 @@ export const toSousIndicateurNode = ({
   titre,
   titreCourt,
   enfants,
+  sansValeurUtilisateur,
+  categories,
 }: Pick<IndicateurDetaille, 'id' | 'titre' | 'titreCourt'> &
+  Partial<Pick<IndicateurDetaille, 'sansValeurUtilisateur' | 'categories'>> &
   Readonly<{
     enfants: readonly Pick<IndicateurDetaille['enfants'][number], 'id'>[];
   }>): SousIndicateurNode => ({
   id,
   label: titreCourt || titre,
   enfantIds: enfants.map((enfant) => enfant.id),
+  sansValeurUtilisateur,
+  categoryNames: categories?.map(({ nom }) => nom),
 });
 
 const toCellFromValeur = (valeur: number | null): SousIndicateurCell =>
@@ -266,7 +275,7 @@ const toCellsByDateOfNode = ({
   node: SousIndicateurNode;
   context: SousIndicateursSource;
 }): CellsByDate =>
-  node.enfantIds.length > 0
+  node.enfantIds.length > 0 && context.totalsByIndicateurId.has(node.id)
     ? toCellsByDateFromTotals({
         totals: context.totalsByIndicateurId.get(node.id) ?? [],
         listMissingLabels: toMissingLabelsLister({ parent: node, context }),
@@ -335,6 +344,8 @@ export const buildSousIndicateursTableData = ({
         rowKey,
         parentRowKey,
         isExpandable: parentRowKeys.has(rowKey),
+        acceptsOwnValeurs: node.sansValeurUtilisateur !== true,
+        categoryNames: node.categoryNames,
         indicateurId: node.id,
         label: node.label,
         color: colorOf(node.id),

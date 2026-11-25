@@ -1,0 +1,174 @@
+import { render, screen } from '@testing-library/react';
+import type { IndicateurDetaille } from '@tet/domain/indicateurs';
+import { describe, expect, it, vi } from 'vitest';
+import type { IndicateurChartInfo } from '../../../data/use-indicateur-chart';
+import {
+  IndicateurActionsProvider,
+  type IndicateurActionsValue,
+} from '../../context/indicateur-actions.context';
+import { IndicateurChartProvider } from '../../context/indicateur-chart.context';
+import { IndicateurDataProvider } from '../../context/indicateur-data.context';
+import { IndicateurPredefiniAvecEnfantsDonnees } from './indicateur-predefini-avec-enfants-donnees.view';
+
+vi.mock('../../../Indicateur/detail/indicateur-detail.chart', () => ({
+  default: () => <div role="img" aria-label="graphique" />,
+}));
+vi.mock(
+  '../../content/sous-indicateurs/indicateur-sous-indicateurs-chart.view',
+  () => ({
+    IndicateurSousIndicateursChart: () => (
+      <div role="img" aria-label="graphique des sous-indicateurs" />
+    ),
+  })
+);
+vi.mock('../../content/donnees/type-segmentation.select', () => ({
+  TypeSegmentationSelect: () => <div role="group" aria-label="segmentation" />,
+}));
+vi.mock('../../content/donnees/indicateur-sources.select', () => ({
+  IndicateurSourcesSelect: () => <div role="group" aria-label="sources" />,
+}));
+vi.mock('../../content/donnees/indicateur-personnalisation.view', () => ({
+  IndicateurPersonnalisationSection: () => null,
+}));
+vi.mock('../../content/donnees/indicateur-commentaire.input', () => ({
+  IndicateurCommentaireInput: () => null,
+}));
+vi.mock('./indicateur-predefini-avec-enfants.table', () => ({
+  IndicateurPredefiniAvecEnfantsTable: ({
+    segmentation,
+  }: {
+    segmentation: string | undefined;
+  }) => (
+    <div
+      role="table"
+      aria-label="tableau"
+      data-segmentation={segmentation ?? ''}
+    />
+  ),
+}));
+
+const indicateur = {
+  id: 10,
+  collectiviteId: null,
+  identifiantReferentiel: 'cae_1.a',
+  titre: 'Consommation d’énergie finale',
+  unite: 'GWh',
+  periodicite: 'annuelle',
+  commentaire: '',
+  enfants: [
+    { id: 11, titre: 'Résidentiel' },
+    { id: 12, titre: 'Électricité' },
+  ],
+} as IndicateurDetaille;
+
+const setSegmentation = vi.fn();
+
+const renderDonnees = (
+  typesSegmentation: string[],
+  sourceOptions: string[] = [],
+  segmentation: string | undefined = typesSegmentation[0]
+) =>
+  render(
+    <IndicateurDataProvider
+      value={{ indicateur, canMutateIndicateur: true, canMutateValeur: true }}
+    >
+      <IndicateurChartProvider
+        value={{
+          chartInfo: {
+            sourceFilter: { availableOptions: sourceOptions },
+            typesSegmentation,
+            segmentation,
+            setSegmentation,
+          } as unknown as IndicateurChartInfo,
+        }}
+      >
+        <IndicateurActionsProvider
+          value={
+            { updateCommentaire: vi.fn() } as unknown as IndicateurActionsValue
+          }
+        >
+          <IndicateurPredefiniAvecEnfantsDonnees />
+        </IndicateurActionsProvider>
+      </IndicateurChartProvider>
+    </IndicateurDataProvider>
+  );
+
+describe('IndicateurPredefiniAvecEnfantsDonnees', () => {
+  it('affiche le graphique des valeurs, qui suit le type de segmentation choisi, et non le graphique empilé des sous-indicateurs', () => {
+    renderDonnees(['secteur', 'vecteur']);
+
+    expect(screen.getByRole('img', { name: 'graphique' })).toBeDefined();
+    expect(
+      screen.queryByRole('img', { name: 'graphique des sous-indicateurs' })
+    ).toBeNull();
+  });
+
+  it('propose de basculer entre secteur et vecteur quand l’indicateur a plusieurs types de segmentation', () => {
+    renderDonnees(['secteur', 'vecteur']);
+
+    expect(screen.getByRole('group', { name: 'segmentation' })).toBeDefined();
+  });
+
+  it('ne propose aucun choix de segmentation quand il n’y en a qu’un', () => {
+    renderDonnees(['secteur']);
+
+    expect(screen.queryByRole('group', { name: 'segmentation' })).toBeNull();
+  });
+
+  it('place le choix secteur ou vecteur juste au-dessus du tableau, après le graphique', () => {
+    renderDonnees(['secteur', 'vecteur']);
+
+    const chart = screen.getByRole('img', { name: 'graphique' });
+    const segmentation = screen.getByRole('group', { name: 'segmentation' });
+    const table = screen.getByRole('table', { name: 'tableau' });
+
+    expect(
+      chart.compareDocumentPosition(segmentation) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      segmentation.compareDocumentPosition(table) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it('ne place aucun sélecteur au-dessus du graphique', () => {
+    renderDonnees(['secteur', 'vecteur'], ['collectivite', 'insee']);
+
+    expect(screen.queryByRole('group', { name: 'sources' })).toBeNull();
+  });
+
+  it('filtre le tableau sur la segmentation choisie', () => {
+    renderDonnees(['secteur', 'vecteur'], [], 'vecteur');
+
+    expect(
+      screen.getByRole('table', { name: 'tableau' }).dataset.segmentation
+    ).toBe('vecteur');
+  });
+
+  it("se cale sur le secteur, et aligne le graphique, quand le type par défaut n'est ni secteur ni vecteur", () => {
+    setSegmentation.mockClear();
+
+    renderDonnees(
+      ['vecteur_filiere', 'secteur', 'vecteur'],
+      [],
+      'vecteur_filiere'
+    );
+
+    expect(
+      screen.getByRole('table', { name: 'tableau' }).dataset.segmentation
+    ).toBe('secteur');
+    expect(setSegmentation).toHaveBeenCalledWith('secteur');
+  });
+
+  it("ne filtre pas le tableau quand l'indicateur n'a pas à la fois secteur et vecteur", () => {
+    setSegmentation.mockClear();
+
+    renderDonnees(['secteur', 'autre'], [], 'secteur');
+
+    expect(
+      screen.getByRole('table', { name: 'tableau' }).dataset.segmentation
+    ).toBe('');
+    expect(setSegmentation).not.toHaveBeenCalled();
+  });
+});

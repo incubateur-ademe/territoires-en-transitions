@@ -61,7 +61,7 @@ export const toSourceTableRows = ({
           Boolean(readonly) || !isLocal || periode.periodicite !== periodicite,
         emptyLabel: isLocal
           ? appLabels.indicateurValeurAbsente
-          : appLabels.indicateurDonneeIndisponible,
+          : appLabels.indicateurValeurSourceAbsente,
         dataSource: row.source.source,
       }),
       onSave,
