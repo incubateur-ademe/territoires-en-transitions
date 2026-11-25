@@ -23,11 +23,11 @@ export const indicateursLabels = {
   indicateurSupprimerPeriode: (periode: string) =>
     `Supprimer la période ${periode}`,
   indicateurValeurAbsente: 'Non renseigné',
-  indicateurDonneeIndisponible: 'Donnée indisponible',
   indicateurSousIndicateursTotal: 'Total',
   indicateurSousIndicateursTotalSomme: 'Total (somme)',
   indicateurSousIndicateursObjectifDe: ({ label }: { label: string }) =>
     `Objectif – ${label}`,
+  indicateurValeurSourceAbsente: '-',
   indicateurValeurMasquee: 'Valeur masquée',
   indicateurTotalManquant: ({
     champ,
@@ -95,10 +95,6 @@ export const indicateursLabels = {
   indicateurTelechargerExcel: "Télécharger l'indicateur (Excel)",
 
   indicateur: plural({ one: 'indicateur', other: 'indicateurs' }),
-  sousIndicateur: plural({
-    one: 'sous-indicateur',
-    other: 'sous-indicateurs',
-  }),
   indicateurOngletDonnees: 'Données',
   indicateurOngletInformations: 'Informations sur l’indicateur',
 

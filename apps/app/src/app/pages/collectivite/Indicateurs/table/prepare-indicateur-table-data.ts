@@ -1,4 +1,5 @@
 import {
+  COLLECTIVITE_SOURCE_ID,
   IndicateurPeriodes,
   type IndicateurPeriode,
 } from '@tet/domain/indicateurs';
@@ -20,6 +21,9 @@ const sourceKey = (source: PreparedSource) =>
     source.metadonnees.map(({ id }) => id).toSorted((a, b) => a - b),
   ]);
 
+const isCollectivite = ({ source }: IndicateurTableSource): boolean =>
+  source.source === COLLECTIVITE_SOURCE_ID;
+
 export const prepareIndicateurTableData = (
   resultats: IndicateurPeriodeData,
   objectifs: IndicateurPeriodeData
@@ -39,7 +43,10 @@ export const prepareIndicateurTableData = (
     }
   }
   return {
-    sources: [...sources.values()],
+    sources: [...sources.values()].toSorted(
+      (left, right) =>
+        Number(isCollectivite(right)) - Number(isCollectivite(left))
+    ),
     periodes: IndicateurPeriodes.merge(resultats.periodes, objectifs.periodes),
   };
 };
