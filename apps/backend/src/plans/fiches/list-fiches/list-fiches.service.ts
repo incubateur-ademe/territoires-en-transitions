@@ -267,8 +267,7 @@ export default class ListFichesService {
   /**
    * Compte les sous-actions qui satisfont les filtres sur leurs propres champs
    * (K) et leurs actions parentes (M), pour le résumé « K sous-actions
-   * correspondantes dans M d'entre elles » et l'état vide de la liste des
-   * actions. Les fiches
+   * correspondantes » et l'état vide de la liste des actions. Les fiches
    * restreintes suivent les mêmes règles que la liste.
    */
   async countSousActionsMatches(
