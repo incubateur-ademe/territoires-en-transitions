@@ -28,7 +28,6 @@ const toIndicateur = ({
     titre: 'Émissions de polluants atmosphériques',
     unite: 'tonnes',
     periodicite: 'annuelle',
-    totalEstCumulDesSousIndicateurs: true,
     sansValeurUtilisateur,
     estFavori: false,
     enfants,

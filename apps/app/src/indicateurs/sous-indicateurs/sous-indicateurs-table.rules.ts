@@ -153,7 +153,6 @@ const toCellFromTotal = (
       };
     case 'hidden':
       return { status: 'hidden' };
-    case 'not-additive':
     case 'no-sous-indicateur':
       return EMPTY_CELL;
   }
