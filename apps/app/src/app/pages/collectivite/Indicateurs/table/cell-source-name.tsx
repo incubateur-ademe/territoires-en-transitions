@@ -2,6 +2,7 @@ import { appLabels } from '@/app/labels/catalog';
 import { getIndicateurPeriodPresentation } from '@/app/indicateurs/valeurs/indicateur-period-presentation';
 import { DashedLineSymbol, SolidLineSymbol } from '@/app/ui/charts/ChartLegend';
 import { Icon, TableHeaderCell } from '@tet/ui';
+import type { ReactNode } from 'react';
 import { PreparedData } from '../data/prepare-data';
 import { DataSourceTooltip } from '../Indicateur/detail/DataSourceTooltip';
 import { SourceType } from '../types';
@@ -11,9 +12,11 @@ import { useIndicateurChart } from '../detail/context/indicateur-chart.context';
 export const CellSourceName = ({
   source,
   type,
+  toggle,
 }: {
   source: Omit<PreparedData['sources'][number], 'valeurs'>;
   type: SourceType;
+  toggle?: ReactNode;
 }) => {
   const {
     chartInfo: { getColorBySourceId, getSourceLabel },
@@ -35,6 +38,7 @@ export const CellSourceName = ({
       className="border-b border-r border-primary-4 align-middle font-bold text-sm"
     >
       <div className="inline-flex items-center min-w-72 gap-2">
+        {toggle}
         {!isLocal &&
           (type === 'objectif'
             ? DashedLineSymbol(color)
