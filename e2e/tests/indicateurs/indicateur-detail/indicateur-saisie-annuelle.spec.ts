@@ -447,12 +447,12 @@ test('Distinguer les données locales non renseignées des données externes ind
   await indicateurDetailPom.goto(collectiviteId, definitions[0].id);
   const valeurs = new IndicateurValeursPom(page);
   const missingExternal = valeurs.cell(2024, 'citepa');
-  await expect(missingExternal).toHaveText('Donnée indisponible');
+  await expect(missingExternal).toHaveText('-');
   await expect(missingExternal.getByRole('button')).toHaveCount(0);
   await expect(valeurs.addButton(2025)).toBeVisible();
   await collectivite.addUser({ role: 'lecture', autoLogin: true });
   await page.reload();
-  await expect(missingExternal).toHaveText('Donnée indisponible');
+  await expect(missingExternal).toHaveText('-');
   await expect(
     valeurs.table.getByRole('rowheader', {
       name: 'Données de la collectivité',

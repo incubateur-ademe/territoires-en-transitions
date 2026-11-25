@@ -62,4 +62,26 @@ describe('CellSourceName', () => {
 
     expect(getSourceLabel).not.toHaveBeenCalled();
   });
+
+  describe("icône d'information", () => {
+    const METADONNEE = { id: 1, nomDonnees: 'Données', dateVersion: '2024' };
+
+    it('prend toute la largeur restante après le libellé pour que l’icône soit toujours à droite, quelle que soit la longueur du libellé', () => {
+      renderCell(
+        toSource({ metadonnees: [METADONNEE] as Source['metadonnees'] })
+      );
+
+      expect(screen.getByText('Libellé injecté').className).toContain('flex-1');
+    });
+
+    it('ne se réduit pas quand le libellé est long', () => {
+      renderCell(
+        toSource({ metadonnees: [METADONNEE] as Source['metadonnees'] })
+      );
+
+      const icon = document.querySelector('[class*="information-line"]');
+
+      expect(icon?.className).toContain('shrink-0');
+    });
+  });
 });
