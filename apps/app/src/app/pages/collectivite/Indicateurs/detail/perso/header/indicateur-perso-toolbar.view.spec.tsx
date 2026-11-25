@@ -35,7 +35,6 @@ const toIndicateur = ({
     titre: 'Déchets',
     unite: 't',
     periodicite: 'annuelle',
-    totalEstCumulDesSousIndicateurs: true,
     estFavori: false,
     enfants,
   } as IndicateurDetaille);

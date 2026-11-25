@@ -374,10 +374,7 @@ describe('buildSousIndicateursTableData', () => {
     });
   });
 
-  it.each([
-    { status: 'not-additive' },
-    { status: 'no-sous-indicateur' },
-  ] as const)(
+  it.each([{ status: 'no-sous-indicateur' }] as const)(
     "affiche une cellule vide pour le résultat et l'objectif d'un niveau intermédiaire au statut $status",
     ({ status }) => {
       const data = toTableData({
@@ -522,7 +519,11 @@ describe('buildSousIndicateursTableData', () => {
                 filledCount: 1,
                 expectedCount: 2,
               },
-              objectif: { status: 'not-additive' },
+              objectif: {
+                status: 'incomplete',
+                filledCount: 0,
+                expectedCount: 2,
+              },
             },
           ],
         ],
@@ -536,7 +537,11 @@ describe('buildSousIndicateursTableData', () => {
                 filledCount: 1,
                 expectedCount: 2,
               },
-              objectif: { status: 'not-additive' },
+              objectif: {
+                status: 'incomplete',
+                filledCount: 0,
+                expectedCount: 2,
+              },
             },
           ],
         ],
