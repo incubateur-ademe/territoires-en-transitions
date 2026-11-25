@@ -8,12 +8,19 @@ import { IndicateurPredefiniTabs } from './indicateur-predefini-tabs.view';
 const renderSousIndicateursListe = vi.hoisted(() => vi.fn());
 const renderDonneesParent = vi.hoisted(() => vi.fn());
 const renderDonneesCompose = vi.hoisted(() => vi.fn());
+const renderDonneesSansEnfant = vi.hoisted(() => vi.fn());
 
 vi.mock('@tet/api/collectivites', () => ({
   useCurrentCollectivite: () => ({
     hasCollectivitePermission: () => false,
     isSimplifiedView: false,
   }),
+}));
+vi.mock('../content/donnees/indicateur-donnees.view', () => ({
+  IndicateurDonnees: () => {
+    renderDonneesSansEnfant();
+    return null;
+  },
 }));
 vi.mock('./donnees/indicateur-predefini-donnees.view', () => ({
   IndicateurPredefiniDonnees: () => {
@@ -141,6 +148,22 @@ describe('IndicateurPredefiniTabs : indicateur composé sans valeur propre', () 
     renderTabs({ indicateur: toIndicateur() });
 
     expect(renderDonneesParent).toHaveBeenCalledTimes(1);
+    expect(renderDonneesCompose).not.toHaveBeenCalled();
+  });
+});
+
+describe('IndicateurPredefiniTabs : indicateur sans sous-indicateur', () => {
+  it("affiche l'onglet Données commun aux indicateurs, sans celui des prédéfinis avec enfants", () => {
+    renderDonneesParent.mockClear();
+    renderDonneesCompose.mockClear();
+    renderDonneesSansEnfant.mockClear();
+
+    renderTabs({
+      indicateur: { ...toIndicateur(), enfants: [] } as IndicateurDetaille,
+    });
+
+    expect(renderDonneesSansEnfant).toHaveBeenCalledTimes(1);
+    expect(renderDonneesParent).not.toHaveBeenCalled();
     expect(renderDonneesCompose).not.toHaveBeenCalled();
   });
 });
