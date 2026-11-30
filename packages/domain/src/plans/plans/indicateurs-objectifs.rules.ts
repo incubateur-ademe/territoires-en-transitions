@@ -1,7 +1,10 @@
 import { isNil } from 'es-toolkit';
 import { PCAET_ORDRE_REGLEMENTAIRES_SUIVI } from '../../demarches/pcaet/diagnostic/demarche-pcaet-diagnostic.config';
 import { deriveReferenceYearFromIndicateurValeurYears } from '../../demarches/pcaet/diagnostic/demarche-pcaet-diagnostic.rules';
-import { IndicateurPeriodicite } from '../../indicateurs/indicateur/indicateur-periodicite.schema';
+import {
+  IndicateurPeriodicite,
+  IndicateurPeriodiciteEnum,
+} from '../../indicateurs/indicateur/indicateur-periodicite.schema';
 import { normalizeIndicateurReferenceObjectifs } from '../../indicateurs/valeurs/indicateur-reference-objectif.rules';
 import { IndicateurPeriodes } from '../../indicateurs/valeurs/indicateur-periodes';
 import { maskDernierResultat } from '../../indicateurs/valeurs/mask-dernier-resultat.rules';
@@ -25,9 +28,13 @@ export type IndicateurResultat = { dateValeur: string; valeur: number };
 
 export type IndicateurObjectifHorizon = { annee: number; valeur: number };
 
-/** D'où viennent les résultats affichés : la collectivité, sinon l'open data. */
+/**
+ * D'où viennent les résultats affichés : la collectivité, sinon le dépôt PCAET
+ * du plan, sinon l'open data.
+ */
 export type IndicateurResultatsSource =
   | { type: 'collectivite' }
+  | { type: 'depot-pcaet' }
   | { type: 'open-data'; libelle: string };
 
 export type IndicateurResultats = {
@@ -83,19 +90,25 @@ const compareOrdreSource = (
 
 /**
  * Les résultats d'une seule source, à la périodicité de l'indicateur : ceux de
- * la collectivité s'il y en a, sinon ceux de la source open data à
- * l'`ordreAffichage` minimal. Une date publiée par plusieurs versions de la
- * source garde la plus récente.
+ * la collectivité s'il y en a, sinon ceux du dépôt PCAET du plan (`depot`,
+ * annuels), sinon ceux de la source open data à l'`ordreAffichage` minimal.
+ * Une date publiée par plusieurs versions de la source garde la plus récente.
  *
  * `maskDernierResultatCollectivite` retire le dernier résultat de la
  * collectivité (indicateur confidentiel, lecteur sans droit). La source reste
  * celle de la collectivité même si plus rien n'en est visible : basculer sur
- * l'open data ferait croire qu'elle n'a rien saisi.
+ * une autre source ferait croire qu'elle n'a rien saisi.
  */
 export function pickResultats(
   lignes: LigneValeurIndicateurObjectif[],
   periodicite: IndicateurPeriodicite,
-  { maskDernierResultatCollectivite = false } = {}
+  {
+    maskDernierResultatCollectivite = false,
+    depot = [],
+  }: {
+    maskDernierResultatCollectivite?: boolean;
+    depot?: LigneValeurDepot[];
+  } = {}
 ): IndicateurResultats | null {
   const resultats = lignes.filter(
     (l) => l.periodicite === periodicite && isFiniteNumber(l.resultat)
@@ -114,6 +127,23 @@ export function pickResultats(
     return {
       source: { type: 'collectivite' },
       points: toPoints(collectivite),
+    };
+  }
+
+  // le dépôt ne porte que des valeurs annuelles
+  const resultatsDepot =
+    periodicite === IndicateurPeriodiciteEnum.ANNUELLE
+      ? depot.filter((l) => isFiniteNumber(l.resultat))
+      : [];
+  if (resultatsDepot.length) {
+    return {
+      source: { type: 'depot-pcaet' },
+      points: resultatsDepot
+        .map((l) => ({
+          dateValeur: l.dateValeur,
+          valeur: l.resultat as number,
+        }))
+        .toSorted((a, b) => a.dateValeur.localeCompare(b.dateValeur)),
     };
   }
 

@@ -833,6 +833,9 @@ export const plansLabels = {
   indicateursObjectifsAfficherPlan: "Liés au plan d'action",
   indicateursObjectifsDeplacer: "Déplacer l'indicateur",
   indicateursObjectifsResultatsCollectivite: 'Résultats de la collectivité',
+  indicateursObjectifsResultatsDepot: 'Dépôt PCAET',
+  indicateursObjectifsDepotPcaet:
+    'Résultat saisi dans le dépôt PCAET. Aucun résultat saisi par la collectivité depuis.',
   indicateursObjectifsOrdreErreur:
     "Impossible d'enregistrer l'ordre des indicateurs",
   indicateursObjectifsEnPeriode: (periode: string): string => `en ${periode}`,

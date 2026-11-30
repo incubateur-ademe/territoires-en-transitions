@@ -482,6 +482,35 @@ describe('Suivi du plan : indicateurs et objectifs', () => {
       ).not.toContain(ids['cae_2.a']);
     });
 
+    it('montre les résultats du dépôt tant que la collectivité n’en a pas saisi', async () => {
+      const { collectiviteId, planId, ids, lecteur } =
+        await createPlanAvecDepot();
+      const resultatsDe = async (indicateurId: number) =>
+        (await getIndicateursObjectifs(lecteur, planId)).find(
+          ({ id }) => id === indicateurId
+        )?.resultats;
+
+      expect(await resultatsDe(ids['cae_1.a'])).toEqual({
+        source: { type: 'depot-pcaet' },
+        points: [
+          { dateValeur: '2015-01-01', valeur: 160 },
+          { dateValeur: '2018-01-01', valeur: 152 },
+        ],
+      });
+
+      await db.db.insert(indicateurValeurTable).values({
+        indicateurId: ids['cae_1.a'],
+        collectiviteId,
+        dateValeur: '2024-01-01',
+        resultat: 124,
+        periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
+      });
+      expect(await resultatsDe(ids['cae_1.a'])).toEqual({
+        source: { type: 'collectivite' },
+        points: [{ dateValeur: '2024-01-01', valeur: 124 }],
+      });
+    });
+
     it('liste cae_3.b, hors dépôt, sans objectif, après les réglementaires du dépôt', async () => {
       const { planId, ids, lecteur } = await createPlanAvecDepot();
       const ratioId = (await getIndicateurIds(['cae_3.b']))['cae_3.b'];

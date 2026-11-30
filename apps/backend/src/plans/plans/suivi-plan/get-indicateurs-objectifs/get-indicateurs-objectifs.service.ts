@@ -111,10 +111,12 @@ export class GetIndicateursObjectifsService {
       return valeursDepotResult;
     }
     const anneeCourante = new Date().getFullYear();
+    const lignesDepotParIndicateur = groupBy(
+      valeursDepotResult.data,
+      (valeur) => valeur.indicateurId
+    );
     const depotParIndicateur = new Map(
-      Object.entries(
-        groupBy(valeursDepotResult.data, (valeur) => valeur.indicateurId)
-      )
+      Object.entries(lignesDepotParIndicateur)
         .map(
           ([id, lignes]) =>
             [Number(id), buildDepot(lignes, anneeCourante)] as const
@@ -185,6 +187,7 @@ export class GetIndicateursObjectifsService {
               resultats: pickResultats(valeurs, definition.periodicite, {
                 maskDernierResultatCollectivite:
                   confidentiel && !canReadConfidentiel,
+                depot: lignesDepotParIndicateur[definition.id] ?? [],
               }),
               // les objectifs du dépôt priment sur ceux saisis hors dépôt
               objectifs: depotIndicateur?.objectifs ?? listObjectifs(valeurs),

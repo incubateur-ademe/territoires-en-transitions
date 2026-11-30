@@ -167,6 +167,12 @@ export const IndicateurObjectifCard = ({
               )
             )}
           </span>
+          {resultats?.source.type === 'depot-pcaet' && (
+            <InfoTooltip
+              label={appLabels.indicateursObjectifsDepotPcaet}
+              ariaLabel={appLabels.indicateursObjectifsDepotPcaet}
+            />
+          )}
           {resultats?.source.type === 'open-data' && (
             <InfoTooltip
               label={appLabels.indicateursObjectifsOpenData(
@@ -192,6 +198,8 @@ export const IndicateurObjectifCard = ({
           libelleSerie={
             resultats?.source.type === 'open-data'
               ? resultats.source.libelle
+              : resultats?.source.type === 'depot-pcaet'
+              ? appLabels.indicateursObjectifsResultatsDepot
               : appLabels.indicateursObjectifsResultatsCollectivite
           }
         />
