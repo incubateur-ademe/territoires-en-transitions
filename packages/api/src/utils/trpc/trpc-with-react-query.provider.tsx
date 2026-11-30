@@ -17,8 +17,11 @@ import { createTRPCContext } from '@trpc/tanstack-react-query';
 import { getQueryClient } from './react-query-client';
 
 import type { AppRouter } from '@tet/backend/utils/trpc/trpc.router';
-import { useEffect, useRef, useState } from 'react';
-import { useCurrentUserId } from '../../users/user-context/user-provider';
+import { useEffect, useState } from 'react';
+import {
+  useCurrentUserId,
+  useUserSession,
+} from '../../users/user-context/user-provider';
 import { listenForCrossTabQueryInvalidation } from '../react-query/cross-tab-invalidation';
 import {
   getBrowserTrpcUrl,
@@ -85,15 +88,23 @@ export function TrpcWithReactQueryProvider({
 
   // Le client de requêtes vit autant que l'onglet : sans purge, le compte
   // suivant verrait les données privées mises en cache pour le précédent.
+  // Purge pendant le rendu, avant celui des enfants : dans un effet, ils
+  // seraient d'abord rendus avec le cache de l'ancien compte. La fin de
+  // session compte aussi, y compris une déconnexion faite dans un autre onglet
+  // (le profil, lui, reste en mémoire jusqu'à la navigation suivante).
   const userId = useCurrentUserId();
-  const previousUserId = useRef(userId);
-  useEffect(() => {
-    if (previousUserId.current !== null && previousUserId.current !== userId) {
+  const hasSession = useUserSession() !== null;
+  const [previous, setPrevious] = useState({ userId, hasSession });
+  if (previous.userId !== userId || previous.hasSession !== hasSession) {
+    const switchedAccount =
+      previous.userId !== null && previous.userId !== userId;
+    const sessionEnded = previous.hasSession && !hasSession;
+    if (switchedAccount || sessionEnded) {
       queryClient.cancelQueries();
       queryClient.clear();
     }
-    previousUserId.current = userId;
-  }, [queryClient, userId]);
+    setPrevious({ userId, hasSession });
+  }
 
   return (
     <QueryClientProvider client={queryClient}>

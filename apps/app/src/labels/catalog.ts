@@ -1677,6 +1677,8 @@ export const appLabels = {
   proconnectConfirmerSessionEnCours: 'Association de vos comptes en cours…',
   proconnectConfirmerSessionTicketExpire:
     'Votre session a expiré, reconnectez-vous pour recommencer.',
+  proconnectConfirmerSessionTicketInvalide:
+    'Ce lien ne fonctionne que dans le navigateur où vous vous êtes connecté avec ProConnect. Relancez la connexion ProConnect depuis ce navigateur.',
   proconnectConfirmerSessionDejaLieeAilleurs:
     'Cette identité est déjà associée à un autre compte Territoires en Transitions.',
   proconnectConfirmerSessionCompteSupprime:

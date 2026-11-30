@@ -169,7 +169,11 @@ describe('LinkOidcIdentityToUserSessionRouter — liaison cas 3 « Oui » après
 
     await expect(() =>
       caller.users.authentications.oidc.linkIdentityToUserSession({ ticket })
-    ).rejects.toMatchObject({ message: expect.stringMatching(/invalide/) });
+    ).rejects.toMatchObject({
+      message: expect.stringMatching(/invalide/),
+      // devient `data.errorKey` côté client, qui choisit le message affiché
+      cause: { message: 'TICKET_INVALIDE' },
+    });
 
     expect(await getIdentite('proconnect', claims.sub)).toBeUndefined();
   });
@@ -185,7 +189,10 @@ describe('LinkOidcIdentityToUserSessionRouter — liaison cas 3 « Oui » après
         ticket,
         ticketBinding: generateTicketBinding(),
       })
-    ).rejects.toMatchObject({ message: expect.stringMatching(/invalide/) });
+    ).rejects.toMatchObject({
+      message: expect.stringMatching(/invalide/),
+      cause: { message: 'TICKET_INVALIDE' },
+    });
 
     expect(await getIdentite('proconnect', claims.sub)).toBeUndefined();
   });

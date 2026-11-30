@@ -8,6 +8,8 @@ import { Event, useEventTracker } from '@tet/ui';
 import { useRouter } from 'next/navigation';
 import type { MouseEvent } from 'react';
 
+const CRISP_RESET_TIMEOUT_MS = 1000;
+
 export function useLogout() {
   const router = useRouter();
   const trackEvent = useEventTracker();
@@ -20,10 +22,14 @@ export function useLogout() {
     const { oidcLogoutUrl } = await signOutUser();
 
     // Rien de la session ne doit survivre dans le navigateur : conversation
-    // de support, données en cache, brouillons de fiches.
-    void import('@/app/lib/crisp.widget')
-      .then(({ resetCrispUser }) => resetCrispUser())
-      .catch(() => undefined);
+    // de support, données en cache, brouillons de fiches. Le reset Crisp est
+    // attendu (la navigation OIDC quitte la page), mais jamais plus de 1 s.
+    await Promise.race([
+      import('@/app/lib/crisp.widget')
+        .then(({ resetCrispUser }) => resetCrispUser())
+        .catch(() => undefined),
+      new Promise((resolve) => setTimeout(resolve, CRISP_RESET_TIMEOUT_MS)),
+    ]);
     queryClient.cancelQueries();
     queryClient.clear();
     clearDraftFinanceursStorage();

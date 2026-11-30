@@ -140,6 +140,44 @@ describe('CrispService — commande crm', () => {
     expect(sendMessageInConversation).not.toHaveBeenCalled();
   });
 
+  test("ignore une commande dont l'API Crisp ne connaît pas le message", async () => {
+    const service = await buildService();
+    const webhook = noteFromOperator('/crm');
+    getMessagesInConversation.mockResolvedValue([]);
+
+    await service.handleMessageReceived(webhook as never);
+
+    expect(buildCrmNote).not.toHaveBeenCalled();
+  });
+
+  test("ignore la commande sans lever d'erreur si l'API Crisp échoue", async () => {
+    const service = await buildService();
+    const webhook = noteFromOperator('/crm');
+    getMessagesInConversation.mockRejectedValue(new Error('rate limited'));
+
+    await expect(
+      service.handleMessageReceived(webhook as never)
+    ).resolves.toEqual({ type: 'none' });
+    expect(buildCrmNote).not.toHaveBeenCalled();
+  });
+
+  test('exécute une note confirmée dont le contenu est un objet { text }', async () => {
+    const service = await buildService();
+    const webhook = noteFromOperator('/crm');
+    getMessagesInConversation.mockResolvedValue([
+      {
+        fingerprint: webhook.data.fingerprint,
+        from: 'operator',
+        type: 'note',
+        content: { text: '/crm' },
+      },
+    ]);
+
+    await service.handleMessageReceived(webhook as never);
+
+    expect(buildCrmNote).toHaveBeenCalledWith('agent@example.com');
+  });
+
   test("ignore une note dont le contenu réel n'est pas la commande annoncée", async () => {
     const service = await buildService();
     const webhook = noteFromOperator('/crm');

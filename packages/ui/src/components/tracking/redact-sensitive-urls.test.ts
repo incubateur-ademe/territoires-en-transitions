@@ -20,43 +20,77 @@ describe('redactSensitiveUrl', () => {
     ).toBe('https://app.example/auth/proconnect?ticket=redacted');
   });
 
-  it('masque les jetons déposés dans le fragment', () => {
+  it('masque les jetons déposés dans le fragment, même encodés', () => {
     expect(
       redactSensitiveUrl(
-        'https://app.example/#access_token=abc&refresh_token=def&type=recovery'
+        'https://app.example/#access_token=a%2Bb%3D&refresh_token=def&type=recovery'
       )
     ).toBe(
       'https://app.example/#access_token=redacted&refresh_token=redacted&type=recovery'
     );
   });
 
-  it('laisse intactes les URL sans paramètre sensible', () => {
-    const url = 'https://app.example/collectivite/1/plans?tab=fiches#section';
+  it("masque le jeton d'invitation porté par le chemin", () => {
+    expect(
+      redactSensitiveUrl(
+        'https://app.example/invitation/550e8400-e29b-41d4-a716-446655440000'
+      )
+    ).toBe('https://app.example/invitation/redacted');
+  });
+
+  it('masque les secrets des URL imbriquées dans redirect_to', () => {
+    const url = new URL('https://app.example/signup');
+    url.searchParams.set('email', 'a@b.fr');
+    url.searchParams.set(
+      'redirect_to',
+      '/auth/proconnect/confirmer-session?ticket=abc&next=/invitation/xyz'
+    );
+
+    const redacted = new URL(redactSensitiveUrl(url.href));
+
+    expect(redacted.searchParams.get('email')).toBe('redacted');
+    expect(redacted.searchParams.get('redirect_to')).toBe(
+      '/auth/proconnect/confirmer-session?ticket=redacted&next=%2Finvitation%2Fredacted'
+    );
+  });
+
+  it('masque aussi un chemin relatif', () => {
+    expect(redactSensitiveUrl('/login?otp=1')).toBe('/login?otp=redacted');
+  });
+
+  it('laisse intactes les URL sans secret', () => {
+    const url =
+      'https://app.example/collectivite/1/plans?tab=fiches&redirect_to=%2Fcollectivite%2F1#section';
     expect(redactSensitiveUrl(url)).toBe(url);
   });
 
-  it('laisse intacte une valeur qui n’est pas une URL', () => {
-    expect(redactSensitiveUrl('/login?otp=1')).toBe('/login?otp=1');
+  it("laisse intacte une valeur qui n'est pas une URL", () => {
+    expect(redactSensitiveUrl('pas une url')).toBe('pas une url');
   });
+});
+
+const buildEvent = (overrides: Partial<CaptureResult>): CaptureResult => ({
+  uuid: '00000000-0000-0000-0000-000000000000',
+  event: '$pageview',
+  properties: {},
+  ...overrides,
 });
 
 describe('redactSensitiveUrlsBeforeSend', () => {
   it('masque les URL des propriétés, de $set et de $set_once', () => {
-    const event = {
-      uuid: '1',
-      event: '$pageview',
-      properties: {
-        $current_url: 'https://app.example/login?otp=123456',
-        $referrer: 'https://app.example/auth/proconnect?ticket=abc',
-        collectivite_id: 1,
-      },
-      $set: { $current_url: 'https://app.example/login?otp=123456' },
-      $set_once: {
-        $initial_current_url: 'https://app.example/login?email=a%40b.fr',
-      },
-    } as unknown as CaptureResult;
-
-    const result = redactSensitiveUrlsBeforeSend(event);
+    const result = redactSensitiveUrlsBeforeSend(
+      buildEvent({
+        properties: {
+          $current_url: 'https://app.example/login?otp=123456',
+          $referrer: 'https://app.example/auth/proconnect?ticket=abc',
+          collectivite_id: 1,
+        },
+        $set: { $current_url: 'https://app.example/login?otp=123456' },
+        $set_once: {
+          $initial_current_url: 'https://app.example/login?email=a%40b.fr',
+        },
+      })
+    );
 
     expect(result?.properties).toMatchObject({
       $current_url: 'https://app.example/login?otp=redacted',
@@ -69,5 +103,40 @@ describe('redactSensitiveUrlsBeforeSend', () => {
     expect(result?.$set_once).toEqual({
       $initial_current_url: 'https://app.example/login?email=redacted',
     });
+  });
+
+  it('parcourt les objets et tableaux imbriqués', () => {
+    const result = redactSensitiveUrlsBeforeSend(
+      buildEvent({
+        event: '$exception',
+        properties: {
+          $exception_list: [
+            {
+              value: 'boom',
+              stacktrace: { frames: [{ url: 'https://app.example/?otp=1' }] },
+            },
+          ],
+        },
+      })
+    );
+
+    expect(JSON.stringify(result?.properties)).not.toContain('otp=1');
+    expect(JSON.stringify(result?.properties)).toContain('otp=redacted');
+  });
+
+  it("masque les URL citées dans un texte libre, comme un message d'exception", () => {
+    const result = redactSensitiveUrlsBeforeSend(
+      buildEvent({
+        event: '$exception',
+        properties: {
+          $exception_message:
+            'Échec du fetch https://app.example/auth/verify?token_hash=secret (500)',
+        },
+      })
+    );
+
+    expect(result?.properties.$exception_message).toBe(
+      'Échec du fetch https://app.example/auth/verify?token_hash=redacted (500)'
+    );
   });
 });

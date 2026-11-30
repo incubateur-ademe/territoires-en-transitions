@@ -204,14 +204,24 @@ export class CrispService {
     sessionId: string,
     fingerprint: number
   ): Promise<string | null> {
-    const messages = (await this.crispClient.website.getMessagesInConversation(
-      websiteId,
-      sessionId
-    )) as CrispSessionMessage[];
-    const note = messages.find(
-      (message) => message.fingerprint === fingerprint
-    );
-    return note && isOperatorNote(note) ? textOf(note).trim() : null;
+    try {
+      const messages =
+        (await this.crispClient.website.getMessagesInConversation(
+          websiteId,
+          sessionId
+        )) as CrispSessionMessage[];
+      const note = messages.find(
+        (message) => message.fingerprint === fingerprint
+      );
+      return note && isOperatorNote(note) ? textOf(note).trim() : null;
+    } catch (error) {
+      this.logger.error(
+        `Unable to read note ${fingerprint} through the Crisp API for session ${sessionId}: ${getErrorMessage(
+          error
+        )}`
+      );
+      return null;
+    }
   }
 
   /**

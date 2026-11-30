@@ -195,6 +195,7 @@ describe('InviteUserToLinkOidcIdentityRouter — fallback « mot de passe oubli�
     const caller = router.createCaller({ user: null });
     const claims = buildClaims({ email: 'concurrence@example.com' });
     const ticket = creerTicket(claims);
+    emailServiceMock.sendEmail.mockClear();
 
     const results = await Promise.all(
       Array.from({ length: 5 }, () =>
@@ -211,6 +212,9 @@ describe('InviteUserToLinkOidcIdentityRouter — fallback « mot de passe oubli�
     expect(await getDemandesPendantes('proconnect', claims.sub)).toHaveLength(
       1
     );
+    // chaque demande a abouti (une par remplacement), pas seulement répondu
+    // le succès générique
+    expect(emailServiceMock.sendEmail).toHaveBeenCalledTimes(5);
   });
 
   test('renvoi (2e appel pour le même provider/sub) → l’ancienne demande pendante est remplacée, une seule ligne pendante subsiste', async () => {
