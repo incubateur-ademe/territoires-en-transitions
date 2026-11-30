@@ -1,8 +1,9 @@
 # Construit la base de départ des previews labellisées `preview-prod` : le
 # dernier backup de la prod, anonymisé, dans le schéma de la base seedée de la
 # CI. Même chemin que la restauration de staging (data_layer/backup/restore.sh,
-# clean_data.sql compris), mais vers la stack Supabase locale du runner, dont
-# le volume est ensuite sauvegardé en image, comme supabase_db_tet.
+# clean_data.sql compris), mais vers la stack Supabase locale du runner, puis
+# emails et noms pseudonymisés (clean_data_preview.sql). Le volume est ensuite
+# sauvegardé en image, comme supabase_db_tet.
 #
 # L'image contient des données de production : elle va dans le registre
 # Scaleway privé du tier preview (infra/preview), jamais sur GHCR.
@@ -55,6 +56,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.release.outputs.tag }}
+          persist-credentials: false
+
+      # La pseudonymisation propre aux previews, elle, suit main : elle doit
+      # couvrir les données d'aujourd'hui, pas celles de la release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: _workflow
+          sparse-checkout: data_layer/backup/clean_data_preview.sql
+          sparse-checkout-cone-mode: false
           persist-credentials: false
 
       # Base (~7 Go) présente trois fois au pire : volume, copie dans le
@@ -112,6 +122,13 @@ jobs:
           bash data_layer/backup/restore.sh latest
           rm -rf /tmp/backups
           df -h /
+
+      # Previews publiques et ouvertes à l'inscription : emails et noms
+      # remplacés en plus (clean_data_preview.sql, qui vérifie son résultat).
+      - name: Pseudonymise les données personnelles
+        env:
+          TO_DB_URL: postgresql://postgres:postgres@localhost:54322/postgres
+        run: psql -X -v ON_ERROR_STOP=1 -d "$TO_DB_URL" -f _workflow/data_layer/backup/clean_data_preview.sql
 
       # Copie à froid, comme save-volume. Le fichier .preview-db-source et
       # l'étiquette disent la source au compose (db-seed) et à
