@@ -32,7 +32,8 @@ jobs:
       id-token: write
       attestations: write
     outputs:
-      image: ${{ steps.image.outputs.path }}
+      # Digest vérifié ou attesté par build-push, jamais le tag (réécrivable).
+      image: ${{ steps.build.outputs.ref }}
 
     steps:
       - uses: actions/checkout@v7.0.1
@@ -58,7 +59,8 @@ jobs:
           # rend la promotion staging -> prod possible sans rebuild.
           tag: ${{ steps.meta.outputs.git-short-hash }}
 
-      - name: Build et push de l'image tools
+      - id: build
+        name: Build et push de l'image tools
         uses: ./.github/actions/docker/build-push
         env:
           BRYNTUM_ACCESS_TOKEN: ${{ secrets.BRYNTUM_ACCESS_TOKEN }}

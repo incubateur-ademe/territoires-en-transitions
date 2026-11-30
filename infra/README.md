@@ -486,12 +486,14 @@ curl -sH "Authorization: Bearer $COOLIFY_TOKEN" "$COOLIFY_ENDPOINT/servers" | jq
 
 Terraform déclare les applications (image, domaines, port, healthcheck) mais **ne possède
 pas le tag d'image** : il ne le pose qu'à la création, puis l'ignore. C'est la CD
-(`.github/workflows/cd-preprod.yml` pour la preprod) qui choisit la version. La prod ne
-construit rien : `cd-prod.yml` promeut l'image qui tourne en preprod, vérifiée par son
-attestation et déployée par digest (tag Coolify `sha256-<hex>`). À la main :
+(`.github/workflows/cd-preprod.yml` pour la preprod) qui choisit la version. Preprod et prod
+déploient **par digest** (tag Coolify `sha256-<hex>`), jamais par le tag du commit, qu'un
+autre workflow peut réécrire : la preprod vérifie l'attestation du digest construit, et
+`cd-prod.yml` promeut le digest qui tourne en preprod, dont il lit le commit dans
+l'attestation. À la main, préférer un digest :
 
 ```sh
-APP_ID=preprod/app IMAGE_TAG=<sha> infra/scripts/coolify-deploy.sh
+APP_ID=preprod/app IMAGE_TAG=sha256-<hex> infra/scripts/coolify-deploy.sh
 ```
 
 Les outils internes (`mailpit`) n'ont pas de CD et Terraform ne les déploie pas : après
