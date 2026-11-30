@@ -177,6 +177,9 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      # Résolution du digest et vérification de son attestation.
+      packages: read
+      attestations: read
 
     # Matrice d'un élément : mêmes étapes que le job suivant, par ancre YAML.
     strategy:
@@ -205,13 +208,46 @@ jobs:
             echo "::notice::main est passée à $main : $GITHUB_SHA n'est plus à déployer."
           fi
 
+      - uses: ./.github/actions/docker/login
+        with:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Le tag du commit est réécrivable depuis n'importe quel workflow ayant
+      # `packages: write` : on le résout une fois en digest, on vérifie
+      # l'attestation de ce digest, et c'est lui que Coolify déploie. cd-prod
+      # relit ce digest et en tire le commit depuis l'attestation.
+      - name: Résout et vérifie l'image ${{ matrix.app }}
+        id: image
+        env:
+          APP: ${{ matrix.app }}
+          TAG: ${{ needs.build.outputs.image-tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/incubateur-ademe/tet-$APP"
+          digest="$(docker buildx imagetools inspect "$image:$TAG" --format '{{json .Manifest}}' | jq -r .digest)"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || {
+            echo "::error::Digest introuvable pour $image:$TAG."
+            exit 1
+          }
+          gh attestation verify "oci://$image@$digest" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/cd-preprod.yml" \
+            --source-ref refs/heads/main \
+            --source-digest "$GITHUB_SHA" \
+            --deny-self-hosted-runners >/dev/null
+          echo "Déploiement de $image@$digest (commit $GITHUB_SHA)."
+          # Coolify lit un tag « sha256-<hex> » comme un digest (image@sha256:<hex>).
+          echo "coolify-tag=sha256-${digest#sha256:}" >> "$GITHUB_OUTPUT"
+
       - name: Déploie ${{ matrix.app }} sur Coolify
         if: steps.head.outputs.current == 'true'
         env:
           COOLIFY_ENDPOINT: ${{ vars.COOLIFY_ENDPOINT }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           APP_ID: preprod/${{ matrix.app }}
-          IMAGE_TAG: ${{ needs.build.outputs.image-tag }}
+          IMAGE_TAG: ${{ steps.image.outputs.coolify-tag }}
         run: infra/scripts/coolify-deploy.sh
 
   deploy:
@@ -227,6 +263,9 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      # Résolution du digest et vérification de son attestation.
+      packages: read
+      attestations: read
 
     strategy:
       fail-fast: false

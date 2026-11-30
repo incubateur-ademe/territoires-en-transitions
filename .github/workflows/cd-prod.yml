@@ -104,10 +104,22 @@ jobs:
             | jq -r --arg m "(tet-app=preprod/$APP)" \
               '[.[] | select((.description // "") | contains($m))] | first
                | "\(.uuid // "") \(.docker_registry_image_tag // "")"') || true
-          if [[ ! "$tag" =~ ^[0-9a-f]{7,40}$ ]]; then
-            echo "::error::preprod/$APP : tag « $tag » inattendu (attendu : sha court d'un commit)."
+          # La preprod déploie un digest (tag « sha256-<hex> », cf.
+          # cd-preprod.yml). Le tag de commit reste accepté le temps que les
+          # trois applications aient été redéployées ainsi.
+          image="ghcr.io/incubateur-ademe/tet-$APP"
+          if [[ "$tag" =~ ^sha256-[0-9a-f]{64}$ ]]; then
+            digest="sha256:${tag#sha256-}"
+          elif [[ "$tag" =~ ^[0-9a-f]{7,40}$ ]]; then
+            digest="$(docker buildx imagetools inspect "$image:$tag" --format '{{json .Manifest}}' | jq -r .digest)"
+          else
+            echo "::error::preprod/$APP : tag « $tag » inattendu (attendu : sha256-<hex>, ou sha court d'un commit)."
             exit 1
           fi
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || {
+            echo "::error::Digest introuvable pour $image ($tag)."
+            exit 1
+          }
 
           # coolify-deploy.sh pose le tag avant de déployer : il ne désigne
           # l'image qui tourne que si le dernier déploiement a abouti. Sinon
@@ -120,26 +132,29 @@ jobs:
             exit 1
           fi
 
-          sha="$(git rev-parse --verify "${tag}^{commit}")"
+          # Vérifié sur le digest, pas sur le tag : c'est lui qu'on déploie. Le
+          # commit est celui que signe l'attestation, pas une valeur lue dans
+          # Coolify.
+          sha="$(gh attestation verify "oci://$image@$digest" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/cd-preprod.yml" \
+            --source-ref refs/heads/main \
+            --deny-self-hosted-runners \
+            --format json \
+            --jq '[.[].verificationResult.signature.certificate.sourceRepositoryDigest] | unique | if length == 1 then .[0] else "" end')"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || {
+            echo "::error::$image@$digest : commit introuvable ou ambigu dans les attestations."
+            exit 1
+          }
+          if [[ "$tag" =~ ^[0-9a-f]{7,40}$ && "$sha" != "$tag"* ]]; then
+            echo "::error::$image:$tag : l'attestation désigne le commit $sha."
+            exit 1
+          fi
+
           git merge-base --is-ancestor "$sha" origin/main || {
             echo "::error::$sha n'est pas sur main."
             exit 1
           }
-
-          image="ghcr.io/incubateur-ademe/tet-$APP"
-          digest="$(docker buildx imagetools inspect "$image:$tag" --format '{{json .Manifest}}' | jq -r .digest)"
-          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || {
-            echo "::error::Digest introuvable pour $image:$tag."
-            exit 1
-          }
-
-          # Vérifié sur le digest, pas sur le tag : c'est lui qu'on déploie.
-          gh attestation verify "oci://$image@$digest" \
-            --repo "$GITHUB_REPOSITORY" \
-            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/cd-preprod.yml" \
-            --source-ref refs/heads/main \
-            --source-digest "$sha" \
-            --deny-self-hosted-runners >/dev/null
 
           echo "Promotion de $image@$digest (commit $sha)."
           # Coolify lit un tag « sha256-<hex> » comme un digest (image@sha256:<hex>).

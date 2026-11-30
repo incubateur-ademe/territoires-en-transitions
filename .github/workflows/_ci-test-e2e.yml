@@ -12,9 +12,6 @@ on:
       pnpm-cache-key:
         required: true
         type: string
-      nx-cloud-token-secret-type:
-        required: true
-        type: string
 
 jobs:
   test-end-to-end:
@@ -32,7 +29,7 @@ jobs:
       LOGS: /tmp/logs
       MON_COMPTE_ADEME_ENABLED: ${{ vars.MON_COMPTE_ADEME_ENABLED || 'false' }}
       NEXT_PUBLIC_AXEPTIO_ID: e2e
-      NX_CLOUD_ACCESS_TOKEN: ${{ inputs.nx-cloud-token-secret-type == 'read-write' && secrets.NX_CLOUD_ACCESS_TOKEN_RW || secrets.NX_CLOUD_ACCESS_TOKEN_RO }}
+      NX_CLOUD_ACCESS_TOKEN: ${{ github.ref_protected && secrets.NX_CLOUD_ACCESS_TOKEN_RW || secrets.NX_CLOUD_ACCESS_TOKEN_RO }}
 
     strategy:
       fail-fast: false
