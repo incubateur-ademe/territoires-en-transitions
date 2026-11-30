@@ -2,8 +2,6 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ListPlanTypesService } from '@tet/backend/plans/plans/list-plan-types/list-plan-types.service';
 import { PermissionService } from '@tet/backend/users/authorizations/permission.service';
 import { ServiceSecondArg } from '@tet/backend/utils/nest/service-second-arg.utils';
-import { TrackingService } from '@tet/backend/utils/tracking/tracking.service';
-import { FeatureFlagEnum } from '@tet/domain/utils';
 import { failure, success, type Result } from '@tet/backend/utils/result.type';
 import { ResourceType } from '@tet/domain/users';
 import {
@@ -32,8 +30,7 @@ export class ValidateImportProfileService {
     private readonly permissions: PermissionService,
     private readonly listPlanTypes: ListPlanTypesService,
     @Inject(IMPORT_PROFILE_ADAPTERS)
-    private readonly adapters: ImportProfileAdapters,
-    private readonly tracking: TrackingService
+    private readonly adapters: ImportProfileAdapters
   ) {}
 
   isSupportedImport(options: unknown): boolean {
@@ -61,12 +58,10 @@ export class ValidateImportProfileService {
   ): Promise<Result<GetImportCapabilitiesOutput, AiPlanImportError>> {
     const permission = await this.checkPermission(collectiviteId, context);
     if (!permission.success) return permission;
-    const enabled = await this.isImportEnabled(collectiviteId, context);
     const profiles = await Promise.all(
       aiPlanImportProfileValues.map(async (profile) => ({
         profile,
         available:
-          enabled &&
           this.isProfileAllowed(profile) &&
           (await this.isProfileAvailable(profile, collectiviteId, context)),
       }))
@@ -86,8 +81,6 @@ export class ValidateImportProfileService {
     );
     if (!permission.success) return permission;
     if (!this.isProfileAllowed(adapter.profile))
-      return failure('IMPORT_PROFILE_UNAVAILABLE');
-    if (!(await this.isImportEnabled(input.collectiviteId, context)))
       return failure('IMPORT_PROFILE_UNAVAILABLE');
 
     const planType = await this.getPlanType(input.options.planType);
@@ -125,25 +118,6 @@ export class ValidateImportProfileService {
   private getAdapter(profile: unknown) {
     const resolved = resolveImportProfile(profile);
     return resolved === null ? undefined : this.adapters[resolved];
-  }
-
-  private async isImportEnabled(
-    collectiviteId: number,
-    { user, tx }: ServiceSecondArg
-  ): Promise<boolean> {
-    const enabled = await this.tracking
-      .isFeatureEnabled(
-        FeatureFlagEnum['IS-AI-PLAN-IMPORT-ENABLED'],
-        user.id,
-        collectiviteId
-      )
-      .catch(() => false);
-    if (enabled) return true;
-    try {
-      return await this.permissions.hasSuperAdminRole(user, tx);
-    } catch {
-      return false;
-    }
   }
 
   private async isProfileAvailable(

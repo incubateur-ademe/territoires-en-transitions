@@ -293,8 +293,7 @@ describe(
       vi.spyOn(app.get(TrackingService), 'isFeatureEnabled').mockImplementation(
         async (key) =>
           flagsEnabled &&
-          (key === FeatureFlagEnum['IS-AI-PLAN-IMPORT-ENABLED'] ||
-            key === FeatureFlagEnum['IS-ELECTRIFICATION-PLAN-CREATION-ENABLED'])
+          key === FeatureFlagEnum['IS-ELECTRIFICATION-PLAN-CREATION-ENABLED']
       );
       vi.spyOn(
         app.get(ImportPlanService),

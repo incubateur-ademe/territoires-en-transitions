@@ -248,8 +248,7 @@ const buildService = (overrides: MockOverrides = {}) => {
       [AiPlanImportProfileEnum.PCAET]: pcaet,
       [AiPlanImportProfileEnum.ELECTRIFICATION]: electrification,
       [AiPlanImportProfileEnum.GENERIC]: new GenericImportProfileAdapter(),
-    },
-    trackingService
+    }
   );
 
   const service = new EnqueueImportService(
@@ -306,25 +305,6 @@ describe('EnqueueImportService', () => {
       profile: AiPlanImportProfileEnum.ELECTRIFICATION,
       available: false,
     });
-  });
-
-  it('marque tous les profils indisponibles si la lecture du mode super-admin échoue', async () => {
-    const { capabilities } = buildService({
-      isFeatureEnabled: false,
-      superAdminRoleError: new Error('roles indisponibles'),
-    });
-
-    const result = await capabilities.getCapabilities(
-      { collectiviteId: 10 },
-      { user }
-    );
-
-    expect(result.success).toBe(true);
-    if (!result.success) return;
-    expect(result.data.profiles).not.toHaveLength(0);
-    expect(result.data.profiles.every((profile) => !profile.available)).toBe(
-      true
-    );
   });
 
   it('refuse le type Électrification avant tout stockage ou mise en file', async () => {

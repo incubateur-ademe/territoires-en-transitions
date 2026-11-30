@@ -1,4 +1,3 @@
-import { useIsFeatureFlagEnabled } from '@/app/utils/posthog/use-is-feature-flag-enabled';
 import { useCollectiviteContext } from '@tet/api/collectivites';
 import type { PermissionOperation } from '@tet/domain/users';
 
@@ -11,18 +10,12 @@ function useIsDemarchePcaetAllowed(
   anyOf: readonly PermissionOperation[]
 ): boolean {
   const { collectivite } = useCollectiviteContext();
-  const featureFlagEnabled =
-    useIsFeatureFlagEnabled('is-demarche-pcaet-enabled') ?? false;
-
   if (!collectivite) {
     return false;
   }
 
-  return (
-    featureFlagEnabled &&
-    anyOf.some((permission) =>
-      collectivite.hasCollectivitePermission(permission)
-    )
+  return anyOf.some((permission) =>
+    collectivite.hasCollectivitePermission(permission)
   );
 }
 

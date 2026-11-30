@@ -3,9 +3,7 @@ import { createEnumObject } from '@tet/domain/utils';
 const FEATURE_FLAGS = [
   'is-share-fiche-enabled',
   'is-action-default-table-view-enabled',
-  'is-demarche-pcaet-enabled',
   'is-demarche-pcaet-bypass-diagnostic-enabled',
-  'is-ai-plan-import-enabled',
   'is-electrification-plan-creation-enabled',
   'is-score-indicateur-enabled',
   'is-fiche-secteurs-enabled',
