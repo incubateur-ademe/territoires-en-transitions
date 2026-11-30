@@ -233,7 +233,35 @@ export class ElectrificationDataService {
     const { data, error } = await this.storage.client.storage
       .from(electrificationStorageConfig.bucket)
       .download(path);
-    if (error || !data) return failure('STORAGE_ERROR');
+    if (error || !data) {
+      const originalError =
+        error &&
+        'originalError' in error &&
+        error.originalError instanceof Error
+          ? error.originalError
+          : undefined;
+      const cause = originalError?.cause;
+      // Les messages et réponses peuvent contenir des URLs signées ou des données privées.
+      this.logger.error({
+        message: 'Téléchargement des données Électrification impossible',
+        operation: 'download',
+        kind,
+        bucket: electrificationStorageConfig.bucket,
+        path,
+        errorType: error?.name ?? 'EMPTY_RESPONSE',
+        httpStatus: error?.status,
+        storageCode: error?.statusCode,
+        causeCode:
+          cause &&
+          typeof cause === 'object' &&
+          'code' in cause &&
+          typeof cause.code === 'string' &&
+          /^[A-Z][A-Z0-9_]{0,63}$/.test(cause.code)
+            ? cause.code
+            : undefined,
+      });
+      return failure('STORAGE_ERROR');
+    }
     try {
       return success(JSON.parse(await data.text()));
     } catch {
