@@ -25,6 +25,9 @@
 #                      au commit COMMIT, et la crée au besoin
 #                      (preview-deploy.yml). IMAGE_TAG est alors ignoré : le
 #                      compose tire ses images du commit déployé
+#   RESET_PREVIEW      (optionnel, avec PR_ID) true : supprime d'abord la
+#                      preview, volumes compris, pour repartir d'une base
+#                      neuve (changement de base, preview-deploy.yml)
 #   DEPLOY_TIMEOUT     (optionnel) secondes d'attente max, défaut 900
 #
 # Code de sortie non nul si le déploiement échoue, est annulé ou dépasse le
@@ -76,9 +79,29 @@ if [ -z "$app_uuid" ]; then
   exit 1
 fi
 
+preview_status() { # code HTTP de GET de la preview PR_ID (200, 404…)
+  curl -sS -o /dev/null -w '%{http_code}' -H "@$_tmp/headers" \
+    "${COOLIFY_ENDPOINT}/applications/${app_uuid}/previews/${PR_ID}"
+}
+
 if [ -n "${PR_ID:-}" ]; then
   : "${COMMIT:?COMMIT requis avec PR_ID}"
   _version="PR #${PR_ID} au commit ${COMMIT}"
+  if [ "${RESET_PREVIEW:-}" = true ] && [ "$(preview_status)" = 200 ]; then
+    echo "→ Suppression de la preview de la PR #${PR_ID} (volumes compris)…"
+    # Suppression mise en file : on attend que la preview ait disparu, sans
+    # quoi le déploiement suivant retrouverait ses volumes.
+    api DELETE "/applications/${app_uuid}/previews/${PR_ID}" >/dev/null
+    _start="$(date +%s)"
+    until [ "$(preview_status)" = 404 ]; do
+      if [ $(($(date +%s) - _start)) -ge 300 ]; then
+        echo "✗ La preview de la PR #${PR_ID} n'est pas supprimée après 300 s." >&2
+        exit 1
+      fi
+      sleep 5
+    done
+    echo "  preview supprimée"
+  fi
   echo "→ Déploiement de ${APP_ID} (uuid=${app_uuid}) : ${_version}…"
   # Crée la preview au besoin et fixe son commit : droit write.
   jq -n --argjson pr "$PR_ID" --arg commit "$COMMIT" \

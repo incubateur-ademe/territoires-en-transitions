@@ -674,6 +674,15 @@ application compose `stack` (environnement `preview`) dans
 volume de la preview au premier démarrage, supprimée avec elle ; le backend y applique au
 démarrage les migrations de la PR.
 
+**Base issue de la prod** : avec le label `preview-prod` en plus de `preview`, la preview part
+de la copie anonymisée du dernier backup de la prod (`clean_data.sql`, comme staging),
+reconstruite chaque lundi par [`preview-db-prod.yml`](../.github/workflows/preview-db-prod.yml)
+dans le registre Scaleway privé `rg.fr-par.scw.cloud/tet-preview-db` (jamais sur GHCR : ce
+sont des données de production). Poser ou retirer le label supprime la preview puis la
+redéploie : sa base repart de zéro. Tous les comptes ont le mot de passe d'anonymisation
+(`RESTORE_ENCRYPTED_PASSWORD`). Pas de fichiers Storage (preuves, documents). Environ 7 Go de
+disque par preview : pas plus de deux ou trois à la fois sur le serveur.
+
 **Usage** : poser le label `preview` sur une PR (hors brouillon, branche du dépôt).
 À chaque push, [`preview-build.yml`](../.github/workflows/preview-build.yml) construit app,
 backend et site au commit de tête (images taguées du SHA complet), puis
@@ -714,6 +723,19 @@ Mise en service :
 5. Environnement GitHub `preview-scaleway`, restreint à `main` comme `preprod-scaleway` :
    secret `COOLIFY_TOKEN` (write + deploy, jamais root) et variable `COOLIFY_ENDPOINT`. Créer
    le label `preview` dans le dépôt.
+6. Bases de départ. Variable de dépôt `PREVIEW_DB_SEED_TAG` : tag de `supabase_db_tet` des
+   previews (à faire suivre à la main). Pour `preview-prod`, l'admin de l'organisation crée,
+   sur le projet du tier preview :
+   - une clé API d'écriture sur le registre (`ContainerRegistryFullAccess`), en secret
+     `SCW_REGISTRY_SECRET_KEY` des environnements GitHub `prod` (construction) et
+     `preview-scaleway` (copie à chaque déploiement) ;
+   - une clé API de lecture (`ContainerRegistryReadOnly`), dont la clé secrète va dans le
+     secret SM `tet-preview-db-registry-pull` du projet de `infra/coolify` ; un apply de
+     `infra/coolify` (sur le VPN) l'écrit dans `/root/.docker/config.json` du serveur
+     preview.
+
+   Créer le label `preview-prod`, puis lancer une première fois le workflow « Base de
+   preview issue de la prod ».
 
 À la fermeture d'une PR, Coolify supprime sa preview, mais un `docker rm` en échec n'est que
 journalisé. Sur le serveur preview, rien ne doit rester au nom de la PR :

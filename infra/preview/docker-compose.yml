@@ -5,7 +5,7 @@
 # PR, supprimés à la fermeture). Une PR portant le label `preview` a ses
 # images construites au commit de tête (preview-build.yml), puis sa preview
 # déployée à ce commit (preview-deploy.yml) : Coolify le rend dans
-# SOURCE_COMMIT, qui sert de tag aux images de app, backend et site.
+# SOURCE_COMMIT, qui sert de tag aux images de app, backend, site et de la base.
 #
 # Coolify lit ce fichier sur la branche de l'application (main), pas sur celle
 # de la PR : une modification ne vaut pour les previews qu'une fois mergée.
@@ -18,9 +18,6 @@
 # Variables à poser dans Coolify, onglet « Environment Variables » de
 # l'application, dans ses deux jeux : celui de l'application (premier Deploy,
 # cf. README) et « Preview Deployments » (celui que lisent les PR) :
-#   DB_SEED_TAG                 tag de l'image supabase_db_tet : la base de
-#                               test de la CI (_prepare-test-db.yml), migrée
-#                               et seedée
 #   SUPABASE_JWT_SECRET         propre aux previews, jamais celui d'un autre
 #   SUPABASE_ANON_KEY           environnement ; les deux clés sont des JWT
 #   SUPABASE_SERVICE_ROLE_KEY   signés avec ce secret
@@ -33,21 +30,43 @@
 #                               dossier Drive propre aux previews, en écriture
 #                               pour ce compte
 #
-# ponytail: DB_SEED_TAG est commun à toutes les previews et posé à la main :
-# le backend applique au démarrage les migrations de la PR (RUN_MIGRATIONS).
-# Les données du seed propres à une PR n'y sont pas ; un seed par PR si le
-# besoin se présente.
+# Base de départ : l'image tet-preview-db/db:<SOURCE_COMMIT> du registre
+# Scaleway, que preview-deploy.yml copie avant chaque déploiement depuis la
+# base seedée de la CI (supabase_db_tet:<PREVIEW_DB_SEED_TAG>), ou depuis la
+# copie anonymisée de la prod (tet-preview-db/db:prod, preview-db-prod.yml) si
+# la PR porte aussi le label `preview-prod`.
+#
+# ponytail: PREVIEW_DB_SEED_TAG est commun à toutes les previews et posé à la
+# main : le backend applique au démarrage les migrations de la PR
+# (RUN_MIGRATIONS). Les données du seed propres à une PR n'y sont pas ; un seed
+# par PR si le besoin se présente.
 
 services:
-  # Copie la base seedée dans le volume de la preview, une seule fois : les
-  # redéploiements gardent les données de la PR.
+  # Copie la base de départ dans le volume de la preview, une seule fois par
+  # source (seed ou prod) : les redéploiements gardent les données de la PR.
   db-seed:
-    image: ghcr.io/incubateur-ademe/supabase_db_tet:${DB_SEED_TAG:?DB_SEED_TAG requis}
+    image: rg.fr-par.scw.cloud/tet-preview-db/db:${SOURCE_COMMIT:?SOURCE_COMMIT requis}
     restart: "no"
     exclude_from_hc: true
-    # Marqueur posé après une copie complète : une copie interrompue est
-    # recommencée de zéro.
-    command: ["ash", "-c", "[ -e /volume/.seeded ] || { find /volume -mindepth 1 -delete && cp -a /save/. /volume && touch /volume/.seeded; }"]
+    # Marqueur posé après une copie complète, avec la source : une copie
+    # interrompue est recommencée de zéro. Changer de source passe par la
+    # suppression de la preview (preview-deploy.yml) ; si elle n'a pas eu lieu,
+    # on refuse d'écraser un PGDATA encore ouvert (postmaster.pid). Marqueur
+    # vide : preview antérieure aux sources, donc seed.
+    command:
+      - ash
+      - -c
+      - |
+        src="$$(cat /save/.preview-db-source 2>/dev/null || echo seed)"
+        if [ -e /volume/.seeded ]; then
+          cur="$$(cat /volume/.seeded)"
+          [ "$${cur:-seed}" = "$$src" ] && exit 0
+          if [ -e /volume/postmaster.pid ]; then
+            echo "Base $${cur:-seed} en service : supprimer la preview pour passer à $$src." >&2
+            exit 1
+          fi
+        fi
+        find /volume -mindepth 1 -delete && cp -a /save/. /volume && echo "$$src" > /volume/.seeded
     volumes:
       - db-data:/volume
 

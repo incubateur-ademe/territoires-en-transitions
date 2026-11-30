@@ -47,6 +47,18 @@ variable "ghcr_pull_secret_name" {
   default     = "tet-platform-ghcr-pull"
 }
 
+variable "preview_db_registry" {
+  description = "Namespace du registre Scaleway des bases de preview (output db_registry de infra/preview)."
+  type        = string
+  default     = "rg.fr-par.scw.cloud/tet-preview-db"
+}
+
+variable "preview_db_registry_pull_secret_name" {
+  description = "Nom du secret SM (projet de project_id) portant la clé secrète d'une clé API en lecture seule sur ce registre. Créé à la main (cf. infra/README.md, Previews). Le changer, ou incrémenter ghcr_pull_credentials_revision, rejoue le login."
+  type        = string
+  default     = "tet-preview-db-registry-pull"
+}
+
 variable "ghcr_pull_credentials_revision" {
   description = "Compteur opaque à incrémenter après rotation du PAT GHCR pour forcer un nouveau docker login (le PAT n'est pas dans le state)."
   type        = string

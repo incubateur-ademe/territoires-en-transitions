@@ -6,15 +6,17 @@ name: Previews
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, ready_for_review]
+    # unlabeled : retirer `preview-prod` remet la preview sur la base seedée.
+    types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review]
 
 permissions: {}
 
 # Un nouveau push remplace le build en cours : seule la tête compte. Le groupe
-# vaut aussi pour un run dont le job est sauté : poser un autre label que
-# `preview` prend donc un groupe à part, sans quoi il annulerait le build.
+# vaut aussi pour un run dont le job est sauté : poser ou retirer un autre
+# label que `preview` ou `preview-prod` prend donc un groupe à part, sans quoi
+# il annulerait le build.
 concurrency:
-  group: preview-build-${{ github.event.pull_request.number }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'preview') && github.run_id || 'head' }}
+  group: preview-build-${{ github.event.pull_request.number }}-${{ ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'preview' && github.event.label.name != 'preview-prod') && github.run_id || 'head' }}
   cancel-in-progress: true
 
 jobs:
@@ -22,7 +24,9 @@ jobs:
     name: Build ${{ matrix.app }}
     # - Label `preview` : une stack par PR coûte ~1 Go de RAM sur le serveur
     #   preview, on ne la monte que sur demande.
-    #   Poser un autre label ne relance rien (cf. concurrency).
+    #   Poser ou retirer `preview-prod` (base issue de la prod, cf.
+    #   preview-deploy.yml) relance le build, puis le déploiement qui change
+    #   de base. Un autre label ne relance rien (cf. concurrency).
     # - Pas de brouillon.
     # - Branche du dépôt : une PR de fork n'a pas les secrets, et son code
     #   tournerait sur le serveur.
@@ -30,7 +34,8 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'preview') &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      (github.event.action != 'labeled' || github.event.label.name == 'preview')
+      ((github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
+        github.event.label.name == 'preview' || github.event.label.name == 'preview-prod')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

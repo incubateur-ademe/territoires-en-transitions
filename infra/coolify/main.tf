@@ -167,6 +167,7 @@ resource "terraform_data" "ghcr_docker_login" {
     each.value.sshd_host_public_key,
     var.ghcr_pull_secret_name,
     var.ghcr_pull_credentials_revision,
+    var.preview_db_registry_pull_secret_name,
     # Recréation de la clé du serveur ⇒ rejouer le login.
     coolify_private_key.server[each.key].uuid,
   ]
@@ -184,6 +185,10 @@ resource "terraform_data" "ghcr_docker_login" {
       SERVER_KEY_SECRET_PROJECT_ID = local.server_key_project_ids[each.key]
       GHCR_PULL_SECRET_NAME        = var.ghcr_pull_secret_name
       SECRET_PROJECT_ID            = var.project_id
+      # Serveur preview seulement : bases issues de la prod
+      # (.github/workflows/preview-db-prod.yml), dans un registre Scaleway privé.
+      SCW_REGISTRY                  = each.key == "preview" ? var.preview_db_registry : ""
+      SCW_REGISTRY_PULL_SECRET_NAME = each.key == "preview" ? var.preview_db_registry_pull_secret_name : ""
       # Connexion directe à l'IP publique : l'opérateur qui applique doit être
       # sur le VPN, seule source autorisée avec Coolify.
     }
