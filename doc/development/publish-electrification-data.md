@@ -286,6 +286,12 @@ En cas de refus :
 - `VERSION_ALREADY_EXISTS` : le contenu stocké sous cette identité est incohérent ;
   inspecter la version via la CLI admin avant de relancer, sans écraser son objet.
 - `STORAGE_ERROR` : contrôler les secrets Supabase de la cible et sa disponibilité.
+  Lors d'un échec de téléchargement, les logs indiquent le type de données,
+  le bucket, le chemin de l'objet, le statut HTTP et le code d'erreur du stockage
+  quand ils sont disponibles. Le code de la cause réseau est aussi affiché
+  lorsqu'il est disponible (par exemple `ENOTFOUND`). Une réponse sans erreur
+  ni contenu indique `EMPTY_RESPONSE`. Les messages bruts, URLs signées et
+  contenus ne sont pas logués.
 
 ## Administration et restauration par CLI
 
