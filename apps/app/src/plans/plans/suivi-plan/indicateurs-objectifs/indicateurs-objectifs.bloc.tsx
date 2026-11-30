@@ -11,6 +11,7 @@ import { useGetThematiqueOptions } from '@/app/shared/thematiques/use-get-themat
 import { useCurrentCollectivite } from '@tet/api/collectivites';
 import { useUser } from '@tet/api/users';
 import {
+  ANCIENNETE_MAX_DERNIER_RESULTAT,
   filterByRaccourcis,
   getHorizonParDefaut,
   INDICATEURS_OBJECTIFS_HORIZONS,
@@ -100,7 +101,10 @@ const RACCOURCI_LABELS: Record<
   },
   'a-mettre-a-jour': {
     nom: appLabels.indicateursObjectifsRaccourciAMettreAJour,
-    description: appLabels.indicateursObjectifsRaccourciAMettreAJourDescription,
+    // le premier millésime qui suffit à ne plus être « à mettre à jour »
+    description: appLabels.indicateursObjectifsRaccourciAMettreAJourDescription(
+      new Date().getFullYear() - ANCIENNETE_MAX_DERNIER_RESULTAT
+    ),
   },
   'sans-objectif': {
     nom: appLabels.indicateursObjectifsRaccourciSansObjectif,

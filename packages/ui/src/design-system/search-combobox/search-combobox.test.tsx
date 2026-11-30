@@ -80,6 +80,37 @@ describe('SearchCombobox', () => {
     ]);
   });
 
+  it('oublie l’option active quand les suggestions changent sans nouvelle saisie', () => {
+    const { input, rerender } = renderCombobox({ minQueryLength: 0 });
+    fireEvent.focus(input);
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(input).toHaveAttribute('aria-activedescendant');
+
+    rerender({
+      minQueryLength: 0,
+      getSuggestions: () => [
+        {
+          id: 'raccourcis',
+          label: 'Raccourcis',
+          options: [{ id: 'r-1', label: 'Arrivé après coup' }],
+        },
+        ...GROUPES,
+      ],
+    });
+    expect(input).not.toHaveAttribute('aria-activedescendant');
+  });
+
+  it('garde l’option active quand les suggestions sont recalculées à l’identique', () => {
+    const { input, rerender } = renderCombobox({ minQueryLength: 0 });
+    fireEvent.focus(input);
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    const active = input.getAttribute('aria-activedescendant');
+
+    rerender({ minQueryLength: 0, getSuggestions: () => [...GROUPES] });
+    expect(input).toHaveAttribute('aria-activedescendant', active ?? '');
+  });
+
   it('reste fermé sans saisie quand rien n’est à suggérer', () => {
     const { input } = renderCombobox({
       minQueryLength: 0,

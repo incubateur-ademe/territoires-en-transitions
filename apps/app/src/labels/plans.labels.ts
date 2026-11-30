@@ -848,8 +848,8 @@ export const plansLabels = {
   indicateursObjectifsRaccourciObjectifAtteintDescription:
     'Objectif atteint ou dépassé à l’horizon choisi',
   indicateursObjectifsRaccourciAMettreAJour: 'À mettre à jour',
-  indicateursObjectifsRaccourciAMettreAJourDescription:
-    'Aucun résultat depuis plus de 2 ans',
+  indicateursObjectifsRaccourciAMettreAJourDescription: (annee: number) =>
+    `Aucun résultat depuis ${annee}`,
   indicateursObjectifsRaccourciSansObjectif: 'Sans objectif',
   indicateursObjectifsRaccourciSansObjectifDescription:
     'Aucun objectif chiffré saisi',
