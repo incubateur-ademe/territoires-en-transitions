@@ -558,6 +558,22 @@ Mise en place, une fois :
    `mcp_reader_private_connection_uri`, `metabase_private_connection_uri`) se collent dans
    les variables des ressources Coolify concernées.
 
+Metabase et Streamlit sont posés par Terraform ([`data/applications.tf`](data/applications.tf)),
+variables comprises, sans être déployés à l'apply. Premier déploiement :
+
+1. Chez Cloudflare, `metabase.data.territoiresentransitions.fr` et
+   `streamlit.data.territoiresentransitions.fr` en A vers `server_public_ip` (DNS only).
+2. Dans la Team « TeT - Data », projet `tet-data` : **Deploy** sur chaque application.
+3. Metabase : créer le compte admin **dès la fin du Deploy**. Tant qu'il n'existe pas, la
+   page `/setup` est ouverte à tous et le premier venu devient admin. Puis ajouter
+   `stats` comme source en `mcp_reader`.
+   Streamlit est derrière une basic auth, utilisateur `tet`, mot de passe
+   `terraform -chdir=infra/data output -raw streamlit_basic_auth_password`.
+4. Redéploiement de Streamlit au push : webhook GitHub sur le dépôt du dashboard, comme
+   pour les [applications Git](#applications-git-aldo-rencontres).
+
+Modifier ces applications dans le HCL, pas dans l'UI : le prochain apply écraserait.
+
 #### Flux entre la prod et le tier data
 
 Aucune connexion ne part du tier data vers la prod : le data analyst, autonome sur son

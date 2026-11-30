@@ -99,3 +99,11 @@ output "backend_reader_public_connection_uri" {
   module.postgres.public_endpoint_ip, module.postgres.public_endpoint_port, module.postgres.database_name)
   sensitive = true
 }
+
+# --- Applications (applications.tf) ---
+
+output "streamlit_basic_auth_password" {
+  description = "Mot de passe basic auth de Streamlit (utilisateur tet)."
+  value       = random_password.streamlit_basic_auth.result
+  sensitive   = true
+}
