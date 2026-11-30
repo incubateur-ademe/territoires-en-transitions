@@ -158,6 +158,56 @@ describe('pickResultats', () => {
     ).toBeNull();
   });
 
+  describe('avec le dépôt PCAET du plan', () => {
+    const depot = [
+      { dateValeur: '2026-01-01', resultat: 348, objectif: null },
+      { dateValeur: '2015-01-01', resultat: 200, objectif: null },
+      { dateValeur: '2030-01-01', resultat: null, objectif: 243.5 },
+    ];
+
+    it('prend les résultats du dépôt quand la collectivité n’en a pas saisi, avant l’open data', () => {
+      expect(
+        pickResultats(
+          [openData('rare', 1, { dateValeur: '2022-01-01', resultat: 7 })],
+          ANNUELLE,
+          { depot }
+        )
+      ).toEqual({
+        source: { type: 'depot-pcaet' },
+        points: [
+          { dateValeur: '2015-01-01', valeur: 200 },
+          { dateValeur: '2026-01-01', valeur: 348 },
+        ],
+      });
+    });
+
+    it('laisse la priorité aux résultats saisis par la collectivité', () => {
+      expect(
+        pickResultats(
+          [ligne({ dateValeur: '2027-01-01', resultat: 300 })],
+          ANNUELLE,
+          { depot }
+        )?.source
+      ).toEqual({ type: 'collectivite' });
+    });
+
+    it('ne bascule pas sur le dépôt quand le seul résultat de la collectivité est masqué', () => {
+      expect(
+        pickResultats(
+          [ligne({ dateValeur: '2027-01-01', resultat: 300 })],
+          ANNUELLE,
+          { depot, maskDernierResultatCollectivite: true }
+        )
+      ).toBeNull();
+    });
+
+    it('ignore le dépôt, annuel, pour un indicateur d’une autre périodicité', () => {
+      expect(
+        pickResultats([], IndicateurPeriodiciteEnum.MENSUELLE, { depot })
+      ).toBeNull();
+    });
+  });
+
   it('renvoie null sans aucun résultat', () => {
     expect(pickResultats([ligne({ objectif: 3 })], ANNUELLE)).toBeNull();
   });
