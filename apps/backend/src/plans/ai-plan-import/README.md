@@ -66,11 +66,11 @@ Garde-fous à l'entrée (`enqueue-import/`, `ai-plan-import.constants.ts`) :
   `generic` sert de repli au moteur documentaire. Le type PCAET y ajoute les
   secteurs réglementaires ; le type Électrification impose son parcours dédié
   (annexe 3 en DOCX) et reste refusé par le profil `generic` ;
-- le serveur combine la liste `AI_PLAN_IMPORT_ALLOWED_PROFILES` et le flag
-  global `is-ai-plan-import-enabled`, pour les capacités et le lancement.
-  Électrification exige aussi `is-electrification-plan-creation-enabled`.
-  Le mode super-admin actif contourne les deux flags ; la liste des profils
-  autorisés, les droits et les validations métier restent applicables ;
+- le serveur applique la liste `AI_PLAN_IMPORT_ALLOWED_PROFILES`, pour les
+  capacités et le lancement. Électrification exige aussi le flag
+  `is-electrification-plan-creation-enabled`, que le mode super-admin actif
+  contourne ; la liste des profils autorisés, les droits et les validations
+  métier restent applicables ;
 - un seul import en cours par utilisateur (409), dix par collectivité et par
   24 heures (429), vingt en cours au total ;
 - le type du fichier est vérifié sur son contenu, pas sur son extension ; une

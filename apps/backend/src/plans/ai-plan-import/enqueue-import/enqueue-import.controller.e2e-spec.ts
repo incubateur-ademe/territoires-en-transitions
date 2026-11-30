@@ -78,7 +78,6 @@ import { GenerateImportDraftWorker } from '../generate-import-draft/generate-imp
 import { AiPlanImportProfileEnum } from '../models/import-profile';
 import { buildInMemoryDocumentStorage } from '../pipeline/__fixtures__/in-memory-document-storage';
 import { DOCX_MIME } from './detect-source-mime-type';
-import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
 
 const TEST_COLLECTIVITE_ID = 1;
 const makeEnqueueUrl = (collectiviteId: number) =>
@@ -108,7 +107,6 @@ describe('Enqueue import IA (controller)', { timeout: 30_000 }, () => {
   let otherCollectiviteId: number;
   let supportUserId: string;
   let editorId: string;
-  let editorUser: AuthenticatedUser;
   let readerId: string;
   let cleanupFreshCollectivite: () => Promise<void>;
   let cleanupOtherCollectivite: () => Promise<void>;
@@ -248,7 +246,6 @@ describe('Enqueue import IA (controller)', { timeout: 30_000 }, () => {
     freshEnqueueUrl = makeEnqueueUrl(freshCollectivite.id);
     freshCollectiviteId = freshCollectivite.id;
     editorId = editor.id;
-    editorUser = getAuthUserFromUserCredentials(editor);
     readerId = reader.id;
     cleanupFreshCollectivite = cleanupFresh;
 
@@ -338,54 +335,6 @@ describe('Enqueue import IA (controller)', { timeout: 30_000 }, () => {
         profile: AiPlanImportProfileEnum.GENERIC,
         withSecteurs,
       });
-    }
-  );
-
-  it.each([
-    { profile: 'generic', flag: 'disabled' },
-    { profile: 'pcaet', flag: 'disabled' },
-    { profile: 'pcaet', flag: 'error' },
-  ])(
-    'applique le flag global aux capacités et au lancement ($profile, $flag)',
-    async ({ profile, flag }) => {
-      const tracking = vi.spyOn(app.get(TrackingService), 'isFeatureEnabled');
-      if (flag === 'error')
-        tracking.mockRejectedValue(new Error('PostHog indisponible'));
-      // Le flag global doit rester nécessaire même si la création est ouverte.
-      else
-        tracking.mockImplementation(
-          async (key) => key !== FeatureFlagEnum['IS-AI-PLAN-IMPORT-ENABLED']
-        );
-      onTestFinished(() => tracking.mockRestore());
-      // Le rôle support seul n'ouvre pas l'import hors flag.
-      const { cleanup } = await addUserRoleSupport({
-        databaseService: db,
-        userId: editorId,
-      });
-      onTestFinished(cleanup);
-      const capabilities = await router
-        .createCaller({ user: editorUser })
-        .plans.aiImport.getAiImportCapabilities({
-          collectiviteId: freshCollectiviteId,
-        });
-      expect(capabilities.profiles).toContainEqual({
-        profile: 'pcaet',
-        available: false,
-      });
-      const uploadCalls = uploadBuffer.mock.calls.length;
-      const queue = app.get(getQueueToken(AI_PLAN_IMPORT_QUEUE_NAME));
-      const queued = queue.add.mock.calls.length;
-
-      const response = await enqueue(editorToken).field('profile', profile);
-
-      expect(response.status).toBe(412);
-      expect(uploadBuffer.mock.calls).toHaveLength(uploadCalls);
-      expect(queue.add.mock.calls).toHaveLength(queued);
-      const jobs = await db.db
-        .select()
-        .from(aiPlanImportJobTable)
-        .where(eq(aiPlanImportJobTable.collectiviteId, freshCollectiviteId));
-      expect(jobs).toHaveLength(0);
     }
   );
 
@@ -769,7 +718,6 @@ describe(
     };
 
     it.each([
-      'flag global fermé',
       'flag fermé',
       'évaluation du flag en erreur',
       'liste des actions absente',
@@ -783,12 +731,7 @@ describe(
       const capture = vi
         .spyOn(app.get(TrackingService), 'capture')
         .mockImplementation(() => undefined);
-      if (reason === 'flag global fermé')
-        vi.mocked(app.get(TrackingService).isFeatureEnabled).mockImplementation(
-          async (key) => key !== FeatureFlagEnum['IS-AI-PLAN-IMPORT-ENABLED']
-        );
       if (reason === 'flag fermé')
-        // Le flag global ne suffit pas à ouvrir Électrification.
         vi.mocked(app.get(TrackingService).isFeatureEnabled).mockImplementation(
           async (key) =>
             key !== FeatureFlagEnum['IS-ELECTRIFICATION-PLAN-CREATION-ENABLED']
@@ -1011,13 +954,6 @@ describe(
       vi.mocked(app.get(TrackingService).isFeatureEnabled).mockImplementation(
         trackingService.isFeatureEnabled.bind(trackingService)
       );
-      expect(
-        await trackingService.isFeatureEnabled(
-          FeatureFlagEnum['IS-AI-PLAN-IMPORT-ENABLED'],
-          fixture.user.id,
-          fixture.collectivite.id
-        )
-      ).toBe(true);
       const caller = (await getTestRouter(app)).createCaller({
         user: getAuthUserFromUserCredentials(fixture.user),
       });
