@@ -235,12 +235,19 @@ export class ElectrificationDataService {
       .download(path);
     if (error || !data) {
       const originalError =
-        error &&
-        'originalError' in error &&
-        error.originalError instanceof Error
-          ? error.originalError
+        error && 'originalError' in error ? error.originalError : undefined;
+      // Le SDK enveloppe aussi les réponses HTTP refusées dans StorageUnknownError.
+      const response =
+        originalError instanceof Response ? originalError : undefined;
+      const body: unknown = await response?.json().catch(() => undefined);
+      const responseCode =
+        body && typeof body === 'object'
+          ? ('statusCode' in body ? body.statusCode : undefined) ??
+            ('code' in body ? body.code : undefined)
           : undefined;
-      const cause = originalError?.cause;
+      const storageCode = error?.statusCode ?? responseCode;
+      const cause =
+        originalError instanceof Error ? originalError.cause : undefined;
       // Les messages et réponses peuvent contenir des URLs signées ou des données privées.
       this.logger.error({
         message: 'Téléchargement des données Électrification impossible',
@@ -249,8 +256,12 @@ export class ElectrificationDataService {
         bucket: electrificationStorageConfig.bucket,
         path,
         errorType: error?.name ?? 'EMPTY_RESPONSE',
-        httpStatus: error?.status,
-        storageCode: error?.statusCode,
+        httpStatus: error?.status ?? response?.status,
+        storageCode:
+          typeof storageCode === 'string' &&
+          /^[A-Za-z0-9_]{1,64}$/.test(storageCode)
+            ? storageCode
+            : undefined,
         causeCode:
           cause &&
           typeof cause === 'object' &&
