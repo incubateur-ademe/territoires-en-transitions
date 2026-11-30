@@ -42,19 +42,42 @@ export function getRequestCookies(req: Request): Map<string, string> {
   return cookies;
 }
 
+const NEXT_PATH_PARSING_ORIGIN = 'http://internal.invalid';
+const hasControlCharacter = (value: string) =>
+  [...value].some((char) => {
+    const code = char.charCodeAt(0);
+    return code <= 0x1f || code === 0x7f;
+  });
+
 /**
- * Ne conserve `next` que s'il s'agit d'un chemin relatif sûr (commence par `/`
- * sans être protocole-relatif `//`).
+ * Ne conserve `next` que s'il s'agit d'un chemin relatif sûr, et le renvoie
+ * normalisé. Le parseur d'URL supprime tabulations et retours à la ligne et
+ * résout les `.` : on rejette les caractères de contrôle puis on revérifie le
+ * résultat parsé, qui ne doit pas devenir protocole-relatif (`//host`).
+ * Miroir de `apps/app/src/users/authentications/sanitize-next-path.ts`.
  * TODO : accepter aussi les URLs absolues same-root-domain.
  */
 export function sanitizeNextPath(next: unknown): string | undefined {
   if (typeof next !== 'string' || !next) {
     return undefined;
   }
-  if (!next.startsWith('/') || next.startsWith('//') || next.includes('\\')) {
+  if (
+    !next.startsWith('/') ||
+    next.startsWith('//') ||
+    next.includes('\\') ||
+    hasControlCharacter(next)
+  ) {
     return undefined;
   }
-  return next;
+
+  const parsed = new URL(next, NEXT_PATH_PARSING_ORIGIN);
+  if (
+    parsed.origin !== NEXT_PATH_PARSING_ORIGIN ||
+    parsed.pathname.startsWith('//')
+  ) {
+    return undefined;
+  }
+  return `${parsed.pathname}${parsed.search}${parsed.hash}`;
 }
 
 /**

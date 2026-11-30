@@ -33,7 +33,11 @@ import {
 import { OidcClientService } from './oidc-client.service';
 import { OidcProviderRuntimeConfig } from './provider-configs/oidc-provider.config';
 import { LinkOidcIdentityToUserService } from './link-oidc-identity-to-user/link-oidc-identity-to-user.service';
-import { OidcSessionTicketService } from './oidc-session-ticket/oidc-session-ticket.service';
+import {
+  generateTicketBinding,
+  OIDC_TICKET_TTL_SECONDS,
+  OidcSessionTicketService,
+} from './oidc-session-ticket/oidc-session-ticket.service';
 import { ConvertJwtToAuthUserService } from '../../convert-jwt-to-auth-user.service';
 import { AuthRole } from '../../models/auth.models';
 import { extractAccessTokenFromSupabaseCookie } from '@tet/backend/utils/supabase/supabase-cookie-parser';
@@ -309,9 +313,14 @@ export class OidcController {
         // Cas 3 : rien n'est créé tant que l'utilisateur n'a pas répondu
         // à la dialog de bienvenue — le contexte (claims vérifiés) voyage
         // dans un ticket signé, jamais renvoyé au navigateur en clair.
-        const ticket = this.ticketOidcService.signer({
-          provider: providerConfig.provider,
-          claims,
+        const ticketBinding = generateTicketBinding();
+        const ticket = this.ticketOidcService.signer(
+          { provider: providerConfig.provider, claims },
+          ticketBinding
+        );
+        res.cookie(OIDC_COOKIES.ticketBinding, ticketBinding, {
+          ...this.idTokenCookieOptions(providerConfig),
+          maxAge: OIDC_TICKET_TTL_SECONDS * 1000,
         });
         const bienvenueUrl = new URL(
           '/auth/proconnect',

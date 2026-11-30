@@ -11,6 +11,7 @@ import { CrispService } from './crisp.service';
 const getConversation = vi.fn();
 const updatePeopleData = vi.fn();
 const sendMessageInConversation = vi.fn();
+const getMessagesInConversation = vi.fn();
 
 vi.mock('crisp-api', () => ({
   default: class {
@@ -19,6 +20,7 @@ vi.mock('crisp-api', () => ({
       getConversation,
       updatePeopleData,
       sendMessageInConversation,
+      getMessagesInConversation,
     };
   },
 }));
@@ -99,18 +101,60 @@ describe('CrispService.enrichConversationWithUserData', () => {
 });
 
 describe('CrispService — commande crm', () => {
-  const noteFromOperator = (content: string) => ({
-    website_id: 'website',
-    event: 'message:send',
-    timestamp: 0,
-    data: {
+  // L'API Crisp confirme la note telle que le webhook la décrit.
+  const noteFromOperator = (content: string) => {
+    const fingerprint = Math.random();
+    getMessagesInConversation.mockResolvedValue([
+      { fingerprint, from: 'operator', type: 'note', content },
+    ]);
+    return {
       website_id: 'website',
-      session_id: 'session',
-      fingerprint: Math.random(),
-      from: 'operator',
-      type: 'note',
-      content,
-    },
+      event: 'message:send',
+      timestamp: 0,
+      data: {
+        website_id: 'website',
+        session_id: 'session',
+        fingerprint,
+        from: 'operator',
+        type: 'note',
+        content,
+      },
+    };
+  };
+
+  test("ignore une commande que l'API Crisp ne confirme pas comme note d'opérateur", async () => {
+    const service = await buildService();
+    const webhook = noteFromOperator('/crm');
+    getMessagesInConversation.mockResolvedValue([
+      {
+        fingerprint: webhook.data.fingerprint,
+        from: 'user',
+        type: 'text',
+        content: '/crm',
+      },
+    ]);
+
+    await service.handleMessageReceived(webhook as never);
+
+    expect(buildCrmNote).not.toHaveBeenCalled();
+    expect(sendMessageInConversation).not.toHaveBeenCalled();
+  });
+
+  test("ignore une note dont le contenu réel n'est pas la commande annoncée", async () => {
+    const service = await buildService();
+    const webhook = noteFromOperator('/crm');
+    getMessagesInConversation.mockResolvedValue([
+      {
+        fingerprint: webhook.data.fingerprint,
+        from: 'operator',
+        type: 'note',
+        content: 'simple note',
+      },
+    ]);
+
+    await service.handleMessageReceived(webhook as never);
+
+    expect(buildCrmNote).not.toHaveBeenCalled();
   });
 
   beforeEach(() => {

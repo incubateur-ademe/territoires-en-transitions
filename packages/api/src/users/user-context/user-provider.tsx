@@ -43,6 +43,11 @@ export function useUser() {
   return user;
 }
 
+/** Identifiant de l'utilisateur courant, `null` hors `UserProvider` ou déconnecté. */
+export function useCurrentUserId(): string | null {
+  return useContext(UserContext)?.user?.id ?? null;
+}
+
 export function useUserSession(): Session | null {
   const context = useContext(UserContext);
   if (!context) {

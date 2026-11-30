@@ -10,6 +10,7 @@ import { Reflector } from '@nestjs/core';
 import { getErrorMessage } from '@tet/domain/utils';
 import { Request, Response } from 'express';
 import { Observable, tap } from 'rxjs';
+import { TOKEN_QUERY_PARAM } from '../../users/guards/auth.guard';
 import { ApiUsageEnum } from '../api/api-usage-type.enum';
 import { ApiUsage } from '../api/api-usage.decorator';
 import { ContextStoreService } from '../context/context.service';
@@ -67,7 +68,7 @@ export class ApiTrackingInterceptor implements NestInterceptor {
       const properties = {
         method: request.method,
         path: request.path,
-        url: request.url,
+        url: redactTokenFromUrl(request.url),
         accept: request.get('Accept'),
         content_type: request.get('Content-Type'),
 
@@ -128,4 +129,17 @@ export class ApiTrackingInterceptor implements NestInterceptor {
     // → eventName='api_get_collectivites/:id/actions'
     return `api_${method.toLowerCase()}_${normalizedPath}`;
   }
+}
+
+/**
+ * `AuthGuard` accepte le jeton en query (`?token=`) : l'URL ne doit pas partir
+ * telle quelle dans l'analytique.
+ */
+export function redactTokenFromUrl(url: string): string {
+  const parsed = new URL(url, 'http://internal.invalid');
+  if (!parsed.searchParams.has(TOKEN_QUERY_PARAM)) {
+    return url;
+  }
+  parsed.searchParams.set(TOKEN_QUERY_PARAM, 'redacted');
+  return `${parsed.pathname}${parsed.search}`;
 }

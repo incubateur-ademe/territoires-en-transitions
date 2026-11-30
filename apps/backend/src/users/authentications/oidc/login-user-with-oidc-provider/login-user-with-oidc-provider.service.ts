@@ -22,7 +22,8 @@ import { LinkOidcIdentityToUserService } from '../link-oidc-identity-to-user/lin
  * Matching des comptes à la connexion OIDC.
  *
  * - Cas 1 — `sub` connu : maj `last_sign_in_at`/claims, sync email si le
- *   provider en renvoie un différent.
+ *   provider en renvoie un différent. `dcp.limited` ou `dcp.deleted` →
+ *   `compte-desactive`.
  * - Cas 2 — email connu (aucun `sub`) : liaison automatique (rattachement)
  *   + indicateur `nouvelleLiaison` (toast one-shot). `dcp.deleted`
  *   → traité comme non trouvé (cas 3) ; `dcp.limited` → `compte-desactive`.
@@ -122,6 +123,20 @@ export class LoginUserWithOidcProviderService {
     claims: OidcClaims,
     db: DatabaseService['db'] | Transaction
   ): Promise<LoginUserWithOidcProviderResult> {
+    // Un compte désactivé (dcp.limited) ou supprimé ne doit pas obtenir de
+    // session, même avec une identité déjà liée : vérifié avant toute écriture.
+    const [dcp] = await db
+      .select({ deleted: dcpTable.deleted, limited: dcpTable.limited })
+      .from(dcpTable)
+      .where(eq(dcpTable.id, identite.userId))
+      .limit(1);
+    if (!dcp || dcp.deleted || dcp.limited) {
+      this.logger.warn(
+        `Connexion OIDC ${identite.provider} (sub: ${identite.sub}) : compte ${identite.userId} désactivé ou supprimé, connexion refusée (cas 1)`
+      );
+      return { statut: 'compte-desactive' };
+    }
+
     // Sécurité : ne synchroniser `auth.users.email` que si l'email est vérifié
     // (claim explicite, ou provider de confiance quand le claim est absent —
     // cf. isEmailVerified) — sinon un IdP autorisant un email non vérifié

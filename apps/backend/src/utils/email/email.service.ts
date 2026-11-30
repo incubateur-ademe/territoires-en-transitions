@@ -31,6 +31,9 @@ const DEV_CONFIG: SMTPOptions = {
   },
 } as const;
 
+const isLoopbackHost = (hostname: string) =>
+  ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
+
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
@@ -159,7 +162,12 @@ export class EmailService {
         data: {
           host: hostname,
           port: portNumber,
-          secure: false,
+          // Port 465 : TLS implicite. Sinon STARTTLS obligatoire : sans
+          // `requireTLS`, un attaquant sur le réseau qui retire STARTTLS des
+          // capacités annoncées obtient le mot de passe SMTP en clair. Seul un
+          // serveur local (tests) peut s'en passer.
+          secure: portNumber === 465,
+          requireTLS: portNumber !== 465 && !isLoopbackHost(hostname),
           auth: { user: decodeURIComponent(username), pass },
         },
       } as const;

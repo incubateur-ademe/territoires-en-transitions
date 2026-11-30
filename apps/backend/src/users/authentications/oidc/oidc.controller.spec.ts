@@ -338,6 +338,18 @@ describe("Contrôleur OIDC (déclinaison ProConnect) — jamais d'erreur 500 nue
         data: { provider: 'proconnect', claims },
       });
 
+      // le ticket est lié à ce navigateur par un secret en cookie httpOnly
+      const bindingCookie = getSetCookie(response, 'oidc-ticket-binding');
+      expect(bindingCookie).toContain('HttpOnly');
+      const binding = getCookieValue(bindingCookie as string);
+      const ticketService = app.get(OidcSessionTicketService);
+      expect(
+        ticketService.verifier(ticket as string, { binding }).success
+      ).toBe(true);
+      expect(
+        ticketService.verifier(ticket as string, { binding: 'autre' }).success
+      ).toBe(false);
+
       // l'id_token est conservé en cookie httpOnly pour le logout futur
       const idTokenCookie = getSetCookie(response, 'oidc-id-token');
       expect(idTokenCookie).toBeDefined();

@@ -15,6 +15,11 @@ import {
 } from './calcul-trajectoire.errors';
 import { TrajectoireSnbc3Router } from './snbc3/trajectoire-snbc3.router';
 import TrajectoiresSpreadsheetService from './trajectoires-spreadsheet.service';
+import { z } from 'zod';
+
+const computeTrajectoireInputSchema = collectiviteIdInputSchemaCoerce.extend({
+  forceUtilisationDonneesCollectivite: z.boolean().default(true),
+});
 
 @Injectable()
 export class TrajectoiresRouter {
@@ -36,8 +41,11 @@ export class TrajectoiresRouter {
     snbc3: this.trajectoireSnbc3Router.router,
 
     snbc: this.trpc.router({
+      // Query = GET, envoyée avec le cookie de session sur une simple
+      // navigation : sans `mode`, elle ne peut que lire ou faire le premier
+      // calcul, jamais écraser une trajectoire existante (CSRF).
       getOrCompute: this.trpc.authedOrServiceRoleProcedure
-        .input(calculTrajectoireRequestSchema)
+        .input(calculTrajectoireRequestSchema.omit({ mode: true }))
         .query(async ({ input, ctx }) => {
           return this.getResultDataOrThrowError(
             rethrowHttpExceptionCause(
@@ -50,7 +58,7 @@ export class TrajectoiresRouter {
         }),
 
       compute: this.trpc.authedOrServiceRoleProcedure
-        .input(collectiviteIdInputSchemaCoerce)
+        .input(computeTrajectoireInputSchema)
         .mutation(async ({ input, ctx }) => {
           return this.getResultDataOrThrowError(
             rethrowHttpExceptionCause(
@@ -58,7 +66,8 @@ export class TrajectoiresRouter {
                 {
                   collectiviteId: input.collectiviteId,
                   mode: CalculTrajectoireReset.MAJ_SPREADSHEET_EXISTANT,
-                  forceUtilisationDonneesCollectivite: true,
+                  forceUtilisationDonneesCollectivite:
+                    input.forceUtilisationDonneesCollectivite,
                 },
                 ctx.user
               )

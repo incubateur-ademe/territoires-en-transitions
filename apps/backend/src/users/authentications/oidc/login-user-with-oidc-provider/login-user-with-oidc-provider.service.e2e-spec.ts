@@ -364,6 +364,46 @@ describe('LoginUserWithOidcProviderService — matching des comptes à la connex
     expect(identite.email).toBe(emailDejaPris);
   });
 
+  test('dcp.limited (cas 1) → statut compte-desactive, identité non mise à jour', async () => {
+    const { user, cleanup } = await addTestCollectiviteAndUser(databaseService);
+    onTestFinished(cleanup);
+
+    const sub = `sub-cas1-limited-${crypto.randomUUID()}`;
+    await databaseService.db.insert(utilisateurIdentiteOidcTable).values({
+      provider: 'proconnect',
+      sub,
+      userId: user.id,
+      email: user.email,
+      claims: { sub, email: user.email },
+    });
+    await databaseService.db
+      .update(dcpTable)
+      .set({ limited: true })
+      .where(eq(dcpTable.id, user.id));
+
+    const lireIdentite = async () => {
+      const [identite] = await databaseService.db
+        .select()
+        .from(utilisateurIdentiteOidcTable)
+        .where(
+          and(
+            eq(utilisateurIdentiteOidcTable.provider, 'proconnect'),
+            eq(utilisateurIdentiteOidcTable.sub, sub)
+          )
+        );
+      return identite;
+    };
+    const avant = await lireIdentite();
+
+    const result = await service.authentifier(
+      'proconnect',
+      buildClaims({ sub, email: user.email })
+    );
+
+    expect(result).toEqual({ statut: 'compte-desactive' });
+    expect(await lireIdentite()).toEqual(avant);
+  });
+
   test('dcp.limited (cas 2) → statut compte-desactive, aucune liaison créée', async () => {
     const { user, cleanup } = await addTestCollectiviteAndUser(databaseService);
     onTestFinished(cleanup);

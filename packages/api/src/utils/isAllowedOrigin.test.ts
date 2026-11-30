@@ -35,6 +35,31 @@ describe('isAllowedOrigin', () => {
     ).toBe(true);
   });
 
+  it("renvoi false pour une origine qui contient le pattern sans s'y limiter", () => {
+    const pattern = 'https://test-app-*-tet.koyeb.app';
+    expect(
+      isAllowedOrigin(
+        'https://test-app-x-tet.koyeb.app.evil.example',
+        'production',
+        pattern
+      )
+    ).toBe(false);
+    expect(
+      isAllowedOrigin(
+        'https://test-app-x.evil.example-tet.koyeb.app',
+        'production',
+        pattern
+      )
+    ).toBe(false);
+    expect(
+      isAllowedOrigin('http://test-app-x-tet.koyeb.app', 'production', pattern)
+    ).toBe(false);
+  });
+
+  it('renvoi false pour une origine illisible', () => {
+    expect(isAllowedOrigin('null', 'production')).toBe(false);
+  });
+
   it('renvoi false pour un domaine ne correspondant pas au pattern donné', () => {
     expect(
       isAllowedOrigin(

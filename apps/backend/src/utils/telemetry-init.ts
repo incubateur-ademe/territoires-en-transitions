@@ -2,6 +2,25 @@ import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentation
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { initErrorTracking } from './error-tracking/error-tracking.client';
 
+const SENSITIVE_QUERY_PARAMS = [
+  // Liste par défaut d'@opentelemetry/instrumentation-http
+  'sig',
+  'Signature',
+  'AWSAccessKeyId',
+  'X-Goog-Signature',
+  'X-Amz-Signature',
+  'X-Amz-Credential',
+  'X-Amz-Security-Token',
+  'token',
+  'token_hash',
+  'access_token',
+  'refresh_token',
+  'apikey',
+  'code',
+  'otp',
+  'ticket',
+];
+
 /**
  * Traces et logs OpenTelemetry, envoyés en OTLP à PostHog.
  *
@@ -38,6 +57,12 @@ if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT) {
       getNodeAutoInstrumentations({
         // Une span par accès disque : bruit sans valeur, et coûteux
         '@opentelemetry/instrumentation-fs': { enabled: false },
+        // Remplace la liste par défaut : on la reprend, plus le jeton accepté
+        // en query par `AuthGuard` (`?token=`) et les secrets d'URL usuels.
+        '@opentelemetry/instrumentation-http': {
+          redactedQueryParamsServer: SENSITIVE_QUERY_PARAMS,
+          redactedQueryParams: SENSITIVE_QUERY_PARAMS,
+        },
       }),
     ],
   });

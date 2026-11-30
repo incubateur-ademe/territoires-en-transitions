@@ -446,6 +446,27 @@ describe('Calcul de trajectoire SNBC', () => {
     });
   }, 10000);
 
+  test(`La query getOrCompute ignore un mode de recalcul forcé (CSRF)`, async () => {
+    const caller = router.createCaller({
+      user: getAuthUserFromUserCredentials(emptyEpci.user),
+    });
+    const calcul = vi
+      .spyOn(app.get(TrajectoiresSpreadsheetService), 'calculeTrajectoireSnbc')
+      .mockResolvedValueOnce(failure('SERVER_ERROR'));
+
+    await caller.indicateurs.trajectoires.snbc
+      .getOrCompute({
+        collectiviteId: emptyEpci.collectivite.id,
+        mode: 'nouveau_spreadsheet',
+      } as { collectiviteId: number })
+      .catch(() => undefined);
+
+    expect(calcul).toHaveBeenCalledWith(
+      { collectiviteId: emptyEpci.collectivite.id },
+      expect.anything()
+    );
+  });
+
   test(`Calcul/récupération avec droit suffisant - visite`, async () => {
     const caller = router.createCaller({
       user: getAuthUserFromUserCredentials(commune.user),

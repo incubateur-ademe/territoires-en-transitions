@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getOidcFlowRedirectUrl } from './oidc.utils';
+import { getOidcFlowRedirectUrl, sanitizeNextPath } from './oidc.utils';
 
 const appUrl = 'https://app.territoiresentransitions.fr';
 const originalUrl = '/api/v1/proconnect/login?mode=link';
@@ -32,5 +32,29 @@ describe('getOidcFlowRedirectUrl', () => {
 
   it('ne fait rien tant que la redirect URI est sur api.*', () => {
     expect(redirectUrl(onApi, { host: 'autre.example.fr' })).toBeNull();
+  });
+});
+
+describe('sanitizeNextPath', () => {
+  it('accepte un chemin relatif sûr et le renvoie normalisé', () => {
+    expect(sanitizeNextPath('/collectivite/1?tab=fiches')).toBe(
+      '/collectivite/1?tab=fiches'
+    );
+    expect(sanitizeNextPath('/a/../collectivite/1')).toBe('/collectivite/1');
+  });
+
+  it('rejette les destinations externes', () => {
+    expect(sanitizeNextPath('//evil.example.com')).toBeUndefined();
+    expect(sanitizeNextPath('https://evil.example.com')).toBeUndefined();
+    expect(sanitizeNextPath('/\\evil.example.com')).toBeUndefined();
+  });
+
+  it('rejette les caractères de contrôle que le parseur supprimerait', () => {
+    expect(sanitizeNextPath('/\t/evil.example.com')).toBeUndefined();
+    expect(sanitizeNextPath('/\n/evil.example.com')).toBeUndefined();
+  });
+
+  it('rejette un chemin qui devient protocole-relatif une fois normalisé', () => {
+    expect(sanitizeNextPath('/.//evil.example.com')).toBeUndefined();
   });
 });

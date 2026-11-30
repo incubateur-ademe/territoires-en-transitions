@@ -190,6 +190,29 @@ describe('InviteUserToLinkOidcIdentityRouter — fallback « mot de passe oubli�
     ).rejects.toMatchObject({ message: expect.stringMatching(/invalide/) });
   });
 
+  test('demandes simultanées pour le même provider/sub → toutes en succès générique, une seule ligne pendante', async () => {
+    const user = await creerUtilisateur();
+    const caller = router.createCaller({ user: null });
+    const claims = buildClaims({ email: 'concurrence@example.com' });
+    const ticket = creerTicket(claims);
+
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        caller.users.authentications.oidc.inviteUserToLinkIdentity({
+          ticket,
+          initialMail: user.email,
+        })
+      )
+    );
+
+    for (const result of results) {
+      expect(result).toEqual({ statut: 'email-envoye-si-compte-existant' });
+    }
+    expect(await getDemandesPendantes('proconnect', claims.sub)).toHaveLength(
+      1
+    );
+  });
+
   test('renvoi (2e appel pour le même provider/sub) → l’ancienne demande pendante est remplacée, une seule ligne pendante subsiste', async () => {
     emailServiceMock.sendEmail.mockClear();
     const user = await creerUtilisateur();

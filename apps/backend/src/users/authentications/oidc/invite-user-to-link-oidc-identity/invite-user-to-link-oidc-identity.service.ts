@@ -114,6 +114,11 @@ export class InviteUserToLinkOidcIdentityService {
       // explicitement (DELETE, pas UPDATE confirmed_at) : `confirmed_at`
       // signifie « l'utilisateur a cliqué le lien », marquer une demande
       // remplacée comme confirmée serait un mensonge dans l'audit.
+      // Verrou par (provider, sub) : deux demandes simultanées se
+      // succèdent au lieu de buter sur l'index unique.
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext(${`oidc-invitation:${provider}:${claims.sub}`}))`
+      );
       await tx
         .delete(utilisateurIdentiteOidcInvitationTable)
         .where(
@@ -139,10 +144,12 @@ export class InviteUserToLinkOidcIdentityService {
     });
 
     if (!transactionResult.success) {
+      // Même réponse que pour un compte inconnu : une erreur ici ne survient
+      // qu'une fois le compte trouvé, elle en trahirait l'existence.
       this.logger.error(
         `Echec de création de la demande de rattachement (compte ${compte.userId}): ${transactionResult.error}`
       );
-      return failure('DATABASE_ERROR');
+      return success(succesGenerique);
     }
 
     const appUrl = this.configurationService.get('APP_URL');

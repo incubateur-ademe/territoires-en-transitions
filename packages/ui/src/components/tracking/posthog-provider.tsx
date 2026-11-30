@@ -6,6 +6,7 @@ import { ReactNode, useEffect } from 'react';
 import { getConsent } from './Consent';
 import { PostHogIdentifyUser } from './posthog-identify-user';
 import { PostHogPageView } from './posthog-pageview';
+import { redactSensitiveUrlsBeforeSend } from './redact-sensitive-urls';
 
 type PostHogConfig = {
   host?: string;
@@ -55,6 +56,8 @@ const ensureInitialized = ({ host, key, environment }: PostHogConfig): void => {
     // Error tracking : exceptions non gérées et rejets de promesses
     capture_exceptions: true,
     evaluation_contexts: environment ? [environment] : undefined,
+    // Les liens de connexion portent OTP, tickets et jetons dans l'URL.
+    before_send: redactSensitiveUrlsBeforeSend,
     loaded: (posthog) => {
       if (process.env.NODE_ENV === 'development') posthog.debug();
     },
