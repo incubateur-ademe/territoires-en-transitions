@@ -105,7 +105,7 @@ function getItems(identite: CollectivitePublic) {
       title: populationSource
         ? `Population (${populationSource})`
         : 'Population',
-      value: population ? `${population.toLocaleString()} habitants` : null,
+      value: population ? `${population.toLocaleString('fr-FR')} habitants` : null,
     },
   ];
 }
