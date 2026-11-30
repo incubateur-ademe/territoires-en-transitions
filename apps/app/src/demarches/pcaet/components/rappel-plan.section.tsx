@@ -1,11 +1,14 @@
 'use client';
 
+import { makeCollectivitePlanActionUrl } from '@/app/app/paths';
 import { DemarcheSection } from '@/app/demarches/components/section';
 import { PlansContenu } from '@/app/demarches/pcaet/components/plans-contenu';
 import { useDemarchePcaetPlans } from '@/app/demarches/pcaet/data/use-plans';
 import { appLabels, type DemarcheTypeLabels } from '@/app/labels/catalog';
 import SpinnerLoader from '@/app/ui/shared/SpinnerLoader';
 import { ErrorCard } from '@/app/utils/error/error.card';
+import { isPlanNavigable } from '@tet/domain/plans';
+import { Button } from '@tet/ui';
 
 /**
  * Rappel du programme d'actions, pendant la finalisation.
@@ -31,6 +34,8 @@ export const RappelPlanSection = ({
     collectiviteId,
     demarcheId,
   });
+  // un EPCI couvert lit le plan d'une autre collectivité : il ne peut pas l'ouvrir
+  const planUnique = !lectureSeule && plans.length === 1 ? plans[0] : null;
 
   return (
     <DemarcheSection
@@ -40,6 +45,23 @@ export const RappelPlanSection = ({
           : appLabels.demarcheAvanceRappelPlanLabel({ type: typeLabels })
       }
       description={appLabels.demarcheAvanceRappelPlanDescription}
+      action={
+        planUnique && isPlanNavigable(planUnique) ? (
+          <Button
+            variant="outlined"
+            size="sm"
+            icon="arrow-right-line"
+            iconPosition="right"
+            href={makeCollectivitePlanActionUrl({
+              collectiviteId,
+              planActionUid: planUnique.id.toString(),
+            })}
+            dataTest="demarches.pcaet.rappel.consulter-plan"
+          >
+            {appLabels.demarchePlanContenuPlanLien}
+          </Button>
+        ) : undefined
+      }
     >
       {isError ? (
         <ErrorCard
@@ -55,6 +77,9 @@ export const RappelPlanSection = ({
           plans={plans}
           emptyTitle={appLabels.demarcheRappelPlanAucun}
           dataTestPrefix="demarches.pcaet.rappel"
+          collectiviteId={
+            !lectureSeule && plans.length > 1 ? collectiviteId : undefined
+          }
         />
       )}
     </DemarcheSection>
