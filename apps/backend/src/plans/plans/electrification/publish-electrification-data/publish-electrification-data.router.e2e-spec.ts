@@ -2,7 +2,7 @@ import gristAxes from './sources/__fixtures__/electrification-grist-axes.json';
 import ImportIndicateurDefinitionService from '@tet/backend/indicateurs/import-indicateurs/import-indicateur-definition.service';
 import { sampleImportIndicateurDefinition } from '@tet/backend/indicateurs/import-indicateurs/samples/import-indicateur-definition.sample';
 import { indicateurReferenceExterneTable } from '@tet/backend/indicateurs/indicateur/indicateur-reference-externe.table';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { SyncElectrificationDataModule } from '../sync-electrification-data/sync-electrification-data.module';
 import { SyncElectrificationDataService } from '../sync-electrification-data/sync-electrification-data.service';
@@ -414,6 +414,73 @@ describe('Publication des données Électrification', () => {
     await publish('catalogue', first);
     expect(await data.getCatalogue()).toEqual({ success: true, data: first });
   });
+
+  test.each(['HTTP', 'réseau'] as const)(
+    'contextualise un échec de téléchargement %s sans exposer de données privées',
+    async (scenario) => {
+      const initial = catalogue();
+      await publish('catalogue', initial);
+      const path = `catalogue/versions/${createHash('sha256')
+        .update(initial.version)
+        .digest('hex')}.json`;
+      const privateMessage =
+        'https://storage.example.test/object?token=private-token contact@example.test';
+      const fetch = globalThis.fetch;
+      const download = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(async (input, init) => {
+          if (
+            !String(input).endsWith(
+              `/object/${electrificationStorageConfig.bucket}/${path}`
+            )
+          ) {
+            return fetch(input, init);
+          }
+          if (scenario === 'réseau') {
+            throw new TypeError(privateMessage, {
+              cause: Object.assign(new Error(privateMessage), {
+                code: 'ENOTFOUND',
+              }),
+            });
+          }
+          return Response.json(
+            { code: 'AccessDenied', message: privateMessage },
+            { status: 403 }
+          );
+        });
+      const log = vi
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => {});
+
+      await expect(
+        admin.plans.plans.electrificationData.get({ kind: 'catalogue' })
+      ).rejects.toMatchObject({ code: 'INTERNAL_SERVER_ERROR' });
+      expect(log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          operation: 'download',
+          kind: 'catalogue',
+          bucket: electrificationStorageConfig.bucket,
+          path,
+          ...(scenario === 'HTTP'
+            ? {
+                errorType: 'StorageUnknownError',
+                httpStatus: 403,
+                storageCode: 'AccessDenied',
+              }
+            : { errorType: 'StorageUnknownError', causeCode: 'ENOTFOUND' }),
+        })
+      );
+      const logged = JSON.stringify(log.mock.calls);
+      expect(logged).not.toContain('private-token');
+      expect(logged).not.toContain('contact@example.test');
+      expect(logged).not.toContain('storage.example.test');
+
+      download.mockRestore();
+      expect(
+        await admin.plans.plans.electrificationData.get({ kind: 'catalogue' })
+      ).toEqual(initial);
+    }
+  );
 
   test('publie les lauréats indépendamment et réévalue immédiatement la liste courante', async () => {
     const check = () =>
