@@ -67,12 +67,17 @@ runs:
     # l'avoir — sinon `next build` les réinlinerait dans le bundle client.
     - if: ${{ inputs.app_name == 'app' }}
       shell: bash
+      # Valeurs tirées de git (un nom de tag est libre) : par `env:` et
+      # printf, jamais interpolées dans le script, où un `$(…)` s'exécuterait.
       env:
         file: ${{ steps.setup.outputs.file }}
+        GIT_SHORT_HASH: ${{ steps.setup.outputs.git_short_hash }}
+        GIT_COMMIT_TIMESTAMP: ${{ steps.setup.outputs.git_commit_timestamp }}
+        APPLICATION_VERSION: ${{ steps.setup.outputs.application_version }}
       run: |
-        echo "GIT_SHORT_HASH=${{ steps.setup.outputs.git_short_hash }}" >> $file
-        echo "GIT_COMMIT_TIMESTAMP=${{ steps.setup.outputs.git_commit_timestamp }}" >> $file
-        echo "APPLICATION_VERSION=${{ steps.setup.outputs.application_version }}" >> $file
+        printf 'GIT_SHORT_HASH=%s\n' "$GIT_SHORT_HASH" >> "$file"
+        printf 'GIT_COMMIT_TIMESTAMP=%s\n' "$GIT_COMMIT_TIMESTAMP" >> "$file"
+        printf 'APPLICATION_VERSION=%s\n' "$APPLICATION_VERSION" >> "$file"
         echo "APP_URL=${{ fromJSON(inputs.json_vars).APP_URL }}" >> $file
         echo "CRISP_WEBSITE_ID=${{ fromJSON(inputs.json_vars).CRISP_WEBSITE_ID }}" >> $file
         echo "BACKEND_URL=${{ fromJSON(inputs.json_vars).BACKEND_URL }}" >> $file
@@ -84,10 +89,13 @@ runs:
       shell: bash
       env:
         file: ${{ steps.setup.outputs.file }}
+        GIT_SHORT_HASH: ${{ steps.setup.outputs.git_short_hash }}
+        GIT_COMMIT_TIMESTAMP: ${{ steps.setup.outputs.git_commit_timestamp }}
+        APPLICATION_VERSION: ${{ steps.setup.outputs.application_version }}
       run: |
-        echo "NEXT_PUBLIC_GIT_SHORT_HASH=${{ steps.setup.outputs.git_short_hash }}" >> $file
-        echo "NEXT_PUBLIC_GIT_COMMIT_TIMESTAMP=${{ steps.setup.outputs.git_commit_timestamp }}" >> $file
-        echo "NEXT_PUBLIC_APPLICATION_VERSION=${{ steps.setup.outputs.application_version }}" >> $file
+        printf 'NEXT_PUBLIC_GIT_SHORT_HASH=%s\n' "$GIT_SHORT_HASH" >> "$file"
+        printf 'NEXT_PUBLIC_GIT_COMMIT_TIMESTAMP=%s\n' "$GIT_COMMIT_TIMESTAMP" >> "$file"
+        printf 'NEXT_PUBLIC_APPLICATION_VERSION=%s\n' "$APPLICATION_VERSION" >> "$file"
         echo "NEXT_PUBLIC_ENV_NAME=${{ inputs.environment }}" >> $file
         echo "NEXT_PUBLIC_APP_URL=${{ fromJSON(inputs.json_vars).APP_URL }}" >> $file
         echo "NEXT_PUBLIC_AXEPTIO_ID=${{ fromJSON(inputs.json_vars).AXEPTIO_ID }}" >> $file

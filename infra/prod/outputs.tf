@@ -68,6 +68,12 @@ output "pg_admin_password" {
   sensitive   = true
 }
 
+output "pg_tls_ca" {
+  description = "Certificat de la RDB, pour vérifier son TLS hors des conteneurs (infra/scripts/restore-db.sh)."
+  value       = module.postgres.certificate
+  sensitive   = true
+}
+
 output "pg_database_name" {
   description = "Nom de la base de données applicative."
   value       = module.postgres.database_name

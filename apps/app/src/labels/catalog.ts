@@ -1582,11 +1582,11 @@ export const appLabels = {
   authErreurEmailOuMotDePasse:
     "L'email ou le mot de passe ne correspondent pas",
   authErreurConnexionMagicLink:
-    'Impossible de se connecter. Veuillez refaire la manipulation "Recevoir un lien de connexion". Attention le lien envoyé par email n\'est valide qu\'une heure. Si le problème persiste, contactez le support.',
+    'Impossible de se connecter. Veuillez refaire la manipulation "Recevoir un lien de connexion". Attention le lien envoyé par email n\'est valide que 15 minutes. Si le problème persiste, contactez le support.',
   authErreurConnexionSupport:
     'Impossible de se connecter. Veuillez contacter le support.',
   authErreurChangementMotDePasse:
-    'Le changement de mot de passe a échoué. Veuillez refaire la manipulation "mot de passe oublié". Attention le lien envoyé par email n\'est valide qu\'une heure. Si le problème persiste, contactez le support.',
+    'Le changement de mot de passe a échoué. Veuillez refaire la manipulation "mot de passe oublié". Attention le lien envoyé par email n\'est valide que 15 minutes. Si le problème persiste, contactez le support.',
   authErreurEnvoiLienReinit: "L'envoi du lien de réinitialisation a échoué",
   authErreurReinitMotDePasse: 'La réinitialisation du mot de passe a échoué',
   authErreurEnvoiMessage: "L'envoi du message a échoué",

@@ -31,10 +31,22 @@ const seedLocalReadonlyToken = async (strapi: Core.Strapi) => {
     .findOne({ where: { name } });
 
   if (existing) {
+    // Ne réécrire que la clé d'un token read-only : un token admin ou
+    // full-access du même nom garderait ses droits avec la clé locale, connue
+    // de tout le dépôt.
+    const isReadOnlyContentToken =
+      existing.type === 'read-only' &&
+      (existing.kind === undefined || existing.kind === 'content-api');
+    if (!isReadOnlyContentToken) {
+      strapi.log.error(
+        `[bootstrap] un token « ${name} » existe déjà sans être read-only : il n'est pas modifié`
+      );
+      return;
+    }
     if (existing.accessKey !== accessKey) {
       await strapi.db.query('admin::api-token').update({
         where: { id: existing.id },
-        data: { accessKey, type: 'read-only' },
+        data: { accessKey },
       });
       strapi.log.info(`[bootstrap] token API local « ${name} » mis à jour`);
     }

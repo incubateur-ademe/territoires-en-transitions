@@ -48,6 +48,15 @@ inputs:
     required: false
     default: ''
 
+outputs:
+  ref:
+    description: >
+      Référence immuable de l'image poussée (registry/org/nom@sha256:…) : celle
+      dont la provenance a été vérifiée ou attestée. C'est elle qu'il faut
+      déployer, jamais le tag, qu'un autre workflow peut réécrire entre-temps.
+      Vide sans push.
+    value: ${{ steps.build.outputs.ref }}
+
 # Le job appelant doit avoir les permissions `id-token: write` et
 # `attestations: write` (signature de l'attestation de provenance), en plus de
 # `packages: write`.
@@ -91,23 +100,32 @@ runs:
         # réutilise donc l'image que si son attestation, signée via l'OIDC de
         # GitHub, a été émise par ce workflow au commit déployé. Sinon on
         # reconstruit, ce qui réécrit le tag.
-        if [ "$PUSH" = "true" ] && [ "$REUSE_IMAGE" = "true" ] \
-          && docker buildx imagetools inspect "$IMAGE" >/dev/null 2>&1; then
-          signers=("${GITHUB_WORKFLOW_REF%@*}")
-          while IFS= read -r wf; do
-            [ -n "$wf" ] && signers+=("$GITHUB_REPOSITORY/$wf")
-          done <<< "$TRUSTED_WORKFLOWS"
-          for signer in "${signers[@]}"; do
-            if gh attestation verify "oci://$IMAGE" \
-              --repo "$GITHUB_REPOSITORY" \
-              --signer-workflow "$signer" \
-              --source-digest "$GITHUB_SHA" \
-              --deny-self-hosted-runners >/dev/null 2>&1; then
-              echo "Image $IMAGE déjà publiée et attestée par $signer pour $GITHUB_SHA, réutilisation sans build."
-              exit 0
-            fi
-          done
-          echo "::warning::Image $IMAGE sans attestation valide pour $GITHUB_SHA : reconstruction."
+        #
+        # Le tag est résolu une seule fois en digest : l'attestation est
+        # vérifiée sur ce digest, et c'est lui que l'appelant déploie (sortie
+        # `ref`). Vérifier le tag puis le relire au déploiement laisserait le
+        # temps de le réécrire.
+        if [ "$PUSH" = "true" ] && [ "$REUSE_IMAGE" = "true" ]; then
+          digest="$(docker buildx imagetools inspect "$IMAGE" --format '{{json .Manifest}}' 2>/dev/null | jq -r '.digest // empty')" || digest=""
+          if [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            ref="${IMAGE%:*}@$digest"
+            signers=("${GITHUB_WORKFLOW_REF%@*}")
+            while IFS= read -r wf; do
+              [ -n "$wf" ] && signers+=("$GITHUB_REPOSITORY/$wf")
+            done <<< "$TRUSTED_WORKFLOWS"
+            for signer in "${signers[@]}"; do
+              if gh attestation verify "oci://$ref" \
+                --repo "$GITHUB_REPOSITORY" \
+                --signer-workflow "$signer" \
+                --source-digest "$GITHUB_SHA" \
+                --deny-self-hosted-runners >/dev/null 2>&1; then
+                echo "Image $ref déjà publiée et attestée par $signer pour $GITHUB_SHA, réutilisation sans build."
+                echo "ref=$ref" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            done
+            echo "::warning::Image $IMAGE sans attestation valide pour $GITHUB_SHA : reconstruction."
+          fi
         fi
 
         build_args=()
@@ -186,8 +204,14 @@ runs:
           .
 
         if [ "$PUSH" = "true" ]; then
+          digest="$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/build-metadata.json")"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || {
+            echo "::error::Digest de l'image construite introuvable."
+            exit 1
+          }
           echo "name=${IMAGE%:*}" >> "$GITHUB_OUTPUT"
-          echo "digest=$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/build-metadata.json")" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "ref=${IMAGE%:*}@$digest" >> "$GITHUB_OUTPUT"
         fi
 
     # Prouve que l'image a été construite par ce workflow, à ce commit : c'est
