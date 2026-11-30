@@ -142,6 +142,24 @@ describe('matchRaccourci', () => {
     ).toBe(true);
   });
 
+  it('« Objectif atteint » reconnaît une cible exactement atteinte sans rythme calculable', () => {
+    // un seul résultat : départ et dernier sont le même point
+    expect(
+      matchRaccourci(
+        avecResultats([[2025, 90]], [[2030, 90]]),
+        'objectif-atteint',
+        contexte
+      )
+    ).toBe(true);
+    expect(
+      matchRaccourci(
+        avecResultats([[2025, 95]], [[2030, 90]]),
+        'objectif-atteint',
+        contexte
+      )
+    ).toBe(false);
+  });
+
   it('« À mettre à jour » retient l’indicateur sans résultat ou au dernier résultat trop ancien', () => {
     expect(matchRaccourci(indicateur(), 'a-mettre-a-jour', contexte)).toBe(
       true
