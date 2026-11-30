@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
 import ConfigurationService from '@tet/backend/utils/config/configuration.service';
-import { FeatureFlagKey } from '@tet/domain/utils';
+import { areAllFeatureFlagsEnabled, FeatureFlagKey } from '@tet/domain/utils';
 import { PostHog } from 'posthog-node';
 import {
   EventTracker,
@@ -66,8 +66,7 @@ export class PostHogEventTracker
       !options.requireExplicitActivation &&
       (process.env.NODE_ENV === 'development' ||
         process.env.NODE_ENV === 'test' ||
-        process.env.ENV_NAME === 'dev' ||
-        process.env.ENV_NAME === 'ci')
+        areAllFeatureFlagsEnabled(process.env.ENV_NAME))
     ) {
       return true;
     }
