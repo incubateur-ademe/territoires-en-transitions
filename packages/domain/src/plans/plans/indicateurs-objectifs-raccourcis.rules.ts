@@ -24,7 +24,11 @@ export const INDICATEURS_OBJECTIFS_RACCOURCIS = [
 export type IndicateursObjectifsRaccourci =
   (typeof INDICATEURS_OBJECTIFS_RACCOURCIS)[number];
 
-/** Au-delà de cet écart avec l'année courante, le dernier résultat est daté. */
+/**
+ * Au-delà de cet écart avec l'année courante, le dernier résultat est daté. Les
+ * résultats sont des millésimes, sans date de saisie : l'écart se compte en
+ * années civiles (en 2026, un dernier résultat de 2023 ou avant est daté).
+ */
 export const ANCIENNETE_MAX_DERNIER_RESULTAT = 2;
 
 const ETATS_EN_RETARD: AvancementObjectifEtat[] = [
@@ -57,11 +61,12 @@ export function matchRaccourci(
 ): boolean {
   const points = indicateur.resultats?.points ?? [];
   const dernier = pickDernier(points);
+  const cible = pickObjectifAHorizon(indicateur.objectifs, horizon);
   const etat = () =>
     computeAvancementObjectif({
       depart: pickDepart(points, indicateur.departDepot),
       dernier,
-      cible: pickObjectifAHorizon(indicateur.objectifs, horizon),
+      cible,
       anneeCourante,
     })?.etat;
 
@@ -74,7 +79,14 @@ export function matchRaccourci(
     }
     case 'objectif-atteint': {
       const etatCourant = etat();
-      return etatCourant !== undefined && ETATS_ATTEINT.includes(etatCourant);
+      if (etatCourant !== undefined) {
+        return ETATS_ATTEINT.includes(etatCourant);
+      }
+      // sans départ distinct du dernier résultat, le rythme ne se calcule pas,
+      // mais une cible exactement atteinte se reconnaît sans sens de variation
+      return (
+        dernier !== null && cible !== null && dernier.valeur === cible.valeur
+      );
     }
     case 'a-mettre-a-jour':
       return (

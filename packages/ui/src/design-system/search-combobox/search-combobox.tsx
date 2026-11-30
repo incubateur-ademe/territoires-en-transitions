@@ -113,18 +113,27 @@ export const SearchCombobox = ({
 
   const query = draft.trim();
 
-  // Une saisie nouvelle, tapée ou venue d'ailleurs, change la liste : l'option
-  // active n'y désignerait plus la même, ou plus rien.
-  const [activeQuery, setActiveQuery] = useState(query);
-  if (query !== activeQuery) {
-    setActiveQuery(query);
-    setActiveIndex(-1);
-  }
   const canSuggest = !!getSuggestions && query.length >= minQueryLength;
   const groups = useMemo(
     () => (canSuggest && isOpen ? getSuggestions(query) : []),
     [canSuggest, isOpen, getSuggestions, query]
   );
+
+  // Une saisie nouvelle, ou des suggestions qui changent sans saisie (données
+  // arrivées après l'ouverture), changent la liste : l'option active n'y
+  // désignerait plus la même. On compare le contenu, pas l'identité de
+  // `getSuggestions`, recréée à chaque rendu chez certains appelants.
+  const listKey = [
+    query,
+    ...groups.flatMap((group) =>
+      group.options.map((option) => `${group.id}/${option.id}`)
+    ),
+  ].join('\u0000');
+  const [activeListKey, setActiveListKey] = useState(listKey);
+  if (listKey !== activeListKey) {
+    setActiveListKey(listKey);
+    setActiveIndex(-1);
+  }
   // sans saisie (`minQueryLength` à 0), il n'y a pas de texte à chercher
   const hasFreeText = query.length > 0;
   const flatOptions: FlatOption[] = [
