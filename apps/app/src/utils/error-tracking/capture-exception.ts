@@ -1,4 +1,5 @@
 import { getPublicEnv } from '@tet/api/public-env';
+import { redactSensitiveUrlsBeforeSend } from '@tet/ui';
 import posthog from 'posthog-js';
 
 /**
@@ -26,6 +27,7 @@ function ensureInitialized() {
     capture_pageview: false,
     capture_pageleave: false,
     disable_session_recording: true,
+    before_send: redactSensitiveUrlsBeforeSend,
   });
 }
 

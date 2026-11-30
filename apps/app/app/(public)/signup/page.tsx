@@ -1,3 +1,4 @@
+import { sanitizeNextPath } from '@/app/users/authentications/sanitize-next-path';
 import { captureServerException } from '@/app/utils/error-tracking/capture-exception.server';
 import { buildSignupWithOidcUrl } from '@/app/users/authentications/oidc/create-user-with-oidc/create-user-with-oidc.urls';
 import { SignupPageClient } from '@/app/users/authentications/signup-user/signup.view';
@@ -78,8 +79,11 @@ export default async function SignupPage({
     view = null,
     email = null,
     otp = null,
-    redirect_to = '/',
+    ...params
   } = await searchParams;
+  // `redirect_to` vient de la query string : sans filtre, la fin de
+  // l'inscription naviguerait vers n'importe quel site (open redirect).
+  const redirect_to = sanitizeNextPath(params.redirect_to) ?? '/';
 
   if (isSignupEntryPoint(view)) {
     const oidcUrl = await getSignupOidcUrl(redirect_to);

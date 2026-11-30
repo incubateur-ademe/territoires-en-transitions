@@ -1,15 +1,29 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import ConfigurationService from '@tet/backend/utils/config/configuration.service';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { OidcClaims, OidcProvider, oidcClaimsSchema } from '../oidc.models';
 
-const TICKET_TTL_SECONDS = 15 * 60;
+export const OIDC_TICKET_TTL_SECONDS = 15 * 60;
 
 export type TicketOidcPayload = {
   provider: OidcProvider;
   claims: OidcClaims;
 };
+
+/**
+ * Secret aléatoire posé en cookie httpOnly dans le navigateur qui a fait le
+ * parcours OIDC ; le ticket n'en porte que l'empreinte. Sans lui, un ticket
+ * transmis par lien à un tiers connecté ne peut pas lier l'identité de
+ * l'émetteur au compte de ce tiers.
+ */
+export function generateTicketBinding(): string {
+  return randomBytes(32).toString('base64url');
+}
+
+const hashBinding = (binding: string): Buffer =>
+  createHash('sha256').update(binding).digest();
 
 export const ticketOidcErrors = ['TICKET_INVALIDE', 'TICKET_EXPIRE'] as const;
 export type TicketOidcError = (typeof ticketOidcErrors)[number];
@@ -29,18 +43,36 @@ export class OidcSessionTicketService {
     private readonly configurationService: ConfigurationService
   ) {}
 
-  signer(payload: TicketOidcPayload): string {
-    return this.jwtService.sign(payload, {
-      secret: this.secret(),
-      expiresIn: TICKET_TTL_SECONDS,
-    });
+  signer(payload: TicketOidcPayload, binding?: string): string {
+    const bnd = binding
+      ? hashBinding(binding).toString('base64url')
+      : undefined;
+    return this.jwtService.sign(
+      { ...payload, ...(bnd && { bnd }) },
+      {
+        secret: this.secret(),
+        expiresIn: OIDC_TICKET_TTL_SECONDS,
+      }
+    );
   }
 
-  verifier(ticket: string): Result<TicketOidcPayload, TicketOidcError> {
+  /**
+   * `binding` fourni : le ticket doit avoir été émis pour ce navigateur
+   * (cf. `generateTicketBinding`), sinon `TICKET_INVALIDE`.
+   */
+  verifier(
+    ticket: string,
+    options?: { binding: string | undefined }
+  ): Result<TicketOidcPayload, TicketOidcError> {
     try {
       const decoded = this.jwtService.verify<
-        TicketOidcPayload & { iat: number; exp: number }
+        TicketOidcPayload & { iat: number; exp: number; bnd?: string }
       >(ticket, { secret: this.secret() });
+
+      if (options && !this.isBoundTo(decoded.bnd, options.binding)) {
+        this.logger.warn('Ticket OIDC présenté hors du navigateur émetteur');
+        return failure('TICKET_INVALIDE');
+      }
 
       const claims = oidcClaimsSchema.safeParse(decoded.claims);
       if (!claims.success || !decoded.provider) {
@@ -57,6 +89,20 @@ export class OidcSessionTicketService {
       );
       return failure(expire ? 'TICKET_EXPIRE' : 'TICKET_INVALIDE');
     }
+  }
+
+  private isBoundTo(
+    expectedHash: string | undefined,
+    binding: string | undefined
+  ): boolean {
+    if (!expectedHash || !binding) {
+      return false;
+    }
+    const expected = Buffer.from(expectedHash, 'base64url');
+    const actual = hashBinding(binding);
+    return (
+      expected.length === actual.length && timingSafeEqual(expected, actual)
+    );
   }
 
   private secret(): string {

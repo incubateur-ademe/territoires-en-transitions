@@ -11,6 +11,7 @@ import { sanitizeNextPath } from '../../sanitize-next-path';
 
 type ConfirmerSessionViewProps = {
   ticket: string;
+  ticketBinding?: string;
   next?: string;
 };
 
@@ -23,6 +24,7 @@ type ConfirmerSessionViewProps = {
  */
 export const LinkOidcIdentityConfirmSessionView = ({
   ticket,
+  ticketBinding,
   next,
 }: ConfirmerSessionViewProps) => {
   const trpc = useTRPC();
@@ -61,7 +63,7 @@ export const LinkOidcIdentityConfirmSessionView = ({
       return;
     }
     hasTriggered.current = true;
-    mutate({ ticket });
+    mutate({ ticket, ticketBinding });
     // Ne déclenche la liaison qu'une seule fois au montage.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

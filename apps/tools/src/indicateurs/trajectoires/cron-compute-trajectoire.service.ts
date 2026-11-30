@@ -184,10 +184,17 @@ export class CronComputeTrajectoireService extends WorkerHost {
       `Calcul automatique de la trajectoire SNBC pour la collectivité ${job.data.collectiviteId} (mode ${job.data.mode}, forceUtilisationDonneesCollectivite: ${job.data.forceUtilisationDonneesCollectivite})`
     );
 
-    const response = await this.trpcClient
-      .getClient()
-      .indicateurs.trajectoires.snbc.getOrCompute.query(job.data);
+    const { mode, ...request } = job.data;
+    const snbc = this.trpcClient.getClient().indicateurs.trajectoires.snbc;
 
-    return response;
+    // Recalcul d'une trajectoire existante : mutation, la query n'écrase rien.
+    if (mode && request.collectiviteId !== undefined) {
+      return snbc.compute.mutate({
+        collectiviteId: request.collectiviteId,
+        forceUtilisationDonneesCollectivite:
+          request.forceUtilisationDonneesCollectivite ?? false,
+      });
+    }
+    return snbc.getOrCompute.query(request);
   }
 }

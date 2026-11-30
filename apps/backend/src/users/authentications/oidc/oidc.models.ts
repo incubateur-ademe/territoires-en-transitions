@@ -220,6 +220,13 @@ export const OIDC_COOKIES = {
    * on sait déjà que l'utilisateur voulait s'inscrire.
    */
   signupIntent: 'oidc-signup-intent',
+  /**
+   * Secret qui lie le ticket du cas 3 au navigateur qui a fait le parcours
+   * (cf. `generateTicketBinding`). httpOnly, lu par la page serveur
+   * `confirmer-session` de l'app. Nom partagé avec
+   * `apps/app/src/users/authentications/oidc/link-oidc-identity/link-oidc-identity.cookies.ts`.
+   */
+  ticketBinding: 'oidc-ticket-binding',
 } as const;
 
 /** TTL des cookies de flux (state, nonce, next) : 5 minutes. */

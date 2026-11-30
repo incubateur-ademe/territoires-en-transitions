@@ -33,10 +33,18 @@ export function buildConfirmSessionUrl(args: {
  * une UX cohérente entre tous les parcours.
  *
  * L'origine bidon sert uniquement à parser un chemin relatif, que `URL` ne sait
- * pas prendre seul ; elle est jetée avant de renvoyer.
+ * pas prendre seul ; elle est jetée avant de renvoyer. Une fois l'origine
+ * retirée, un chemin normalisé en `//host` serait lu comme une URL externe par
+ * `window.location.assign` : on retombe alors sur la racine.
  */
 export function appendLinkedAccountsParam(path: string): string {
   const url = new URL(path, 'http://internal.invalid');
+  if (
+    url.origin !== 'http://internal.invalid' ||
+    url.pathname.startsWith('//')
+  ) {
+    return '/?comptes-associes=1';
+  }
   url.searchParams.set('comptes-associes', '1');
   return `${url.pathname}${url.search}`;
 }

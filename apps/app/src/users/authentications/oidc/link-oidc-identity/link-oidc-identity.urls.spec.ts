@@ -22,6 +22,23 @@ describe('sanitizeNextPath', () => {
     expect(sanitizeNextPath('/foo\\bar')).toBeUndefined();
   });
 
+  it('rejette les caractères de contrôle que le parseur supprimerait', () => {
+    expect(sanitizeNextPath('/\t/evil.example.com')).toBeUndefined();
+    expect(sanitizeNextPath('/\n/evil.example.com')).toBeUndefined();
+    expect(sanitizeNextPath('/\r/evil.example.com')).toBeUndefined();
+  });
+
+  it('rejette un chemin qui devient protocole-relatif une fois normalisé', () => {
+    expect(sanitizeNextPath('/.//evil.example.com')).toBeUndefined();
+    expect(sanitizeNextPath('/a/..//evil.example.com')).toBeUndefined();
+  });
+
+  it('renvoie le chemin normalisé avec sa query', () => {
+    expect(sanitizeNextPath('/a/../collectivite/1?tab=fiches')).toBe(
+      '/collectivite/1?tab=fiches'
+    );
+  });
+
   it('rejette une valeur vide, null ou undefined', () => {
     expect(sanitizeNextPath('')).toBeUndefined();
     expect(sanitizeNextPath(null)).toBeUndefined();
@@ -55,6 +72,12 @@ describe('buildConfirmSessionUrl', () => {
 });
 
 describe('appendLinkedAccountsParam', () => {
+  it('retombe sur la racine si le chemin normalisé est protocole-relatif', () => {
+    expect(appendLinkedAccountsParam('/.//evil.example.com')).toBe(
+      '/?comptes-associes=1'
+    );
+  });
+
   it('ajoute le paramètre sur un chemin simple', () => {
     expect(appendLinkedAccountsParam('/')).toBe('/?comptes-associes=1');
   });

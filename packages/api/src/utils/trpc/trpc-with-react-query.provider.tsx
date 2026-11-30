@@ -17,7 +17,8 @@ import { createTRPCContext } from '@trpc/tanstack-react-query';
 import { getQueryClient } from './react-query-client';
 
 import type { AppRouter } from '@tet/backend/utils/trpc/trpc.router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useCurrentUserId } from '../../users/user-context/user-provider';
 import { listenForCrossTabQueryInvalidation } from '../react-query/cross-tab-invalidation';
 import {
   getBrowserTrpcUrl,
@@ -81,6 +82,18 @@ export function TrpcWithReactQueryProvider({
     () => listenForCrossTabQueryInvalidation(queryClient),
     [queryClient]
   );
+
+  // Le client de requêtes vit autant que l'onglet : sans purge, le compte
+  // suivant verrait les données privées mises en cache pour le précédent.
+  const userId = useCurrentUserId();
+  const previousUserId = useRef(userId);
+  useEffect(() => {
+    if (previousUserId.current !== null && previousUserId.current !== userId) {
+      queryClient.cancelQueries();
+      queryClient.clear();
+    }
+    previousUserId.current = userId;
+  }, [queryClient, userId]);
 
   return (
     <QueryClientProvider client={queryClient}>

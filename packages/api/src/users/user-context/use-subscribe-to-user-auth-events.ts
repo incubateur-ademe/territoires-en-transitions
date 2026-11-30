@@ -14,6 +14,11 @@ export function useSubscribeToUserAuthEvents({
   const [user, setUser] = useState<UserWithRolesAndPermissions | null>(null);
 
   if (authedUser && user !== authedUser) {
+    // Autre compte dans le même onglet : on ferme d'abord la session du
+    // précédent (support, données en cache…).
+    if (user && user.id !== authedUser.id) {
+      onSignedOut?.();
+    }
     setUser(authedUser);
     onSignedIn?.(authedUser);
   }

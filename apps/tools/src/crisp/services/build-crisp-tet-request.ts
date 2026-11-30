@@ -35,12 +35,12 @@ export type TetAnswer = {
   model: string | null;
 };
 
-const textOf = (message: CrispSessionMessage): string =>
+export const textOf = (message: CrispSessionMessage): string =>
   typeof message.content === 'string'
     ? message.content
     : message.content?.text ?? '';
 
-const isOperatorNote = (message: CrispSessionMessage): boolean =>
+export const isOperatorNote = (message: CrispSessionMessage): boolean =>
   message.from === 'operator' && (message.type as string) === 'note';
 
 export const parseTetCommand = (content: string): string | null => {

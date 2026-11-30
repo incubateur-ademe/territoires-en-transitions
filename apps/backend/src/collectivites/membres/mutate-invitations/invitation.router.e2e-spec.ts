@@ -444,6 +444,75 @@ describe('Test les invitations', () => {
     expect(access[0].role).toBe(CollectiviteRole.LECTURE);
   });
 
+  test(`Une invitation de rang inférieur ne rétrograde pas un membre actif`, async () => {
+    const { user: membre } = await addTestUser(databaseService, {
+      collectiviteId: collectivite.id,
+      role: CollectiviteRole.ADMIN,
+    });
+
+    const [invitationRow] = await databaseService.db
+      .insert(invitationTable)
+      .values({
+        role: CollectiviteRole.LECTURE,
+        email: 'invitation-lecture@test.fr',
+        collectiviteId: collectivite.id,
+        createdBy: adminUserId,
+      })
+      .returning();
+
+    await router
+      .createCaller({ user: getAuthUserFromUserCredentials(membre) })
+      .collectivites.membres.invitations.consume({
+        invitationId: invitationRow.acceptanceToken,
+      });
+
+    const [access] = await databaseService.db
+      .select()
+      .from(utilisateurCollectiviteAccessTable)
+      .where(
+        and(
+          eq(utilisateurCollectiviteAccessTable.userId, membre.id),
+          eq(utilisateurCollectiviteAccessTable.collectiviteId, collectivite.id)
+        )
+      );
+    expect(access.role).toBe(CollectiviteRole.ADMIN);
+    expect(access.isActive).toBe(true);
+  });
+
+  test(`Une invitation de rang supérieur promeut le membre`, async () => {
+    const { user: membre } = await addTestUser(databaseService, {
+      collectiviteId: collectivite.id,
+      role: CollectiviteRole.LECTURE,
+    });
+
+    const [invitationRow] = await databaseService.db
+      .insert(invitationTable)
+      .values({
+        role: CollectiviteRole.EDITION,
+        email: 'invitation-edition@test.fr',
+        collectiviteId: collectivite.id,
+        createdBy: adminUserId,
+      })
+      .returning();
+
+    await router
+      .createCaller({ user: getAuthUserFromUserCredentials(membre) })
+      .collectivites.membres.invitations.consume({
+        invitationId: invitationRow.acceptanceToken,
+      });
+
+    const [access] = await databaseService.db
+      .select()
+      .from(utilisateurCollectiviteAccessTable)
+      .where(
+        and(
+          eq(utilisateurCollectiviteAccessTable.userId, membre.id),
+          eq(utilisateurCollectiviteAccessTable.collectiviteId, collectivite.id)
+        )
+      );
+    expect(access.role).toBe(CollectiviteRole.EDITION);
+  });
+
   test(`Refuse de consommer une invitation révoquée`, async () => {
     // Le lien étant la seule preuve désormais, la révocation doit être opposable.
     // Fresh fixtures: no auth.users cleanup (FK scans on indicateur_valeur timeout).

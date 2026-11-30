@@ -32,11 +32,17 @@ export class LinkOidcIdentityToUserSessionService {
 
   async linkIdentityToUserSession(
     user: AuthenticatedUser,
-    ticket: string
+    ticket: string,
+    ticketBinding: string | undefined
   ): Promise<
     Result<LinkOidcIdentityToUserSessionResult, LinkOidcIdentityToUserSessionError>
   > {
-    const ticketResult = this.ticketOidcService.verifier(ticket);
+    // Le ticket seul ne suffit pas : transmis par lien à un tiers connecté, il
+    // lierait l'identité de l'émetteur au compte de ce tiers. Il doit revenir
+    // du navigateur qui a fait le parcours OIDC.
+    const ticketResult = this.ticketOidcService.verifier(ticket, {
+      binding: ticketBinding,
+    });
     if (!ticketResult.success) {
       // Les codes du ticket (`TICKET_INVALIDE`/`TICKET_EXPIRE`) sont déjà les
       // noms de domaine attendus ici : pas de remapping nécessaire.

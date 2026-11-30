@@ -34,7 +34,7 @@ const identifyCrispUser = ({
   }
 };
 
-const resetCrispUser = () => {
+export const resetCrispUser = () => {
   Crisp.setTokenId();
   Crisp.session.reset();
 };

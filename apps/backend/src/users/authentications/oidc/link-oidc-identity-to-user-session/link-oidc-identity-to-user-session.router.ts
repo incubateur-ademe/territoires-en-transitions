@@ -7,6 +7,8 @@ import { LinkOidcIdentityToUserSessionService } from './link-oidc-identity-to-us
 
 const lierIdentiteParSessionInputSchema = z.object({
   ticket: z.string().min(1),
+  /** Valeur du cookie `oidc-ticket-binding`, relayée par la page serveur. */
+  ticketBinding: z.string().min(1).optional(),
 });
 
 /**
@@ -33,7 +35,8 @@ export class LinkOidcIdentityToUserSessionRouter {
         this.getResultDataOrThrowError(
           await this.lierIdentiteParSessionService.linkIdentityToUserSession(
             user,
-            input.ticket
+            input.ticket,
+            input.ticketBinding
           )
         )
       ),

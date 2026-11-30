@@ -15,7 +15,10 @@ import { and, eq } from 'drizzle-orm';
 import { onTestFinished } from 'vitest';
 import { OidcClaims } from '../oidc.models';
 import { utilisateurIdentiteOidcTable } from '../models/utilisateur-identite-oidc.table';
-import { OidcSessionTicketService } from '../oidc-session-ticket/oidc-session-ticket.service';
+import {
+  generateTicketBinding,
+  OidcSessionTicketService,
+} from '../oidc-session-ticket/oidc-session-ticket.service';
 
 function buildClaims(overrides: Partial<OidcClaims> & { email: string }) {
   return {
@@ -50,8 +53,16 @@ describe('LinkOidcIdentityToUserSessionRouter — liaison cas 3 « Oui » après
     return { user, authUser: getAuthUserFromUserCredentials(user) };
   }
 
+  /** Ticket et secret du navigateur émetteur, comme posés par le callback. */
   function creerTicket(claims: OidcClaims) {
-    return ticketOidcService.signer({ provider: 'proconnect', claims });
+    const ticketBinding = generateTicketBinding();
+    return {
+      ticket: ticketOidcService.signer(
+        { provider: 'proconnect', claims },
+        ticketBinding
+      ),
+      ticketBinding,
+    };
   }
 
   async function getIdentite(provider: 'proconnect', sub: string) {
@@ -73,7 +84,7 @@ describe('LinkOidcIdentityToUserSessionRouter — liaison cas 3 « Oui » après
 
     await expect(() =>
       caller.users.authentications.oidc.linkIdentityToUserSession({
-        ticket: creerTicket(claims),
+        ...creerTicket(claims),
       })
     ).rejects.toThrowError(/not authenticated/i);
   });
@@ -85,7 +96,7 @@ describe('LinkOidcIdentityToUserSessionRouter — liaison cas 3 « Oui » après
 
     const result =
       await caller.users.authentications.oidc.linkIdentityToUserSession({
-        ticket: creerTicket(claims),
+        ...creerTicket(claims),
       });
 
     expect(result).toEqual({ email: claims.email });
@@ -113,7 +124,7 @@ describe('LinkOidcIdentityToUserSessionRouter — liaison cas 3 « Oui » après
 
     await expect(() =>
       caller.users.authentications.oidc.linkIdentityToUserSession({
-        ticket: creerTicket(claims),
+        ...creerTicket(claims),
       })
     ).rejects.toMatchObject({
       message: expect.stringMatching(/déjà associée/),
@@ -150,6 +161,35 @@ describe('LinkOidcIdentityToUserSessionRouter — liaison cas 3 « Oui » après
     expect(identite).toBeUndefined();
   });
 
+  test('ticket présenté sans le secret du navigateur émetteur → refusé, rien créé', async () => {
+    const { user, authUser } = await creerUtilisateur();
+    const caller = router.createCaller({ user: authUser });
+    const claims = buildClaims({ email: user.email });
+    const { ticket } = creerTicket(claims);
+
+    await expect(() =>
+      caller.users.authentications.oidc.linkIdentityToUserSession({ ticket })
+    ).rejects.toMatchObject({ message: expect.stringMatching(/invalide/) });
+
+    expect(await getIdentite('proconnect', claims.sub)).toBeUndefined();
+  });
+
+  test("ticket d'un autre navigateur (secret différent) → refusé, rien créé", async () => {
+    const { user, authUser } = await creerUtilisateur();
+    const caller = router.createCaller({ user: authUser });
+    const claims = buildClaims({ email: user.email });
+    const { ticket } = creerTicket(claims);
+
+    await expect(() =>
+      caller.users.authentications.oidc.linkIdentityToUserSession({
+        ticket,
+        ticketBinding: generateTicketBinding(),
+      })
+    ).rejects.toMatchObject({ message: expect.stringMatching(/invalide/) });
+
+    expect(await getIdentite('proconnect', claims.sub)).toBeUndefined();
+  });
+
   test('ticket invalide (malformé) → erreur typée, rien créé', async () => {
     const { authUser } = await creerUtilisateur();
     const caller = router.createCaller({ user: authUser });
@@ -170,13 +210,13 @@ describe('LinkOidcIdentityToUserSessionRouter — liaison cas 3 « Oui » après
 
     const premierResultat =
       await caller.users.authentications.oidc.linkIdentityToUserSession({
-        ticket: creerTicket(claims),
+        ...creerTicket(claims),
       });
     expect(premierResultat).toEqual({ email: claims.email });
 
     const deuxiemeResultat =
       await caller.users.authentications.oidc.linkIdentityToUserSession({
-        ticket: creerTicket(claims),
+        ...creerTicket(claims),
       });
     expect(deuxiemeResultat).toEqual({ email: claims.email });
 
@@ -205,7 +245,7 @@ describe('LinkOidcIdentityToUserSessionRouter — liaison cas 3 « Oui » après
 
     await expect(() =>
       caller.users.authentications.oidc.linkIdentityToUserSession({
-        ticket: creerTicket(claims),
+        ...creerTicket(claims),
       })
     ).rejects.toMatchObject({ message: expect.stringMatching(/supprimé/) });
 

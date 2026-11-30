@@ -7,7 +7,11 @@ import ConfigurationService from '../../config/configuration.service';
 import { NotionBugCreatorService } from '../../notion/notion-bug-creator/notion-bug-creator.service';
 import { BuildCrispCrmNoteService } from './build-crisp-crm-note.service';
 import { BuildCrispUserDataService } from './build-crisp-user-data.service';
-import { parseTetCommand } from './build-crisp-tet-request';
+import {
+  isOperatorNote,
+  parseTetCommand,
+  textOf,
+} from './build-crisp-tet-request';
 import { CrispTetService } from './crisp-tet.service';
 import { CrispEventRequest } from '../models/crisp-event.request';
 import { CrispMessageReceivedEventDataDto } from '../models/crisp-message-received-event-data.dto';
@@ -127,19 +131,43 @@ export class CrispService {
     this.processingMessages.add(messageKey);
 
     try {
-      const content = body.data.content?.trim() || '';
-      const ticketMatch = content.match(this.TICKET_REGEXP);
-      const feedbackMatch = content.match(this.FEEDBACK_REGEXP);
-      if (this.CRM_REGEXP.test(content)) {
-        return await this.handleCrmRequest(websiteId, sessionId);
-      } else if (parseTetCommand(content)) {
-        // Sans attendre : Crisp n'attend pas la réponse de l'assistant.
+      const claimedContent = body.data.content?.trim() || '';
+      if (parseTetCommand(claimedContent)) {
+        // Sans attendre : Crisp n'attend pas la réponse de l'assistant. Le
+        // service relit lui-même la note auprès de l'API Crisp.
         void this.crispTetService.handleTetRequest(
           websiteId,
           sessionId,
           messageId
         );
         return { type: 'tet' };
+      }
+      if (!this.isCommand(claimedContent)) {
+        this.logger.log(
+          `Ignoring message received for session ${sessionId} on website ${websiteId} because it doesn't match ticket, feedback, crm or tet`
+        );
+        return { type: 'none' };
+      }
+
+      // Le webhook n'est pas signé : `from`, `type` et `content` viennent de
+      // l'appelant. La commande n'est exécutée que si l'API Crisp confirme une
+      // note d'opérateur avec ce contenu.
+      const content = await this.getVerifiedOperatorNote(
+        websiteId,
+        sessionId,
+        messageId
+      );
+      if (content === null) {
+        this.logger.warn(
+          `Note ${messageId} not confirmed as an operator note by the Crisp API for session ${sessionId}: ignored`
+        );
+        return { type: 'none' };
+      }
+
+      const ticketMatch = content.match(this.TICKET_REGEXP);
+      const feedbackMatch = content.match(this.FEEDBACK_REGEXP);
+      if (this.CRM_REGEXP.test(content)) {
+        return await this.handleCrmRequest(websiteId, sessionId);
       } else if (ticketMatch) {
         return await this.handleTicketCreationRequest(
           websiteId,
@@ -154,19 +182,36 @@ export class CrispService {
           messageId,
           feedbackMatch
         );
-      } else {
-        this.logger.log(
-          `Ignoring message received for session ${sessionId} on website ${websiteId} because it doesn't match ticket, feedback, crm or tet`
-        );
-
-        return {
-          type: 'none',
-        };
       }
+      return { type: 'none' };
     } finally {
       // continue à éviter les doublons tout en limitant la taille du cache
       setTimeout(() => this.processingMessages.delete(messageKey), 30_000);
     }
+  }
+
+  private isCommand(content: string): boolean {
+    return (
+      this.CRM_REGEXP.test(content) ||
+      this.TICKET_REGEXP.test(content) ||
+      this.FEEDBACK_REGEXP.test(content)
+    );
+  }
+
+  /** Texte de la note relu auprès de l'API Crisp, `null` si ce n'en est pas une. */
+  private async getVerifiedOperatorNote(
+    websiteId: string,
+    sessionId: string,
+    fingerprint: number
+  ): Promise<string | null> {
+    const messages = (await this.crispClient.website.getMessagesInConversation(
+      websiteId,
+      sessionId
+    )) as CrispSessionMessage[];
+    const note = messages.find(
+      (message) => message.fingerprint === fingerprint
+    );
+    return note && isOperatorNote(note) ? textOf(note).trim() : null;
   }
 
   /**

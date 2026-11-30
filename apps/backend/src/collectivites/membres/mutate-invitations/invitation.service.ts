@@ -12,6 +12,7 @@ import { dcpTable } from '@tet/backend/users/models/dcp.table';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
+import { collectiviteRoleEnumValues } from '@tet/domain/users';
 import { getErrorMessage } from '@tet/domain/utils';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { UpdateUserRoleService } from '../../../users/authorizations/update-user-role/update-user-role.service';
@@ -23,6 +24,24 @@ import {
   CreateInvitationErrorEnum,
 } from './create-invitation.errors';
 import { invitationPersonneTagTable } from './invitation-personne-tag.table';
+
+const accessTableName = sql.identifier('private_utilisateur_droit');
+const roleColumn = sql.identifier(utilisateurCollectiviteAccessTable.role.name);
+const isActiveColumn = sql.identifier(
+  utilisateurCollectiviteAccessTable.isActive.name
+);
+// Rangs croissants : `collectiviteRoleEnumValues` va de `lecture` à `admin`.
+const roleRanks = sql`array[${sql.join(
+  collectiviteRoleEnumValues.map((role) => sql`${role}`),
+  sql`, `
+)}]::text[]`;
+const keepHighestActiveRole = sql`case
+  when ${accessTableName}.${isActiveColumn}
+    and array_position(${roleRanks}, ${accessTableName}.${roleColumn}::text)
+      > array_position(${roleRanks}, excluded.${roleColumn}::text)
+  then ${accessTableName}.${roleColumn}
+  else excluded.${roleColumn}
+end`;
 
 @Injectable()
 export class InvitationService {
@@ -330,9 +349,9 @@ export class InvitationService {
           isActive: sql.raw(
             `excluded.${utilisateurCollectiviteAccessTable.isActive.name}`
           ),
-          role: sql.raw(
-            `excluded.${utilisateurCollectiviteAccessTable.role.name}`
-          ),
+          // Ouvrir le lien d'une invitation de rang inférieur ne doit pas
+          // rétrograder un membre actif : on garde le plus haut des deux.
+          role: keepHighestActiveRole,
           invitationId: sql.raw(
             `excluded.${utilisateurCollectiviteAccessTable.invitationId.name}`
           ),
