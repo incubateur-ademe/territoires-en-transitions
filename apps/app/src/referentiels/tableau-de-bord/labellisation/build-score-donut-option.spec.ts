@@ -41,7 +41,7 @@ describe('buildScoreDonutOption', () => {
         const svg = chart.renderToSVGString();
 
         for (const label of expected) {
-          expect(svg).toContain(`>${label.toLocaleString()}%</text>`);
+          expect(svg).toContain(`>${label.toLocaleString('fr-FR')}%</text>`);
         }
       } finally {
         chart.dispose();
