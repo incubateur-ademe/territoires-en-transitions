@@ -71,7 +71,7 @@ test.describe('Financeurs — brouillons persistés en localStorage', () => {
     ).toBeVisible();
 
     // Et le localStorage contient exactement une entrée pour cette fiche
-    const storageKey = `tet_financeurs_draft_${ficheId}`;
+    const storageKey = `tet_financeurs_draft_${adminUser.data.id}_${ficheId}`;
     const rawStorage = await page.evaluate(
       (key) => window.localStorage.getItem(key),
       storageKey
@@ -161,8 +161,8 @@ test.describe('Financeurs — brouillons persistés en localStorage', () => {
         b: window.localStorage.getItem(keyB),
       }),
       [
-        `tet_financeurs_draft_${ficheAId}`,
-        `tet_financeurs_draft_${ficheBId}`,
+        `tet_financeurs_draft_${adminUser.data.id}_${ficheAId}`,
+        `tet_financeurs_draft_${adminUser.data.id}_${ficheBId}`,
       ]
     );
     expect(storageState.a).not.toBeNull();
@@ -248,7 +248,7 @@ test.describe('Financeurs — brouillons persistés en localStorage', () => {
     // localStorage : plus aucun brouillon pour cette fiche
     const raw = await page.evaluate(
       (key) => window.localStorage.getItem(key),
-      `tet_financeurs_draft_${ficheId}`
+      `tet_financeurs_draft_${adminUser.data.id}_${ficheId}`
     );
     if (raw !== null) {
       const parsed: Record<string, StoredDraft> = JSON.parse(raw);
@@ -319,7 +319,7 @@ test.describe('Financeurs — brouillons persistés en localStorage', () => {
 
     const raw = await page.evaluate(
       (key) => window.localStorage.getItem(key),
-      `tet_financeurs_draft_${ficheId}`
+      `tet_financeurs_draft_${adminUser.data.id}_${ficheId}`
     );
     if (raw !== null) {
       const parsed: Record<string, StoredDraft> = JSON.parse(raw);
@@ -397,7 +397,7 @@ test.describe('Financeurs — brouillons persistés en localStorage', () => {
 
     const raw = await page.evaluate(
       (key) => window.localStorage.getItem(key),
-      `tet_financeurs_draft_${ficheId}`
+      `tet_financeurs_draft_${adminUser.data.id}_${ficheId}`
     );
     expect(raw).not.toBeNull();
     if (raw === null) return;
