@@ -17,3 +17,11 @@ const FEATURE_FLAGS = [
 export const FeatureFlagEnum = createEnumObject(FEATURE_FLAGS);
 
 export type FeatureFlagKey = (typeof FEATURE_FLAGS)[number];
+
+// Environnements où tous les flags sont ouverts sans interroger PostHog : une
+// preview de PR sert, comme le dev, à montrer la branche en entier.
+const ENVS_WITH_ALL_FEATURE_FLAGS_ENABLED = ['dev', 'ci', 'preview'];
+
+export function areAllFeatureFlagsEnabled(envName: string | undefined) {
+  return !!envName && ENVS_WITH_ALL_FEATURE_FLAGS_ENABLED.includes(envName);
+}
