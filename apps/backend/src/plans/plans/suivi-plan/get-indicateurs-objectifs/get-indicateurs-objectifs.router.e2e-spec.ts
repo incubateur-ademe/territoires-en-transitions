@@ -1,3 +1,4 @@
+import { indicateurPiloteTable } from '@tet/backend/indicateurs/shared/models/indicateur-pilote.table';
 import { INestApplication } from '@nestjs/common';
 import {
   attachTestPlanToDemarchePcaet,
@@ -155,6 +156,7 @@ describe('Suivi du plan : indicateurs et objectifs', () => {
       sources: ['plan'],
       departDepot: null,
       hasTrajectoireSnbc: false,
+      piloteUserIds: [],
     };
     // sans ordre choisi : les cartes avec résultats d'abord, puis alphabétique ;
     // le favori n'est plus remonté en tête
@@ -200,6 +202,31 @@ describe('Suivi du plan : indicateurs et objectifs', () => {
         objectifs: [],
       },
     ]);
+  });
+
+  it('donne les comptes pilotes de chaque indicateur', async () => {
+    const { planId, axeId } = await createPlan();
+    const indicateurPilote = await createIndicateur('Piloté');
+    const indicateurSansPilote = await createIndicateur('Sans pilote');
+    await createFiche({
+      axeId,
+      indicateurIds: [indicateurPilote, indicateurSansPilote],
+    });
+    await db.db.insert(indicateurPiloteTable).values({
+      indicateurId: indicateurPilote,
+      collectiviteId,
+      userId: admin.id,
+    });
+
+    const piloteUserIds = Object.fromEntries(
+      (await getIndicateursObjectifs(admin, planId)).map(
+        ({ id, piloteUserIds }) => [id, piloteUserIds]
+      )
+    );
+    expect(piloteUserIds).toEqual({
+      [indicateurPilote]: [admin.id],
+      [indicateurSansPilote]: [],
+    });
   });
 
   it('restreint les indicateurs liés à un axe aux axes choisis', async () => {

@@ -125,16 +125,18 @@ export const SearchCombobox = ({
     () => (canSuggest && isOpen ? getSuggestions(query) : []),
     [canSuggest, isOpen, getSuggestions, query]
   );
+  // sans saisie (`minQueryLength` à 0), il n'y a pas de texte à chercher
+  const hasFreeText = query.length > 0;
   const flatOptions: FlatOption[] = [
     ...groups.flatMap((group) =>
       group.options.map(
         (option): FlatOption => ({ kind: 'option', option, group })
       )
     ),
-    { kind: 'freeText' },
+    ...(hasFreeText ? [{ kind: 'freeText' } as const] : []),
   ];
-  const nbSuggestions = flatOptions.length - 1;
-  const isExpanded = isOpen && canSuggest;
+  const nbSuggestions = flatOptions.length - (hasFreeText ? 1 : 0);
+  const isExpanded = isOpen && canSuggest && (hasFreeText || groups.length > 0);
 
   const {
     refs: { setReference, setFloating },
@@ -416,23 +418,26 @@ export const SearchCombobox = ({
                 </li>
               );
             })}
-            <li
-              id={optionId(nbSuggestions)}
-              role="option"
-              aria-selected={false}
-              className={cn(
-                'flex items-center gap-2 px-3 py-2 cursor-pointer text-sm text-primary-9',
-                groups.length > 0 && 'mt-1 border-t border-solid border-grey-3',
-                activeIndex === nbSuggestions && 'bg-primary-1'
-              )}
-              onMouseMove={() => setActiveIndex(nbSuggestions)}
-              onClick={() => choose({ kind: 'freeText' })}
-            >
-              <Icon icon="search-line" size="sm" />
-              <span className="grow truncate">
-                {uiLabels.rechercherLeTexte({ texte: query })}
-              </span>
-            </li>
+            {hasFreeText && (
+              <li
+                id={optionId(nbSuggestions)}
+                role="option"
+                aria-selected={false}
+                className={cn(
+                  'flex items-center gap-2 px-3 py-2 cursor-pointer text-sm text-primary-9',
+                  groups.length > 0 &&
+                    'mt-1 border-t border-solid border-grey-3',
+                  activeIndex === nbSuggestions && 'bg-primary-1'
+                )}
+                onMouseMove={() => setActiveIndex(nbSuggestions)}
+                onClick={() => choose({ kind: 'freeText' })}
+              >
+                <Icon icon="search-line" size="sm" />
+                <span className="grow truncate">
+                  {uiLabels.rechercherLeTexte({ texte: query })}
+                </span>
+              </li>
+            )}
           </ul>
         </FloatingPortal>
       )}
