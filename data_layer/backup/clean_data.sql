@@ -17,6 +17,26 @@ update auth.users
 set encrypted_password = :'pwd'
 where :'pwd' <> '' and encrypted_password is distinct from :'pwd';
 
+-- Single-use GoTrue tokens (signup confirmation, password recovery, e-mail /
+-- phone change, reauthentication) and the pending new e-mail / phone they
+-- apply to. Set to '' and not NULL: GoTrue scans these columns into Go strings
+-- and fails on NULL ("converting NULL to string is unsupported"). '' is also
+-- outside the partial unique indexes on the token columns.
+update auth.users
+set confirmation_token = '',
+    recovery_token = '',
+    email_change_token_new = '',
+    email_change_token_current = '',
+    phone_change_token = '',
+    reauthentication_token = '',
+    email_change = '',
+    phone_change = '',
+    email_change_confirm_status = 0
+where row(confirmation_token, recovery_token, email_change_token_new,
+          email_change_token_current, phone_change_token, reauthentication_token,
+          email_change, phone_change, email_change_confirm_status)
+      is distinct from row('', '', '', '', '', '', '', '', 0);
+
 -- ---- public.dcp ----
 -- The auth.users -> dcp trigger uses coalesce(new.phone, telephone), so nulling
 -- auth.users.phone does NOT propagate to dcp.telephone. Scrub explicitly.
@@ -27,6 +47,24 @@ update public.dcp set telephone = null where telephone is not null;
 -- credentials granting access to the systems those tokens authenticate against.
 update config.service_configurations set token = null where token is not null;
 
+-- ---- utilisateur.invitation ----
+-- acceptance_token is the secret of the invitation link: whoever holds it joins
+-- the collectivite with the invited role, in prod too while the invitation is
+-- pending. Regenerated (NOT NULL + unique, so it cannot be emptied). No
+-- assertion below: proving the change would need a copy of the old values.
+-- Guarded because the column only exists once the
+-- utilisateur/invitation_acceptance_token migration is deployed.
+do $$
+begin
+  if exists (
+    select from information_schema.columns
+    where table_schema = 'utilisateur' and table_name = 'invitation'
+      and column_name = 'acceptance_token'
+  ) then
+    execute 'update utilisateur.invitation set acceptance_token = gen_random_uuid()';
+  end if;
+end $$;
+
 -- ---- Post-scrub safety assertion ----
 do $$
 declare
@@ -35,10 +73,20 @@ declare
   bad_telephone bigint;
   bad_token bigint;
   bad_pwd bigint;
+  bad_auth_token bigint;
 begin
   select count(*) into bad_phone from auth.users where phone is not null;
   if bad_phone > 0 then
     raise exception 'PII leak: % auth.users rows still have phone IS NOT NULL', bad_phone;
+  end if;
+
+  select count(*) into bad_auth_token from auth.users
+  where row(confirmation_token, recovery_token, email_change_token_new,
+            email_change_token_current, phone_change_token, reauthentication_token,
+            email_change, phone_change, email_change_confirm_status)
+        is distinct from row('', '', '', '', '', '', '', '', 0);
+  if bad_auth_token > 0 then
+    raise exception 'Credential leak: % auth.users rows still have a token or a pending e-mail/phone change', bad_auth_token;
   end if;
 
   select count(*) into bad_telephone from public.dcp where telephone is not null;
