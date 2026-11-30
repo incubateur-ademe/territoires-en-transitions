@@ -68,6 +68,27 @@ describe('SearchCombobox', () => {
     expect(input).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('suggère dès le focus quand minQueryLength vaut 0, sans ligne de recherche vide', () => {
+    const { input } = renderCombobox({ minQueryLength: 0 });
+    fireEvent.focus(input);
+
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Montpellier Méditerranée Métropole',
+      'CC du Pays de Lunel',
+      'Hérault (34)',
+    ]);
+  });
+
+  it('reste fermé sans saisie quand rien n’est à suggérer', () => {
+    const { input } = renderCombobox({
+      minQueryLength: 0,
+      getSuggestions: () => [],
+    });
+    fireEvent.focus(input);
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('suggère par groupes, et termine par la recherche du texte tel quel', () => {
     const { input } = renderCombobox();
     taper(input, 'mont');

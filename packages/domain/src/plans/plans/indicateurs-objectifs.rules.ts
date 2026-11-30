@@ -67,6 +67,8 @@ export type IndicateurObjectif = {
   departDepot: IndicateurValeurAnnee | null;
   /** Une trajectoire SNBC existe : la page de l'indicateur permet de s'y comparer */
   hasTrajectoireSnbc: boolean;
+  /** Les comptes pilotes de l'indicateur dans la collectivité */
+  piloteUserIds: string[];
 };
 
 /** Les horizons proposés au choix, ceux des objectifs du dépôt PCAET. */

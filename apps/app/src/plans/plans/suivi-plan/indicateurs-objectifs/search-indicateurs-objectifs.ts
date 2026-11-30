@@ -2,6 +2,7 @@ import { appLabels } from '@/app/labels/catalog';
 import {
   combineSearchSources,
   createSearchSource,
+  type SearchSource,
 } from '@/app/utils/search/search-source';
 import { IndicateurObjectifSource } from '@tet/domain/plans';
 import { rankSearchMatches } from '@tet/domain/utils';
@@ -115,24 +116,69 @@ const buildSearchFiltreSource = (
 
 /** Préfixe des critères de filtre dans l'identifiant d'une suggestion */
 export const FILTRE_PREFIXES = {
+  raccourci: 'raccourci',
   axe: 'axe',
   pilote: 'pilote',
   service: 'service',
   thematique: 'thematique',
 } as const;
 
+/** Un raccourci de filtre, proposé dès l'ouverture du champ. */
+export type RaccourciCherchable = {
+  id: string;
+  nom: string;
+  description: string;
+};
+
+export const SEARCH_RACCOURCIS_GROUP = 'raccourcis';
+
 /**
- * Les suggestions du champ de recherche : les indicateurs du bloc, puis les
- * axes, personnes pilotes, services pilotes et thématiques, qui posent le
- * filtre correspondant quand on les choisit.
+ * Les raccourcis : tous sans saisie, pour qu'on les découvre au clic dans le
+ * champ, puis ceux qui répondent à la saisie, par leur nom ou leur description.
+ */
+const buildSearchRaccourcisSource = (
+  raccourcis: readonly RaccourciCherchable[]
+): SearchSource => {
+  const toOption = ({ id, nom, description }: RaccourciCherchable) => ({
+    id: `${FILTRE_PREFIXES.raccourci}:${id}`,
+    label: nom,
+    description,
+  });
+  const cherche = createSearchSource({
+    id: SEARCH_RACCOURCIS_GROUP,
+    label: appLabels.indicateursObjectifsRaccourcis,
+    items: raccourcis,
+    getTexts: ({ nom, description }) => [nom, description],
+    toOption,
+  });
+  return (query) => {
+    if (query.trim()) {
+      return cherche(query);
+    }
+    return raccourcis.length
+      ? {
+          id: SEARCH_RACCOURCIS_GROUP,
+          label: appLabels.indicateursObjectifsRaccourcis,
+          options: raccourcis.map(toOption),
+        }
+      : null;
+  };
+};
+
+/**
+ * Les suggestions du champ de recherche : les raccourcis, les indicateurs du
+ * bloc, puis les axes, personnes pilotes, services pilotes et thématiques, qui
+ * posent le filtre correspondant quand on les choisit.
  */
 export const buildSearchSuggestions = ({
+  raccourcis = [],
   indicateurs,
   axes,
   pilotes,
   services,
   thematiques,
 }: {
+  raccourcis?: readonly RaccourciCherchable[];
   indicateurs: readonly IndicateurCherchable[];
   axes: readonly { id: number; nom: string | null }[];
   pilotes: readonly FiltreCherchable[];
@@ -140,6 +186,7 @@ export const buildSearchSuggestions = ({
   thematiques: readonly FiltreCherchable[];
 }) =>
   combineSearchSources([
+    buildSearchRaccourcisSource(raccourcis),
     buildSearchIndicateursSource(indicateurs),
     buildSearchFiltreSource(
       'axes',
