@@ -52,9 +52,11 @@ describe('sanitizeNextPath', () => {
   it('rejette les caractères de contrôle que le parseur supprimerait', () => {
     expect(sanitizeNextPath('/\t/evil.example.com')).toBeUndefined();
     expect(sanitizeNextPath('/\n/evil.example.com')).toBeUndefined();
+    expect(sanitizeNextPath('/\r/evil.example.com')).toBeUndefined();
   });
 
   it('rejette un chemin qui devient protocole-relatif une fois normalisé', () => {
     expect(sanitizeNextPath('/.//evil.example.com')).toBeUndefined();
+    expect(sanitizeNextPath('/a/..//evil.example.com')).toBeUndefined();
   });
 });

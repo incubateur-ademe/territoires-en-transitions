@@ -75,6 +75,8 @@ export const LinkOidcIdentityConfirmSessionView = ({
         ? appLabels.proconnectConfirmerSessionDejaLieeAilleurs
         : code === 'FORBIDDEN'
         ? appLabels.proconnectConfirmerSessionCompteSupprime
+        : error.data?.errorKey === 'TICKET_INVALIDE'
+        ? appLabels.proconnectConfirmerSessionTicketInvalide
         : code === 'BAD_REQUEST'
         ? appLabels.proconnectConfirmerSessionTicketExpire
         : appLabels.proconnectConfirmerSessionErreurGenerique;
