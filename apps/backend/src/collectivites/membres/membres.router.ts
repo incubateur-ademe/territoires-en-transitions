@@ -8,6 +8,7 @@ import { ImportCorrespondantsRouter } from './import-correspondants/import-corre
 import { listAdminContactsInputSchema } from './list-admin-contacts/list-admin-contacts.input';
 import { adminContactSchema } from './list-admin-contacts/list-admin-contacts.output';
 import { ListAdminContactsService } from './list-admin-contacts/list-admin-contacts.service';
+import { listMembresErrorConfig } from './list-membres/list-membres.errors';
 import { listMembresInputSchema } from './list-membres/list-membres.input';
 import { ListMembresService } from './list-membres/list-membres.service';
 import { InvitationsRouter } from './mutate-invitations/invitations.router';
@@ -35,6 +36,9 @@ export class CollectiviteMembresRouter {
   private readonly getResultDataOrThrowError = createTrpcErrorHandler(
     mutateMembresErrorConfig
   );
+  private readonly getListResultDataOrThrowError = createTrpcErrorHandler(
+    listMembresErrorConfig
+  );
 
   router = this.trpc.router({
     invitations: this.invitationRouter.router,
@@ -42,9 +46,12 @@ export class CollectiviteMembresRouter {
 
     list: this.trpc.authedProcedure
       .input(listMembresInputSchema)
-      .query(({ input, ctx }) =>
-        this.listMembresService.list(input, { user: ctx.user })
-      ),
+      .query(async ({ input, ctx }) => {
+        const result = await this.listMembresService.list(input, {
+          user: ctx.user,
+        });
+        return this.getListResultDataOrThrowError(result);
+      }),
 
     listAdminContacts: this.trpc.authedProcedure
       .input(listAdminContactsInputSchema)
