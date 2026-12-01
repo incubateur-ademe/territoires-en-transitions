@@ -148,7 +148,7 @@ export const FichesList = ({
     collectivite,
   });
 
-  const searchIsActive = isSearchActive(filters, debouncedSearch);
+  const searchIsActive = isSearchActive(appliedFilters, debouncedSearch);
 
   const withSousActionsMatches = !!appliedFilters.withSousActionsMatches;
   const hasNoResult = !isLoading && fiches.length === 0;
