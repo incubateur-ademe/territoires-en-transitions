@@ -15,6 +15,11 @@ const TITLE_NUMBER =
 export const stripTitleNumber = (titre: string): string =>
   titre.replace(TITLE_NUMBER, '').trim();
 
+export const extractTitleNumber = (titre: string): string | null => {
+  const prefix = titre.match(TITLE_NUMBER)?.[0];
+  return prefix?.match(/\d{1,3}(?:[.-]\d{1,3})*/u)?.[0] ?? null;
+};
+
 /**
  * Le numéro de la fiche reste en tête de son titre, sous une seule forme :
  * « Fiche n°12 : Titre » et « ACTION 12 - Titre » deviennent « 12 Titre »,
@@ -23,7 +28,7 @@ export const stripTitleNumber = (titre: string): string =>
  */
 export const normalizeTitleNumber = (titre: string): string => {
   const prefix = titre.match(TITLE_NUMBER)?.[0];
-  const number = prefix?.match(/\d{1,3}(?:[.-]\d{1,3})*/u)?.[0];
+  const number = extractTitleNumber(titre);
   return prefix && number
     ? `${number} ${titre.slice(prefix.length).trim()}`
     : titre;

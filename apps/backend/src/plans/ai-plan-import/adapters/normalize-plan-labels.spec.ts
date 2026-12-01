@@ -4,6 +4,7 @@ import {
   withAxisPath,
 } from '../models/extracted-action';
 import {
+  extractTitleNumber,
   normalizeTitleNumber,
   stripTitleNumber,
   unifyAxisLabels,
@@ -202,5 +203,26 @@ describe('normalizeTitleNumber', () => {
     ],
   ])('« %s » devient « %s »', (titre, expected) => {
     expect(normalizeTitleNumber(titre)).toBe(expected);
+  });
+});
+
+describe('extractTitleNumber', () => {
+  it.each([
+    ['2.1.3 Assurer le suivi', '2.1.3'],
+    ['ACTION 3 - ASSURER LE SUIVI', '3'],
+    ['Fiche n°12 : Développer le covoiturage', '12'],
+    ['6.2.5. Développer l’énergie hydraulique', '6.2.5'],
+    ['1- Assurer la gouvernance', '1'],
+    ['3/ Développer le réemploi', '3'],
+  ])('lit le numéro de « %s »', (titre, expected) => {
+    expect(extractTitleNumber(titre)).toBe(expected);
+  });
+
+  it.each([
+    '10 bornes de recharge sur le territoire',
+    '2-roues en libre service',
+    'Actions de sensibilisation des scolaires',
+  ])('ne lit aucun numéro dans « %s »', (titre) => {
+    expect(extractTitleNumber(titre)).toBeNull();
   });
 });

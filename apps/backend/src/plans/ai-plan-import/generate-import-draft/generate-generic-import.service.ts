@@ -20,10 +20,7 @@ import { failure, success, Result } from '@tet/backend/utils/result.type';
 import { DocumentStorageService } from '@tet/backend/utils/supabase/document-storage.service';
 import { TransactionManager } from '@tet/backend/utils/transaction/transaction-manager.service';
 import { getErrorMessage } from '@tet/domain/utils';
-import {
-  AI_PLAN_IMPORT_SOURCE_BUCKET,
-  AI_PLAN_IMPORT_MAX_OCR_PAGES,
-} from '../ai-plan-import.constants';
+import { AI_PLAN_IMPORT_SOURCE_BUCKET } from '../ai-plan-import.constants';
 import { AiPlanImportJobRepository } from '../ai-plan-import-job.repository';
 import {
   aiPlanImportErrorMessages,
@@ -46,8 +43,7 @@ import {
 import { describePlanType } from '../prompts/plan-framing';
 import { countPlanContent } from './count-plan-content';
 import { draftToImportPlanInput } from './draft-to-import-plan-input';
-import { buildLlmOcrPage } from '../pipeline/read-document/llm-ocr-page';
-import { readDocument } from '../pipeline/read-document/read-document';
+import { readImportSource } from '../pipeline/read-document/read-import-source';
 import { ReadDocument } from '../pipeline/document/document-page';
 import {
   describePipelineError,
@@ -145,16 +141,8 @@ export class GenerateGenericImportService implements ImportGenerator {
         );
       }
 
-      const ocrPage = buildLlmOcrPage(this.llm);
       const document = await telemetry.measureDocument(() =>
-        readDocument(source, {
-          ocr: ocrPage
-            ? {
-                ocrPage,
-                policy: { maxOcrPages: AI_PLAN_IMPORT_MAX_OCR_PAGES },
-              }
-            : undefined,
-        })
+        readImportSource(this.llm, source)
       );
       if (!document.success) {
         return this.failed(
