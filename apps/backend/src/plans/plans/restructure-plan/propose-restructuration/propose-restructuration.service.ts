@@ -51,6 +51,9 @@ const mimeTypeOf = (filename: string): string | null =>
 
 type ProposeOutcome = { status: PlanRestructurationStatus };
 
+/** `generation` : `created_at` de la mise en file du job ; une remise en file postérieure n'est pas écrasée. */
+type ProposeOptions = { generation?: string };
+
 @Injectable()
 export class ProposeRestructurationService {
   private readonly logger = new Logger(ProposeRestructurationService.name);
@@ -67,7 +70,8 @@ export class ProposeRestructurationService {
   ) {}
 
   async propose(
-    planId: number
+    planId: number,
+    { generation }: ProposeOptions = {}
   ): Promise<Result<ProposeOutcome, RestructurePlanError>> {
     let row: Awaited<ReturnType<PlanRestructurationRepository['get']>>;
     try {
@@ -80,7 +84,7 @@ export class ProposeRestructurationService {
     if (row.status !== 'en_file') return success({ status: row.status });
 
     try {
-      return await this.proposeQueued(planId);
+      return await this.proposeQueued(planId, generation);
     } catch (error) {
       // Une ligne laissée en_file ne repartirait jamais : enqueue ne reprend que les échecs.
       const erreur = getErrorMessage(error) || 'erreur inattendue';
@@ -93,7 +97,8 @@ export class ProposeRestructurationService {
             planId,
             'erreur_modele',
             erreur,
-            'en_file'
+            'en_file',
+            generation
           )
         );
       } catch (markError) {
@@ -116,39 +121,44 @@ export class ProposeRestructurationService {
   }
 
   private async proposeQueued(
-    planId: number
+    planId: number,
+    generation: string | undefined
   ): Promise<Result<ProposeOutcome, RestructurePlanError>> {
     const plan = await this.repository.getPlan(planId);
     if (!plan) return failure('PLAN_NOT_FOUND');
     if (plan.source !== 'reprise_tec') return failure('NOT_A_PLAN_REPRIS');
 
     const demarcheId = await this.repository.findDemarcheId(planId);
-    if (demarcheId === null) return this.ecarter(planId, 'sans_demarche');
+    if (demarcheId === null) {
+      return this.ecarter(planId, 'sans_demarche', generation);
+    }
 
     const touched = await this.planTouche.isTouched(planId, {
       reference: planRepriseReference(plan.createdAt),
       actorId: RESTRUCTURE_PLAN_ACTOR_ID,
       knownAxeIds: [],
     });
-    if (touched) return this.ecarter(planId, 'plan_touche');
+    if (touched) return this.ecarter(planId, 'plan_touche', generation);
 
     const selected = selectPlanDocument(
       await this.planDocuments.listForDemarche(demarcheId)
     );
-    if (!selected.success) return this.ecarter(planId, selected.error);
+    if (!selected.success) {
+      return this.ecarter(planId, selected.error, generation);
+    }
 
     const source = await this.downloadDocument(
       plan.collectiviteId,
       selected.data
     );
-    if (!source.success) return this.ecarter(planId, source.error);
+    if (!source.success) return this.ecarter(planId, source.error, generation);
 
     const document = await readImportSource(this.llm, source.data);
     if (!document.success) {
       this.logger.warn(
         `Plan ${planId}: document illisible (${document.error.kind})`
       );
-      return this.ecarter(planId, 'lecture_impossible');
+      return this.ecarter(planId, 'lecture_impossible', generation);
     }
 
     const outcome = await runImportPipeline(this.llm, {
@@ -176,7 +186,8 @@ export class ProposeRestructurationService {
           planId,
           'erreur_modele',
           erreur,
-          'en_file'
+          'en_file',
+          generation
         )
       );
     }
@@ -195,23 +206,30 @@ export class ProposeRestructurationService {
     const saved = await this.restructurations.saveProposition(
       planId,
       { status, motif, fichierId: selected.data.fichierId, proposition },
-      'en_file'
+      'en_file',
+      generation
     );
     return this.settle(planId, status, saved);
   }
 
   private async ecarter(
     planId: number,
-    motif: PlanRestructurationMotif
+    motif: PlanRestructurationMotif,
+    generation: string | undefined
   ): Promise<Result<ProposeOutcome, RestructurePlanError>> {
     return this.settle(
       planId,
       'ecartee',
-      await this.restructurations.markEcartee(planId, motif, 'en_file')
+      await this.restructurations.markEcartee(
+        planId,
+        motif,
+        'en_file',
+        generation
+      )
     );
   }
 
-  /** Ligne sortie de la file pendant la proposition : on rend son statut réel. */
+  /** Ligne sortie de la file ou remise en file pendant la proposition : on rend son statut réel. */
   private async settle(
     planId: number,
     status: PlanRestructurationStatus,
@@ -221,7 +239,7 @@ export class ProposeRestructurationService {
     const row = await this.restructurations.get(planId);
     if (!row) return failure('PLAN_NOT_FOUND');
     this.logger.warn(
-      `Plan ${planId}: ligne passée en ${row.status} pendant la proposition, ${status} non écrit`
+      `Plan ${planId}: ligne passée en ${row.status} ou remise en file pendant la proposition, ${status} non écrit`
     );
     return success({ status: row.status });
   }

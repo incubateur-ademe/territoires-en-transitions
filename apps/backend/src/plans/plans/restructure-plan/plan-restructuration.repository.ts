@@ -63,7 +63,8 @@ export class PlanRestructurationRepository {
   }
 
   /**
-   * Rend le `created_at` remis à zéro, génération du job ; null si une ligne
+   * Rend le `created_at` remis à zéro, tel que lu en base (microsecondes),
+   * génération du job ; null si une ligne
    * existe déjà dans un statut qui ne se rejoue pas. Une ligne `en_file`
    * depuis plus d'une heure (job perdu) repart.
    */
@@ -133,6 +134,7 @@ export class PlanRestructurationRepository {
       proposition: PlanRestructurationProposition;
     },
     fromStatus?: PlanRestructurationStatus,
+    generation?: string,
     tx?: Transaction
   ): Promise<boolean> {
     const rows = await (tx ?? this.db)
@@ -145,7 +147,7 @@ export class PlanRestructurationRepository {
         erreur: null,
         proposedAt: sql`clock_timestamp()`,
       })
-      .where(this.whereRow(planId, fromStatus))
+      .where(this.whereRow(planId, fromStatus, generation))
       .returning({ planId: planRestructurationTable.planId });
     return rows.length > 0;
   }
@@ -154,12 +156,13 @@ export class PlanRestructurationRepository {
     planId: number,
     motif: PlanRestructurationMotif,
     fromStatus?: PlanRestructurationStatus,
+    generation?: string,
     tx?: Transaction
   ): Promise<boolean> {
     const rows = await (tx ?? this.db)
       .update(planRestructurationTable)
       .set({ status: 'ecartee', motif })
-      .where(this.whereRow(planId, fromStatus))
+      .where(this.whereRow(planId, fromStatus, generation))
       .returning({ planId: planRestructurationTable.planId });
     return rows.length > 0;
   }
@@ -169,21 +172,46 @@ export class PlanRestructurationRepository {
     motif: PlanRestructurationMotif,
     erreur: string,
     fromStatus?: PlanRestructurationStatus,
+    generation?: string,
     tx?: Transaction
   ): Promise<boolean> {
     const rows = await (tx ?? this.db)
       .update(planRestructurationTable)
       .set({ status: 'echec', motif, erreur })
-      .where(this.whereRow(planId, fromStatus))
+      .where(this.whereRow(planId, fromStatus, generation))
       .returning({ planId: planRestructurationTable.planId });
     return rows.length > 0;
   }
 
-  /** `fromStatus` : n'écrit que si la ligne est encore dans ce statut. */
-  private whereRow(planId: number, fromStatus?: PlanRestructurationStatus) {
+  /** La ligne n'a pas été remise en file depuis le job de cette génération. */
+  async isGeneration(
+    planId: number,
+    generation: string,
+    tx?: Transaction
+  ): Promise<boolean> {
+    const rows = await (tx ?? this.db)
+      .select({ planId: planRestructurationTable.planId })
+      .from(planRestructurationTable)
+      .where(this.whereRow(planId, undefined, generation));
+    return rows.length > 0;
+  }
+
+  /**
+   * `fromStatus` : n'écrit que si la ligne est encore dans ce statut ;
+   * `generation` : que si elle n'a pas été remise en file depuis.
+   */
+  private whereRow(
+    planId: number,
+    fromStatus?: PlanRestructurationStatus,
+    generation?: string
+  ) {
     return and(
       eq(planRestructurationTable.planId, planId),
-      fromStatus ? eq(planRestructurationTable.status, fromStatus) : undefined
+      fromStatus ? eq(planRestructurationTable.status, fromStatus) : undefined,
+      // Comparé en base : une date JavaScript perdrait les microsecondes.
+      generation
+        ? sql`${planRestructurationTable.createdAt} = ${generation}::timestamptz`
+        : undefined
     );
   }
 

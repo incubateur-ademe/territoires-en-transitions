@@ -9,7 +9,6 @@ import {
   PLAN_RESTRUCTURATION_QUEUE_NAME,
   PLAN_RESTRUCTURATION_RETRY_DELAY_MS,
   type PlanRestructurationJobData,
-  toEnqueuedAt,
 } from '../restructure-plan.queue';
 import { ProposeRestructurationRepository } from './propose-restructuration.repository';
 import { ProposeRestructurationService } from './propose-restructuration.service';
@@ -71,19 +70,29 @@ export class ProposeRestructurationWorker extends WorkerHost {
         planId,
         'erreur_modele',
         `fournisseur de modèle non autorisé : ${provider}`,
-        'en_file'
+        'en_file',
+        enqueuedAt
       );
       return;
     }
 
-    const proposed = await this.service.propose(planId);
+    const proposed = await this.service.propose(planId, {
+      generation: enqueuedAt,
+    });
     if (!proposed.success) {
       throw new UnrecoverableError(proposed.error);
     }
     if (!autoApply || proposed.data.status !== 'proposee') return;
     if (!(await this.isCurrentJob(planId, enqueuedAt))) return;
 
-    const applied = await this.applyService.apply(planId);
+    const applied = await this.applyService.apply(planId, {
+      generation: enqueuedAt,
+    });
+    // Ligne remise en file ou appliquée entre-temps : rien n'a été écrit.
+    if (!applied.success && applied.error === 'NOT_PROPOSED') {
+      this.logger.warn(`Plan ${planId}: proposition plus applicable, ignorée`);
+      return;
+    }
     if (!applied.success) {
       throw new UnrecoverableError(applied.error);
     }
@@ -94,8 +103,9 @@ export class ProposeRestructurationWorker extends WorkerHost {
     planId: number,
     enqueuedAt: string
   ): Promise<boolean> {
-    const row = await this.restructurations.get(planId);
-    if (row && toEnqueuedAt(row.createdAt) === enqueuedAt) return true;
+    if (await this.restructurations.isGeneration(planId, enqueuedAt)) {
+      return true;
+    }
     this.logger.warn(
       `Plan ${planId}: job périmé (mis en file le ${enqueuedAt}), ignoré`
     );

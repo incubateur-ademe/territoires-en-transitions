@@ -35,10 +35,7 @@ import { planRestructurationTable } from './models/plan-restructuration.table';
 import { PlanRestructurationRepository } from './plan-restructuration.repository';
 import { ProposeRestructurationWorker } from './propose-restructuration/propose-restructuration.worker';
 import { RESTRUCTURE_PLAN_ACTOR_ID } from './restructure-plan.constants';
-import {
-  PLAN_RESTRUCTURATION_QUEUE_NAME,
-  toEnqueuedAt,
-} from './restructure-plan.queue';
+import { PLAN_RESTRUCTURATION_QUEUE_NAME } from './restructure-plan.queue';
 
 /** Lancer une restructuration n'appelle jamais le modèle. */
 class ForbiddenLlmRepository extends LlmRepository {
@@ -242,7 +239,7 @@ describe(
           {
             planId: premier.planId,
             autoApply: false,
-            enqueuedAt: toEnqueuedAt((await readRow(premier.planId)).createdAt),
+            enqueuedAt: (await readRow(premier.planId)).createdAt,
           },
           {
             planId: deuxieme.planId,

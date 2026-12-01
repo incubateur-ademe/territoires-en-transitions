@@ -44,6 +44,7 @@ import {
   vi,
 } from 'vitest';
 import { z, ZodType } from 'zod';
+import { ApplyRestructurationService } from '../apply-restructuration/apply-restructuration.service';
 import { planRestructurationTable } from '../models/plan-restructuration.table';
 import { PlanRestructurationRepository } from '../plan-restructuration.repository';
 import { RESTRUCTURE_PLAN_ACTOR_ID } from '../restructure-plan.constants';
@@ -422,6 +423,61 @@ describe('ProposeRestructurationService', { timeout: 60_000 }, () => {
     expect(row.motif).toBe('plan_touche');
     expect(row.proposition).toBeNull();
     expect(llmCalls).toEqual([]);
+  });
+
+  test('une remise en file pendant la proposition n’est écrasée ni par la proposition ni par l’application de l’ancien job', async () => {
+    const { planId, collectiviteId } = await setupPlanRepris({
+      withDocument: true,
+    });
+    const ancienne = (await readRow(planId)).createdAt;
+    let nouvelle = null as string | null;
+    const storage = app.get(DocumentStorageService);
+    const download = storage.downloadDocument.bind(storage);
+    // Nouvelle demande pendant la lecture du document : la ligne, restée en file plus d'une heure, repart.
+    const spy = vi
+      .spyOn(storage, 'downloadDocument')
+      .mockImplementationOnce(async (input) => {
+        await db.db
+          .update(planRestructurationTable)
+          .set({
+            createdAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+          })
+          .where(eq(planRestructurationTable.planId, planId));
+        nouvelle = await restructurations.enqueue({
+          planId,
+          demarcheId: null,
+          collectiviteId,
+        });
+        return download(input);
+      });
+    onTestFinished(() => spy.mockRestore());
+
+    const result = await service.propose(planId, { generation: ancienne });
+
+    expect(nouvelle).not.toBeNull();
+    expect(llmCalls.length).toBeGreaterThan(0);
+    expect(result).toEqual({ success: true, data: { status: 'en_file' } });
+    const row = await readRow(planId);
+    expect(row.status).toBe('en_file');
+    expect(row.createdAt).toBe(nouvelle);
+    expect(row.proposition).toBeNull();
+    expect(row.proposedAt).toBeNull();
+
+    // La génération lue en base se compare sans perte : le nouveau job propose.
+    expect(
+      await service.propose(planId, { generation: nouvelle ?? '' })
+    ).toEqual({ success: true, data: { status: 'proposee' } });
+
+    const apply = await app
+      .get(ApplyRestructurationService)
+      .apply(planId, { generation: ancienne });
+    expect(apply).toMatchObject({ success: false, error: 'NOT_PROPOSED' });
+    expect((await readRow(planId)).status).toBe('proposee');
+    const sousAxes = await db.db
+      .select({ id: axeTable.id })
+      .from(axeTable)
+      .where(and(eq(axeTable.plan, planId), ne(axeTable.id, planId)));
+    expect(sousAxes).toEqual([]);
   });
 
   test('une exception inattendue met la ligne en échec plutôt que de la laisser en file', async () => {
