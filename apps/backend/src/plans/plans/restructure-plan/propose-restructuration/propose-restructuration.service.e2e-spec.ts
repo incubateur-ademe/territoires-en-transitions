@@ -20,7 +20,10 @@ import { axeTable } from '@tet/backend/plans/fiches/shared/models/axe.table';
 import { ficheActionAxeTable } from '@tet/backend/plans/fiches/shared/models/fiche-action-axe.table';
 import { ficheActionTable } from '@tet/backend/plans/fiches/shared/models/fiche-action.table';
 import { getDisposableTestApp, getTestDatabase } from '@tet/backend/test';
-import { addTestUser } from '@tet/backend/users/users/users.test-fixture';
+import {
+  addTestUser,
+  addTestUserWithIdIfAbsent,
+} from '@tet/backend/users/users/users.test-fixture';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { LlmService } from '@tet/backend/utils/llm/llm.service';
 import {
@@ -189,6 +192,13 @@ describe('ProposeRestructurationService', { timeout: 60_000 }, () => {
     db = await getTestDatabase(app);
     service = app.get(ProposeRestructurationService);
     restructurations = app.get(PlanRestructurationRepository);
+
+    const systemAccount = await addTestUserWithIdIfAbsent(db, {
+      id: RESTRUCTURE_PLAN_ACTOR_ID,
+      email: 'system@territoires-en-transitions.fr',
+    });
+    // Après les plans : leurs liens fiche-axe référencent le compte.
+    cleanups.push(systemAccount.cleanup);
   });
 
   afterAll(async () => {

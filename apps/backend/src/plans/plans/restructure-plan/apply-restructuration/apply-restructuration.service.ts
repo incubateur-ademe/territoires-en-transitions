@@ -403,6 +403,7 @@ export class ApplyRestructurationService {
             }
           : null,
         secteursEcrits,
+        ...(filled.statut !== undefined && { jauge: existing.jauge }),
       },
       moved,
       retitled,
