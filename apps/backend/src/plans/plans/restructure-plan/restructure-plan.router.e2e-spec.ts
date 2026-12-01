@@ -68,6 +68,8 @@ describe(
     let lignesEcritesExists: boolean;
     const queueJobs: { name: string; data: unknown; opts: unknown }[] = [];
     let failNextQueueAdd = false;
+    /** Joué juste avant l'échec de `queue.add` : simule ce qui se passe pendant l'attente de Redis. */
+    let beforeQueueAddFailure: (() => Promise<void>) | null = null;
     /** Fournisseur vu par la garde ; aucun modèle n'est appelé dans ce spec. */
     let llmProvider: 'albert' | 'gemini' = 'albert';
     /** Plans créés par ce spec : la base locale contient les plans repris réels. */
@@ -90,6 +92,9 @@ describe(
               add: async (name: string, data: unknown, opts: unknown) => {
                 if (failNextQueueAdd) {
                   failNextQueueAdd = false;
+                  const before = beforeQueueAddFailure;
+                  beforeQueueAddFailure = null;
+                  await before?.();
                   throw new Error('Redis injoignable');
                 }
                 queueJobs.push({ name, data, opts });
@@ -396,6 +401,31 @@ describe(
         planIds: [enPanne.planId],
       });
       expect(again.enqueued).toEqual([enPanne.planId]);
+    });
+
+    test('un échec tardif de la file ne touche pas une demande plus récente', async () => {
+      const plan = await setupPlanRepris();
+      let nouvelleGeneration: string | null = null;
+      failNextQueueAdd = true;
+      // Pendant que Redis ne répond pas, une nouvelle demande reprend la ligne.
+      beforeQueueAddFailure = async () => {
+        await db.db
+          .update(planRestructurationTable)
+          .set({ createdAt: sql`now() - interval '2 hours'` })
+          .where(eq(planRestructurationTable.planId, plan.planId));
+        nouvelleGeneration = await restructurations.enqueue(plan);
+      };
+
+      const result = await asServiceRole().enqueue({ planIds: [plan.planId] });
+
+      expect(result.echecs).toEqual([
+        { planId: plan.planId, error: expect.stringContaining('Redis') },
+      ]);
+      expect(nouvelleGeneration).not.toBeNull();
+      const row = await readRow(plan.planId);
+      expect(row.status).toBe('en_file');
+      expect(row.erreur).toBeNull();
+      expect(row.createdAt).toBe(nouvelleGeneration);
     });
   }
 );
