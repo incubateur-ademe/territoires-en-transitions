@@ -59,7 +59,8 @@ curl -G "$B.list" -H "$AUTH" --data-urlencode 'input={"status":"proposee"}'
 # 3. Appliquer les propositions, un plan à la fois. Sans planIds : les lignes `proposee`, limit au plus.
 curl -X POST "$B.applyProposed" -H "$AUTH" -H 'Content-Type: application/json' \
   -d '{"limit": 10}'
-#  → {"appliquees":[…],"ecartees":[…],"skipped":[…]} ; skipped : plan sans proposition à appliquer.
+#  → {"appliquees":[…],"ecartees":[…],"skipped":[…],"echecs":[{"planId":…,"error":"…"}]}
+#    skipped : plan sans proposition à appliquer ; echecs : toute autre erreur (journalisée côté backend).
 
 # 4. Annuler une application.
 curl -X POST "$B.revert" -H "$AUTH" -H 'Content-Type: application/json' \

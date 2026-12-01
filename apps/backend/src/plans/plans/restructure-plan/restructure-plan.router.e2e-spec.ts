@@ -17,10 +17,11 @@ import { addTestUserWithIdIfAbsent } from '@tet/backend/users/users/users.test-f
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { LlmService } from '@tet/backend/utils/llm/llm.service';
 import { LlmRepository } from '@tet/backend/utils/llm/repositories/llm.repository';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { TrpcRouter } from '../../../utils/trpc/trpc.router';
 import { setupPlanPropose as setupPlanProposeFixture } from './apply-restructuration/restructuration.test-fixture';
+import { ListRestructurationCandidatesRepository } from './list-restructuration-candidates.repository';
 import { planRestructurationTable } from './models/plan-restructuration.table';
 import { PlanRestructurationRepository } from './plan-restructuration.repository';
 import { ProposeRestructurationWorker } from './propose-restructuration/propose-restructuration.worker';
@@ -58,6 +59,8 @@ describe(
     let lignesEcritesExists: boolean;
     const cleanups: Array<() => Promise<void>> = [];
     const queueJobs: { name: string; data: unknown; opts: unknown }[] = [];
+    /** Plans créés par ce spec : la base locale contient les plans repris réels. */
+    const ownPlanIds = new Set<number>();
 
     const asServiceRole = () =>
       router.createCaller({ user: getServiceRoleUser() }).plans.plans
@@ -77,6 +80,24 @@ describe(
                 queueJobs.push({ name, data, opts });
                 return { id: 'fake-job' };
               },
+            });
+          // Sans planIds, le produit prend les plans repris de toute la base :
+          // le test ne garde que les siens, il n'écrit aucune ligne pour les autres.
+          moduleBuilder
+            .overrideProvider(ListRestructurationCandidatesRepository)
+            .useFactory({
+              factory: (databaseService: DatabaseService) => {
+                class OwnPlansOnly extends ListRestructurationCandidatesRepository {
+                  override async listNew(limit: number) {
+                    const all = await super.listNew(1000);
+                    return all
+                      .filter(({ planId }) => ownPlanIds.has(planId))
+                      .slice(0, limit);
+                  }
+                }
+                return new OwnPlansOnly(databaseService);
+              },
+              inject: [DatabaseService],
             });
           moduleBuilder
             .overrideProvider(LlmService)
@@ -132,6 +153,7 @@ describe(
           .insert(demarchePlanActionTable)
           .values({ demarcheId, planActionId: plan.id });
       }
+      ownPlanIds.add(plan.id);
       cleanups.push(async () => {
         if (demarcheId) {
           await db.db
@@ -178,18 +200,7 @@ describe(
       const deuxieme = await setupPlanRepris();
       const troisieme = await setupPlanRepris();
 
-      // La base locale est une copie de la prod : ses plans repris réels
-      // passent en `appliquee` le temps du test pour ne pas être candidats.
-      const reserves = await db.db.execute<{ plan_id: number }>(sql`
-      insert into plan_restructuration (plan_id, collectivite_id, status)
-      select a.id, a.collectivite_id, 'appliquee' from axe a
-      where a.parent is null and a.source = 'reprise_tec'
-        and a.id not in (${premier.planId}, ${deuxieme.planId}, ${troisieme.planId})
-        and not exists (select 1 from plan_restructuration r where r.plan_id = a.id)
-      returning plan_id`);
-      const reservesIds = reserves.rows.map(({ plan_id }) => plan_id);
-
-      try {
+      {
         queueJobs.length = 0;
         const first = await asServiceRole().enqueue({ limit: 2 });
         expect(first).toEqual({
@@ -221,12 +232,6 @@ describe(
           planId: troisieme.planId,
           autoApply: true,
         });
-      } finally {
-        if (reservesIds.length > 0) {
-          await db.db
-            .delete(planRestructurationTable)
-            .where(inArray(planRestructurationTable.planId, reservesIds));
-        }
       }
     });
 
@@ -283,6 +288,7 @@ describe(
         appliquees: [planId],
         ecartees: [],
         skipped: [],
+        echecs: [],
       });
 
       const listed = await serviceRole.list({ status: 'appliquee' });
@@ -300,6 +306,15 @@ describe(
         appliquees: [],
         ecartees: [],
         skipped: [planId],
+        echecs: [],
+      });
+
+      const unknown = await serviceRole.applyProposed({ planIds: [-1] });
+      expect(unknown).toEqual({
+        appliquees: [],
+        ecartees: [],
+        skipped: [],
+        echecs: [{ planId: -1, error: 'PLAN_NOT_FOUND' }],
       });
     });
   }

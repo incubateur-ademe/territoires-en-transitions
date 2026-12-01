@@ -102,21 +102,26 @@ export class RestructurePlanRouter {
           const appliquees: number[] = [];
           const ecartees: number[] = [];
           const skipped: number[] = [];
+          const echecs: { planId: number; error: string }[] = [];
           // Un plan à la fois, chacun dans sa propre transaction.
           for (const planId of planIds) {
             const result = await this.applyService.apply(planId);
             if (!result.success) {
-              this.logger.warn(
-                `Application ignorée, plan ${planId} : ${result.error}`
-              );
-              skipped.push(planId);
+              if (result.error === 'NOT_PROPOSED') {
+                skipped.push(planId);
+              } else {
+                this.logger.error(
+                  `Application en échec, plan ${planId} : ${result.error}`
+                );
+                echecs.push({ planId, error: result.error });
+              }
             } else if (result.data.status === 'appliquee') {
               appliquees.push(planId);
             } else {
               ecartees.push(planId);
             }
           }
-          return { appliquees, ecartees, skipped };
+          return { appliquees, ecartees, skipped, echecs };
         }),
 
       revert: this.trpc.serviceRoleProcedure
