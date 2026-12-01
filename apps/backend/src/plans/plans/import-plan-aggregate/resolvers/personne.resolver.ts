@@ -70,9 +70,12 @@ export const createPersonneResolver = async (
   if (!tagsResult.success) {
     throw new Error(tagsResult.error);
   }
+  if (!membresResult.success) {
+    throw new Error(membresResult.error);
+  }
 
   const membresByNormalizedName = buildMembersByNormalizedName(
-    membresResult.membres
+    membresResult.data.membres
   );
   const tagIdsByNormalizedName = buildTagIdsByNormalizedName(tagsResult.data);
 

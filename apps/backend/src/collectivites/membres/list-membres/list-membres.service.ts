@@ -1,4 +1,3 @@
-import { getDataOrThrow } from '@tet/backend/utils/result.type';
 import { Injectable, Logger } from '@nestjs/common';
 import CollectivitesService from '@tet/backend/collectivites/services/collectivites.service';
 import { PermissionService } from '@tet/backend/users/authorizations/permission.service';
@@ -7,10 +6,14 @@ import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
 import { dcpTable } from '@tet/backend/users/models/dcp.table';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
+import { failure, Result, success } from '@tet/backend/utils/result.type';
+import { CommonErrorEnum } from '@tet/backend/utils/trpc/common-errors';
+import { getErrorMessage } from '@tet/domain/utils';
 import { Membre } from '@tet/domain/collectivites';
 import { ResourceType } from '@tet/domain/users';
 import { and, eq, sql } from 'drizzle-orm';
 import { membreTable } from '../membre.table';
+import { ListMembresError } from './list-membres.errors';
 import { ListMembresInput } from './list-membres.input';
 
 @Injectable()
@@ -27,75 +30,102 @@ export class ListMembresService {
   async list(
     { collectiviteId, estReferent, fonction }: ListMembresInput,
     { user, tx }: { user?: AuthenticatedUser; tx?: Transaction }
-  ): Promise<{ membres: Membre[] }> {
-    if (user) {
-      // La liste porte l'adresse et le téléphone de chaque membre, lus dans
-      // `dcp`. Sur une collectivité en accès restreint — ce que sont les
-      // services de l'État — ces coordonnées ne relèvent pas du mode visite :
-      // il faut y avoir un rôle. Même arbitrage que les documents et les tags.
-      const accesRestreint = getDataOrThrow(
-        await this.collectivitesService.isPrivate(collectiviteId)
-      );
-      await this.permissionService.assertAllowed(
-        user,
-        accesRestreint
-          ? 'collectivites.read_confidentiel'
-          : 'collectivites.membres.read',
-        ResourceType.COLLECTIVITE,
-        { collectiviteId }
-      );
-    }
+  ): Promise<Result<{ membres: Membre[] }, ListMembresError>> {
+    try {
+      if (user) {
+        const accesRestreintResult = await this.collectivitesService.isPrivate(
+          collectiviteId,
+          tx
+        );
+        if (!accesRestreintResult.success) {
+          return failure(
+            accesRestreintResult.error,
+            accesRestreintResult.cause ??
+              new Error(accesRestreintResult.error)
+          );
+        }
 
-    // sous-requête pour les membres déjà rattachés
-    const membres = await (tx ?? this.databaseService.db)
-      .select({
-        userId: utilisateurCollectiviteAccessTable.userId,
-        prenom: dcpTable.prenom,
-        nom: dcpTable.nom,
-        email: dcpTable.email,
-        telephone: dcpTable.telephone,
-        role: utilisateurCollectiviteAccessTable.role,
-        fonction: membreTable.fonction,
-        detailsFonction: membreTable.detailsFonction,
-        champIntervention: membreTable.champIntervention,
-        estReferent: membreTable.estReferent,
-        createdAt: utilisateurCollectiviteAccessTable.createdAt,
-      })
-      .from(utilisateurCollectiviteAccessTable)
-      .innerJoin(
-        dcpTable,
-        eq(dcpTable.id, utilisateurCollectiviteAccessTable.userId)
-      )
-      .leftJoin(
-        membreTable,
-        and(
-          eq(membreTable.userId, utilisateurCollectiviteAccessTable.userId),
-          eq(
-            membreTable.collectiviteId,
-            utilisateurCollectiviteAccessTable.collectiviteId
+        const permissionOperation = accesRestreintResult.data
+          ? 'collectivites.read_confidentiel'
+          : 'collectivites.membres.read';
+        const permissionResult = await this.permissionService.isAllowed(
+          user,
+          permissionOperation,
+          ResourceType.COLLECTIVITE,
+          { collectiviteId },
+          tx
+        );
+        if (!permissionResult.success) {
+          return failure(
+            CommonErrorEnum.UNAUTHORIZED,
+            new Error(`Droits insuffisants (${permissionOperation}).`)
+          );
+        }
+      }
+
+      const membres = await (tx ?? this.databaseService.db)
+        .select({
+          userId: utilisateurCollectiviteAccessTable.userId,
+          prenom: dcpTable.prenom,
+          nom: dcpTable.nom,
+          email: dcpTable.email,
+          telephone: dcpTable.telephone,
+          role: utilisateurCollectiviteAccessTable.role,
+          fonction: membreTable.fonction,
+          detailsFonction: membreTable.detailsFonction,
+          champIntervention: membreTable.champIntervention,
+          estReferent: membreTable.estReferent,
+          createdAt: utilisateurCollectiviteAccessTable.createdAt,
+        })
+        .from(utilisateurCollectiviteAccessTable)
+        .innerJoin(
+          dcpTable,
+          eq(dcpTable.id, utilisateurCollectiviteAccessTable.userId)
+        )
+        .leftJoin(
+          membreTable,
+          and(
+            eq(membreTable.userId, utilisateurCollectiviteAccessTable.userId),
+            eq(
+              membreTable.collectiviteId,
+              utilisateurCollectiviteAccessTable.collectiviteId
+            )
           )
         )
-      )
-      .where(
-        and(
-          eq(utilisateurCollectiviteAccessTable.collectiviteId, collectiviteId),
-          eq(utilisateurCollectiviteAccessTable.isActive, true),
-          fonction !== undefined
-            ? eq(membreTable.fonction, fonction)
-            : undefined,
-          estReferent !== undefined
-            ? eq(membreTable.estReferent, estReferent)
-            : undefined
-        )
-      ).orderBy(sql`
+        .where(
+          and(
+            eq(
+              utilisateurCollectiviteAccessTable.collectiviteId,
+              collectiviteId
+            ),
+            eq(utilisateurCollectiviteAccessTable.isActive, true),
+            fonction !== undefined
+              ? eq(membreTable.fonction, fonction)
+              : undefined,
+            estReferent !== undefined
+              ? eq(membreTable.estReferent, estReferent)
+              : undefined
+          )
+        ).orderBy(sql`
         ${dcpTable.prenom} collate numeric_with_case_and_accent_insensitive,
         ${dcpTable.nom} collate numeric_with_case_and_accent_insensitive`);
 
-    this.logger.log(
-      `ListMembresService - collectivité ${collectiviteId} / fonction ${fonction} / estReferent ${estReferent} : ${membres.length} membres trouvés`
-    );
+      this.logger.log(
+        `ListMembresService - collectivité ${collectiviteId} / fonction ${fonction} / estReferent ${estReferent} : ${membres.length} membres trouvés`
+      );
 
-    return { membres };
+      return success({ membres });
+    } catch (error) {
+      this.logger.error(
+        `Erreur lors de la lecture des membres de la collectivité ${collectiviteId}: ${getErrorMessage(
+          error
+        )}`
+      );
+      return failure(
+        CommonErrorEnum.DATABASE_ERROR,
+        error instanceof Error ? error : new Error(String(error))
+      );
+    }
   }
 
   /**
