@@ -44,6 +44,9 @@ import { dropFilledLists, pickEmptyFields } from './pick-empty-fields.rules';
 
 type ApplyOutcome = { status: 'appliquee' | 'ecartee' };
 
+/** `generation` : `created_at` de la mise en file du job ; une remise en file postérieure n'est pas appliquée. */
+type ApplyOptions = { generation?: string };
+
 type Enrichment = {
   action: ExtractedAction;
   importAction: ImportActionOrSousAction;
@@ -83,7 +86,8 @@ export class ApplyRestructurationService {
   ) {}
 
   async apply(
-    planId: number
+    planId: number,
+    { generation }: ApplyOptions = {}
   ): Promise<Result<ApplyOutcome, RestructurePlanError>> {
     // Un échec rend la main sans rien écrire : la transaction est annulée.
     const result = await this.transactionManager.executeSingle<
@@ -91,13 +95,13 @@ export class ApplyRestructurationService {
       RestructurePlanError
     >(async (tx) => {
       try {
-        return await this.applyInTransaction(planId, tx);
+        return await this.applyInTransaction(planId, generation, tx);
       } catch (error) {
         return this.writeError(planId, error);
       }
     });
     if (result.success || result.error === 'NOT_PROPOSED') return result;
-    return this.recordFailure(planId, result.error, result.cause);
+    return this.recordFailure(planId, generation, result.error, result.cause);
   }
 
   /**
@@ -106,6 +110,7 @@ export class ApplyRestructurationService {
    */
   private async recordFailure(
     planId: number,
+    generation: string | undefined,
     error: unknown,
     cause?: Error
   ): Promise<Result<never, RestructurePlanError>> {
@@ -121,7 +126,8 @@ export class ApplyRestructurationService {
         planId,
         'erreur_application',
         why ? `${code} : ${why.message}` : code,
-        'proposee'
+        'proposee',
+        generation
       );
     } catch (markError) {
       this.logger.error(
@@ -135,11 +141,19 @@ export class ApplyRestructurationService {
 
   private async applyInTransaction(
     planId: number,
+    generation: string | undefined,
     tx: Transaction
   ): Promise<Result<ApplyOutcome, RestructurePlanError>> {
     const row = await this.repository.lockRestructuration(planId, tx);
     if (!row) return failure('PLAN_NOT_FOUND');
     if (row.status !== 'proposee') return failure('NOT_PROPOSED');
+    // Ligne verrouillée : une remise en file ne peut plus passer entre la relecture et l'écriture.
+    if (
+      generation &&
+      !(await this.restructurations.isGeneration(planId, generation, tx))
+    ) {
+      return failure('NOT_PROPOSED');
+    }
     // Une proposition nulle est illisible : l'échec s'enregistre, la ligne sort du lot.
     const parsed = planRestructurationPropositionSchema.safeParse(
       row.proposition
@@ -177,6 +191,7 @@ export class ApplyRestructurationService {
         planId,
         'plan_touche',
         'proposee',
+        undefined,
         tx
       );
       return success({ status: 'ecartee' });

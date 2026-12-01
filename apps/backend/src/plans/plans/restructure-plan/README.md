@@ -90,6 +90,16 @@ Premier lot conseillé : `enqueue` avec `{"limit": 10}` sans `autoApply`, lire l
 (`proposition` dans la table, par `make db-shell` en local), puis `applyProposed` sur ceux qui conviennent
 (`{"planIds": [...]}`).
 
+## Avant le premier lot en prod
+
+- Vérifier que le backend lit `reprise_tec.correspondance` et `reprise_tec.staging_action` en prod (sans ces
+  tables, une fiche retirée d'un plan avant la proposition n'est pas détectée) :
+
+```sql
+select has_table_privilege(current_user, 'reprise_tec.correspondance', 'select'),
+       has_table_privilege(current_user, 'reprise_tec.staging_action', 'select');
+```
+
 ## Débloquer une ligne en file
 
 Une ligne `en_file` sans job (backend arrêté, file vidée) repart d'elle-même sur un `enqueue` une heure après sa

@@ -16,7 +16,6 @@ import {
   PLAN_RESTRUCTURATION_QUEUE_NAME,
   PlanRestructurationJobData,
   PROPOSE_RESTRUCTURATION_JOB_NAME,
-  toEnqueuedAt,
 } from './restructure-plan.queue';
 import { restructurePlanErrorConfig } from './restructure-plan.trpc-errors';
 import { RevertRestructurationService } from './revert-restructuration/revert-restructuration.service';
@@ -97,7 +96,7 @@ export class RestructurePlanRouter {
                 {
                   planId: candidate.planId,
                   autoApply: input.autoApply,
-                  enqueuedAt: toEnqueuedAt(createdAt),
+                  enqueuedAt: createdAt,
                 },
                 PLAN_RESTRUCTURATION_JOB_OPTIONS
               );

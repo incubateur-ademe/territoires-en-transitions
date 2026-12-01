@@ -16,9 +16,9 @@ export const PLAN_RESTRUCTURATION_JOB_OPTIONS: JobsOptions = {
 export type PlanRestructurationJobData = {
   planId: number;
   autoApply: boolean;
-  /** `created_at` de la ligne à la mise en file : un job d'une remise en file antérieure ne fait rien. */
+  /**
+   * `created_at` de la ligne à la mise en file, tel que lu en base : un job
+   * d'une remise en file antérieure n'écrit rien.
+   */
   enqueuedAt: string;
 };
-
-export const toEnqueuedAt = (createdAt: string): string =>
-  new Date(createdAt).toISOString();

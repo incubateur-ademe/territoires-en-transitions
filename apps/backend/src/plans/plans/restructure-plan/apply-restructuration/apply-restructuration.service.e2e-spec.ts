@@ -31,7 +31,6 @@ import { ProposeRestructurationRepository } from '../propose-restructuration/pro
 import { ProposeRestructurationService } from '../propose-restructuration/propose-restructuration.service';
 import { ProposeRestructurationWorker } from '../propose-restructuration/propose-restructuration.worker';
 import { RESTRUCTURE_PLAN_ACTOR_ID } from '../restructure-plan.constants';
-import { toEnqueuedAt } from '../restructure-plan.queue';
 import { ApplyRestructurationService } from './apply-restructuration.service';
 import {
   AXE_1,
@@ -351,7 +350,7 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
   };
 
   const currentEnqueuedAt = async (planId: number) =>
-    toEnqueuedAt((await readRow(planId)).createdAt);
+    (await readRow(planId)).createdAt;
 
   /** Repasse la ligne en file comme un nouvel `enqueue` ; rend la génération du job. */
   const requeue = async (planId: number, collectiviteId: number) => {
@@ -362,7 +361,7 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
       collectiviteId,
     });
     if (createdAt === null) throw new Error('remise en file refusée');
-    return toEnqueuedAt(createdAt);
+    return createdAt;
   };
 
   test('le job applique la proposition seulement quand autoApply est demandé', async () => {
@@ -382,8 +381,6 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
   test('un job d’une mise en file antérieure ne propose ni n’applique', async () => {
     const { planId, collectiviteId } = await setupPlanPropose();
     const first = await requeue(planId, collectiviteId);
-    // Deux mises en file dans la même milliseconde se confondraient.
-    await new Promise((resolve) => setTimeout(resolve, 5));
     const second = await requeue(planId, collectiviteId);
     expect(second).not.toBe(first);
     const propose = vi.spyOn(app.get(ProposeRestructurationService), 'propose');

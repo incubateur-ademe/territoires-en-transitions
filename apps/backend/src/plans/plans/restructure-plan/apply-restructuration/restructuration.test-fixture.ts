@@ -106,16 +106,10 @@ export const setupPlanPropose = async ({
   restructurations,
   lignesEcritesExists,
 }: PlanProposeFixtureContext) => {
-  // Hooks indépendants, joués en ordre inverse : le plan, puis les ajouts du cas, puis la collectivité.
+  // Hooks indépendants, joués en ordre inverse : les ajouts du cas, le plan, la collectivité.
   const { collectivite, cleanup } = await addTestCollectivite(db);
   onTestFinished(cleanup);
   const collectiviteId = collectivite.id;
-  const extraCleanups: Array<() => Promise<void>> = [];
-  onTestFinished(async () => {
-    for (const extraCleanup of extraCleanups) {
-      await extraCleanup();
-    }
-  });
 
   const [plan] = await db.db
     .insert(axeTable)
@@ -126,7 +120,7 @@ export const setupPlanPropose = async ({
     })
     .returning({ id: axeTable.id });
   let ficheIds: number[] = [];
-  onTestFinished(async () => {
+  const removePlanRows = async () => {
     if (lignesEcritesExists) {
       await db.db.execute(sql`
         delete from reprise_tec.lignes_ecrites
@@ -152,7 +146,11 @@ export const setupPlanPropose = async ({
       .delete(axeTable)
       .where(and(eq(axeTable.plan, plan.id), ne(axeTable.id, plan.id)));
     await db.db.delete(axeTable).where(eq(axeTable.id, plan.id));
-  });
+  };
+  // Une seule fois, même appelé par plusieurs hooks.
+  let planRemoved: Promise<void> | undefined;
+  const removePlan = () => (planRemoved ??= removePlanRows());
+  onTestFinished(removePlan);
 
   const fiches = await db.db
     .insert(ficheActionTable)
@@ -202,6 +200,11 @@ export const setupPlanPropose = async ({
     planId: plan.id,
     ficheIds,
     collectiviteId,
-    onCleanup: (fn: () => Promise<void>) => extraCleanups.push(fn),
+    // Un hook par ajout, joué avant celui du plan : un utilisateur ajouté retient les fiches qu'il a modifiées.
+    onCleanup: (fn: () => Promise<void>) =>
+      onTestFinished(async () => {
+        await removePlan().catch(() => undefined);
+        await fn();
+      }),
   };
 };
