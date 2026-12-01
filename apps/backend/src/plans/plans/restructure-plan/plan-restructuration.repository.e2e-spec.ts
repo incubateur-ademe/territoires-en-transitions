@@ -1,0 +1,142 @@
+import { addTestCollectivite } from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
+import { axeTable } from '@tet/backend/plans/fiches/shared/models/axe.table';
+import { getTestApp, getTestDatabase } from '@tet/backend/test';
+import { DatabaseService } from '@tet/backend/utils/database/database.service';
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { planRestructurationTable } from './models/plan-restructuration.table';
+import { PlanRestructurationRepository } from './plan-restructuration.repository';
+
+describe('PlanRestructurationRepository', () => {
+  let db: DatabaseService;
+  let repository: PlanRestructurationRepository;
+  let collectiviteId: number;
+  let planId: number;
+  let cleanupCollectivite: () => Promise<void>;
+
+  beforeAll(async () => {
+    const app = await getTestApp();
+    db = await getTestDatabase(app);
+    repository = new PlanRestructurationRepository(db);
+    const { collectivite, cleanup } = await addTestCollectivite(db);
+    collectiviteId = collectivite.id;
+    cleanupCollectivite = cleanup;
+    const [plan] = await db.db
+      .insert(axeTable)
+      .values({ nom: 'Plan repris', collectiviteId })
+      .returning({ id: axeTable.id });
+    planId = plan.id;
+  });
+
+  afterAll(async () => {
+    await db.db.delete(axeTable).where(eq(axeTable.id, planId));
+    await cleanupCollectivite();
+  });
+
+  const row = async () => {
+    const [found] = await db.db
+      .select()
+      .from(planRestructurationTable)
+      .where(eq(planRestructurationTable.planId, planId));
+    return found;
+  };
+  const reset = () =>
+    db.db
+      .delete(planRestructurationTable)
+      .where(eq(planRestructurationTable.planId, planId));
+  const plan = () => ({ planId, demarcheId: null, collectiviteId });
+
+  test('enqueue crée une ligne en_file', async () => {
+    await reset();
+    expect(await repository.enqueue(plan())).toBe(true);
+    const created = await row();
+    expect(created.status).toBe('en_file');
+    expect(created.collectiviteId).toBe(collectiviteId);
+  });
+
+  test.each(['proposee', 'appliquee'] as const)(
+    'enqueue rend false et ne change rien sur une ligne %s',
+    async (status) => {
+      await reset();
+      await repository.enqueue(plan());
+      await db.db
+        .update(planRestructurationTable)
+        .set({ status })
+        .where(eq(planRestructurationTable.planId, planId));
+      expect(await repository.enqueue(plan())).toBe(false);
+      expect((await row()).status).toBe(status);
+    }
+  );
+
+  test('enqueue remet en_file une ligne en échec et vide la proposition', async () => {
+    await reset();
+    await repository.enqueue(plan());
+    await repository.markEchec(planId, 'erreur_modele', 'boom');
+    await db.db
+      .update(planRestructurationTable)
+      .set({ proposition: { version: 1 } as never })
+      .where(eq(planRestructurationTable.planId, planId));
+    expect(await repository.enqueue(plan())).toBe(true);
+    const after = await row();
+    expect(after.status).toBe('en_file');
+    expect(after.proposition).toBeNull();
+    expect(after.erreur).toBeNull();
+    expect(after.motif).toBeNull();
+  });
+
+  test('saveProposition, markEcartee, markAppliquee, markAnnulee, list, get', async () => {
+    await reset();
+    await repository.enqueue(plan());
+    await repository.saveProposition(planId, {
+      status: 'proposee',
+      motif: null,
+      fichierId: 12,
+      proposition: { version: 1 } as never,
+    });
+    const proposed = await repository.get(planId);
+    expect(proposed?.status).toBe('proposee');
+    expect(proposed?.fichierId).toBe(12);
+    expect(proposed?.proposedAt).not.toBeNull();
+    expect(
+      (await repository.list({ status: 'proposee' })).map((r) => r.planId)
+    ).toContain(planId);
+
+    await repository.markEcartee(planId, 'seuil_non_atteint');
+    expect((await row()).motif).toBe('seuil_non_atteint');
+    expect((await row()).status).toBe('ecartee');
+
+    await db.db.transaction(async (tx) => {
+      await repository.markAppliquee(
+        planId,
+        {
+          structureAppliquee: { axes: [{ id: 1, path: ['A'] }] },
+          avant: [],
+          counts: {
+            fichesRangees: 3,
+            fichesEnrichies: 2,
+            secteursPoses: 1,
+            titresNumerotes: 3,
+          },
+        },
+        tx
+      );
+    });
+    const applied = await row();
+    expect(applied.status).toBe('appliquee');
+    expect(applied.appliedAt).not.toBeNull();
+    expect(applied.fichesRangees).toBe(3);
+    expect(applied.titresNumerotes).toBe(3);
+
+    await db.db.transaction(async (tx) => {
+      await repository.markAnnulee(planId, tx);
+    });
+    const cancelled = await row();
+    expect(cancelled.status).toBe('annulee');
+    expect(cancelled.revertedAt).not.toBeNull();
+  });
+
+  test('enqueue repart sur une ligne annulée', async () => {
+    expect(await repository.enqueue(plan())).toBe(true);
+    expect((await row()).status).toBe('en_file');
+  });
+});

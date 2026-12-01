@@ -1,0 +1,187 @@
+import { Injectable } from '@nestjs/common';
+import { DatabaseService } from '@tet/backend/utils/database/database.service';
+import { Transaction } from '@tet/backend/utils/database/transaction.utils';
+import { and, desc, eq, sql } from 'drizzle-orm';
+import {
+  AvantFiche,
+  PlanRestructurationMotif,
+  PlanRestructurationProposition,
+  PlanRestructurationStatus,
+  StructureAppliquee,
+} from './models/plan-restructuration';
+import {
+  PlanRestructuration,
+  planRestructurationTable,
+} from './models/plan-restructuration.table';
+
+/** Statuts d'où un plan peut repartir en file ; les autres restent figés. */
+const REQUEUEABLE_STATUSES = [
+  'echec',
+  'ecartee',
+  'a_relire',
+  'annulee',
+] as const satisfies PlanRestructurationStatus[];
+
+export type AppliedCounts = {
+  fichesRangees: number;
+  fichesEnrichies: number;
+  secteursPoses: number;
+  titresNumerotes: number;
+};
+
+@Injectable()
+export class PlanRestructurationRepository {
+  constructor(private readonly databaseService: DatabaseService) {}
+
+  private get db() {
+    return this.databaseService.db;
+  }
+
+  /** Faux si une ligne existe déjà dans un statut qui ne se rejoue pas. */
+  async enqueue(
+    plan: { planId: number; demarcheId: number | null; collectiviteId: number },
+    tx?: Transaction
+  ): Promise<boolean> {
+    const rows = await (tx ?? this.db)
+      .insert(planRestructurationTable)
+      .values({
+        planId: plan.planId,
+        demarcheId: plan.demarcheId,
+        collectiviteId: plan.collectiviteId,
+        status: 'en_file',
+      })
+      .onConflictDoUpdate({
+        target: planRestructurationTable.planId,
+        set: {
+          demarcheId: plan.demarcheId,
+          collectiviteId: plan.collectiviteId,
+          status: 'en_file',
+          motif: null,
+          fichierId: null,
+          proposition: null,
+          structureAppliquee: null,
+          avant: null,
+          fichesRangees: null,
+          fichesEnrichies: null,
+          secteursPoses: null,
+          titresNumerotes: null,
+          erreur: null,
+          createdAt: sql`current_timestamp`,
+          proposedAt: null,
+          appliedAt: null,
+          revertedAt: null,
+        },
+        setWhere: sql`${planRestructurationTable.status} in (${sql.join(
+          REQUEUEABLE_STATUSES.map((status) => sql`${status}`),
+          sql`, `
+        )})`,
+      })
+      .returning({ planId: planRestructurationTable.planId });
+    return rows.length > 0;
+  }
+
+  async get(
+    planId: number,
+    tx?: Transaction
+  ): Promise<PlanRestructuration | null> {
+    const [row] = await (tx ?? this.db)
+      .select()
+      .from(planRestructurationTable)
+      .where(eq(planRestructurationTable.planId, planId));
+    return row ?? null;
+  }
+
+  async saveProposition(
+    planId: number,
+    input: {
+      status: Extract<PlanRestructurationStatus, 'proposee' | 'a_relire'>;
+      motif: PlanRestructurationMotif | null;
+      fichierId: number;
+      proposition: PlanRestructurationProposition;
+    },
+    tx?: Transaction
+  ): Promise<void> {
+    await (tx ?? this.db)
+      .update(planRestructurationTable)
+      .set({
+        status: input.status,
+        motif: input.motif,
+        fichierId: input.fichierId,
+        proposition: input.proposition,
+        erreur: null,
+        proposedAt: sql`clock_timestamp()`,
+      })
+      .where(eq(planRestructurationTable.planId, planId));
+  }
+
+  async markEcartee(
+    planId: number,
+    motif: PlanRestructurationMotif,
+    tx?: Transaction
+  ): Promise<void> {
+    await (tx ?? this.db)
+      .update(planRestructurationTable)
+      .set({ status: 'ecartee', motif })
+      .where(eq(planRestructurationTable.planId, planId));
+  }
+
+  async markEchec(
+    planId: number,
+    motif: PlanRestructurationMotif,
+    erreur: string,
+    tx?: Transaction
+  ): Promise<void> {
+    await (tx ?? this.db)
+      .update(planRestructurationTable)
+      .set({ status: 'echec', motif, erreur })
+      .where(eq(planRestructurationTable.planId, planId));
+  }
+
+  /** `applied_at` est l'horloge de la règle « plan touché » : transaction obligatoire. */
+  async markAppliquee(
+    planId: number,
+    input: {
+      structureAppliquee: StructureAppliquee;
+      avant: AvantFiche[];
+      counts: AppliedCounts;
+    },
+    tx: Transaction
+  ): Promise<void> {
+    await tx
+      .update(planRestructurationTable)
+      .set({
+        status: 'appliquee',
+        structureAppliquee: input.structureAppliquee,
+        avant: input.avant,
+        fichesRangees: input.counts.fichesRangees,
+        fichesEnrichies: input.counts.fichesEnrichies,
+        secteursPoses: input.counts.secteursPoses,
+        titresNumerotes: input.counts.titresNumerotes,
+        appliedAt: sql`clock_timestamp()`,
+      })
+      .where(eq(planRestructurationTable.planId, planId));
+  }
+
+  async markAnnulee(planId: number, tx: Transaction): Promise<void> {
+    await tx
+      .update(planRestructurationTable)
+      .set({ status: 'annulee', revertedAt: sql`clock_timestamp()` })
+      .where(eq(planRestructurationTable.planId, planId));
+  }
+
+  async list(
+    filter: { status?: PlanRestructurationStatus } = {}
+  ): Promise<PlanRestructuration[]> {
+    return this.db
+      .select()
+      .from(planRestructurationTable)
+      .where(
+        and(
+          filter.status
+            ? eq(planRestructurationTable.status, filter.status)
+            : undefined
+        )
+      )
+      .orderBy(desc(planRestructurationTable.createdAt));
+  }
+}
