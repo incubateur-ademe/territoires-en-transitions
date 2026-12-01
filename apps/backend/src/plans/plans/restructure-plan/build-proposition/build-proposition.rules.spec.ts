@@ -178,6 +178,33 @@ describe('buildProposition', () => {
       expect(proposition.fiches[0].titre).toBeNull();
     });
 
+    it('ne numérote pas une fiche dont le titre commence par un chiffre', () => {
+      const raw = [
+        action('Fiche n°12 : Rénover les écoles'),
+        action('Fiche n°7 : Créer 5 nouvelles plateformes logistiques'),
+      ];
+      const { actions } = normalizeExtractedActions(raw);
+
+      const { proposition } = buildProposition({
+        document,
+        fiches: [
+          { id: 1, titre: '12 Rénover les écoles' },
+          { id: 2, titre: '5 nouvelles plateformes logistiques' },
+        ],
+        actions,
+        numeros: extractActionNumeros(raw, actions),
+      });
+
+      expect(proposition.numeros).toEqual(['12', '7']);
+      expect(proposition.fiches.map(({ actionIndex }) => actionIndex)).toEqual([
+        0, 1,
+      ]);
+      expect(proposition.fiches.map(({ titre }) => titre)).toEqual([
+        null,
+        null,
+      ]);
+    });
+
     it('coupe le titre de la fiche, jamais le numéro', () => {
       const long = `Rénover ${'x'.repeat(290)}`;
       expect(long.length).toBe(298);

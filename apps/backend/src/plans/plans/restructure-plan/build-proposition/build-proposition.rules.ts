@@ -26,6 +26,10 @@ import {
 const isMatched = (match: PropositionFiche['match']): boolean =>
   match === 'numero' || match === 'titre_exact' || match === 'titre_proche';
 
+// « 12 Titre », « 5 nouvelles plateformes » : déjà numérotée, ou un nombre
+// qu'on ne distingue pas d'un numéro ; on n'y ajoute jamais rien.
+const startsWithDigit = (titre: string): boolean => /^\s*\d/u.test(titre);
+
 const buildNumberedTitle = (numero: string, titre: string): string => {
   const prefix = `${numero} `;
   const room = MAX_FICHE_TITLE_LENGTH - prefix.length;
@@ -118,6 +122,7 @@ export const buildProposition = (input: {
       const numero = actionIndex === null ? null : numeros[actionIndex];
       const numbered =
         ficheTitre !== null &&
+        !startsWithDigit(ficheTitre) &&
         extractTitleNumber(ficheTitre) === null &&
         numero !== null &&
         actionsByNumber.get(numero) === 1;
