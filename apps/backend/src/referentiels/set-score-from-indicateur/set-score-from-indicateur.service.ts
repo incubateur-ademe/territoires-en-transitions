@@ -1,4 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
+import {
+  SetPersonnalisationReponseSavedEvent,
+  SetPersonnalisationReponseService,
+} from '@tet/backend/collectivites/personnalisations/set-personnalisation-reponse/set-personnalisation-reponse.service';
 import ManageIndicateurValeursService, {
   IndicateurValeurDeletionListener,
   IndicateurValeurUpsertedEvent,
@@ -18,6 +22,7 @@ import {
   ScoreSnapshot,
   StatutAvancementEnum,
 } from '@tet/domain/referentiels';
+import { ActionPersonnalisationsService } from '../action-personnalisations/action-personnalisations.service';
 import { ScoreIndicatifErrorEnum } from '../score-indicatif/score-indicatif.errors';
 import { mapSnapshotsError } from '../snapshots/snapshots.errors';
 import { SnapshotsService } from '../snapshots/snapshots.service';
@@ -40,7 +45,9 @@ export class SetScoreFromIndicateurService {
     private readonly updateActionStatutService: UpdateActionStatutService,
     private readonly snapshotsService: SnapshotsService,
     private readonly indicateurValeursService: ManageIndicateurValeursService,
-    private readonly updateIndicateurService: UpdateIndicateurService
+    private readonly updateIndicateurService: UpdateIndicateurService,
+    private readonly setPersonnalisationReponseService: SetPersonnalisationReponseService,
+    private readonly actionPersonnalisationsService: ActionPersonnalisationsService
   ) {
     // Une valeur d'indicateur peut être corrigée après coup (sans changer la
     // sélection) : le score et l'avancement qui en dérivent doivent alors être
@@ -62,6 +69,12 @@ export class SetScoreFromIndicateurService {
     };
     this.indicateurValeursService.registerValeurDeletionListener(
       deletionListener
+    );
+
+    // Une réponse de personnalisation peut faire varier la cible ou la limite
+    // d'un indicateur, et donc le score qui en dépend.
+    this.setPersonnalisationReponseService.registerResponseListener((event) =>
+      this.onPersonnalisationReponseSaved(event)
     );
   }
 
@@ -96,6 +109,50 @@ export class SetScoreFromIndicateurService {
       return;
     }
     await this.refreshActionsAvancementAndSnapshots(actions, event.user);
+  }
+
+  private async onPersonnalisationReponseSaved({
+    collectiviteId,
+    questionId,
+    user,
+    reponseChanged,
+  }: SetPersonnalisationReponseSavedEvent): Promise<void> {
+    // une justification seule ne modifie pas le score : ne pas réécrire le
+    // statut, ce qui ajouterait une ligne à l'historique
+    if (!reponseChanged) {
+      return;
+    }
+
+    const actionIds =
+      await this.actionPersonnalisationsService.getActionIdsForQuestion(
+        questionId
+      );
+    if (!actionIds.length) {
+      return;
+    }
+
+    // Seules les actions ayant une valeur retenue ont un statut dérivé du
+    // score : celui des autres ne doit pas être touché.
+    const valeursResult =
+      await this.scoreIndicatifService.getValeursUtiliseesParActionId({
+        collectiviteId,
+        actionIds,
+      });
+    if (!valeursResult.success) {
+      this.logger.error(
+        `Impossible de retrouver les valeurs retenues par les actions liées à la question ${questionId} pour la collectivité ${collectiviteId}`,
+        valeursResult.cause?.stack
+      );
+      return;
+    }
+
+    await this.refreshActionsAvancementAndSnapshots(
+      Object.keys(valeursResult.data).map((actionId) => ({
+        collectiviteId,
+        actionId,
+      })),
+      user
+    );
   }
 
   /**

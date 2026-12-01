@@ -1,7 +1,11 @@
 import { INestApplication } from '@nestjs/common';
 import { addTestCollectiviteAndUser } from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
 import { collectiviteTable } from '@tet/backend/collectivites/shared/models/collectivite.table';
+import { justificationTable } from '@tet/backend/collectivites/personnalisations/models/justification.table';
+import { questionTable } from '@tet/backend/collectivites/personnalisations/models/question.table';
+import { reponseBinaireTable } from '@tet/backend/collectivites/personnalisations/models/reponse-binaire.table';
 import { indicateurCollectiviteTable } from '@tet/backend/indicateurs/indicateur/indicateur-collectivite.table';
+import { indicateurDefinitionTable } from '@tet/backend/indicateurs/indicateur/indicateur-definition.table';
 import {
   getAuthUserFromUserCredentials,
   getTestApp,
@@ -13,11 +17,15 @@ import { addTestUser } from '@tet/backend/users/users/users.test-fixture';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { TrpcRouter } from '@tet/backend/utils/trpc/trpc.router';
 import { defaultCollectivitePreferences } from '@tet/domain/collectivites';
-import { ReferentielIdEnum } from '@tet/domain/referentiels';
+import {
+  flatMapActionsEnfants,
+  ReferentielIdEnum,
+} from '@tet/domain/referentiels';
 import { CollectiviteRole } from '@tet/domain/users';
 import { and, eq } from 'drizzle-orm';
 import { actionScoreIndicateurValeurTable } from '../models/action-score-indicateur-valeur.table';
 import { actionStatutTable } from '../models/action-statut.table';
+import { questionActionTable } from '../models/question-action.table';
 import { createAuditWithOnTestFinished } from '../referentiels.test-fixture';
 import { SnapshotsService } from '../snapshots/snapshots.service';
 import { cleanupReferentielActionStatutsAndLabellisations } from '../update-action-statut/referentiel-action-statut.test-fixture';
@@ -31,6 +39,8 @@ const ACTION_SANS_FORMULE = 'te_2.2.3.2';
 const ACTION_EST_SUIVI = 'te_2.2.3.3';
 /** Tâche TE dédiée aux tests d'une formule basée sur reduction(...) */
 const ACTION_REDUCTION = 'te_2.2.3.4';
+/** Tâche TE dédiée aux tests d'une formule basée sur cible(...) */
+const ACTION_CIBLE = 'te_2.2.3.4';
 
 describe('SetScoreFromIndicateurRouter', () => {
   let app: INestApplication;
@@ -446,6 +456,149 @@ describe('SetScoreFromIndicateurRouter', () => {
       expect(await getStatut(ACTION_REDUCTION)).toMatchObject({
         avancement: 'detaille',
         avancementDetaille: [0.4, 0, 0.6],
+      });
+    });
+  });
+
+  describe('Cible dépendant d’une réponse de personnalisation', () => {
+    const IDENTIFIANT_CIBLE = 'test_score_from_indicateur_cible';
+    const QUESTION_ID = 'test_score_cible_question';
+
+    /** Résultat de 10 : score de 0,25 si la réponse est oui, 0,5 sinon */
+    const insertFixtureCible = async () => {
+      const fixture = await insertFixtureScoreFromIndicateur(databaseService, {
+        collectiviteId,
+        actionId: ACTION_CIBLE,
+        identifiantReferentiel: IDENTIFIANT_CIBLE,
+        exprScore: `val(${IDENTIFIANT_CIBLE}) / cible(${IDENTIFIANT_CIBLE})`,
+        valeurs: [{ dateValeur: '2024-01-01', resultat: 10 }],
+      });
+      onTestFinished(() => fixture.cleanup());
+
+      await databaseService.db
+        .update(indicateurDefinitionTable)
+        .set({ exprCible: `si reponse(${QUESTION_ID}, OUI) alors 40 sinon 20` })
+        .where(eq(indicateurDefinitionTable.id, fixture.indicateurId));
+
+      await databaseService.db.insert(questionTable).values({
+        id: QUESTION_ID,
+        type: 'binaire',
+        description: '',
+        formulation: 'Question de test ?',
+      });
+      onTestFinished(async () => {
+        await databaseService.db
+          .delete(justificationTable)
+          .where(eq(justificationTable.questionId, QUESTION_ID));
+        await databaseService.db
+          .delete(reponseBinaireTable)
+          .where(eq(reponseBinaireTable.questionId, QUESTION_ID));
+        await databaseService.db
+          .delete(questionTable)
+          .where(eq(questionTable.id, QUESTION_ID));
+      });
+      await databaseService.db
+        .insert(questionActionTable)
+        .values({ questionId: QUESTION_ID, actionId: ACTION_CIBLE });
+
+      return fixture;
+    };
+
+    test('Changer la réponse recalcule le statut et le snapshot', async () => {
+      const caller = router.createCaller({ user: editorUser });
+      const {
+        indicateurId: cibleIndicateurId,
+        valeurIds: [valeurRetenueId],
+      } = await insertFixtureCible();
+
+      await caller.referentiels.actions.setScoreFromIndicateur({
+        collectiviteId,
+        actionId: ACTION_CIBLE,
+        indicateurId: cibleIndicateurId,
+        valeurs: [{ indicateurValeurId: valeurRetenueId, typeScore: 'fait' }],
+      });
+
+      for (const { reponse, avancementDetaille } of [
+        { reponse: true, avancementDetaille: [0.25, 0, 0.75] },
+        { reponse: false, avancementDetaille: [0.5, 0, 0.5] },
+        { reponse: true, avancementDetaille: [0.25, 0, 0.75] },
+      ]) {
+        await caller.collectivites.personnalisations.setReponse({
+          collectiviteId,
+          questionId: QUESTION_ID,
+          reponse,
+        });
+
+        expect(await getStatut(ACTION_CIBLE)).toMatchObject({
+          avancement: 'detaille',
+          avancementDetaille,
+        });
+
+        const snapshot = await app
+          .get(SnapshotsService)
+          .get(collectiviteId, ReferentielIdEnum.TE, undefined, {
+            user: editorUser,
+          });
+        assert(snapshot.success);
+        const action = flatMapActionsEnfants(
+          snapshot.data.scoresPayload.scores
+        ).find(({ actionId }) => actionId === ACTION_CIBLE);
+        const { pointFait = null, pointPotentiel = null } = action?.score ?? {};
+        assert(pointFait !== null && pointPotentiel);
+        expect(pointFait / pointPotentiel).toBeCloseTo(avancementDetaille[0]);
+      }
+    });
+
+    test('Modifier seulement la justification ne réécrit pas le statut', async () => {
+      const caller = router.createCaller({ user: editorUser });
+      const {
+        indicateurId: cibleIndicateurId,
+        valeurIds: [valeurRetenueId],
+      } = await insertFixtureCible();
+
+      await caller.referentiels.actions.setScoreFromIndicateur({
+        collectiviteId,
+        actionId: ACTION_CIBLE,
+        indicateurId: cibleIndicateurId,
+        valeurs: [{ indicateurValeurId: valeurRetenueId, typeScore: 'fait' }],
+      });
+      await caller.collectivites.personnalisations.setReponse({
+        collectiviteId,
+        questionId: QUESTION_ID,
+        reponse: true,
+      });
+      const statut = await getStatut(ACTION_CIBLE);
+
+      await caller.collectivites.personnalisations.setReponse({
+        collectiviteId,
+        questionId: QUESTION_ID,
+        reponse: true,
+        justification: 'justification de test',
+      });
+
+      // `modifiedAt` compris : le statut n'a pas été réécrit à l'identique
+      expect(await getStatut(ACTION_CIBLE)).toEqual(statut);
+    });
+
+    test('Le statut d’une action sans valeur retenue est conservé', async () => {
+      const caller = router.createCaller({ user: editorUser });
+      await insertFixtureCible();
+      await databaseService.db.insert(actionStatutTable).values({
+        collectiviteId,
+        actionId: ACTION_CIBLE,
+        avancement: 'fait',
+        concerne: true,
+        modifiedBy: editorUser.id,
+      });
+
+      await caller.collectivites.personnalisations.setReponse({
+        collectiviteId,
+        questionId: QUESTION_ID,
+        reponse: true,
+      });
+
+      expect(await getStatut(ACTION_CIBLE)).toMatchObject({
+        avancement: 'fait',
       });
     });
   });
