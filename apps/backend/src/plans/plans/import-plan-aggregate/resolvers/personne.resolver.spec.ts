@@ -39,7 +39,7 @@ describe('createPersonneResolver', () => {
     existingTags: Tag[] = []
   ) => ({
     listMembresService: {
-      list: vi.fn().mockResolvedValue({ membres: existingMembres }),
+      list: vi.fn().mockResolvedValue(success({ membres: existingMembres })),
     } as unknown as ListMembresService,
     listTagsService: {
       listTags: vi.fn().mockResolvedValue(success(existingTags)),
