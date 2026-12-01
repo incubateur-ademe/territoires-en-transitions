@@ -1,12 +1,13 @@
 import { expect } from '@playwright/test';
 import { ReferentielId } from '@tet/domain/referentiels';
+import { PersonnalisationPom } from '../../collectivite/personnalisations/personnalisation.pom';
 import { testWithReferentiels as test } from '../referentiels.fixture';
 
 const referentiel: ReferentielId = 'cae';
 const equipeProjetReferentiel: ReferentielId = 'eci';
 const equipeProjetActionId = 'eci_1.1.3.1';
 
-test.describe('Checklist audit-labellisation — rafraîchissement après mise à jour de statut', () => {
+test.describe('Checklist audit-labellisation - rafraîchissement après modification', () => {
   test.beforeEach(async ({ page, collectivites }) => {
     const { collectivite, user } = await collectivites.addCollectiviteAndUser({
       userArgs: { autoLogin: true },
@@ -17,6 +18,47 @@ test.describe('Checklist audit-labellisation — rafraîchissement après mise �
       equipeProjetReferentiel
     );
     await page.goto('/');
+  });
+
+  test('La désactivation de 3.2.0 par personnalisation retire le critère SPASER sans rechargement', async ({
+    page,
+    auditLabellisationPom,
+    referentielScoresPom,
+    collectivites,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    referentiels, // déclenche le cleanup des audits créés par la checklist
+  }) => {
+    const collectivite = collectivites.getCollectivite();
+
+    // Empêche les 30 secondes de fraîcheur du cache d'expirer pendant le test :
+    // seul le rafraîchissement après sauvegarde doit retirer le critère.
+    await page.clock.setFixedTime(new Date());
+    await auditLabellisationPom.goto(collectivite.data.id, 'eci');
+
+    const row = auditLabellisationPom.checklistRow(/SPASER/);
+    await expect(row.getByLabel('Critère non atteint')).toBeVisible();
+
+    await row.hover();
+    await row.getByRole('link', { name: 'Voir la mesure' }).click();
+    await page.getByRole('link', { name: 'Répondre aux questions' }).click();
+
+    const persoPom = new PersonnalisationPom(page);
+    await persoPom.expectThematiquesVisible();
+    // La règle du référentiel ECI de test désactive 3.2.0 pour SPASER = OUI.
+    await persoPom.repondreQuestionBinaire('SPASER', 'Oui');
+
+    await page.goBack();
+    await expect(
+      referentielScoresPom.getSousActionAvancementBadgeLocator('3.2.0')
+    ).toHaveText('Non concerné');
+
+    // Retour SPA : un reload recréerait le cache et masquerait la régression.
+    await page.goBack();
+    await expect(auditLabellisationPom.title).toBeVisible();
+    await expect(
+      auditLabellisationPom.checklistRow(/Mettre en place une équipe projet/i)
+    ).toBeVisible();
+    await expect(row).toHaveCount(0);
   });
 
   test("Passer une mesure à Fait depuis sa page met à jour l'icône du critère au retour sur la checklist", async ({
@@ -59,7 +101,7 @@ test.describe('Checklist audit-labellisation — rafraîchissement après mise �
     });
   });
 
-  test("Passer la mesure de statut « Mettre en place une équipe projet » à Fait fait basculer son critère à atteint", async ({
+  test('Passer la mesure de statut « Mettre en place une équipe projet » à Fait fait basculer son critère à atteint', async ({
     auditLabellisationPom,
     collectivites,
     referentiels,
