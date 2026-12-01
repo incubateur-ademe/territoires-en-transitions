@@ -99,9 +99,10 @@ export class PlanRestructurationRepository {
       fichierId: number;
       proposition: PlanRestructurationProposition;
     },
+    fromStatus?: PlanRestructurationStatus,
     tx?: Transaction
-  ): Promise<void> {
-    await (tx ?? this.db)
+  ): Promise<boolean> {
+    const rows = await (tx ?? this.db)
       .update(planRestructurationTable)
       .set({
         status: input.status,
@@ -111,30 +112,46 @@ export class PlanRestructurationRepository {
         erreur: null,
         proposedAt: sql`clock_timestamp()`,
       })
-      .where(eq(planRestructurationTable.planId, planId));
+      .where(this.whereRow(planId, fromStatus))
+      .returning({ planId: planRestructurationTable.planId });
+    return rows.length > 0;
   }
 
   async markEcartee(
     planId: number,
     motif: PlanRestructurationMotif,
+    fromStatus?: PlanRestructurationStatus,
     tx?: Transaction
-  ): Promise<void> {
-    await (tx ?? this.db)
+  ): Promise<boolean> {
+    const rows = await (tx ?? this.db)
       .update(planRestructurationTable)
       .set({ status: 'ecartee', motif })
-      .where(eq(planRestructurationTable.planId, planId));
+      .where(this.whereRow(planId, fromStatus))
+      .returning({ planId: planRestructurationTable.planId });
+    return rows.length > 0;
   }
 
   async markEchec(
     planId: number,
     motif: PlanRestructurationMotif,
     erreur: string,
+    fromStatus?: PlanRestructurationStatus,
     tx?: Transaction
-  ): Promise<void> {
-    await (tx ?? this.db)
+  ): Promise<boolean> {
+    const rows = await (tx ?? this.db)
       .update(planRestructurationTable)
       .set({ status: 'echec', motif, erreur })
-      .where(eq(planRestructurationTable.planId, planId));
+      .where(this.whereRow(planId, fromStatus))
+      .returning({ planId: planRestructurationTable.planId });
+    return rows.length > 0;
+  }
+
+  /** `fromStatus` : n'écrit que si la ligne est encore dans ce statut. */
+  private whereRow(planId: number, fromStatus?: PlanRestructurationStatus) {
+    return and(
+      eq(planRestructurationTable.planId, planId),
+      fromStatus ? eq(planRestructurationTable.status, fromStatus) : undefined
+    );
   }
 
   /** `applied_at` est l'horloge de la règle « plan touché » : transaction obligatoire. */

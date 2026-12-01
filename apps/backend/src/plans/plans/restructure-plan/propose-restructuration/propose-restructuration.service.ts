@@ -24,7 +24,10 @@ import {
   PlanRestructurationStatus,
 } from '../models/plan-restructuration';
 import { PlanRestructurationRepository } from '../plan-restructuration.repository';
-import { RESTRUCTURE_PLAN_ACTOR_ID } from '../restructure-plan.constants';
+import {
+  planRepriseReference,
+  RESTRUCTURE_PLAN_ACTOR_ID,
+} from '../restructure-plan.constants';
 import { RestructurePlanError } from '../restructure-plan.errors';
 import { ListPlanDocumentsRepository } from '../select-plan-document/list-plan-documents.repository';
 import {
@@ -32,9 +35,6 @@ import {
   SelectedPlanDocument,
 } from '../select-plan-document/select-plan-document.rules';
 import { ProposeRestructurationRepository } from './propose-restructuration.repository';
-
-/** Les fiches reprises sont écrites dans le quart d'heure qui suit leur plan. */
-const IMPORT_WINDOW_MS = 15 * 60 * 1000;
 
 const MIME_BY_EXTENSION: Record<string, string> = {
   pdf: 'application/pdf',
@@ -83,8 +83,16 @@ export class ProposeRestructurationService {
       const erreur = getErrorMessage(error) || 'erreur inattendue';
       this.logger.error(`Plan ${planId}: proposition interrompue (${erreur})`);
       try {
-        await this.restructurations.markEchec(planId, 'erreur_modele', erreur);
-        return success({ status: 'echec' });
+        return await this.settle(
+          planId,
+          'echec',
+          await this.restructurations.markEchec(
+            planId,
+            'erreur_modele',
+            erreur,
+            'en_file'
+          )
+        );
       } catch (markError) {
         return this.databaseError(planId, markError);
       }
@@ -115,9 +123,7 @@ export class ProposeRestructurationService {
     if (demarcheId === null) return this.ecarter(planId, 'sans_demarche');
 
     const touched = await this.planTouche.isTouched(planId, {
-      reference: new Date(
-        new Date(plan.createdAt).getTime() + IMPORT_WINDOW_MS
-      ),
+      reference: planRepriseReference(plan.createdAt),
       actorId: RESTRUCTURE_PLAN_ACTOR_ID,
       knownAxeIds: [],
     });
@@ -160,8 +166,16 @@ export class ProposeRestructurationService {
         outcome.status === 'failed'
           ? describePipelineError(outcome.error)
           : outcome.status;
-      await this.restructurations.markEchec(planId, 'erreur_modele', erreur);
-      return success({ status: 'echec' });
+      return this.settle(
+        planId,
+        'echec',
+        await this.restructurations.markEchec(
+          planId,
+          'erreur_modele',
+          erreur,
+          'en_file'
+        )
+      );
     }
 
     const { actions } = normalizeExtractedActions(outcome.draft.actions);
@@ -174,21 +188,38 @@ export class ProposeRestructurationService {
       fiches: await this.repository.listRootFiches(planId),
       actions,
     });
-    await this.restructurations.saveProposition(planId, {
-      status,
-      motif,
-      fichierId: selected.data.fichierId,
-      proposition,
-    });
-    return success({ status });
+    const saved = await this.restructurations.saveProposition(
+      planId,
+      { status, motif, fichierId: selected.data.fichierId, proposition },
+      'en_file'
+    );
+    return this.settle(planId, status, saved);
   }
 
   private async ecarter(
     planId: number,
     motif: PlanRestructurationMotif
-  ): Promise<Result<ProposeOutcome, never>> {
-    await this.restructurations.markEcartee(planId, motif);
-    return success({ status: 'ecartee' });
+  ): Promise<Result<ProposeOutcome, RestructurePlanError>> {
+    return this.settle(
+      planId,
+      'ecartee',
+      await this.restructurations.markEcartee(planId, motif, 'en_file')
+    );
+  }
+
+  /** Ligne sortie de la file pendant la proposition : on rend son statut réel. */
+  private async settle(
+    planId: number,
+    status: PlanRestructurationStatus,
+    written: boolean
+  ): Promise<Result<ProposeOutcome, RestructurePlanError>> {
+    if (written) return success({ status });
+    const row = await this.restructurations.get(planId);
+    if (!row) return failure('PLAN_NOT_FOUND');
+    this.logger.warn(
+      `Plan ${planId}: ligne passée en ${row.status} pendant la proposition, ${status} non écrit`
+    );
+    return success({ status: row.status });
   }
 
   /** `sizeBytes` est nul quand l'objet manque au stockage : la taille se vérifie ici. */
