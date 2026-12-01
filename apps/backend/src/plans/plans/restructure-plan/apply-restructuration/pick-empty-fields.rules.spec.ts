@@ -40,6 +40,7 @@ describe('pickEmptyFields', () => {
   test.each([
     ['une image seule', '<p><img src="schema.png"></p>'],
     ['une balise jamais refermée', '<p></p><script'],
+    ['un « > » hors balise', '<p>></p>'],
   ])('garde une description qui contient %s', (_, description) => {
     expect(
       pickEmptyFields(fiche({ description }), {
