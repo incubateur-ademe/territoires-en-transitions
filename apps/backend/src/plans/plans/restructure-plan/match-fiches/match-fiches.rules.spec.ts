@@ -123,4 +123,22 @@ describe('matchFiches', () => {
       )
     );
   });
+
+  it('ne rapproche jamais sur un numéro seul', () => {
+    expect(matchFiches([fiche(1, 'Fiche 12')], [action('Fiche 12')])).toEqual([
+      { ficheId: 1, match: 'aucun', actionIndex: null },
+    ]);
+    expect(
+      matchFiches([fiche(1, 'Action 12')], [action('Action 12 bis')])
+    ).toEqual([{ ficheId: 1, match: 'aucun', actionIndex: null }]);
+  });
+
+  it('ne laisse pas une passe plus large trancher une égalité', () => {
+    expect(
+      matchFiches(
+        [fiche(1, 'Éco-rénover les écoles')],
+        [action('Éco-rénover les écoles'), action('Éco rénover les écoles')]
+      )
+    ).toEqual([{ ficheId: 1, match: 'ambigu', actionIndex: null }]);
+  });
 });
