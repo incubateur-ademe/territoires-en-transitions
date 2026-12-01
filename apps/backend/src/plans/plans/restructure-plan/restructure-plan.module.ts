@@ -10,6 +10,8 @@ import { LlmModule } from '@tet/backend/utils/llm/llm.module';
 import { TransactionModule } from '@tet/backend/utils/transaction/transaction.module';
 import { ApplyRestructurationRepository } from './apply-restructuration/apply-restructuration.repository';
 import { ApplyRestructurationService } from './apply-restructuration/apply-restructuration.service';
+import { RevertRestructurationRepository } from './revert-restructuration/revert-restructuration.repository';
+import { RevertRestructurationService } from './revert-restructuration/revert-restructuration.service';
 import { PlanToucheRepository } from './detect-plan-touche/plan-touche.repository';
 import { PlanRestructurationRepository } from './plan-restructuration.repository';
 import { ProposeRestructurationRepository } from './propose-restructuration/propose-restructuration.repository';
@@ -47,6 +49,8 @@ import { ListPlanDocumentsRepository } from './select-plan-document/list-plan-do
     ProposeRestructurationWorker,
     ApplyRestructurationRepository,
     ApplyRestructurationService,
+    RevertRestructurationRepository,
+    RevertRestructurationService,
     ResolveEntityService,
     UpsertAxeRepository,
   ],
@@ -56,6 +60,7 @@ import { ListPlanDocumentsRepository } from './select-plan-document/list-plan-do
     PlanToucheRepository,
     ProposeRestructurationService,
     ApplyRestructurationService,
+    RevertRestructurationService,
   ],
 })
 export class RestructurePlanModule {}
