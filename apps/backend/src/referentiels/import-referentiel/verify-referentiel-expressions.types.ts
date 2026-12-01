@@ -51,7 +51,20 @@ export type ParseExpression = (
   expression: string
 ) => { success: true } | { success: false; error: string };
 
-export type VerifyReferentielExpressionsInput = {
+/** Questions référencées directement dans l'`exprScore` d'une action */
+export type ScoreQuestionReference = {
+  actionId: string;
+  questions: PersonnalisationExpressionReferences['questions'];
+};
+
+export type ScoreVerificationData = {
+  scoreQuestionReferences: ScoreQuestionReference[];
+  indicateurReferences: IndicateurReference[];
+  indicateurIdByIdentifiant: Record<string, number>;
+  indicateurDefinitions: IndicateurForVerification[];
+};
+
+export type VerifyReferentielExpressionsInput = ScoreVerificationData & {
   referentielId: ReferentielId;
   actions: Array<
     Pick<
@@ -60,9 +73,6 @@ export type VerifyReferentielExpressionsInput = {
     >
   >;
   questions: QuestionForVerification[];
-  indicateurReferences: IndicateurReference[];
-  indicateurIdByIdentifiant: Record<string, number>;
-  indicateurDefinitions: IndicateurForVerification[];
   parsePersonnalisationExpression: ParseExpression;
   parseScoreExpression: ParseExpression;
 };

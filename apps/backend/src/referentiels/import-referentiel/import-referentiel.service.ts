@@ -74,10 +74,14 @@ import {
   buildActionId,
   buildIndicateurReferences,
   buildQuestionActionRelations,
+  buildScoreQuestionReferences,
   normalizeTypeSyndicatExpressions,
   verifyReferentielExpressions,
 } from './verify-referentiel-expressions';
-import { IndicateurReference } from './verify-referentiel-expressions.types';
+import {
+  IndicateurReference,
+  ScoreVerificationData,
+} from './verify-referentiel-expressions.types';
 import { validateTachesPoints } from './validate-taches-points.rules';
 
 const REFERENTIEL_SPREADSHEET_RANGE = 'Structure référentiel!A:Z';
@@ -521,6 +525,7 @@ export class ImportReferentielService extends BaseSpreadsheetImporterService {
     const questionActionRelations = buildQuestionActionRelations({
       referentielId,
       actions: importActionDefinitions.data,
+      scoreVerificationData: verifyResult.data,
     });
 
     await this.repository.saveReferentiel({
@@ -596,7 +601,7 @@ export class ImportReferentielService extends BaseSpreadsheetImporterService {
         | 'indicateurs'
       >
     >
-  ): Promise<Result<true, 'DATABASE_ERROR'>> {
+  ): Promise<Result<ScoreVerificationData, 'DATABASE_ERROR'>> {
     const questions =
       await this.listPersonnalisationQuestionsService.listQuestionsWithChoices(
         []
@@ -618,6 +623,19 @@ export class ImportReferentielService extends BaseSpreadsheetImporterService {
       },
     });
 
+    const scoreQuestionReferences = buildScoreQuestionReferences({
+      referentielId,
+      actions,
+      // une erreur de syntaxe est signalée par `parseScoreExpression`
+      extractQuestions: (expr) => {
+        const result =
+          this.indicateurExpressionService.extractPersonnalisationReferencesFromFormula(
+            expr
+          );
+        return result.success ? result.data.questions : null;
+      },
+    });
+
     const loadResult = await this.loadIndicateurVerificationData(references);
     if (!loadResult.success) {
       return loadResult;
@@ -629,6 +647,7 @@ export class ImportReferentielService extends BaseSpreadsheetImporterService {
       referentielId,
       actions,
       questions,
+      scoreQuestionReferences,
       indicateurReferences: references,
       indicateurIdByIdentifiant,
       indicateurDefinitions,
@@ -647,7 +666,12 @@ export class ImportReferentielService extends BaseSpreadsheetImporterService {
     if (errors.length) {
       throw new UnprocessableEntityException(errors.join('\n\n'));
     }
-    return success(true);
+    return success({
+      scoreQuestionReferences,
+      indicateurReferences: references,
+      indicateurIdByIdentifiant,
+      indicateurDefinitions,
+    });
   }
 
   private async loadIndicateurVerificationData(

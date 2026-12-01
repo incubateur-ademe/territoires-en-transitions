@@ -4,6 +4,7 @@ import {
   buildQuestionActionRelations,
 } from './verify-referentiel-expressions';
 import {
+  ScoreVerificationData,
   ParseExpression,
   VerifyReferentielExpressionsInput,
 } from './verify-referentiel-expressions.types';
@@ -14,6 +15,7 @@ const baseInput: VerifyReferentielExpressionsInput = {
   referentielId: 'cae',
   actions: [],
   questions: [],
+  scoreQuestionReferences: [],
   indicateurReferences: [],
   indicateurIdByIdentifiant: {},
   indicateurDefinitions: [],
@@ -248,10 +250,18 @@ describe('verifyReferentielExpressions', () => {
   });
 });
 
+const noScoreReferences: ScoreVerificationData = {
+  scoreQuestionReferences: [],
+  indicateurReferences: [],
+  indicateurIdByIdentifiant: {},
+  indicateurDefinitions: [],
+};
+
 describe('buildQuestionActionRelations', () => {
   it('extrait les questions depuis une expression de desactivation', () => {
     const relations = buildQuestionActionRelations({
       referentielId: 'cae',
+      scoreVerificationData: noScoreReferences,
       actions: [
         {
           identifiant: '1.1',
@@ -268,6 +278,7 @@ describe('buildQuestionActionRelations', () => {
   it('extrait les questions depuis une expression de reduction', () => {
     const relations = buildQuestionActionRelations({
       referentielId: 'cae',
+      scoreVerificationData: noScoreReferences,
       actions: [
         {
           identifiant: '2.3',
@@ -284,6 +295,7 @@ describe('buildQuestionActionRelations', () => {
   it('extrait les questions depuis une expression de score', () => {
     const relations = buildQuestionActionRelations({
       referentielId: 'cae',
+      scoreVerificationData: noScoreReferences,
       actions: [
         {
           identifiant: '3.1',
@@ -300,6 +312,7 @@ describe('buildQuestionActionRelations', () => {
   it('deduplique les questions referencees dans plusieurs expressions de la meme action', () => {
     const relations = buildQuestionActionRelations({
       referentielId: 'cae',
+      scoreVerificationData: noScoreReferences,
       actions: [
         {
           identifiant: '1.1',
@@ -317,6 +330,7 @@ describe('buildQuestionActionRelations', () => {
   it('extrait plusieurs questions distinctes depuis une meme expression', () => {
     const relations = buildQuestionActionRelations({
       referentielId: 'cae',
+      scoreVerificationData: noScoreReferences,
       actions: [
         {
           identifiant: '1.1',
@@ -335,6 +349,7 @@ describe('buildQuestionActionRelations', () => {
   it('retourne un tableau vide quand aucune expression n a de question', () => {
     const relations = buildQuestionActionRelations({
       referentielId: 'cae',
+      scoreVerificationData: noScoreReferences,
       actions: [
         {
           identifiant: '1.1',
@@ -348,6 +363,7 @@ describe('buildQuestionActionRelations', () => {
   it('combine les questions de plusieurs actions', () => {
     const relations = buildQuestionActionRelations({
       referentielId: 'cae',
+      scoreVerificationData: noScoreReferences,
       actions: [
         {
           identifiant: '1.1',
@@ -369,6 +385,7 @@ describe('buildQuestionActionRelations', () => {
   it('permet la meme question sur des actions differentes', () => {
     const relations = buildQuestionActionRelations({
       referentielId: 'cae',
+      scoreVerificationData: noScoreReferences,
       actions: [
         {
           identifiant: '1.1',
@@ -385,6 +402,102 @@ describe('buildQuestionActionRelations', () => {
       { actionId: 'cae_1.1', questionId: 'dechets_1' },
       { actionId: 'cae_2.1', questionId: 'dechets_1' },
     ]);
+  });
+
+  it('lie une question referencee directement dans exprScore, sans doublon', () => {
+    const relations = buildQuestionActionRelations({
+      referentielId: 'te',
+      actions: [{ identifiant: '1.1', reduction: 'reponse(dechets_1, NON)' }],
+      scoreVerificationData: {
+        ...noScoreReferences,
+        scoreQuestionReferences: [
+          {
+            actionId: 'te_1.1',
+            questions: [
+              { questionId: 'dechets_1', valeur: 'OUI' },
+              { questionId: 'dechets_2', valeur: 'OUI' },
+            ],
+          },
+        ],
+      },
+    });
+
+    expect(relations).toEqual([
+      { actionId: 'te_1.1', questionId: 'dechets_1' },
+      { actionId: 'te_1.1', questionId: 'dechets_2' },
+    ]);
+  });
+
+  describe('questions liees via les indicateurs du score', () => {
+    const exprCible =
+      'si identite(localisation, DOM) alors 75 sinon si reponse(potentiel_eolien_ou_hydro, OUI) alors 40 sinon 16';
+
+    const buildRelations = (
+      tokens: string[],
+      expressions: { exprCible: string | null; exprSeuil: string | null },
+      reduction?: string
+    ) =>
+      buildQuestionActionRelations({
+        referentielId: 'te',
+        actions: [{ identifiant: '3.2.2.3', reduction }],
+        scoreVerificationData: {
+          scoreQuestionReferences: [],
+          indicateurReferences: [
+            {
+              actionId: 'te_3.2.2.3',
+              scoreExpression: 'val(cae_25.b) / cible(cae_25.b)',
+              referencedIndicateurs: [
+                { identifiant: 'cae_25.b', optional: false, tokens },
+              ],
+            },
+          ],
+          indicateurIdByIdentifiant: { 'cae_25.b': 178 },
+          indicateurDefinitions: [
+            { id: 178, identifiantReferentiel: 'cae_25.b', ...expressions },
+          ],
+        },
+      });
+
+    const expected = [
+      { actionId: 'te_3.2.2.3', questionId: 'potentiel_eolien_ou_hydro' },
+    ];
+
+    it('extrait la question de la cible de l indicateur', () => {
+      expect(
+        buildRelations(['val', 'cible'], { exprCible, exprSeuil: '0' })
+      ).toEqual(expected);
+    });
+
+    it('extrait la question de la limite de l indicateur', () => {
+      expect(
+        buildRelations(['val', 'limite'], {
+          exprCible: null,
+          exprSeuil: exprCible,
+        })
+      ).toEqual(expected);
+    });
+
+    it('ignore la cible si le score ne l utilise pas', () => {
+      expect(buildRelations(['val'], { exprCible, exprSeuil: null })).toEqual(
+        []
+      );
+    });
+
+    it('ignore un indicateur sans expression cible', () => {
+      expect(
+        buildRelations(['cible'], { exprCible: null, exprSeuil: null })
+      ).toEqual([]);
+    });
+
+    it('deduplique une question aussi presente dans une regle de l action', () => {
+      expect(
+        buildRelations(
+          ['cible'],
+          { exprCible, exprSeuil: null },
+          'reponse(potentiel_eolien_ou_hydro, NON)'
+        )
+      ).toEqual(expected);
+    });
   });
 });
 
