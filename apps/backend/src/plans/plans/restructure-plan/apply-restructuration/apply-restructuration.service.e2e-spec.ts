@@ -151,12 +151,11 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
     service = app.get(ApplyRestructurationService);
     restructurations = app.get(PlanRestructurationRepository);
 
-    const systemAccount = await addTestUserWithIdIfAbsent(db, {
+    // Compte partagé par plusieurs specs : la fixture ne le supprime jamais.
+    await addTestUserWithIdIfAbsent(db, {
       id: RESTRUCTURE_PLAN_ACTOR_ID,
       email: 'system@territoires-en-transitions.fr',
     });
-    // Après les plans : leurs lignes référencent le compte.
-    cleanups.push(systemAccount.cleanup);
 
     const { rows } = await db.db.execute<{ exists: boolean }>(
       sql`select to_regclass('reprise_tec.lignes_ecrites') is not null as exists`
@@ -382,7 +381,13 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
         'pilotes',
         'statut',
       ]),
-      secteurs: { origine: 'indisponible', secteurs: [] },
+      secteurs: {
+        origine: 'indisponible',
+        secteurs: [],
+        methode: null,
+        justification: null,
+        reponseCommuns: null,
+      },
       secteursEcrits: true,
       jauge: 0,
     });
@@ -394,7 +399,13 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
       titre: FICHE_TITRES[1],
       axeIds: [planId],
       filledFields: [],
-      secteurs: { origine: 'manuelle', secteurs: ['eau'] },
+      secteurs: {
+        origine: 'manuelle',
+        secteurs: ['eau'],
+        methode: null,
+        justification: null,
+        reponseCommuns: null,
+      },
       secteursEcrits: false,
     });
     expect(avant1).not.toHaveProperty('jauge');
@@ -408,6 +419,27 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
         lignes.rows.map(({ ligne_id }) => Number(ligne_id)).sort()
       ).toEqual(sousAxes.map(({ id }) => id).sort());
     }
+  });
+
+  test("n'écrit pas le statut quand la jauge est déjà saisie", async () => {
+    const { planId, ficheIds } = await setupPlanPropose();
+    await db.db
+      .update(ficheActionTable)
+      .set({ jauge: 30, modifiedAt: PAST, modifiedBy: null })
+      .where(eq(ficheActionTable.id, ficheIds[0]));
+
+    const result = await service.apply(planId);
+
+    expect(result).toEqual({ success: true, data: { status: 'appliquee' } });
+    const fiche0 = await readFiche(ficheIds[0]);
+    expect(fiche0.statut).toBeNull();
+    expect(fiche0.jauge).toBe(30);
+    expect(fiche0.description).toContain('Isoler les écoles et la mairie.');
+    const avant0 = (await readRow(planId)).avant?.find(
+      ({ ficheId }) => ficheId === ficheIds[0]
+    );
+    expect(avant0?.filledFields).not.toContain('statut');
+    expect(avant0).not.toHaveProperty('jauge');
   });
 
   test('un plan touché après la proposition est écarté sans rien écrire', async () => {

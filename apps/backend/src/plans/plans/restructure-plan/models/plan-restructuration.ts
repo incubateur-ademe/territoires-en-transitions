@@ -87,7 +87,13 @@ export const avantFicheSchema = z.object({
   filledFields: z.array(z.string()),
   /** null : pas de ligne avant. */
   secteurs: z
-    .object({ origine: z.string(), secteurs: z.array(z.string()) })
+    .object({
+      origine: z.string(),
+      secteurs: z.array(z.string()),
+      methode: z.string().nullable().optional(),
+      justification: z.string().nullable().optional(),
+      reponseCommuns: z.unknown().optional(),
+    })
     .nullable(),
   secteursEcrits: z.boolean(),
   /** Jauge avant, posée quand l'enrichissement écrit le statut. */

@@ -193,12 +193,11 @@ describe('ProposeRestructurationService', { timeout: 60_000 }, () => {
     service = app.get(ProposeRestructurationService);
     restructurations = app.get(PlanRestructurationRepository);
 
-    const systemAccount = await addTestUserWithIdIfAbsent(db, {
+    // Compte partagé par plusieurs specs : la fixture ne le supprime jamais.
+    await addTestUserWithIdIfAbsent(db, {
       id: RESTRUCTURE_PLAN_ACTOR_ID,
       email: 'system@territoires-en-transitions.fr',
     });
-    // Après les plans : leurs liens fiche-axe référencent le compte.
-    cleanups.push(systemAccount.cleanup);
   });
 
   afterAll(async () => {
