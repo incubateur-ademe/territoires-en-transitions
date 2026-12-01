@@ -19,6 +19,35 @@ type Pass = {
   isCandidate: (fiche: string, action: string) => boolean;
 };
 
+const NUMBERING_WORDS = new Set([
+  'fiche',
+  'fiches',
+  'action',
+  'actions',
+  'mesure',
+  'n',
+  'no',
+]);
+
+// « Fiche 12 » : un numéro seul ne désigne pas une fiche.
+const hasContent = (titre: string): boolean =>
+  stripTitleNumber(titre)
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .some(
+      (word) => word !== '' && !/^\d+$/.test(word) && !NUMBERING_WORDS.has(word)
+    );
+
+const isExact = (fiche: string, action: string): boolean => {
+  const key = normalizeTitle(stripTitleNumber(fiche));
+  return key !== '' && key === normalizeTitle(stripTitleNumber(action));
+};
+
+const isClose = (fiche: string, action: string): boolean =>
+  titlesMatch(stripTitleNumber(fiche), stripTitleNumber(action));
+
 const PASSES: Pass[] = [
   {
     kind: 'numero',
@@ -27,21 +56,16 @@ const PASSES: Pass[] = [
       return (
         number !== null &&
         number === extractTitleNumber(action) &&
-        titlesMatch(stripTitleNumber(fiche), stripTitleNumber(action))
+        isClose(fiche, action)
       );
     },
   },
-  {
-    kind: 'titre_exact',
-    isCandidate: (fiche, action) => {
-      const key = normalizeTitle(stripTitleNumber(fiche));
-      return key !== '' && key === normalizeTitle(stripTitleNumber(action));
-    },
-  },
+  { kind: 'titre_exact', isCandidate: isExact },
+  // Jamais moins large que la passe exacte : sinon elle trancherait une égalité.
   {
     kind: 'titre_proche',
     isCandidate: (fiche, action) =>
-      titlesMatch(stripTitleNumber(fiche), stripTitleNumber(action)),
+      isExact(fiche, action) || isClose(fiche, action),
   },
 ];
 
@@ -59,13 +83,13 @@ export const matchFiches = (
     { match: FicheMatchKind; actionIndex: number }
   >();
   const hadCandidate = new Set<number>();
-  const usableActions = actions.map((a) => a.titre.trim() !== '');
+  const usableActions = actions.map((a) => hasContent(a.titre));
 
   for (const pass of PASSES) {
     const candidates = new Map<number, number[]>();
     fiches.forEach((fiche, ficheIndex) => {
       const titre = fiche.titre?.trim();
-      if (!titre || matched.has(fiche.id)) {
+      if (!titre || !hasContent(titre) || matched.has(fiche.id)) {
         return;
       }
       const actionIndexes = actions.flatMap((action, actionIndex) =>
