@@ -21,6 +21,8 @@ import {
 export type SetPersonnalisationReponseSavedEvent = {
   collectiviteId: number;
   user: AuthenticatedUser;
+  /** faux si seule la justification a été modifiée */
+  reponseChanged: boolean;
 } & PersonnalisationReponse;
 
 @Injectable()
@@ -58,6 +60,7 @@ export class SetPersonnalisationReponseService {
       reponse: newReponseValue,
     } = input;
 
+    let responseChanged = false;
     let shouldTriggerResponseListeners = false;
     const operation = async (transaction: Transaction) => {
       try {
@@ -95,7 +98,7 @@ export class SetPersonnalisationReponseService {
 
         // insère/màj la réponse si elle diffère de la réponse existante
         let newReponse: SetPersonnalisationReponseWriteData | null = null;
-        const responseChanged = currentReponse.reponse !== newReponseValue;
+        responseChanged = currentReponse.reponse !== newReponseValue;
         if (responseChanged) {
           const setReponseResult =
             await this.setPersonnalisationReponseRepository.setReponse(
@@ -191,13 +194,25 @@ export class SetPersonnalisationReponseService {
       const event: SetPersonnalisationReponseSavedEvent = {
         collectiviteId,
         user,
+        reponseChanged: responseChanged,
         ...result.data,
       };
 
       // Await listeners so downstream logic/tests can deterministically observe updates.
-      await Promise.all(
-        this.responseListeners.map((listener) => listener(event))
-      );
+      // One at a time: several listeners recompute the same score snapshot, and
+      // a concurrent run could overwrite the fresh one with a stale one.
+      for (const listener of this.responseListeners) {
+        try {
+          await listener(event);
+        } catch (error) {
+          // The answer is already committed: a failing listener must neither
+          // reject the mutation nor prevent the next ones from running.
+          this.logger.error(
+            `Response listener failed for collectivite ${collectiviteId} and question ${questionId}`,
+            error instanceof Error ? error.stack : String(error)
+          );
+        }
+      }
     }
 
     return result;
