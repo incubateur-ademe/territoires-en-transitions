@@ -90,6 +90,8 @@ export const avantFicheSchema = z.object({
     .object({ origine: z.string(), secteurs: z.array(z.string()) })
     .nullable(),
   secteursEcrits: z.boolean(),
+  /** Jauge avant, posée quand l'enrichissement écrit le statut. */
+  jauge: z.number().int().nullable().optional(),
 });
 export type AvantFiche = z.infer<typeof avantFicheSchema>;
 

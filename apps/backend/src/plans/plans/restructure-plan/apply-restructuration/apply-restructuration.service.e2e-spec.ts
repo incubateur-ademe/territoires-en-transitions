@@ -14,6 +14,7 @@ import {
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { LlmService } from '@tet/backend/utils/llm/llm.service';
 import { LlmRepository } from '@tet/backend/utils/llm/repositories/llm.repository';
+import { StatutEnum } from '@tet/domain/plans';
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { PlanRestructurationProposition } from '../models/plan-restructuration';
@@ -74,6 +75,7 @@ const buildProposition = (
       titre: FICHE_TITRES[0],
       description: 'Isoler les écoles et la mairie.',
       personnePilote: 'Jeanne Martin',
+      statut: StatutEnum.REALISE,
       secteurs: { secteurs: ['tertiaire'], justification: 'Bâtiments.' },
     }),
     createEmptyExtractedAction({
@@ -189,6 +191,8 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
           titre,
           collectiviteId,
           description: index === 1 ? '<p>Déjà décrite</p>' : null,
+          statut: index === 0 ? null : StatutEnum.EN_COURS,
+          jauge: index === 0 ? 0 : 40,
           createdAt: PAST,
           modifiedAt: PAST,
           modifiedBy: null,
@@ -328,6 +332,8 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
     expect(fiche0.titre).toBe(`1.1.1 ${FICHE_TITRES[0]}`);
     expect(fiche0.description).toContain('Isoler les écoles et la mairie.');
     expect(fiche0.modifiedBy).toBe(RESTRUCTURE_PLAN_ACTOR_ID);
+    expect(fiche0.statut).toBe(StatutEnum.REALISE);
+    expect(fiche0.jauge).toBe(100);
     const pilotes = await db.db
       .select()
       .from(ficheActionPiloteTable)
@@ -337,6 +343,7 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
     const fiche1 = await readFiche(ficheIds[1]);
     expect(fiche1.titre).toBe(FICHE_TITRES[1]);
     expect(fiche1.description).toBe('<p>Déjà décrite</p>');
+    expect(fiche1.jauge).toBe(40);
 
     const fiche2 = await readFiche(ficheIds[2]);
     expect(fiche2.description).toBeNull();
@@ -370,9 +377,14 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
       ficheId: ficheIds[0],
       titre: FICHE_TITRES[0],
       axeIds: [planId],
-      filledFields: expect.arrayContaining(['description', 'pilotes']),
+      filledFields: expect.arrayContaining([
+        'description',
+        'pilotes',
+        'statut',
+      ]),
       secteurs: { origine: 'indisponible', secteurs: [] },
       secteursEcrits: true,
+      jauge: 0,
     });
     expect(avant0?.filledFields).not.toContain('titre');
     expect(avant0?.filledFields).not.toContain('axes');
@@ -385,6 +397,7 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
       secteurs: { origine: 'manuelle', secteurs: ['eau'] },
       secteursEcrits: false,
     });
+    expect(avant1).not.toHaveProperty('jauge');
 
     if (lignesEcritesExists) {
       const lignes = await db.db.execute<{ ligne_id: string }>(sql`
