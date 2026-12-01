@@ -139,4 +139,38 @@ describe('PlanRestructurationRepository', () => {
     expect(await repository.enqueue(plan())).toBe(true);
     expect((await row()).status).toBe('en_file');
   });
+
+  test('une écriture attendue depuis en_file laisse intacte une ligne appliquée', async () => {
+    await reset();
+    await repository.enqueue(plan());
+    await db.db
+      .update(planRestructurationTable)
+      .set({ status: 'appliquee' })
+      .where(eq(planRestructurationTable.planId, planId));
+
+    expect(
+      await repository.saveProposition(
+        planId,
+        {
+          status: 'proposee',
+          motif: null,
+          fichierId: 12,
+          proposition: { version: 1 } as never,
+        },
+        'en_file'
+      )
+    ).toBe(false);
+    expect(await repository.markEcartee(planId, 'plan_touche', 'en_file')).toBe(
+      false
+    );
+    expect(
+      await repository.markEchec(planId, 'erreur_modele', 'boom', 'en_file')
+    ).toBe(false);
+
+    const after = await row();
+    expect(after.status).toBe('appliquee');
+    expect(after.proposition).toBeNull();
+    expect(after.motif).toBeNull();
+    expect(after.erreur).toBeNull();
+  });
 });
