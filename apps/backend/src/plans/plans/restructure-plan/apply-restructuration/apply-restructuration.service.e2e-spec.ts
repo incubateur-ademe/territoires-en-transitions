@@ -31,6 +31,7 @@ import { ProposeRestructurationRepository } from '../propose-restructuration/pro
 import { ProposeRestructurationService } from '../propose-restructuration/propose-restructuration.service';
 import { ProposeRestructurationWorker } from '../propose-restructuration/propose-restructuration.worker';
 import { RESTRUCTURE_PLAN_ACTOR_ID } from '../restructure-plan.constants';
+import { ApplyRestructurationRepository } from './apply-restructuration.repository';
 import { ApplyRestructurationService } from './apply-restructuration.service';
 import {
   AXE_1,
@@ -411,6 +412,22 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
     expect(row.status).toBe('echec');
     expect(row.motif).toBe('erreur_modele');
     expect(row.erreur).toBe('fournisseur de modèle non autorisé : gemini');
+    expect(await readSousAxes(planId)).toEqual([]);
+  });
+
+  test('un échec avant le verrou laisse la ligne telle quelle', async () => {
+    const { planId } = await setupPlanPropose();
+    const lock = vi
+      .spyOn(app.get(ApplyRestructurationRepository), 'lockRestructuration')
+      .mockRejectedValueOnce(new Error('connexion perdue'));
+    onTestFinished(() => lock.mockRestore());
+
+    const result = await service.apply(planId);
+
+    expect(result).toMatchObject({ success: false, error: 'DATABASE_ERROR' });
+    const row = await readRow(planId);
+    expect(row.status).toBe('proposee');
+    expect(row.erreur).toBeNull();
     expect(await readSousAxes(planId)).toEqual([]);
   });
 

@@ -111,6 +111,16 @@ export class ApplyRestructurationService {
       }
     });
     if (result.success || result.error === 'NOT_PROPOSED') return result;
+    // Échec avant la lecture sous verrou : on ne sait pas quelle demande il
+    // concerne, la ligne reste telle quelle.
+    if (failureGeneration === undefined) {
+      this.logger.error(
+        `Plan ${planId}: échec d'application avant verrou, ligne inchangée (${
+          result.cause?.message ?? result.error
+        })`
+      );
+      return result;
+    }
     return this.recordFailure(
       planId,
       failureGeneration,
