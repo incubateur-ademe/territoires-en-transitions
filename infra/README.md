@@ -572,9 +572,11 @@ sans être déployés à l'apply. Premier déploiement :
    `terraform -chdir=infra/data output -raw streamlit_basic_auth_password`.
 4. Redéploiement de Streamlit au push : webhook GitHub sur le dépôt du dashboard, comme
    pour les [applications Git](#applications-git-aldo-rencontres).
-5. Windmill : se connecter **dès la fin du Deploy** en `admin@windmill.dev` / `changeme`,
-   créer le compte du data analyst en superadmin, puis supprimer `admin@windmill.dev`.
-   D'ici là, n'importe qui peut prendre l'instance, qui exécute du code. Dans **Instance
+5. Windmill : joignable **par le VPN uniquement** (filtre Traefik sur l'IP de la passerelle,
+   cf. [`data/windmill/docker-compose.yml`](data/windmill/docker-compose.yml)) ; hors VPN,
+   Traefik répond 403. Se connecter dès la fin du Deploy en `admin@windmill.dev` /
+   `changeme`, créer le compte du data analyst en superadmin, puis supprimer
+   `admin@windmill.dev` : tout pair VPN pourrait sinon prendre l'instance. Dans **Instance
    settings**, `Base URL` à `https://windmill.data.territoiresentransitions.fr` ; dans le
    workspace, une ressource PostgreSQL avec `stats_writer_private_connection_uri`.
 

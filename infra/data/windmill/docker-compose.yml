@@ -42,6 +42,17 @@ services:
       # Traefik de Coolify, pour que les logs d'audit et le rate limit du login
       # voient l'IP du client.
       TRUSTED_PROXIES: coolify-proxy
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.tet-data-windmill.rule=Host(`${WINDMILL_HOST}`)
+      - traefik.http.routers.tet-data-windmill.entrypoints=https
+      - traefik.http.routers.tet-data-windmill.tls=true
+      - traefik.http.routers.tet-data-windmill.tls.certresolver=letsencrypt
+      # IP source de la connexion TCP, pas X-Forwarded-For (falsifiable).
+      - traefik.http.middlewares.tet-data-windmill-vpn.ipallowlist.sourcerange=${VPN_PUBLIC_IP}/32
+      - traefik.http.routers.tet-data-windmill.middlewares=tet-data-windmill-vpn
+      - traefik.http.routers.tet-data-windmill.service=tet-data-windmill
+      - traefik.http.services.tet-data-windmill.loadbalancer.server.port=8000
     depends_on:
       db:
         condition: service_healthy
