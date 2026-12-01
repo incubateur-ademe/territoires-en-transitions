@@ -7,9 +7,11 @@
 # une ressource Windmill, saisie dans l'UI (output
 # stats_writer_private_connection_uri).
 #
-# Pas de basic auth : elle prendrait l'en-tête Authorization des jetons d'API
-# et du MCP. Windmill crée au premier démarrage le superadmin
-# admin@windmill.dev / changeme : le remplacer dès la fin du premier
+# Joignable par le seul VPN des opérateurs (filtre Traefik sur l'IP de la
+# passerelle, cf. l'en-tête du compose) : le data analyst y a un pair
+# tiers = ["data"]. Pas de basic auth : elle prendrait l'en-tête Authorization
+# des jetons d'API et du MCP. Windmill crée au premier démarrage le superadmin
+# admin@windmill.dev / changeme : le remplacer quand même dès la fin du premier
 # déploiement (cf. infra/README.md). Comme Metabase, rien n'est déployé à
 # l'apply.
 
@@ -25,11 +27,11 @@ resource "coolify_service" "windmill" {
   server_uuid      = coolify_server.server.uuid
   environment_name = "production"
 
-  docker_compose_raw = file("${path.module}/windmill/docker-compose.yml")
-  urls = [{
-    name = "windmill_server"
-    url  = "https://windmill.${local.data_domain}:8000"
-  }]
+  # Pas d'urls : le routage et le filtre VPN sont portés par les labels.
+  docker_compose_raw = replace(
+    replace(file("${path.module}/windmill/docker-compose.yml"), "$${WINDMILL_HOST}", "windmill.${local.data_domain}"),
+    "$${VPN_PUBLIC_IP}", local.vpn_public_ip,
+  )
 
   # Rien ne démarre à la création : DNS et variables d'abord.
   instant_deploy = false
