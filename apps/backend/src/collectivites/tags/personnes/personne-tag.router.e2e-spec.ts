@@ -17,6 +17,7 @@ import {
   getTestRouter,
 } from '@tet/backend/test';
 import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
+import { addTestUser } from '@tet/backend/users/users/users.test-fixture';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { TrpcRouter } from '@tet/backend/utils/trpc/trpc.router';
 import { Collectivite, TagEnum } from '@tet/domain/collectivites';
@@ -212,6 +213,67 @@ describe('Test PersonneTagService', () => {
         tagIds: [tag1Id, tag3Id],
       })
     ).rejects.toThrowError();
+  });
+
+  test("convertToUser renvoie BAD_REQUEST quand l'utilisateur n'est pas membre", async () => {
+    const caller = router.createCaller({ user: adminUser });
+    const outsider = await addTestUser(databaseService, { collectiviteId: null });
+    const tag = await caller.collectivites.tags.create({
+      tagType: TagEnum.Personne,
+      nom: 'Convert outsider tag',
+      collectiviteId: collectivite.id,
+    });
+
+    onTestFinished(async () => {
+      await outsider.cleanup();
+      await caller.collectivites.tags.delete({
+        tagType: TagEnum.Personne,
+        collectiviteId: collectivite.id,
+        id: tag.id,
+      });
+    });
+
+    await expect(
+      caller.collectivites.tags.personnes.convertToUser({
+        collectiviteId: collectivite.id,
+        userId: outsider.user.id,
+        tagIds: [tag.id],
+      })
+    ).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+      message: `L'utilisateur ${outsider.user.id} n'est pas rattaché à la collectivité ${collectivite.id}.`,
+    });
+  });
+
+  test('convertToUser renvoie BAD_REQUEST si le tag appartient à une autre collectivité', async () => {
+    const caller = router.createCaller({ user: adminUser });
+    const otherCollectivite = await addTestCollectiviteAndUser(databaseService, {
+      user: { role: CollectiviteRole.ADMIN },
+    });
+    const otherCaller = router.createCaller({
+      user: getAuthUserFromUserCredentials(otherCollectivite.user),
+    });
+
+    const otherTag = await otherCaller.collectivites.tags.create({
+      tagType: TagEnum.Personne,
+      nom: 'Convert other collectivite tag',
+      collectiviteId: otherCollectivite.collectivite.id,
+    });
+
+    onTestFinished(async () => {
+      await otherCollectivite.cleanup();
+    });
+
+    await expect(
+      caller.collectivites.tags.personnes.convertToUser({
+        collectiviteId: collectivite.id,
+        userId: adminUserId,
+        tagIds: [otherTag.id],
+      })
+    ).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+      message: `Le tag "${otherTag.nom}" (${otherTag.id}) appartient à la collectivité ${otherCollectivite.collectivite.id} et non à la collectivité donnée ${collectivite.id}`,
+    });
   });
 
   test('convertToUser', async () => {
