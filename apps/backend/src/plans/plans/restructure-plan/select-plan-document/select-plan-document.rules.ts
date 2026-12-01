@@ -32,7 +32,7 @@ const normalizeName = (filename: string) =>
   filename.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 const extensionOf = (filename: string) =>
-  filename.includes('.') ? filename.split('.').pop()!.toLowerCase() : '';
+  filename.includes('.') ? (filename.split('.').pop() ?? '').toLowerCase() : '';
 
 type Ranked = {
   candidate: PlanDocumentCandidate;
@@ -81,12 +81,12 @@ export const selectPlanDocument = (
         (b.candidate.sizeBytes ?? 0) - (a.candidate.sizeBytes ?? 0)
     );
 
-  const best = ranked[0];
-  if (!best) return failure('sans_document');
+  if (ranked.length === 0) return failure('sans_document');
 
-  if (!READABLE_EXTENSIONS.includes(extensionOf(best.candidate.filename))) {
-    return failure('format_non_lu');
-  }
+  const best = ranked.find(({ candidate }) =>
+    READABLE_EXTENSIONS.includes(extensionOf(candidate.filename))
+  );
+  if (!best) return failure('format_non_lu');
   if ((best.candidate.sizeBytes ?? 0) > AI_PLAN_IMPORT_MAX_SOURCE_BYTES) {
     return failure('document_trop_gros');
   }

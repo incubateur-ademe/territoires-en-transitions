@@ -100,6 +100,18 @@ describe('selectPlanDocument', () => {
     });
   });
 
+  it('falls back on a lower-ranked readable document when the best one is unreadable', () => {
+    const zip = candidate({
+      filename: "Programme d'action PCAET.zip",
+      slot: 'pcaet_plan_actions',
+    });
+    const pdf = candidate({ filename: 'PCAET_rapport_final.pdf' });
+    expect(selectPlanDocument([zip, pdf])).toMatchObject({
+      success: true,
+      data: { fichierId: pdf.fichierId, origin: 'additionnel_pcaet' },
+    });
+  });
+
   it('returns sans_document when there is no candidate', () => {
     expect(selectPlanDocument([])).toMatchObject({
       success: false,

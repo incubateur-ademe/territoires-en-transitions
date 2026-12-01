@@ -141,7 +141,7 @@ export class RevertRestructurationService {
     tx: Transaction
   ): Promise<boolean> {
     const written = avant.filter(({ secteursEcrits }) => secteursEcrits);
-    const rows = await this.repository.listSecteurAttributions(
+    const rows = await this.repository.lockSecteurAttributions(
       written.map(({ ficheId }) => ficheId),
       tx
     );
@@ -185,7 +185,12 @@ export class RevertRestructurationService {
 
     const ficheFields = {
       ...Object.fromEntries(
-        entry.filledFields.map((field) => [field, emptyValueOf(field)])
+        entry.filledFields.map((field) => [
+          field,
+          entry.valeursAvant && field in entry.valeursAvant
+            ? entry.valeursAvant[field]
+            : emptyValueOf(field),
+        ])
       ),
       titre: entry.titre,
       axes: entry.axeIds.map((id) => ({ id })),

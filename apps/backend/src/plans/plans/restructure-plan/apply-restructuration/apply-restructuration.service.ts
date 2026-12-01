@@ -139,9 +139,8 @@ export class ApplyRestructurationService {
   ): Promise<Result<ApplyOutcome, RestructurePlanError>> {
     const row = await this.repository.lockRestructuration(planId, tx);
     if (!row) return failure('PLAN_NOT_FOUND');
-    if (row.status !== 'proposee' || !row.proposition) {
-      return failure('NOT_PROPOSED');
-    }
+    if (row.status !== 'proposee') return failure('NOT_PROPOSED');
+    // Une proposition nulle est illisible : l'échec s'enregistre, la ligne sort du lot.
     const parsed = planRestructurationPropositionSchema.safeParse(
       row.proposition
     );
@@ -441,6 +440,15 @@ export class ApplyRestructurationService {
     if (!moved && !retitled && filledFields.length === 0 && !secteursEcrits) {
       return success(null);
     }
+    // Un champ « vide » peut contenir du balisage (`<p></p>`) : l'annulation le remet tel quel.
+    const valeursAvant = Object.fromEntries(
+      Object.entries(filled)
+        .filter(([, value]) => !Array.isArray(value))
+        .map(([field]) => [
+          field,
+          existing[field as keyof FicheWithRelations] ?? null,
+        ])
+    );
     return success({
       avant: {
         ficheId,
@@ -457,6 +465,7 @@ export class ApplyRestructurationService {
             }
           : null,
         secteursEcrits,
+        ...(Object.keys(valeursAvant).length > 0 && { valeursAvant }),
         ...(filled.statut !== undefined && { jauge: existing.jauge }),
       },
       moved,

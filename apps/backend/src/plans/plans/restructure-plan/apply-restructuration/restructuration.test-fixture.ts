@@ -8,6 +8,7 @@ import { ficheActionTable } from '@tet/backend/plans/fiches/shared/models/fiche-
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { StatutEnum } from '@tet/domain/plans';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { onTestFinished } from 'vitest';
 import { PlanRestructurationProposition } from '../models/plan-restructuration';
 import { PlanRestructurationRepository } from '../plan-restructuration.repository';
 import { RESTRUCTURE_PLAN_ACTOR_ID } from '../restructure-plan.constants';
@@ -15,7 +16,6 @@ import { RESTRUCTURE_PLAN_ACTOR_ID } from '../restructure-plan.constants';
 export type PlanProposeFixtureContext = {
   db: DatabaseService;
   restructurations: PlanRestructurationRepository;
-  cleanups: Array<() => Promise<void>>;
   lignesEcritesExists: boolean;
 };
 
@@ -104,11 +104,18 @@ export const buildProposition = (
 export const setupPlanPropose = async ({
   db,
   restructurations,
-  cleanups,
   lignesEcritesExists,
 }: PlanProposeFixtureContext) => {
+  // Hooks indépendants, joués en ordre inverse : le plan, puis les ajouts du cas, puis la collectivité.
   const { collectivite, cleanup } = await addTestCollectivite(db);
+  onTestFinished(cleanup);
   const collectiviteId = collectivite.id;
+  const extraCleanups: Array<() => Promise<void>> = [];
+  onTestFinished(async () => {
+    for (const extraCleanup of extraCleanups) {
+      await extraCleanup();
+    }
+  });
 
   const [plan] = await db.db
     .insert(axeTable)
@@ -118,6 +125,34 @@ export const setupPlanPropose = async ({
       source: 'reprise_tec',
     })
     .returning({ id: axeTable.id });
+  let ficheIds: number[] = [];
+  onTestFinished(async () => {
+    if (lignesEcritesExists) {
+      await db.db.execute(sql`
+        delete from reprise_tec.lignes_ecrites
+        where table_cible = 'axe'
+          and ligne_id in (select id from axe where plan = ${plan.id})`);
+    }
+    if (ficheIds.length > 0) {
+      await db.db
+        .delete(ficheActionPiloteTable)
+        .where(inArray(ficheActionPiloteTable.ficheId, ficheIds));
+      await db.db
+        .delete(ficheActionAxeTable)
+        .where(inArray(ficheActionAxeTable.ficheId, ficheIds));
+      await db.db
+        .delete(ficheActionTable)
+        .where(inArray(ficheActionTable.id, ficheIds));
+    }
+    // Sous-axes du plus profond au plus haut.
+    await db.db.execute(sql`
+      delete from axe where plan = ${plan.id} and id <> ${plan.id}
+        and parent <> ${plan.id}`);
+    await db.db
+      .delete(axeTable)
+      .where(and(eq(axeTable.plan, plan.id), ne(axeTable.id, plan.id)));
+    await db.db.delete(axeTable).where(eq(axeTable.id, plan.id));
+  });
 
   const fiches = await db.db
     .insert(ficheActionTable)
@@ -134,7 +169,7 @@ export const setupPlanPropose = async ({
       }))
     )
     .returning({ id: ficheActionTable.id });
-  const ficheIds = fiches.map(({ id }) => id);
+  ficheIds = fiches.map(({ id }) => id);
   await db.db.insert(ficheActionAxeTable).values(
     ficheIds.map((ficheId) => ({
       ficheId,
@@ -162,37 +197,6 @@ export const setupPlanPropose = async ({
     },
     'en_file'
   );
-
-  const extraCleanups: Array<() => Promise<void>> = [];
-  cleanups.push(async () => {
-    if (lignesEcritesExists) {
-      await db.db.execute(sql`
-        delete from reprise_tec.lignes_ecrites
-        where table_cible = 'axe'
-          and ligne_id in (select id from axe where plan = ${plan.id})`);
-    }
-    await db.db
-      .delete(ficheActionPiloteTable)
-      .where(inArray(ficheActionPiloteTable.ficheId, ficheIds));
-    await db.db
-      .delete(ficheActionAxeTable)
-      .where(inArray(ficheActionAxeTable.ficheId, ficheIds));
-    await db.db
-      .delete(ficheActionTable)
-      .where(inArray(ficheActionTable.id, ficheIds));
-    // Sous-axes du plus profond au plus haut.
-    await db.db.execute(sql`
-      delete from axe where plan = ${plan.id} and id <> ${plan.id}
-        and parent <> ${plan.id}`);
-    await db.db
-      .delete(axeTable)
-      .where(and(eq(axeTable.plan, plan.id), ne(axeTable.id, plan.id)));
-    await db.db.delete(axeTable).where(eq(axeTable.id, plan.id));
-    for (const extraCleanup of extraCleanups) {
-      await extraCleanup();
-    }
-    await cleanup();
-  });
 
   return {
     planId: plan.id,

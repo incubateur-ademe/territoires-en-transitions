@@ -63,13 +63,14 @@ export class PlanRestructurationRepository {
   }
 
   /**
-   * Faux si une ligne existe déjà dans un statut qui ne se rejoue pas. Une
-   * ligne `en_file` depuis plus d'une heure (job perdu) repart.
+   * Rend le `created_at` remis à zéro, génération du job ; null si une ligne
+   * existe déjà dans un statut qui ne se rejoue pas. Une ligne `en_file`
+   * depuis plus d'une heure (job perdu) repart.
    */
   async enqueue(
     plan: { planId: number; demarcheId: number | null; collectiviteId: number },
     tx?: Transaction
-  ): Promise<boolean> {
+  ): Promise<string | null> {
     const rows = await (tx ?? this.db)
       .insert(planRestructurationTable)
       .values({
@@ -108,8 +109,8 @@ export class PlanRestructurationRepository {
           RESTRUCTURATION_EN_FILE_STALE_MS / 1000
         }))`,
       })
-      .returning({ planId: planRestructurationTable.planId });
-    return rows.length > 0;
+      .returning({ createdAt: planRestructurationTable.createdAt });
+    return rows[0]?.createdAt ?? null;
   }
 
   async get(

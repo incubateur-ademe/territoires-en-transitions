@@ -29,11 +29,13 @@ Avec `autoApply: true`, le job applique lui-même la proposition ; sans, une per
 
 Motifs : `plan_touche` (plan modifié depuis l'import), `sans_demarche`, `sans_document` (aucun programme d'actions
 déposé), `format_non_lu`, `document_trop_gros`, `lecture_impossible`, `erreur_modele` (échec du job ou de sa mise en
-file), `erreur_application` (application annulée : erreur d'écriture ou proposition enregistrée illisible ; rien
+file, ou backend qui n'est plus sous Albert quand le job démarre), `erreur_application` (application annulée : erreur d'écriture ou proposition enregistrée illisible ; rien
 n'est écrit dans le plan), `seuil_non_atteint` (trop peu de fiches rapprochées du document).
 
 Les plans `echec`, `ecartee`, `a_relire` et `annulee` repartent en file sur un nouvel `enqueue`, comme une ligne
-`en_file` depuis plus d'une heure (job perdu) ; les autres restent figés.
+`en_file` depuis plus d'une heure (job perdu) ; les autres restent figés. Seul `enqueue({"planIds": […]})` les
+reprend : `enqueue({})` ne prend que les plans repris sans ligne. Un job d'une mise en file antérieure ne fait
+rien : seul le dernier job d'un plan propose et applique.
 
 Une ligne `a_relire` ne s'applique qu'après relecture humaine : si la proposition convient, la passer en `proposee`
 par SQL, puis `applyProposed` avec son `planId`. La remettre en file jette la proposition et rappelle le modèle.
@@ -91,7 +93,8 @@ Premier lot conseillé : `enqueue` avec `{"limit": 10}` sans `autoApply`, lire l
 ## Débloquer une ligne en file
 
 Une ligne `en_file` sans job (backend arrêté, file vidée) repart d'elle-même sur un `enqueue` une heure après sa
-mise en file. Pour la reprendre plus tôt, la passer en échec puis relancer `enqueue` avec son `planId` :
+mise en file, à condition de passer son `planId` (`{"planIds": [123]}`) : sans `planIds`, `enqueue` l'ignore. Pour
+la reprendre plus tôt, la passer en échec puis relancer `enqueue` avec son `planId` :
 
 ```sql
 update plan_restructuration set status = 'echec', motif = 'erreur_modele', erreur = 'débloquée à la main'

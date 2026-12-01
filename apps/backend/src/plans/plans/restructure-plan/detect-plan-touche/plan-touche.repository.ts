@@ -68,9 +68,47 @@ export class PlanToucheRepository {
         )
       ) as touched
     `);
-    const rows = (Array.isArray(result) ? result : result.rows) as Array<{
-      touched: boolean;
-    }>;
-    return rows[0]?.touched === true;
+    if (rowsOf<{ touched: boolean }>(result)[0]?.touched === true) return true;
+    return this.hasFicheRepriseSortie(planId, executor);
+  }
+
+  /**
+   * Retirer une fiche d'un axe ne supprime que son lien : seul le registre de
+   * la reprise dit qu'elle appartenait au plan. Absent hors production.
+   */
+  private async hasFicheRepriseSortie(
+    planId: number,
+    executor: Transaction | DatabaseService['db']
+  ): Promise<boolean> {
+    const registry = rowsOf<{ exists: boolean }>(
+      await executor.execute(
+        sql`select to_regclass('reprise_tec.correspondance') is not null as exists`
+      )
+    );
+    if (!registry[0]?.exists) return false;
+
+    const result = await executor.execute(sql`
+      select exists (
+        select 1
+        from reprise_tec.correspondance ca
+        join reprise_tec.staging_action sa on sa.demarche_id = ca.tec_id
+        join reprise_tec.correspondance cf
+          on cf.table_cible = 'fiche_action' and cf.tec_id = sa.id
+        join fiche_action f on f.id = cf.tet_id
+        where ca.table_cible = 'axe'
+          and ca.tet_id = ${planId}
+          and not coalesce(f.deleted, false)
+          and not exists (
+            select 1
+            from fiche_action_axe faa
+            join axe a on a.id = faa.axe_id
+            where faa.fiche_id = f.id and coalesce(a.plan, a.id) = ${planId}
+          )
+      ) as sortie
+    `);
+    return rowsOf<{ sortie: boolean }>(result)[0]?.sortie === true;
   }
 }
+
+const rowsOf = <Row>(result: unknown): Row[] =>
+  (Array.isArray(result) ? result : (result as { rows: Row[] }).rows) as Row[];

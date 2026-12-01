@@ -18,6 +18,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { ApplyRestructurationService } from '../apply-restructuration/apply-restructuration.service';
 import {
   FICHE_TITRES,
+  PAST,
   setupPlanPropose as setupPlanProposeFixture,
 } from '../apply-restructuration/restructuration.test-fixture';
 import { planRestructurationTable } from '../models/plan-restructuration.table';
@@ -53,7 +54,6 @@ describe('RevertRestructurationService', { timeout: 60_000 }, () => {
   let service: RevertRestructurationService;
   let restructurations: PlanRestructurationRepository;
   let lignesEcritesExists: boolean;
-  const cleanups: Array<() => Promise<void>> = [];
 
   beforeAll(async () => {
     app = await getDisposableTestApp({
@@ -83,9 +83,6 @@ describe('RevertRestructurationService', { timeout: 60_000 }, () => {
   });
 
   afterAll(async () => {
-    for (const cleanup of cleanups.reverse()) {
-      await cleanup();
-    }
     await app?.close();
   });
 
@@ -93,7 +90,6 @@ describe('RevertRestructurationService', { timeout: 60_000 }, () => {
     setupPlanProposeFixture({
       db,
       restructurations,
-      cleanups,
       lignesEcritesExists,
     });
 
@@ -208,6 +204,22 @@ describe('RevertRestructurationService', { timeout: 60_000 }, () => {
           .join(',')}}`}::bigint[])`);
       expect(lignes.rows).toHaveLength(0);
     }
+  });
+
+  test('remet tel quel un champ vide qui contenait du balisage', async () => {
+    const { planId, ficheIds } = await setupPlanPropose();
+    await db.db
+      .update(ficheActionTable)
+      .set({ description: '<p></p>', modifiedAt: PAST, modifiedBy: null })
+      .where(eq(ficheActionTable.id, ficheIds[0]));
+    expect((await apply.apply(planId)).success).toBe(true);
+    expect((await readFiche(ficheIds[0])).description).toContain(
+      'Isoler les écoles et la mairie.'
+    );
+
+    expect((await service.revert(planId)).success).toBe(true);
+
+    expect((await readFiche(ficheIds[0])).description).toBe('<p></p>');
   });
 
   test("une fiche modifiée après l'application bloque l'annulation", async () => {

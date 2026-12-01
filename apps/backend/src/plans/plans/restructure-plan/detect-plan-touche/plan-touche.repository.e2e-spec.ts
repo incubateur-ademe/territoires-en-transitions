@@ -5,8 +5,15 @@ import { ficheActionTable } from '@tet/backend/plans/fiches/shared/models/fiche-
 import { getTestApp, getTestDatabase } from '@tet/backend/test';
 import { addTestUser } from '@tet/backend/users/users/users.test-fixture';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
-import { eq, inArray } from 'drizzle-orm';
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
+import { and, eq, sql } from 'drizzle-orm';
+import {
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+} from 'vitest';
 import { PlanToucheRepository } from './plan-touche.repository';
 
 const HOUR = 3600 * 1000;
@@ -17,9 +24,7 @@ describe('PlanToucheRepository', () => {
   let collectiviteId: number;
   let actorId: string;
   let otherUserId: string;
-  const cleanups: Array<() => Promise<void>> = [];
-  let axeIds: number[] = [];
-  let ficheIds: number[] = [];
+  let repriseRegistryExists: boolean;
 
   const past = new Date(Date.now() - 48 * HOUR).toISOString();
   const reference = new Date(Date.now() - HOUR);
@@ -28,38 +33,24 @@ describe('PlanToucheRepository', () => {
     const app = await getTestApp();
     db = await getTestDatabase(app);
     repository = new PlanToucheRepository(db);
+    const { rows } = await db.db.execute<{ exists: boolean }>(
+      sql`select to_regclass('reprise_tec.correspondance') is not null
+            and to_regclass('reprise_tec.staging_action') is not null as exists`
+    );
+    repriseRegistryExists = rows[0].exists;
+  });
+
+  // Hooks joués en ordre inverse de leur enregistrement : fiches et axes, puis utilisateurs, puis collectivité.
+  beforeEach(async () => {
     const { collectivite, cleanup } = await addTestCollectivite(db);
     collectiviteId = collectivite.id;
-    cleanups.push(cleanup);
+    onTestFinished(cleanup);
     const actor = await addTestUser(db, { collectiviteId });
     actorId = actor.user.id;
-    cleanups.push(actor.cleanup);
+    onTestFinished(actor.cleanup);
     const other = await addTestUser(db, { collectiviteId });
     otherUserId = other.user.id;
-    cleanups.push(other.cleanup);
-  });
-
-  afterEach(async () => {
-    if (ficheIds.length) {
-      await db.db
-        .delete(ficheActionAxeTable)
-        .where(inArray(ficheActionAxeTable.ficheId, ficheIds));
-      await db.db
-        .delete(ficheActionTable)
-        .where(inArray(ficheActionTable.id, ficheIds));
-    }
-    // sous-axes avant racines
-    for (const id of [...axeIds].reverse()) {
-      await db.db.delete(axeTable).where(eq(axeTable.id, id));
-    }
-    axeIds = [];
-    ficheIds = [];
-  });
-
-  afterAll(async () => {
-    for (const cleanup of cleanups.reverse()) {
-      await cleanup();
-    }
+    onTestFinished(other.cleanup);
   });
 
   const addPlan = async () => {
@@ -73,7 +64,9 @@ describe('PlanToucheRepository', () => {
         modifiedAt: past,
       })
       .returning({ id: axeTable.id });
-    axeIds.push(plan.id);
+    onTestFinished(async () => {
+      await db.db.delete(axeTable).where(eq(axeTable.id, plan.id));
+    });
     return plan.id;
   };
 
@@ -88,7 +81,14 @@ describe('PlanToucheRepository', () => {
         modifiedBy,
       })
       .returning({ id: ficheActionTable.id });
-    ficheIds.push(fiche.id);
+    onTestFinished(async () => {
+      await db.db
+        .delete(ficheActionAxeTable)
+        .where(eq(ficheActionAxeTable.ficheId, fiche.id));
+      await db.db
+        .delete(ficheActionTable)
+        .where(eq(ficheActionTable.id, fiche.id));
+    });
     await db.db
       .insert(ficheActionAxeTable)
       .values({ ficheId: fiche.id, axeId, createdBy: actorId });
@@ -106,7 +106,9 @@ describe('PlanToucheRepository', () => {
         modifiedAt: past,
       })
       .returning({ id: axeTable.id });
-    axeIds.push(axe.id);
+    onTestFinished(async () => {
+      await db.db.delete(axeTable).where(eq(axeTable.id, axe.id));
+    });
     return axe.id;
   };
 
@@ -197,5 +199,51 @@ describe('PlanToucheRepository', () => {
       .set({ modifiedAt: later, modifiedBy: null })
       .where(eq(ficheActionTable.id, fiches[1]));
     expect(await isTouched(planId)).toBe(true);
+  });
+
+  // Le registre de la reprise n'existe qu'en production et dans sa copie locale.
+  test('une fiche reprise retirée du plan est touchée', async (context) => {
+    if (!repriseRegistryExists) context.skip();
+    const { planId, fiches } = await setup();
+    // Identifiants T&C négatifs : jamais ceux de la reprise réelle.
+    const demarcheTecId = -planId;
+    const actionTecIds = fiches.map((ficheId) => -ficheId);
+    onTestFinished(async () => {
+      await db.db.execute(sql`
+        delete from reprise_tec.staging_action
+        where id = any(${`{${actionTecIds.join(',')}}`}::bigint[])`);
+      await db.db.execute(sql`
+        delete from reprise_tec.correspondance
+        where (table_cible = 'axe' and tec_id = ${demarcheTecId})
+           or (table_cible = 'fiche_action'
+               and tec_id = any(${`{${actionTecIds.join(',')}}`}::bigint[]))`);
+    });
+    await db.db.execute(sql`
+      insert into reprise_tec.correspondance (table_cible, tec_id, tet_id)
+      values ('axe', ${demarcheTecId}, ${planId})`);
+    for (const [index, ficheId] of fiches.entries()) {
+      await db.db.execute(sql`
+        insert into reprise_tec.staging_action (id, demarche_id)
+        values (${actionTecIds[index]}, ${demarcheTecId})`);
+      await db.db.execute(sql`
+        insert into reprise_tec.correspondance (table_cible, tec_id, tet_id)
+        values ('fiche_action', ${actionTecIds[index]}, ${ficheId})`);
+    }
+    const sousAxeId = await addSousAxe(planId);
+    await db.db
+      .update(ficheActionAxeTable)
+      .set({ axeId: sousAxeId })
+      .where(
+        and(
+          eq(ficheActionAxeTable.ficheId, fiches[1]),
+          eq(ficheActionAxeTable.axeId, planId)
+        )
+      );
+    expect(await isTouched(planId, [sousAxeId])).toBe(false);
+
+    await db.db
+      .delete(ficheActionAxeTable)
+      .where(eq(ficheActionAxeTable.ficheId, fiches[0]));
+    expect(await isTouched(planId, [sousAxeId])).toBe(true);
   });
 });
