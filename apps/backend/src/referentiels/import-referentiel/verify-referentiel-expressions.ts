@@ -3,15 +3,17 @@ import { verifyPersonnalisationExpressionReferences } from '@tet/backend/collect
 import { ReferencedIndicateur } from '@tet/backend/indicateurs/valeurs/referenced-indicateur.dto';
 import { regleTypeEnumValues } from '@tet/domain/collectivites';
 import { ActionQuestion, ReferentielId } from '@tet/domain/referentiels';
-import { upperFirst } from 'es-toolkit';
+import { uniqBy, upperFirst } from 'es-toolkit';
 import { ImportActionDefinition } from './import-action-definition.dto';
 import {
   ExpressionToVerify,
   IndicateurCibleLimiteReference,
   IndicateurForVerification,
   IndicateurReference,
+  ScoreVerificationData,
   ParseExpression,
   QuestionForVerification,
+  ScoreQuestionReference,
   VerifyReferentielExpressionsInput,
 } from './verify-referentiel-expressions.types';
 
@@ -135,6 +137,31 @@ function buildScoreIndicateurReference(
   ];
 }
 
+type ExtractQuestions = (
+  expression: string
+) => ScoreQuestionReference['questions'] | null;
+
+export function buildScoreQuestionReferences(input: {
+  referentielId: ReferentielId;
+  actions: Array<Pick<ImportActionDefinition, 'identifiant' | 'exprScore'>>;
+  extractQuestions: ExtractQuestions;
+}): ScoreQuestionReference[] {
+  const { referentielId, actions, extractQuestions } = input;
+
+  return actions.flatMap(({ identifiant, exprScore }) => {
+    const questions = exprScore ? extractQuestions(exprScore) : null;
+    return questions?.length
+      ? [{ actionId: buildActionId(referentielId, identifiant), questions }]
+      : [];
+  });
+}
+
+/**
+ * Lie les questions de personnalisation aux actions qu'elles affectent, via :
+ * - les règles de personnalisation de l'action
+ * - son `exprScore`
+ * - les expressions cible/limite des indicateurs utilisés par son `exprScore`
+ */
 export function buildQuestionActionRelations(input: {
   referentielId: ReferentielId;
   actions: Array<
@@ -143,28 +170,59 @@ export function buildQuestionActionRelations(input: {
       'identifiant' | 'desactivation' | 'reduction' | 'score'
     >
   >;
+  scoreVerificationData: ScoreVerificationData;
 }): ActionQuestion[] {
-  const { referentielId, actions } = input;
-  const seen = new Set<string>();
+  const { referentielId, actions, scoreVerificationData } = input;
 
-  return actions.flatMap((action) => {
-    const actionId = buildActionId(referentielId, action.identifiant);
+  const actionExpressions = [
+    ...buildExpressionsToVerify(referentielId, actions),
+    ...buildIndicateurExpressions(scoreVerificationData),
+  ];
 
-    return regleTypeEnumValues.flatMap((ruleType) => {
-      const expression = action[ruleType];
-      if (!expression) return [];
+  const relations = [
+    ...actionExpressions.map(({ actionId, expression }) => ({
+      actionId,
+      questions: extractReferencesFromExpression(expression).questions,
+    })),
+    ...scoreVerificationData.scoreQuestionReferences,
+  ].flatMap(({ actionId, questions }) =>
+    questions.map(({ questionId }) => ({ actionId, questionId }))
+  );
 
-      const references = extractReferencesFromExpression(expression);
-      return references.questions
-        .filter(({ questionId }) => {
-          const key = `${actionId}:${questionId}`;
-          if (seen.has(key)) return false;
-          seen.add(key);
-          return true;
-        })
-        .map(({ questionId }) => ({ actionId, questionId }));
-    });
-  });
+  return uniqBy(
+    relations,
+    ({ actionId, questionId }) => `${actionId}:${questionId}`
+  );
+}
+
+function buildIndicateurExpressions({
+  indicateurReferences,
+  indicateurIdByIdentifiant,
+  indicateurDefinitions,
+}: ScoreVerificationData): Array<{
+  actionId: string;
+  expression: string;
+}> {
+  const { cible, limite } = buildCibleLimiteReferences(
+    indicateurReferences,
+    indicateurIdByIdentifiant
+  );
+  const indicateurById = new Map(
+    indicateurDefinitions.map((indicateur) => [indicateur.id, indicateur])
+  );
+
+  return [
+    ...cible.map(({ actionId, indicateurId }) => ({
+      actionId,
+      expression: indicateurById.get(indicateurId)?.exprCible,
+    })),
+    ...limite.map(({ actionId, indicateurId }) => ({
+      actionId,
+      expression: indicateurById.get(indicateurId)?.exprSeuil,
+    })),
+  ].flatMap(({ actionId, expression }) =>
+    expression ? [{ actionId, expression }] : []
+  );
 }
 
 function buildCibleLimiteReferences(
@@ -288,6 +346,26 @@ function verifyScoreExpressions(input: {
     });
 }
 
+function verifyScoreQuestions(
+  references: ScoreQuestionReference[],
+  questions: QuestionForVerification[]
+): string[] {
+  return references.flatMap((reference) =>
+    verifyPersonnalisationExpressionReferences(
+      {
+        questions: reference.questions,
+        identiteFields: [],
+        scores: [],
+        demarches: [],
+      },
+      {
+        label: `l'expression de score de l'action ${reference.actionId}`,
+        questions,
+      }
+    )
+  );
+}
+
 function verifyIndicateursExist(
   references: IndicateurReference[],
   indicateurIdByIdentifiant: Record<string, number>
@@ -363,6 +441,7 @@ export function verifyReferentielExpressions(
     referentielId,
     actions,
     questions,
+    scoreQuestionReferences,
     indicateurReferences,
     indicateurIdByIdentifiant,
     indicateurDefinitions,
@@ -391,9 +470,11 @@ export function verifyReferentielExpressions(
       actions,
       parseExpression: parseScoreExpression,
     }),
-    // 3. Existence of referenced indicators in score expressions and lists
+    // 3. Questions referenced in score expressions
+    ...verifyScoreQuestions(scoreQuestionReferences, questions),
+    // 4. Existence of referenced indicators in score expressions and lists
     ...verifyIndicateursExist(indicateurReferences, indicateurIdByIdentifiant),
-    // 4. Presence of cible/limite expressions for each indicator used via cible() or limite()
+    // 5. Presence of cible/limite expressions for each indicator used via cible() or limite()
     ...verifyCibleLimiteExpressions(
       indicateurReferences,
       indicateurIdByIdentifiant,

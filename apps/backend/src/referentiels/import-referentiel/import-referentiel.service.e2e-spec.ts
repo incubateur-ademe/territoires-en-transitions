@@ -1,7 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { ImportReferentielService } from '@tet/backend/referentiels/import-referentiel/import-referentiel.service';
 import { getTestApp } from '@tet/backend/test';
-import { success } from '@tet/backend/utils/result.type';
 
 describe('import-referentiel.service', () => {
   let app: INestApplication;
@@ -136,7 +135,43 @@ describe('import-referentiel.service', () => {
           },
         ]
       );
-      expect(ret).toEqual(success(true));
+      expect(ret.success).toBe(true);
+    });
+  });
+
+  describe(`Vérifie les questions utilisées dans les expressions de score`, () => {
+    test(`Renvoie les questions référencées dans exprScore`, async () => {
+      const ret = await importReferentielService.verifyReferentielExpressions(
+        'te',
+        [
+          {
+            identifiant: '1.2.3',
+            exprScore:
+              'si reponse(dechets_1, OUI) alors 1 sinon si identite(localisation, DOM) alors val(cae_36) sinon 0',
+          },
+        ]
+      );
+      assert(ret.success);
+      expect(ret.data.scoreQuestionReferences).toEqual([
+        {
+          actionId: 'te_1.2.3',
+          questions: [{ questionId: 'dechets_1', valeur: 'OUI' }],
+        },
+      ]);
+    });
+
+    test(`Déclenche une erreur si la question n'existe pas`, async () => {
+      await expect(() =>
+        importReferentielService.verifyReferentielExpressions('te', [
+          {
+            identifiant: '1.2.3',
+            exprScore:
+              'si reponse(question_inexistante_999, OUI) alors 1 sinon 0',
+          },
+        ])
+      ).rejects.toThrow(
+        `La question "question_inexistante_999" utilisée dans l'expression de score de l'action te_1.2.3 n'existe pas`
+      );
     });
   });
 
@@ -195,7 +230,7 @@ describe('import-referentiel.service', () => {
           },
         ]
       );
-      expect(ret).toEqual(success(true));
+      expect(ret.success).toBe(true);
     });
 
     test(`Ne déclenche pas d'erreur pour une expression valide identite(type, commune)`, async () => {
@@ -208,7 +243,7 @@ describe('import-referentiel.service', () => {
           },
         ]
       );
-      expect(ret).toEqual(success(true));
+      expect(ret.success).toBe(true);
     });
   });
 });

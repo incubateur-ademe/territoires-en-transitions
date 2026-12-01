@@ -1,6 +1,7 @@
 import { matchQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTRPC } from '@tet/api';
 import { useCollectiviteId } from '@tet/api/collectivites';
+import { broadcastQueryInvalidation } from '@tet/api/utils/react-query/cross-tab-invalidation';
 import {
   PersonnalisationQuestionReponse,
   PersonnalisationReponseValue,
@@ -75,22 +76,33 @@ export const useSetPersonnalisationReponse = () => {
     },
 
     onSettled: async () => {
-      // La personnalisation est sur une autre page : rafraîchir aussi les
-      // listes et parcours inactifs pour afficher les mêmes mesures au retour.
-      await Promise.all([
-        queryClient.invalidateQueries({
-          ...trpc.referentiels.actions.listActionsGroupedById.queryFilter({
-            collectiviteId,
-          }),
-          refetchType: 'all',
-        }),
-        queryClient.invalidateQueries({
-          ...trpc.referentiels.labellisations.getParcours.queryFilter({
-            collectiviteId,
-          }),
-          refetchType: 'all',
-        }),
+      // Une réponse peut modifier les mesures affichées, ainsi que la cible ou
+      // la limite d'un indicateur et donc le score indicatif qui en dépend.
+      const input = { collectiviteId };
+      const affectedQueryKeys = [
+        trpc.referentiels.actions.listActionsGroupedById.queryKey(input),
+        trpc.referentiels.labellisations.getParcours.queryKey(input),
+        trpc.referentiels.actions.getScoreIndicatif.queryKey(input),
+        trpc.indicateurs.valeurs.reference.queryKey(input),
+      ];
+
+      // La page indicateur s'ouvre dans un nouvel onglet depuis la mesure :
+      // prévenir les autres onglets pour qu'ils n'affichent plus l'ancienne cible.
+      broadcastQueryInvalidation([
+        ...affectedQueryKeys,
+        trpc.referentiels.actions.getNeededPersonnalisationQuestionsStatus.queryKey(
+          input
+        ),
+        queryKeyQuestionsReponses,
       ]);
+
+      // Rafraîchir aussi les requêtes inactives : la personnalisation est sur
+      // une autre page et l'affichage doit être à jour au retour.
+      await Promise.all(
+        affectedQueryKeys.map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey, refetchType: 'all' })
+        )
+      );
 
       await queryClient.invalidateQueries(
         trpc.referentiels.actions.getNeededPersonnalisationQuestionsStatus.queryFilter(
