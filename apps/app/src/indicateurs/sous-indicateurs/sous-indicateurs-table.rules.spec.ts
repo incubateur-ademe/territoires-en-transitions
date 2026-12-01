@@ -5,6 +5,7 @@ import {
   findLatestResultatDate,
   toSousIndicateurNode,
   listSousIndicateurIdsInTableOrder,
+  toIncoherentDetailSum,
   type SousIndicateurCell,
   type SousIndicateurNode,
   type SousIndicateursTableData,
@@ -172,11 +173,8 @@ describe('buildSousIndicateursTableData', () => {
     ]);
   });
 
-  it("affiche le total d'un niveau intermédiaire au lieu de ses propres valeurs", () => {
+  it("affiche le total calculé d'un niveau intermédiaire quand il n'a pas de valeur saisie", () => {
     const data = toTableData({
-      valeursByIndicateurId: new Map([
-        [2, [{ dateValeur: '2022-01-01', resultat: 1, objectif: null }]],
-      ]),
       totalsByIndicateurId: new Map([
         [2, [toCompleteTotal({ dateValeur: '2022-01-01', valeur: 208 })]],
       ]),
@@ -185,6 +183,149 @@ describe('buildSousIndicateursTableData', () => {
     expect(toCellsOfRow(data, 'Ménagers')).toEqual([
       { dateValeur: '2022-01-01', resultat: toValue(208), objectif: EMPTY },
     ]);
+  });
+
+  describe('total saisi à la main', () => {
+    const DATE = '2022-01-01';
+    const toLeafValeurs = ({
+      ordures,
+      recyclables,
+    }: {
+      ordures: number | null;
+      recyclables: number | null;
+    }) =>
+      new Map([
+        [4, [{ dateValeur: DATE, resultat: ordures, objectif: null }]],
+        [5, [{ dateValeur: DATE, resultat: recyclables, objectif: null }]],
+      ]);
+    const toMenagersData = ({
+      saisi,
+      calcule,
+      ordures,
+      recyclables,
+    }: {
+      saisi: number;
+      calcule?: number;
+      ordures: number | null;
+      recyclables: number | null;
+    }) =>
+      toTableData({
+        valeursByIndicateurId: new Map([
+          ...toLeafValeurs({ ordures, recyclables }),
+          [2, [{ dateValeur: DATE, resultat: saisi, objectif: null }]],
+        ]),
+        totalsByIndicateurId: new Map([
+          [
+            2,
+            calcule === undefined
+              ? []
+              : [toCompleteTotal({ dateValeur: DATE, valeur: calcule })],
+          ],
+        ]),
+      });
+
+    it('prend le pas sur le total calculé des sous-indicateurs', () => {
+      const data = toMenagersData({
+        saisi: 80,
+        calcule: 100,
+        ordures: 60,
+        recyclables: 40,
+      });
+
+      expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toMatchObject({
+        status: 'entered',
+        valeur: 80,
+      });
+    });
+
+    it('ne signale rien quand le total saisi est la somme du détail', () => {
+      const data = toMenagersData({
+        saisi: 100,
+        calcule: 100,
+        ordures: 60,
+        recyclables: 40,
+      });
+
+      expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toEqual({
+        status: 'entered',
+        valeur: 100,
+        incoherentDetail: null,
+      });
+    });
+
+    it('signale un total saisi inférieur à la somme déjà saisie dans le détail', () => {
+      const data = toMenagersData({
+        saisi: 80,
+        ordures: 90,
+        recyclables: null,
+      });
+
+      expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toEqual({
+        status: 'entered',
+        valeur: 80,
+        incoherentDetail: { sum: 90, isComplete: false },
+      });
+    });
+
+    it('ne signale rien quand le total saisi dépasse un détail encore incomplet', () => {
+      const data = toMenagersData({
+        saisi: 100,
+        ordures: 60,
+        recyclables: null,
+      });
+
+      expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toEqual({
+        status: 'entered',
+        valeur: 100,
+        incoherentDetail: null,
+      });
+    });
+
+    it('signale un total saisi différent de la somme d’un détail complet', () => {
+      const data = toMenagersData({
+        saisi: 100,
+        calcule: 90,
+        ordures: 60,
+        recyclables: 30,
+      });
+
+      expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toEqual({
+        status: 'entered',
+        valeur: 100,
+        incoherentDetail: { sum: 90, isComplete: true },
+      });
+    });
+
+    it('signale un total saisi incohérent même quand aucun total calculé n’est fourni pour ce parent', () => {
+      const data = toTableData({
+        valeursByIndicateurId: new Map([
+          ...toLeafValeurs({ ordures: 90, recyclables: null }),
+          [2, [{ dateValeur: DATE, resultat: 80, objectif: null }]],
+        ]),
+      });
+
+      expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toEqual({
+        status: 'entered',
+        valeur: 80,
+        incoherentDetail: { sum: 90, isComplete: false },
+      });
+    });
+
+    it("s'applique à la ligne de total de l'indicateur racine", () => {
+      const data = toTableData({
+        valeursByIndicateurId: new Map([
+          [1, [{ dateValeur: DATE, resultat: 500, objectif: null }]],
+          [3, [{ dateValeur: DATE, resultat: 10, objectif: null }]],
+        ]),
+        totalsByIndicateurId: new Map([[1, []]]),
+      });
+
+      expect(data.totalCells[0].resultat).toEqual({
+        status: 'entered',
+        valeur: 500,
+        incoherentDetail: null,
+      });
+    });
   });
 
   it.each([
@@ -268,6 +409,52 @@ describe('buildSousIndicateursTableData', () => {
           filledCount: 2,
           expectedCount: 3,
           missingLabels: ['Air'],
+        },
+      },
+    ]);
+  });
+
+  it("laisse vide le résultat du total d'une date qui n'a que des objectifs, sans signaler de sous-indicateurs manquants", () => {
+    const { totalCells } = toTableData({
+      nodesById: toNodes([
+        { id: 1, label: 'Racine', enfantIds: [2, 3] },
+        { id: 2, label: 'Gaz', enfantIds: [] },
+        { id: 3, label: 'Eau', enfantIds: [] },
+      ]),
+      valeursByIndicateurId: new Map([
+        [2, [{ dateValeur: '2027-01-01', resultat: null, objectif: 4 }]],
+      ]),
+      totalsByIndicateurId: new Map([
+        [
+          1,
+          [
+            {
+              dateValeur: '2027-01-01',
+              resultat: {
+                status: 'incomplete',
+                filledCount: 0,
+                expectedCount: 2,
+              },
+              objectif: {
+                status: 'incomplete',
+                filledCount: 1,
+                expectedCount: 2,
+              },
+            },
+          ],
+        ],
+      ]),
+    });
+
+    expect(totalCells).toEqual([
+      {
+        dateValeur: '2027-01-01',
+        resultat: EMPTY,
+        objectif: {
+          status: 'incomplete',
+          filledCount: 1,
+          expectedCount: 2,
+          missingLabels: ['Eau'],
         },
       },
     ]);
@@ -552,6 +739,7 @@ describe('buildSousIndicateursTableData', () => {
 
   it('ne renvoie aucune ligne ni aucune année pour un indicateur sans sous-indicateur', () => {
     expect(toTableData({ rootId: 3 })).toEqual({
+      rootId: 3,
       columns: [],
       rows: [],
       totalCells: [],
@@ -780,11 +968,15 @@ describe('buildSousIndicateursTableData : parent sans total', () => {
     });
 
     expect(toCellsOfRow(data, 'Ménagers')).toEqual([
-      { dateValeur: '2020-01-01', resultat: toValue(20), objectif: EMPTY },
+      {
+        dateValeur: '2020-01-01',
+        resultat: { status: 'entered', valeur: 20, incoherentDetail: null },
+        objectif: EMPTY,
+      },
     ]);
   });
 
-  it("garde le total d'un sous-indicateur qui a des enfants quand un total a été calculé pour lui", () => {
+  it("garde la valeur saisie d'un sous-indicateur qui a des enfants quand un total a été calculé pour lui", () => {
     const data = toTableData({
       valeursByIndicateurId: new Map([
         [2, [{ dateValeur: '2020-01-01', resultat: 20, objectif: null }]],
@@ -794,6 +986,26 @@ describe('buildSousIndicateursTableData : parent sans total', () => {
       ]),
     });
 
-    expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toEqual(toValue(15));
+    expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toEqual({
+      status: 'entered',
+      valeur: 20,
+      incoherentDetail: null,
+    });
   });
+});
+
+describe('toIncoherentDetailSum', () => {
+  it.each([
+    { valeur: 80, childrenValeurs: [90, null], expected: 90 },
+    { valeur: 100, childrenValeurs: [60, 30], expected: 90 },
+    { valeur: 100, childrenValeurs: [60, null], expected: null },
+    { valeur: 100, childrenValeurs: [60, 40], expected: null },
+    { valeur: 100, childrenValeurs: [null, null], expected: null },
+    { valeur: 100, childrenValeurs: [], expected: null },
+  ])(
+    'renvoie $expected pour une valeur $valeur et un détail $childrenValeurs',
+    ({ valeur, childrenValeurs, expected }) => {
+      expect(toIncoherentDetailSum({ valeur, childrenValeurs })).toBe(expected);
+    }
+  );
 });
