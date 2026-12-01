@@ -549,7 +549,7 @@ describe('SetScoreFromIndicateurRouter', () => {
       }
     });
 
-    test('Modifier seulement la justification ne réécrit pas le statut', async () => {
+    test('Modifier seulement la justification ne recalcule ni le statut ni le snapshot', async () => {
       const caller = router.createCaller({ user: editorUser });
       const {
         indicateurId: cibleIndicateurId,
@@ -568,6 +568,11 @@ describe('SetScoreFromIndicateurRouter', () => {
         reponse: true,
       });
       const statut = await getStatut(ACTION_CIBLE);
+      const computeAndUpsert = vi.spyOn(
+        app.get(SnapshotsService),
+        'computeAndUpsert'
+      );
+      onTestFinished(() => computeAndUpsert.mockRestore());
 
       await caller.collectivites.personnalisations.setReponse({
         collectiviteId,
@@ -578,6 +583,7 @@ describe('SetScoreFromIndicateurRouter', () => {
 
       // `modifiedAt` compris : le statut n'a pas été réécrit à l'identique
       expect(await getStatut(ACTION_CIBLE)).toEqual(statut);
+      expect(computeAndUpsert).not.toHaveBeenCalled();
     });
 
     test('Le statut d’une action sans valeur retenue est conservé', async () => {
