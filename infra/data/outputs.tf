@@ -11,7 +11,7 @@ output "server_name" {
 }
 
 output "server_public_ip" {
-  description = "IP publique du serveur data. Cible des enregistrements DNS de Streamlit, Metabase et du MCP."
+  description = "IP publique du serveur data. Cible des enregistrements DNS de Streamlit, Metabase, Windmill et du MCP."
   value       = module.app_server.public_ip
 }
 
