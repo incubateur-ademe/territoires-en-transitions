@@ -49,6 +49,8 @@ const PeriodeCell = ({
         objectif={cell.objectif}
         readonly={cell.isReadonly}
         emptyLabel={cell.emptyLabel}
+        warnings={cell.warnings}
+        incompleteLabels={cell.incompleteLabels}
         isFuture={IndicateurPeriodes.isFuture(periode)}
         onSave={(field, value) => row.onSave(periode, field, value)}
       />

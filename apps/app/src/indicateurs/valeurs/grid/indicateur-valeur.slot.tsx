@@ -1,9 +1,9 @@
 'use client';
 
 import { appLabels } from '@/app/labels/catalog';
-import { Button, cn, Field, FieldMessage, Icon } from '@tet/ui';
-import { useEffect, useRef } from 'react';
-import type { IndicateurValeurField } from './types';
+import { Button, cn, Field, FieldMessage, Icon, Tooltip } from '@tet/ui';
+import { type ReactNode, useEffect, useRef } from 'react';
+import type { IndicateurValeurField, IndicateurValeurWarning } from './types';
 import {
   getIndicateurValeurFieldLabel,
   IndicateurValeurContent,
@@ -14,11 +14,45 @@ import type { CellEdit } from './use-cell-edit';
 
 const numberFormat = new Intl.NumberFormat('fr', { maximumFractionDigits: 20 });
 
+const StatusIndicator = ({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) => (
+  <Tooltip label={label}>
+    <span>
+      {children}
+      <span className="sr-only">{label}</span>
+    </span>
+  </Tooltip>
+);
+
+const IncompleteIndicator = ({ label }: { label: string }) => (
+  <StatusIndicator label={label}>
+    <Icon
+      icon="information-fill"
+      size="sm"
+      className="text-info-1"
+      aria-hidden
+    />
+  </StatusIndicator>
+);
+
+const WarningIndicator = ({ label }: { label: string }) => (
+  <StatusIndicator label={label}>
+    <Icon icon="alert-fill" size="sm" className="text-warning-1" aria-hidden />
+  </StatusIndicator>
+);
+
 type Props = {
   type: IndicateurValeurField;
   periodeLabel: string;
   value: number | null;
   readonly?: boolean;
+  warning?: IndicateurValeurWarning;
+  incompleteLabel?: string;
   shouldFocus: boolean;
   onInputFocus: () => void;
   onInputBlur: (nextFocused: EventTarget | null) => void;
@@ -33,6 +67,8 @@ export const IndicateurValeurSlot = ({
   periodeLabel,
   value,
   readonly,
+  warning,
+  incompleteLabel,
   shouldFocus,
   onInputFocus,
   onInputBlur,
@@ -63,18 +99,32 @@ export const IndicateurValeurSlot = ({
     }
   };
 
+  const incompleteIndicator = incompleteLabel ? (
+    <IncompleteIndicator label={incompleteLabel} />
+  ) : null;
+  const hasOnlyIncompleteIndicator =
+    value === null && incompleteIndicator !== null;
   const content =
     value === null ? null : (
       <IndicateurValeurContent type={type} className="gap-1 text-base">
         {numberFormat.format(value)}
+        {warning && <WarningIndicator label={warning.message} />}
       </IndicateurValeurContent>
     );
-  if (readonly)
-    return value === null ? null : (
+  if (readonly) {
+    const readonlyContent = hasOnlyIncompleteIndicator ? (
+      <IndicateurValeurContent type={type} className="gap-1 text-base">
+        {incompleteIndicator}
+      </IndicateurValeurContent>
+    ) : (
+      content
+    );
+    return readonlyContent === null ? null : (
       <span className="inline-flex items-center gap-1" aria-label={fieldLabel}>
-        {content}
+        {readonlyContent}
       </span>
     );
+  }
   return (
     <div className="min-w-24">
       <div className="relative">
@@ -92,7 +142,7 @@ export const IndicateurValeurSlot = ({
         >
           {value === null ? (
             <IndicateurValeurContent type={type} className="gap-1 text-base">
-              <Icon icon="add-line" size="xs" />
+              {incompleteIndicator ?? <Icon icon="add-line" size="xs" />}
               <span className="sr-only">
                 {type === 'resultat'
                   ? appLabels.indicateurAjouterResultat
