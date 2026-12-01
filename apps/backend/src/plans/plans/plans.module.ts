@@ -73,6 +73,7 @@ import { UpsertPlanService } from './upsert-plan/upsert-plan.service';
 import { PlanVerificationRepository } from './verify-plan/plan-verification.repository';
 import { VerifyPlanRouter } from './verify-plan/verify-plan.router';
 import { VerifyPlanService } from './verify-plan/verify-plan.service';
+import { RestructurePlanModule } from './restructure-plan/restructure-plan.module';
 
 @Module({
   imports: [
@@ -83,6 +84,7 @@ import { VerifyPlanService } from './verify-plan/verify-plan.service';
     TrackingModule,
     TransactionModule,
     ElectrificationDataModule,
+    RestructurePlanModule,
   ],
   providers: [
     CheckElectrificationEligibilityService,

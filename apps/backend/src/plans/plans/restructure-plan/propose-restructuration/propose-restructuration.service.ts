@@ -1,0 +1,203 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { CollectiviteBucketRepository } from '@tet/backend/collectivites/documents/collectivite-bucket.repository';
+import { normalizeExtractedActions } from '@tet/backend/plans/ai-plan-import/adapters/extracted-action-to-import-action';
+import { AI_PLAN_IMPORT_MAX_SOURCE_BYTES } from '@tet/backend/plans/ai-plan-import/ai-plan-import.constants';
+import {
+  DOCX_MIME,
+  XLSX_MIME,
+} from '@tet/backend/plans/ai-plan-import/enqueue-import/detect-source-mime-type';
+import { AiPlanImportProfileEnum } from '@tet/backend/plans/ai-plan-import/models/import-profile';
+import { readImportSource } from '@tet/backend/plans/ai-plan-import/pipeline/read-document/read-import-source';
+import {
+  describePipelineError,
+  runImportPipeline,
+} from '@tet/backend/plans/ai-plan-import/pipeline/run-import-pipeline';
+import { EffetAttenduService } from '@tet/backend/shared/effet-attendu/effet-attendu.service';
+import { LlmService } from '@tet/backend/utils/llm/llm.service';
+import { failure, Result, success } from '@tet/backend/utils/result.type';
+import { DocumentStorageService } from '@tet/backend/utils/supabase/document-storage.service';
+import { getErrorMessage } from '@tet/domain/utils';
+import { buildProposition } from '../build-proposition/build-proposition.rules';
+import { PlanToucheRepository } from '../detect-plan-touche/plan-touche.repository';
+import {
+  PlanRestructurationMotif,
+  PlanRestructurationStatus,
+} from '../models/plan-restructuration';
+import { PlanRestructurationRepository } from '../plan-restructuration.repository';
+import { RESTRUCTURE_PLAN_ACTOR_ID } from '../restructure-plan.constants';
+import { RestructurePlanError } from '../restructure-plan.errors';
+import { ListPlanDocumentsRepository } from '../select-plan-document/list-plan-documents.repository';
+import {
+  selectPlanDocument,
+  SelectedPlanDocument,
+} from '../select-plan-document/select-plan-document.rules';
+import { ProposeRestructurationRepository } from './propose-restructuration.repository';
+
+/** Les fiches reprises sont écrites dans le quart d'heure qui suit leur plan. */
+const IMPORT_WINDOW_MS = 15 * 60 * 1000;
+
+const MIME_BY_EXTENSION: Record<string, string> = {
+  pdf: 'application/pdf',
+  xlsx: XLSX_MIME,
+  csv: 'text/csv',
+  docx: DOCX_MIME,
+};
+
+const mimeTypeOf = (filename: string): string | null =>
+  MIME_BY_EXTENSION[filename.split('.').pop()?.toLowerCase() ?? ''] ?? null;
+
+type ProposeOutcome = { status: PlanRestructurationStatus };
+
+@Injectable()
+export class ProposeRestructurationService {
+  private readonly logger = new Logger(ProposeRestructurationService.name);
+
+  constructor(
+    private readonly restructurations: PlanRestructurationRepository,
+    private readonly repository: ProposeRestructurationRepository,
+    private readonly planTouche: PlanToucheRepository,
+    private readonly planDocuments: ListPlanDocumentsRepository,
+    private readonly buckets: CollectiviteBucketRepository,
+    private readonly documentStorage: DocumentStorageService,
+    private readonly effetAttenduService: EffetAttenduService,
+    private readonly llm: LlmService
+  ) {}
+
+  async propose(
+    planId: number
+  ): Promise<Result<ProposeOutcome, RestructurePlanError>> {
+    try {
+      return await this.proposeQueued(planId);
+    } catch (error) {
+      this.logger.error(
+        `Plan ${planId}: proposition interrompue (${getErrorMessage(error)})`
+      );
+      return failure(
+        'DATABASE_ERROR',
+        error instanceof Error ? error : undefined
+      );
+    }
+  }
+
+  private async proposeQueued(
+    planId: number
+  ): Promise<Result<ProposeOutcome, RestructurePlanError>> {
+    const row = await this.restructurations.get(planId);
+    if (!row) return failure('PLAN_NOT_FOUND');
+    // Une proposition faite (ou écartée) ne se refait pas : job en double, reprise après arrêt.
+    if (row.status !== 'en_file') return success({ status: row.status });
+
+    const plan = await this.repository.getPlan(planId);
+    if (!plan) return failure('PLAN_NOT_FOUND');
+    if (plan.source !== 'reprise_tec') return failure('NOT_A_PLAN_REPRIS');
+
+    const demarcheId = await this.repository.findDemarcheId(planId);
+    if (demarcheId === null) return this.ecarter(planId, 'sans_demarche');
+
+    const touched = await this.planTouche.isTouched(planId, {
+      reference: new Date(
+        new Date(plan.createdAt).getTime() + IMPORT_WINDOW_MS
+      ),
+      actorId: RESTRUCTURE_PLAN_ACTOR_ID,
+      knownAxeIds: [],
+    });
+    if (touched) return this.ecarter(planId, 'plan_touche');
+
+    const selected = selectPlanDocument(
+      await this.planDocuments.listForDemarche(demarcheId)
+    );
+    if (!selected.success) return this.ecarter(planId, selected.error);
+
+    const source = await this.downloadDocument(
+      plan.collectiviteId,
+      selected.data
+    );
+    if (!source.success) return this.ecarter(planId, source.error);
+
+    const document = await readImportSource(this.llm, source.data);
+    if (!document.success) {
+      this.logger.warn(
+        `Plan ${planId}: document illisible (${document.error.kind})`
+      );
+      return this.ecarter(planId, 'lecture_impossible');
+    }
+
+    const outcome = await runImportPipeline(this.llm, {
+      document: document.data,
+      profile: AiPlanImportProfileEnum.PCAET,
+      instructions: '',
+      disabledFields: [],
+      currentDate: new Date().toISOString(),
+      withVerifications: true,
+      withSousActions: false,
+      withSecteurs: true,
+      pauseOnQuestion: false,
+      effetsAttendus: await this.effetAttenduService.getEffetAttendu(),
+    });
+    if (outcome.status !== 'done') {
+      // Sans `pauseOnQuestion`, le pipeline ne s'arrête que sur une erreur.
+      const erreur =
+        outcome.status === 'failed'
+          ? describePipelineError(outcome.error)
+          : outcome.status;
+      await this.restructurations.markEchec(planId, 'erreur_modele', erreur);
+      return success({ status: 'echec' });
+    }
+
+    const { actions } = normalizeExtractedActions(outcome.draft.actions);
+    const { proposition, status, motif } = buildProposition({
+      document: {
+        origin: selected.data.origin,
+        fichierId: selected.data.fichierId,
+        filename: selected.data.filename,
+      },
+      fiches: await this.repository.listRootFiches(planId),
+      actions,
+    });
+    await this.restructurations.saveProposition(planId, {
+      status,
+      motif,
+      fichierId: selected.data.fichierId,
+      proposition,
+    });
+    return success({ status });
+  }
+
+  private async ecarter(
+    planId: number,
+    motif: PlanRestructurationMotif
+  ): Promise<Result<ProposeOutcome, never>> {
+    await this.restructurations.markEcartee(planId, motif);
+    return success({ status: 'ecartee' });
+  }
+
+  /** `sizeBytes` est nul quand l'objet manque au stockage : la taille se vérifie ici. */
+  private async downloadDocument(
+    collectiviteId: number,
+    selected: SelectedPlanDocument
+  ): Promise<
+    Result<
+      { buffer: Buffer; mimeType: string },
+      Extract<
+        PlanRestructurationMotif,
+        'format_non_lu' | 'lecture_impossible' | 'document_trop_gros'
+      >
+    >
+  > {
+    const mimeType = mimeTypeOf(selected.filename);
+    if (mimeType === null) return failure('format_non_lu');
+
+    const bucketId = await this.buckets.findBucketId(collectiviteId);
+    if (bucketId === undefined) return failure('lecture_impossible');
+
+    const downloaded = await this.documentStorage.downloadDocument({
+      bucketId,
+      key: selected.hash,
+    });
+    if (!downloaded.success) return failure('lecture_impossible');
+    if (downloaded.data.buffer.length > AI_PLAN_IMPORT_MAX_SOURCE_BYTES) {
+      return failure('document_trop_gros');
+    }
+    return success({ buffer: downloaded.data.buffer, mimeType });
+  }
+}
