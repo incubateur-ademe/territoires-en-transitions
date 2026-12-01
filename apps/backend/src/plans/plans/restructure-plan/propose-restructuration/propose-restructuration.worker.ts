@@ -6,6 +6,7 @@ import {
   PLAN_RESTRUCTURATION_RETRY_DELAY_MS,
   type PlanRestructurationJobData,
 } from '../restructure-plan.queue';
+import { ApplyRestructurationService } from '../apply-restructuration/apply-restructuration.service';
 import { ProposeRestructurationRepository } from './propose-restructuration.repository';
 import { ProposeRestructurationService } from './propose-restructuration.service';
 
@@ -16,7 +17,8 @@ import { ProposeRestructurationService } from './propose-restructuration.service
 export class ProposeRestructurationWorker extends WorkerHost {
   constructor(
     private readonly service: ProposeRestructurationService,
-    private readonly repository: ProposeRestructurationRepository
+    private readonly repository: ProposeRestructurationRepository,
+    private readonly applyService: ApplyRestructurationService
   ) {
     super();
   }
@@ -34,9 +36,19 @@ export class ProposeRestructurationWorker extends WorkerHost {
       throw new DelayedError();
     }
 
-    const result = await this.service.propose(job.data.planId);
-    if (!result.success) {
-      throw new UnrecoverableError(result.error);
+    await this.run(job.data);
+  }
+
+  async run({ planId, autoApply }: PlanRestructurationJobData): Promise<void> {
+    const proposed = await this.service.propose(planId);
+    if (!proposed.success) {
+      throw new UnrecoverableError(proposed.error);
+    }
+    if (!autoApply || proposed.data.status !== 'proposee') return;
+
+    const applied = await this.applyService.apply(planId);
+    if (!applied.success) {
+      throw new UnrecoverableError(applied.error);
     }
   }
 }
