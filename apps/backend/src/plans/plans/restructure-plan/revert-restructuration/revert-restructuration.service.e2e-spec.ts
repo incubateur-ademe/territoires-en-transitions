@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { ficheActionSecteurAttributionTable } from '@tet/backend/plans/fiches/fiche-secteurs/fiche-action-secteur-attribution.table';
+import { FicheSecteursAttributionRepository } from '@tet/backend/plans/fiches/fiche-secteurs/fiche-secteurs-attribution.repository';
 import { axeTable } from '@tet/backend/plans/fiches/shared/models/axe.table';
 import { ficheActionAxeTable } from '@tet/backend/plans/fiches/shared/models/fiche-action-axe.table';
 import { ficheActionPiloteTable } from '@tet/backend/plans/fiches/shared/models/fiche-action-pilote.table';
@@ -273,5 +274,31 @@ describe('RevertRestructurationService', { timeout: 60_000 }, () => {
     expect((await service.revert(planId)).success).toBe(true);
 
     expect(await readAttribution(ficheIds[0])).toBeUndefined();
+  });
+
+  test("des secteurs saisis à la main après l'application bloquent l'annulation", async () => {
+    const { planId, ficheIds, collectiviteId, onCleanup } =
+      await setupPlanPropose();
+    expect((await apply.apply(planId)).success).toBe(true);
+    const other = await addTestUser(db, { collectiviteId });
+    onCleanup(other.cleanup);
+    await app.get(FicheSecteursAttributionRepository).upsertManuelle({
+      ficheId: ficheIds[0],
+      secteurs: ['eau'],
+      modifiedBy: other.user.id,
+    });
+
+    const result = await service.revert(planId);
+
+    expect(result).toMatchObject({
+      success: false,
+      error: 'PLAN_TOUCHED_SINCE_APPLY',
+    });
+    expect(await readAttribution(ficheIds[0])).toMatchObject({
+      origine: 'manuelle',
+      secteurs: ['eau'],
+    });
+    expect(await readSousAxes(planId)).toHaveLength(3);
+    expect((await readRow(planId)).status).toBe('appliquee');
   });
 });

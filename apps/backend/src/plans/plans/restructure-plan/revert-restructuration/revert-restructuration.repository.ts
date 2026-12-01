@@ -20,6 +20,32 @@ export class RevertRestructurationRepository {
       .for('no key update');
   }
 
+  /**
+   * `fiche_action_axe.axe_id` cascade : un lien posé vers un axe créé juste
+   * avant sa suppression disparaîtrait sans bruit. Le verrou le fait attendre.
+   */
+  async lockAxes(axeIds: number[], tx: Transaction): Promise<void> {
+    if (axeIds.length === 0) return;
+    await tx
+      .select({ id: axeTable.id })
+      .from(axeTable)
+      .where(inArray(axeTable.id, axeIds))
+      .orderBy(axeTable.id)
+      .for('update');
+  }
+
+  async listSecteurAttributions(ficheIds: number[], tx: Transaction) {
+    if (ficheIds.length === 0) return [];
+    return tx
+      .select({
+        ficheId: ficheActionSecteurAttributionTable.ficheId,
+        origine: ficheActionSecteurAttributionTable.origine,
+        modifiedBy: ficheActionSecteurAttributionTable.modifiedBy,
+      })
+      .from(ficheActionSecteurAttributionTable)
+      .where(inArray(ficheActionSecteurAttributionTable.ficheId, ficheIds));
+  }
+
   async listAxeIdsByFiche(
     ficheIds: number[],
     tx: Transaction
