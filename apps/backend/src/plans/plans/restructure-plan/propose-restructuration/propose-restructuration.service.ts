@@ -66,27 +66,47 @@ export class ProposeRestructurationService {
   async propose(
     planId: number
   ): Promise<Result<ProposeOutcome, RestructurePlanError>> {
+    let row: Awaited<ReturnType<PlanRestructurationRepository['get']>>;
+    try {
+      row = await this.restructurations.get(planId);
+    } catch (error) {
+      return this.databaseError(planId, error);
+    }
+    if (!row) return failure('PLAN_NOT_FOUND');
+    // Une proposition faite (ou écartée) ne se refait pas : job en double, reprise après arrêt.
+    if (row.status !== 'en_file') return success({ status: row.status });
+
     try {
       return await this.proposeQueued(planId);
     } catch (error) {
-      this.logger.error(
-        `Plan ${planId}: proposition interrompue (${getErrorMessage(error)})`
-      );
-      return failure(
-        'DATABASE_ERROR',
-        error instanceof Error ? error : undefined
-      );
+      // Une ligne laissée en_file ne repartirait jamais : enqueue ne reprend que les échecs.
+      const erreur = getErrorMessage(error) || 'erreur inattendue';
+      this.logger.error(`Plan ${planId}: proposition interrompue (${erreur})`);
+      try {
+        await this.restructurations.markEchec(planId, 'erreur_modele', erreur);
+        return success({ status: 'echec' });
+      } catch (markError) {
+        return this.databaseError(planId, markError);
+      }
     }
+  }
+
+  private databaseError(
+    planId: number,
+    error: unknown
+  ): Result<never, RestructurePlanError> {
+    this.logger.error(
+      `Plan ${planId}: base inaccessible (${getErrorMessage(error)})`
+    );
+    return failure(
+      'DATABASE_ERROR',
+      error instanceof Error ? error : undefined
+    );
   }
 
   private async proposeQueued(
     planId: number
   ): Promise<Result<ProposeOutcome, RestructurePlanError>> {
-    const row = await this.restructurations.get(planId);
-    if (!row) return failure('PLAN_NOT_FOUND');
-    // Une proposition faite (ou écartée) ne se refait pas : job en double, reprise après arrêt.
-    if (row.status !== 'en_file') return success({ status: row.status });
-
     const plan = await this.repository.getPlan(planId);
     if (!plan) return failure('PLAN_NOT_FOUND');
     if (plan.source !== 'reprise_tec') return failure('NOT_A_PLAN_REPRIS');

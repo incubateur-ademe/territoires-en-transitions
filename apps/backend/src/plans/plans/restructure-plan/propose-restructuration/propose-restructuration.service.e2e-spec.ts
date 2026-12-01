@@ -36,7 +36,9 @@ import {
   beforeEach,
   describe,
   expect,
+  onTestFinished,
   test,
+  vi,
 } from 'vitest';
 import { z, ZodType } from 'zod';
 import { planRestructurationTable } from '../models/plan-restructuration.table';
@@ -391,6 +393,23 @@ describe('ProposeRestructurationService', { timeout: 60_000 }, () => {
     expect(row.status).toBe('ecartee');
     expect(row.motif).toBe('plan_touche');
     expect(row.proposition).toBeNull();
+    expect(llmCalls).toEqual([]);
+  });
+
+  test('une exception inattendue met la ligne en échec plutôt que de la laisser en file', async () => {
+    const { planId } = await setupPlanRepris({ withDocument: true });
+    const download = vi
+      .spyOn(app.get(DocumentStorageService), 'downloadDocument')
+      .mockRejectedValueOnce(new Error('stockage indisponible'));
+    onTestFinished(() => download.mockRestore());
+
+    const result = await service.propose(planId);
+
+    expect(result).toEqual({ success: true, data: { status: 'echec' } });
+    const row = await readRow(planId);
+    expect(row.status).toBe('echec');
+    expect(row.motif).toBe('erreur_modele');
+    expect(row.erreur).toContain('stockage indisponible');
     expect(llmCalls).toEqual([]);
   });
 });
