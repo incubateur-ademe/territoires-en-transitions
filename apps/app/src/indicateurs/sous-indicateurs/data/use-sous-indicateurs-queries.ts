@@ -84,8 +84,12 @@ export const useSousIndicateursQueries = (
     [nodes, withTotals]
   );
 
+  const valeursIndicateurIds = useMemo(
+    () => (withTotals ? [indicateurId, ...descendantIds] : descendantIds),
+    [withTotals, indicateurId, descendantIds]
+  );
   const valeursQuery = useListIndicateurValeurs(
-    { indicateurIds: descendantIds, sources: [COLLECTIVITE_SOURCE_ID] },
+    { indicateurIds: valeursIndicateurIds, sources: [COLLECTIVITE_SOURCE_ID] },
     { enabled: descendantIds.length > 0, keepPreviousData: true }
   );
 
