@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { IndicateurValeursCombinedCell } from '../indicateur-valeurs-combined.cell';
 
@@ -107,5 +113,109 @@ describe('IndicateurValeursCombinedCell : valeur saisie incohérente', () => {
     expect(screen.queryByText(WARNING.sumLabel)).toBeNull();
     await act(async () => finishSave(true));
     expect(screen.queryByText(WARNING.sumLabel)).toBeNull();
+  });
+});
+
+describe('IndicateurValeursCombinedCell : cellule vide', () => {
+  const renderEmptyCell = ({
+    isFuture = false,
+  }: { isFuture?: boolean } = {}) => {
+    const onSave = vi.fn().mockResolvedValue(true);
+    render(
+      <IndicateurValeursCombinedCell
+        periodeLabel="2024"
+        resultat={null}
+        objectif={null}
+        isFuture={isFuture}
+        onSave={onSave}
+      />
+    );
+    return { onSave };
+  };
+
+  it('ouvre directement les champs résultat et objectif au clic, sans menu', () => {
+    renderEmptyCell();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Ajouter une donnée — 2024' })
+    );
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(
+      screen.getByRole('textbox', { name: 'Résultat — 2024' })
+    ).toBeDefined();
+    expect(
+      screen.getByRole('textbox', { name: 'Objectif — 2024' })
+    ).toBeDefined();
+  });
+
+  it('place le focus sur le résultat, pas sur l’objectif', () => {
+    renderEmptyCell();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Ajouter une donnée — 2024' })
+    );
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('textbox', { name: 'Résultat — 2024' })
+    );
+  });
+
+  it("n'ouvre que l'objectif pour une période à venir", () => {
+    renderEmptyCell({ isFuture: true });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Ajouter un objectif — 2024' })
+    );
+
+    expect(
+      screen.getByRole('textbox', { name: 'Objectif — 2024' })
+    ).toBeDefined();
+    expect(
+      screen.queryByRole('textbox', { name: 'Résultat — 2024' })
+    ).toBeNull();
+  });
+
+  it("ferme aussi l'objectif resté ouvert quand le résultat se ferme sans que le focus passe à l'objectif", async () => {
+    renderEmptyCell();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Ajouter une donnée — 2024' })
+    );
+
+    fireEvent.keyDown(
+      screen.getByRole('textbox', { name: 'Résultat — 2024' }),
+      {
+        key: 'Escape',
+      }
+    );
+
+    await waitFor(() =>
+      expect(screen.queryAllByRole('textbox')).toHaveLength(0)
+    );
+  });
+
+  it("garde l'objectif ouvert quand le focus passe du résultat à l'objectif", async () => {
+    renderEmptyCell();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Ajouter une donnée — 2024' })
+    );
+    const resultatInput = screen.getByRole('textbox', {
+      name: 'Résultat — 2024',
+    });
+    const objectifInput = screen.getByRole('textbox', {
+      name: 'Objectif — 2024',
+    });
+
+    act(() => objectifInput.focus());
+    fireEvent.blur(resultatInput);
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('textbox', { name: 'Résultat — 2024' })
+      ).toBeNull()
+    );
+    expect(
+      screen.getByRole('textbox', { name: 'Objectif — 2024' })
+    ).toBeDefined();
   });
 });

@@ -125,7 +125,7 @@ test('Regrouper deux versions annuelles successives de la même source après re
   }
 });
 
-test('Choisir un résultat ou un objectif et quitter le menu au clavier', async ({
+test('Saisir un résultat puis un objectif au clavier et quitter la saisie', async ({
   page,
   collectivites,
   indicateurs,
@@ -158,20 +158,17 @@ test('Choisir un résultat ou un objectif et quitter le menu au clavier', async 
   await page.keyboard.press('Shift+Tab');
   await expect(firstAdd).toBeFocused();
   await page.keyboard.press('Enter');
-  const resultat = page.getByRole('button', { name: 'Résultat', exact: true });
-  const objectif = page.getByRole('button', { name: 'Objectif', exact: true });
+  const resultat = valeurs.valueInput(2025, 'Résultat');
+  const objectif = valeurs.valueInput(2025, 'Objectif');
   await expect(resultat).toBeFocused();
-  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Tab');
   await expect(objectif).toBeFocused();
-  await page.keyboard.press('ArrowUp');
-  await expect(resultat).toBeFocused();
-  await page.keyboard.press('ArrowUp');
-  await expect(objectif).toBeFocused();
-  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Shift+Tab');
   await expect(resultat).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(firstAdd).toBeFocused();
-  await expect(firstAdd).toHaveAttribute('aria-expanded', 'false');
+  await expect(resultat).toHaveCount(0);
+  await expect(objectif).toHaveCount(0);
+  await expect(firstAdd).toBeVisible();
 
   await page.keyboard.press('Enter');
   await expect(resultat).toBeFocused();
@@ -533,13 +530,11 @@ test('Proposer uniquement un objectif pour une année future', async ({
   await indicateurDetailPom.goto(collectiviteId, indicateurId);
   const valeurs = new IndicateurValeursPom(page);
   await valeurs.cell(2026).getByTestId('indicateurs.valeurs.add').click();
-  await expect(
-    page.getByRole('button', { name: 'Résultat', exact: true })
-  ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Objectif', exact: true })
-  ).toBeVisible();
+  await expect(valeurs.valueInput(2026, 'Résultat')).toBeFocused();
+  await expect(valeurs.valueInput(2026, 'Objectif')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(valeurs.valueInput(2026, 'Résultat')).toHaveCount(0);
+  await expect(valeurs.valueInput(2026, 'Objectif')).toHaveCount(0);
 
   await valeurs.ajouterAnneeInput.fill('2027');
   await valeurs.ajouterAnneeInput.press('Enter');
@@ -587,9 +582,7 @@ test('Proposer uniquement un objectif pour une année future', async ({
   await page.clock.setFixedTime(new Date('2027-01-01T12:00:00+01:00'));
   await page.reload();
   await valeurs.cell(2027).getByTestId('indicateurs.valeurs.add').click();
-  await expect(
-    page.getByRole('button', { name: 'Résultat', exact: true })
-  ).toBeVisible();
+  await expect(valeurs.valueInput(2027, 'Résultat')).toBeFocused();
 });
 
 test('Enregistrer les deux commentaires annuels et les consulter en lecture seule', async ({
@@ -784,7 +777,6 @@ test('Attendre la sauvegarde d’un objectif zéro et conserver sa saisie après
   await valeurs.ajouterAnneeInput.fill('2026');
   await valeurs.ajouterAnneeInput.press('Enter');
   await valeurs.cell(2026).getByTestId('indicateurs.valeurs.add').click();
-  await page.getByRole('button', { name: 'Objectif', exact: true }).click();
   const input = valeurs.valueInput(2026, 'Objectif');
   await input.fill('0');
 
@@ -982,7 +974,6 @@ for (const [field, otherField, type, otherType] of [
     const valeurs = new IndicateurValeursPom(page);
     const add = valeurs.cell(2026).getByTestId('indicateurs.valeurs.add');
     await add.click();
-    await page.getByRole('button', { name: type, exact: true }).click();
     const input = valeurs.valueInput(2026, type);
     await input.fill('20');
 

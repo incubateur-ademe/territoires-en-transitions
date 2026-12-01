@@ -42,6 +42,7 @@ type InputProps = {
   edit: CellEdit;
   periodeLabel?: string;
   isRequired?: boolean;
+  shouldFocus?: boolean;
   /** PCAET keeps its formatted numeric input; text preserves annual input precision. */
   inputType?: 'number' | 'text';
   displaySize?: Extract<
@@ -62,6 +63,7 @@ export const IndicateurValeurInput = ({
   edit,
   periodeLabel,
   isRequired,
+  shouldFocus = true,
   inputType = 'number',
   displaySize,
   containerClassname = 'grow border-none',
@@ -76,7 +78,7 @@ export const IndicateurValeurInput = ({
       ? ({ type: 'number', numType: 'float' } as const)
       : ({ type: 'text' } as const))}
     inputMode="decimal"
-    autoFocus
+    autoFocus={shouldFocus}
     displaySize={displaySize}
     containerClassname={containerClassname}
     className={className}

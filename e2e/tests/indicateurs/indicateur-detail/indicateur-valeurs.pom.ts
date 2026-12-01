@@ -116,7 +116,6 @@ export class IndicateurValeursPom {
     const addObjectif = cell.getByTestId('indicateurs.valeurs.objectif.add');
     if (await add.count()) {
       await add.click();
-      await this.page.getByRole('button', { name: type, exact: true }).click();
     } else if (type === 'Objectif' && (await addObjectif.count())) {
       await addObjectif.click();
     } else {

@@ -1,9 +1,8 @@
 'use client';
 
 import { appLabels } from '@/app/labels/catalog';
-import { Button, ButtonMenu, cn } from '@tet/ui';
-import { capitalize } from '@tet/ui/labels/plural';
-import { useState } from 'react';
+import { Button, cn } from '@tet/ui';
+import { useRef, useState } from 'react';
 import { IndicateurValeurSlot } from './indicateur-valeur.slot';
 import { IndicateurValeurSommeHint } from './indicateur-valeur-somme.hint';
 import type { IndicateurValeurField, IndicateurValeurWarning } from './types';
@@ -46,8 +45,16 @@ export const IndicateurValeursCombinedCell = ({
   const [editingFields, setEditingFields] = useState<
     Record<IndicateurValeurField, boolean>
   >({ resultat: false, objectif: false });
+  const rootRef = useRef<HTMLDivElement>(null);
   const setEditing = (type: IndicateurValeurField, isEditing: boolean) => {
     setEditingFields((fields) => ({ ...fields, [type]: isEditing }));
+    if (!isEditing) {
+      setTimeout(() => {
+        if (!rootRef.current?.contains(document.activeElement)) {
+          setEditingFields({ resultat: false, objectif: false });
+        }
+      }, 0);
+    }
   };
   const isEditing = editingFields.resultat || editingFields.objectif;
   const fieldWithSommeHint = (['resultat', 'objectif'] as const).find(
@@ -84,31 +91,26 @@ export const IndicateurValeursCombinedCell = ({
           {appLabels.indicateurAjouterObjectif}
         </Button>
       ) : (
-        <ButtonMenu
+        <Button
           className="whitespace-nowrap"
           size="xs"
           variant="white"
-          withArrow
           title={appLabels.indicateurChampValeur(
             appLabels.indicateurAjouterDonnee,
             periodeLabel
           )}
+          aria-label={appLabels.indicateurChampValeur(
+            appLabels.indicateurAjouterDonnee,
+            periodeLabel
+          )}
           data-test="indicateurs.valeurs.add"
-          menu={{
-            actions: [
-              {
-                label: capitalize(appLabels.indicateurResultat()),
-                onClick: () => setEditing('resultat', true),
-              },
-              {
-                label: capitalize(appLabels.indicateurObjectif()),
-                onClick: () => setEditing('objectif', true),
-              },
-            ],
+          onClick={() => {
+            setEditing('resultat', true);
+            setEditing('objectif', true);
           }}
         >
           {appLabels.indicateurAjouterDonnee}
-        </ButtonMenu>
+        </Button>
       )}
     </div>
   ) : null;
@@ -122,7 +124,7 @@ export const IndicateurValeursCombinedCell = ({
     );
   });
   return (
-    <div className="relative">
+    <div ref={rootRef} className="relative">
       {addButton}
       {/* Reserve the slots' dimensions even when only the add button is shown. */}
       <div
@@ -152,6 +154,7 @@ export const IndicateurValeursCombinedCell = ({
                 value={value}
                 readonly={isReadonly}
                 warning={warnings?.[type]}
+                shouldFocus={type === 'resultat' || !editingFields.resultat}
                 incompleteLabel={incompleteLabels?.[type]}
                 isEditing={editingFields[type]}
                 onEditingChange={(isEditing) => setEditing(type, isEditing)}

@@ -19,6 +19,7 @@ type Props = {
   value: number | null;
   readonly?: boolean;
   warning?: IndicateurValeurWarning;
+  shouldFocus?: boolean;
   incompleteLabel?: string;
   isEditing: boolean;
   onEditingChange: (isEditing: boolean) => void;
@@ -32,6 +33,7 @@ export const IndicateurValeurSlot = ({
   value,
   readonly,
   warning,
+  shouldFocus,
   incompleteLabel,
   isEditing,
   onEditingChange,
@@ -144,6 +146,7 @@ export const IndicateurValeurSlot = ({
           <Field className="absolute inset-0">
             <IndicateurValeurInput
               type={type}
+              shouldFocus={shouldFocus}
               periodeLabel={periodeLabel}
               edit={edit}
               inputType="text"

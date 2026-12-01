@@ -339,12 +339,6 @@ test('Déclarer une année persiste après rafraîchissement', async ({
   expect(writes).toHaveLength(1);
   const cell = valeurs.cell(2026);
   await cell.getByTestId('indicateurs.valeurs.add').click();
-  const objectifOption = page.getByRole('button', {
-    name: 'Objectif',
-    exact: true,
-  });
-  await expect(objectifOption).toBeEnabled();
-  await objectifOption.click();
   const objectifInput = cell.getByRole('textbox', {
     name: 'Objectif — 2026',
     exact: true,
