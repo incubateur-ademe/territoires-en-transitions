@@ -128,12 +128,21 @@ export const updateIndicateurInputSchema = z.object({
 
 export type UpdateIndicateurInput = z.infer<typeof updateIndicateurInputSchema>;
 
-export const deleteIndicateurInputSchema = z.object({
+export const listSousIndicateursBecomingAutonomousInputSchema = z.object({
   indicateurId: z.number().int().positive(),
   collectiviteId: z.number().int().positive(),
 });
 
-export type DeleteIndicateurInput = z.infer<typeof deleteIndicateurInputSchema>;
+export type ListSousIndicateursBecomingAutonomousInput = z.infer<
+  typeof listSousIndicateursBecomingAutonomousInputSchema
+>;
+
+export const deleteIndicateurInputSchema =
+  listSousIndicateursBecomingAutonomousInputSchema.extend({
+    sousIndicateurs: z.enum(['conserver', 'supprimer']).default('conserver'),
+  });
+
+export type DeleteIndicateurInput = z.input<typeof deleteIndicateurInputSchema>;
 
 export const detachIndicateurInputSchema = z.object({
   indicateurId: z
