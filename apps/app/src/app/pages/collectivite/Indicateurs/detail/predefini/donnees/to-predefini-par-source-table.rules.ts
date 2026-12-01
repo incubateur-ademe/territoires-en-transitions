@@ -1,9 +1,12 @@
 import type { SousIndicateurOpenData } from '@/app/indicateurs/sous-indicateurs/sous-indicateurs-open-data.rules';
-import type {
-  SousIndicateurCell,
-  SousIndicateurRowCell,
-  SousIndicateurTableRow,
+import {
+  hasValeur,
+  toIncoherentDetailSum,
+  type SousIndicateurCell,
+  type SousIndicateurRowCell,
+  type SousIndicateurTableRow,
 } from '@/app/indicateurs/sous-indicateurs/sous-indicateurs-table.rules';
+import type { IndicateurValeurField } from '@/app/indicateurs/valeurs/grid/types';
 import {
   COLLECTIVITE_SOURCE_ID,
   IndicateurPeriodes,
@@ -145,8 +148,7 @@ export const listPeriodesOfRows = ({
     rows.flatMap(({ cells }) =>
       cells
         .filter(
-          ({ resultat, objectif }) =>
-            resultat.status === 'value' || objectif.status === 'value'
+          ({ resultat, objectif }) => hasValeur(resultat) || hasValeur(objectif)
         )
         .map(({ dateValeur }) =>
           IndicateurPeriodes.containing(periodicite, dateValeur)
@@ -218,3 +220,55 @@ export const toGroupedTreeRows = ({
     ),
   };
 };
+
+const FIELDS: readonly IndicateurValeurField[] = ['resultat', 'objectif'];
+
+const toValeurOnPeriode = ({
+  row,
+  field,
+  periode,
+  periodicite,
+}: {
+  row: SousIndicateurTableRow;
+  field: IndicateurValeurField;
+  periode: IndicateurPeriode;
+  periodicite: IndicateurPeriodicite;
+}): number | null => {
+  const cell = row.cells
+    .filter(
+      ({ dateValeur }) =>
+        IndicateurPeriodes.key(
+          IndicateurPeriodes.containing(periodicite, dateValeur)
+        ) === IndicateurPeriodes.key(periode)
+    )
+    .map((rowCell) => rowCell[field])
+    .find(hasValeur);
+  return cell?.valeur ?? null;
+};
+
+export const listIncoherentDetailSums = ({
+  parentValeurs,
+  childRows,
+  periode,
+  periodicite,
+}: {
+  parentValeurs: Readonly<Record<IndicateurValeurField, number | null>>;
+  childRows: readonly SousIndicateurTableRow[];
+  periode: IndicateurPeriode;
+  periodicite: IndicateurPeriodicite;
+}): Partial<Record<IndicateurValeurField, number>> =>
+  Object.fromEntries(
+    FIELDS.flatMap((field) => {
+      const valeur = parentValeurs[field];
+      if (valeur === null) {
+        return [];
+      }
+      const detailSum = toIncoherentDetailSum({
+        valeur,
+        childrenValeurs: childRows.map((row) =>
+          toValeurOnPeriode({ row, field, periode, periodicite })
+        ),
+      });
+      return detailSum === null ? [] : [[field, detailSum] as const];
+    })
+  );
