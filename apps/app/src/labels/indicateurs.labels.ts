@@ -9,8 +9,7 @@ export const indicateursLabels = {
     reference: number,
     levier: string,
     value: string
-  ) =>
-    `Repère ${reference} : ${levier}, ${value} ktCO₂e`,
+  ) => `Repère ${reference} : ${levier}, ${value} ktCO₂e`,
   indicateurPeriodiciteScoreTooltip:
     'Cet indicateur doit être suivi à la maille annuelle : il participe au score du programme TETE. Sa périodicité ne peut pas être modifiée.',
   indicateurPeriodiciteTooltip: (periodicite: string) =>
@@ -47,8 +46,13 @@ export const indicateursLabels = {
     'Vous êtes sur le point de supprimer cet indicateur.',
   indicateurSuppressionParentSousIndicateurs: ({ count }: { count: number }) =>
     count === 1
-      ? 'Son sous-indicateur ne sera pas supprimé : il devient un indicateur indépendant, avec ses données.'
-      : `Ses ${count} sous-indicateurs ne seront pas supprimés : ils deviennent des indicateurs indépendants, avec leurs données.`,
+      ? 'Cet indicateur a 1 sous-indicateur.'
+      : `Cet indicateur a ${count} sous-indicateurs.`,
+  indicateurSuppressionParentChoix: 'Que faire de ses sous-indicateurs ?',
+  indicateurSuppressionParentConserver:
+    'Les conserver comme indicateurs indépendants, avec leurs données',
+  indicateurSuppressionParentSupprimer:
+    'Les supprimer aussi, ainsi que tous les sous-indicateurs en dessous, avec leurs données',
   indicateurUnite: 'Unité',
   indicateurUniteDuParent: ({ parent }: { parent: string }) =>
     `Ce sous-indicateur s'appuie sur l'unité de son indicateur parent, ${parent}`,
