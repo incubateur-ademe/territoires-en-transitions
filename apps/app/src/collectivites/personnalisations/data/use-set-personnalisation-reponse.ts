@@ -75,15 +75,22 @@ export const useSetPersonnalisationReponse = () => {
     },
 
     onSettled: async () => {
-      // refetchType 'all' : la personnalisation est sur une autre page, les queries
-      // listActionsGroupedById sont inactives ; sans ça + DISABLE_AUTO_REFETCH,
-      // le référentiel affiche encore l'ancienne liste au retour.
-      await queryClient.invalidateQueries({
-        ...trpc.referentiels.actions.listActionsGroupedById.queryFilter({
-          collectiviteId,
+      // La personnalisation est sur une autre page : rafraîchir aussi les
+      // listes et parcours inactifs pour afficher les mêmes mesures au retour.
+      await Promise.all([
+        queryClient.invalidateQueries({
+          ...trpc.referentiels.actions.listActionsGroupedById.queryFilter({
+            collectiviteId,
+          }),
+          refetchType: 'all',
         }),
-        refetchType: 'all',
-      });
+        queryClient.invalidateQueries({
+          ...trpc.referentiels.labellisations.getParcours.queryFilter({
+            collectiviteId,
+          }),
+          refetchType: 'all',
+        }),
+      ]);
 
       await queryClient.invalidateQueries(
         trpc.referentiels.actions.getNeededPersonnalisationQuestionsStatus.queryFilter(
