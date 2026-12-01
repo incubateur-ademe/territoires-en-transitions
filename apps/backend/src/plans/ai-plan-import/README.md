@@ -11,7 +11,7 @@ Deux fournisseurs de modèles sont branchés derrière `LlmService`, au choix pa
 | | Albert API (défaut) | Gemini |
 |---|---|---|
 | Opérateur | DINUM, socle interministériel | Google, via Vertex AI |
-| Modèles | un par palier : `openweight-large` (fort), `ministral-3-8b` (léger), `openweight-ocr` (OCR) | `GEMINI_MODEL` pour tout |
+| Modèles | un par palier : `openweight-large` (fort), `openweight-small` (léger), `openweight-ocr` (OCR) | `GEMINI_MODEL` pour tout |
 | Fenêtre du modèle fort | 131 000 tokens | 1 000 000 tokens |
 | Stratégie | `segmented` : le document en morceaux de la taille d'une fiche | `whole-document` : le document en quelques grandes tranches |
 | OCR des pages scannées | oui | non |
@@ -549,7 +549,7 @@ Configuration (`utils/config/configuration.model.ts`) :
 |---|---|---|
 | `LLM_PROVIDER` | `albert` | `albert` ou `gemini` |
 | `ALBERT_MODEL` | — | modèle fort, requis avec Albert |
-| `ALBERT_MODEL_LIGHT` | `ministral-3-8b-instruct-2512` | tri ; vide : le modèle fort |
+| `ALBERT_MODEL_LIGHT` | `openweight-small` | tri ; vide : le modèle fort |
 | `ALBERT_MODEL_OCR` | `openweight-ocr` | OCR ; vide : désactivé |
 | `ALBERT_MAX_INPUT_TOKENS_PER_MINUTE` | 128 000 | quota de tokens, par modèle |
 | `ALBERT_MAX_REQUESTS_PER_MINUTE` | 10 | quota de requêtes, par modèle |
