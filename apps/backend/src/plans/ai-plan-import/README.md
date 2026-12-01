@@ -11,7 +11,7 @@ Deux fournisseurs de modèles sont branchés derrière `LlmService`, au choix pa
 | | Albert API (défaut) | Gemini |
 |---|---|---|
 | Opérateur | DINUM, socle interministériel | Google, via Vertex AI |
-| Modèles | un par palier : `gpt-oss-120b` (fort), `ministral-3-8b` (léger), `lightonocr-2-1b` (OCR) | `GEMINI_MODEL` pour tout |
+| Modèles | un par palier : `openweight-large` (fort), `ministral-3-8b` (léger), `openweight-ocr` (OCR) | `GEMINI_MODEL` pour tout |
 | Fenêtre du modèle fort | 131 000 tokens | 1 000 000 tokens |
 | Stratégie | `segmented` : le document en morceaux de la taille d'une fiche | `whole-document` : le document en quelques grandes tranches |
 | OCR des pages scannées | oui | non |
@@ -171,7 +171,7 @@ a fait échouer l'étape.
 ### Pourquoi deux stratégies
 
 Gemini lit un PCAET de 300 pages d'un coup et en extrait fidèlement les
-actions. `gpt-oss-120b`, lui, **résume au lieu d'extraire** dès qu'on lui
+actions. `openweight-large`, lui, **résume au lieu d'extraire** dès qu'on lui
 donne une grande tranche. Sur le même document, il a rendu 31 actions pauvres
 là où Gemini en rendait 224, et sa fenêtre de 131 000 tokens impose de toute
 façon plusieurs tranches, qui se contredisent sur la hiérarchie : 23 sous-axes
@@ -467,7 +467,7 @@ plus longtemps. Sur Albert, un import échoue si plus de 20 % des paquets
 perdent une partie de leurs unités ; en dessous, il aboutit et les unités
 écartées sont signalées en avertissement.
 
-Le budget de réponse est large (32 000 tokens) parce que `gpt-oss-120b`
+Le budget de réponse est large (32 000 tokens) parce que `openweight-large`
 raisonne avant de répondre : ses tokens de raisonnement se prennent sur la
 même limite, sans apparaître dans l'usage retourné. `ALBERT_REASONING_EFFORT`
 (`low`, `medium`, `high`) règle cet effort pour tout le modèle fort ; une
@@ -550,7 +550,7 @@ Configuration (`utils/config/configuration.model.ts`) :
 | `LLM_PROVIDER` | `albert` | `albert` ou `gemini` |
 | `ALBERT_MODEL` | — | modèle fort, requis avec Albert |
 | `ALBERT_MODEL_LIGHT` | `ministral-3-8b-instruct-2512` | tri ; vide : le modèle fort |
-| `ALBERT_MODEL_OCR` | `lightonocr-2-1b` | OCR ; vide : désactivé |
+| `ALBERT_MODEL_OCR` | `openweight-ocr` | OCR ; vide : désactivé |
 | `ALBERT_MAX_INPUT_TOKENS_PER_MINUTE` | 128 000 | quota de tokens, par modèle |
 | `ALBERT_MAX_REQUESTS_PER_MINUTE` | 10 | quota de requêtes, par modèle |
 | `ALBERT_MAX_CONCURRENT_CALLS` | 2 | appels simultanés, tous imports confondus (une étape en demande jusqu'à 5) |

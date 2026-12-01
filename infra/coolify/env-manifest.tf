@@ -146,7 +146,7 @@ locals {
         GOOGLE_CLOUD_PROJECT       = { value = "tet-gcloud" }
         GOOGLE_CLOUD_LOCATION      = { value = "eu" }
         GEMINI_MODEL               = { value = "gemini-3.5-flash" }
-        ALBERT_MODEL               = { value = "gpt-oss-120b" }
+        ALBERT_MODEL               = { value = "openweight-large" }
 
         TRAJECTOIRE_SNBC_SHEET_ID           = { value = "1JsZyIVCa0qn2wGzilUeVUZ3hHm1GiIWA0DRwbtwguGQ" }
         TRAJECTOIRE_SNBC_XLSX_ID            = { value = "1EYPH3_rsJQFn0pZ1ONCQWlUeMUCyp6S3" }
