@@ -1,0 +1,189 @@
+import {
+  createEmptyExtractedAction,
+  ExtractedAction,
+} from '../../../ai-plan-import/models/extracted-action';
+import { buildProposition } from './build-proposition.rules';
+
+const document = {
+  origin: 'case_programme' as const,
+  fichierId: 1,
+  filename: 'programme.pdf',
+};
+
+const action = (
+  titre: string,
+  overrides: Partial<ExtractedAction> = {}
+): ExtractedAction => createEmptyExtractedAction({ titre, ...overrides });
+
+const words = [
+  'alpha',
+  'bravo',
+  'charlie',
+  'delta',
+  'echo',
+  'foxtrot',
+  'golf',
+  'hotel',
+  'india',
+  'juliet',
+];
+const titleOf = (i: number) => `Programme ${words[i]} ${words[i]}`;
+
+const build = (fichesCount: number, matchedCount: number) =>
+  buildProposition({
+    document,
+    fiches: Array.from({ length: fichesCount }, (_, i) => ({
+      id: i + 1,
+      titre: titleOf(i),
+    })),
+    actions: Array.from({ length: matchedCount }, (_, i) =>
+      action(titleOf(i))
+    ),
+  });
+
+describe('buildProposition', () => {
+  it('propose quand la couverture atteint le seuil', () => {
+    const result = build(10, 7);
+    expect(result.status).toBe('proposee');
+    expect(result.motif).toBeNull();
+    expect(result.proposition.stats).toEqual({
+      fiches: 10,
+      rapprochees: 7,
+      actionsSansFiche: 0,
+      coverage: 0.7,
+    });
+  });
+
+  it('demande une relecture sous le seuil', () => {
+    const result = build(10, 5);
+    expect(result.status).toBe('a_relire');
+    expect(result.motif).toBe('seuil_non_atteint');
+  });
+
+  it('demande une relecture sans aucune fiche', () => {
+    const result = buildProposition({
+      document,
+      fiches: [],
+      actions: [action('Rénover les écoles')],
+    });
+    expect(result.status).toBe('a_relire');
+    expect(result.motif).toBe('seuil_non_atteint');
+    expect(result.proposition.stats.coverage).toBe(0);
+    expect(result.proposition.stats.actionsSansFiche).toBe(1);
+  });
+
+  it('range la fiche rapprochée dans le chemin d’axes de l’action', () => {
+    const { proposition } = buildProposition({
+      document,
+      fiches: [{ id: 1, titre: 'Rénover les écoles' }],
+      actions: [action('Rénover les écoles', { axe: 'A', sousAxe: 'B' })],
+    });
+    expect(proposition.fiches[0].axisPath).toEqual(['A', 'B']);
+  });
+
+  it('laisse à la racine une fiche non rapprochée', () => {
+    const { proposition } = buildProposition({
+      document,
+      fiches: [{ id: 1, titre: 'Sans rapport' }],
+      actions: [action('Rénover les écoles', { axe: 'A' })],
+    });
+    expect(proposition.fiches[0]).toMatchObject({
+      match: 'aucun',
+      axisPath: [],
+      titre: null,
+      enrich: false,
+    });
+  });
+
+  describe('titre numéroté', () => {
+    it('ajoute le numéro de l’action devant le titre de la fiche', () => {
+      const { proposition } = buildProposition({
+        document,
+        fiches: [{ id: 1, titre: 'Rénover les écoles' }],
+        actions: [action('2.1 Rénover les écoles publiques')],
+      });
+      expect(proposition.fiches[0].titre).toBe('2.1 Rénover les écoles');
+    });
+
+    it('laisse une fiche déjà numérotée', () => {
+      const { proposition } = buildProposition({
+        document,
+        fiches: [{ id: 1, titre: '2.1 Rénover les écoles' }],
+        actions: [action('2.1 Rénover les écoles publiques')],
+      });
+      expect(proposition.fiches[0].titre).toBeNull();
+    });
+
+    it('ne numérote pas quand deux actions portent le même numéro', () => {
+      const { proposition } = buildProposition({
+        document,
+        fiches: [{ id: 1, titre: 'Rénover les écoles' }],
+        actions: [
+          action('1 Rénover les écoles publiques'),
+          action('1 Isoler les gymnases'),
+        ],
+      });
+      expect(proposition.fiches[0].match).not.toBe('aucun');
+      expect(proposition.fiches[0].titre).toBeNull();
+    });
+
+    it('coupe le titre de la fiche, jamais le numéro', () => {
+      const long = `Rénover ${'x'.repeat(290)}`;
+      expect(long.length).toBe(298);
+      const { proposition } = buildProposition({
+        document,
+        fiches: [{ id: 1, titre: long }],
+        actions: [action(`12.3 ${long}`)],
+      });
+      const titre = proposition.fiches[0].titre;
+      expect(titre).not.toBeNull();
+      expect(titre!.length).toBeLessThanOrEqual(300);
+      expect(titre!.startsWith('12.3 Rénover')).toBe(true);
+    });
+  });
+
+  describe('enrich', () => {
+    const enrichOf = (overrides: Partial<ExtractedAction>) =>
+      buildProposition({
+        document,
+        fiches: [{ id: 1, titre: 'Rénover les écoles' }],
+        actions: [action('Rénover les écoles', overrides)],
+      }).proposition.fiches[0].enrich;
+    const confidence = (score: number) => ({
+      score,
+      explication: '',
+      amelioree: false,
+    });
+
+    it('refuse une confiance de 89', () => {
+      expect(enrichOf({ confidence: confidence(89) })).toBe(false);
+    });
+    it('accepte une confiance de 90', () => {
+      expect(enrichOf({ confidence: confidence(90) })).toBe(true);
+    });
+    it('refuse une confiance nulle hors tableur', () => {
+      expect(enrichOf({ confidence: null })).toBe(false);
+    });
+    it('accepte une action épinglée', () => {
+      expect(
+        enrichOf({
+          confidence: null,
+          sourceTableur: { onglet: 'T', premiereLigne: 2, derniereLigne: 2 },
+        })
+      ).toBe(true);
+    });
+  });
+
+  it('compte une action sans fiche sans créer d’entrée', () => {
+    const { proposition } = buildProposition({
+      document,
+      fiches: [{ id: 1, titre: 'Rénover les écoles' }],
+      actions: [
+        action('Rénover les écoles'),
+        action('Planter des arbres en ville'),
+      ],
+    });
+    expect(proposition.fiches).toHaveLength(1);
+    expect(proposition.stats.actionsSansFiche).toBe(1);
+  });
+});
