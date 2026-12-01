@@ -50,8 +50,7 @@ export class SetPersonnalisationReponseService {
 
   async setPersonnalisationReponse(
     input: SetPersonnalisationReponseInput,
-    user: AuthenticatedUser,
-    tx?: Transaction
+    user: AuthenticatedUser
   ): Promise<Result<PersonnalisationReponse, SetPersonnalisationReponseError>> {
     const {
       collectiviteId,
@@ -180,7 +179,8 @@ export class SetPersonnalisationReponseService {
       }
     };
 
-    const result = await this.transactionManager.executeSingle(operation, tx);
+    // No shared transaction: listeners must read the committed answer.
+    const result = await this.transactionManager.executeSingle(operation);
 
     // Trigger recomputation only after the transaction finished successfully.
     if (
