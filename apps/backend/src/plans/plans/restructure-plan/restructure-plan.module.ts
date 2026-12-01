@@ -13,6 +13,7 @@ import { ApplyRestructurationService } from './apply-restructuration/apply-restr
 import { RevertRestructurationRepository } from './revert-restructuration/revert-restructuration.repository';
 import { RevertRestructurationService } from './revert-restructuration/revert-restructuration.service';
 import { PlanToucheRepository } from './detect-plan-touche/plan-touche.repository';
+import { ListRestructurationCandidatesRepository } from './list-restructuration-candidates.repository';
 import { PlanRestructurationRepository } from './plan-restructuration.repository';
 import { ProposeRestructurationRepository } from './propose-restructuration/propose-restructuration.repository';
 import { ProposeRestructurationService } from './propose-restructuration/propose-restructuration.service';
@@ -21,6 +22,7 @@ import {
   PLAN_RESTRUCTURATION_JOB_OPTIONS,
   PLAN_RESTRUCTURATION_QUEUE_NAME,
 } from './restructure-plan.queue';
+import { RestructurePlanRouter } from './restructure-plan.router';
 import { ListPlanDocumentsRepository } from './select-plan-document/list-plan-documents.repository';
 
 // AiPlanImportModule importe PlanModule, qui importe ce module : les imports en
@@ -42,6 +44,8 @@ import { ListPlanDocumentsRepository } from './select-plan-document/list-plan-do
   ],
   providers: [
     PlanRestructurationRepository,
+    ListRestructurationCandidatesRepository,
+    RestructurePlanRouter,
     ListPlanDocumentsRepository,
     PlanToucheRepository,
     ProposeRestructurationRepository,
@@ -55,6 +59,7 @@ import { ListPlanDocumentsRepository } from './select-plan-document/list-plan-do
     UpsertAxeRepository,
   ],
   exports: [
+    RestructurePlanRouter,
     PlanRestructurationRepository,
     ListPlanDocumentsRepository,
     PlanToucheRepository,
