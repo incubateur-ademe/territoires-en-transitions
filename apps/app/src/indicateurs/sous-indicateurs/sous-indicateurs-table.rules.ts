@@ -59,6 +59,7 @@ export type SousIndicateurTableRow = Readonly<{
 }>;
 
 export type SousIndicateursTableData = Readonly<{
+  rootId: number;
   columns: readonly SousIndicateurColumn[];
   rows: readonly SousIndicateurTableRow[];
   totalCells: readonly SousIndicateurRowCell[];
@@ -416,6 +417,7 @@ export const buildSousIndicateursTableData = ({
   ]).map((dateValeur) => ({ dateValeur }));
 
   return {
+    rootId,
     columns,
     rows: rowsWithCellsByDate.map(
       ({ tableNode: { rowKey, parentRowKey, node, depth }, cellsByDate }) => ({

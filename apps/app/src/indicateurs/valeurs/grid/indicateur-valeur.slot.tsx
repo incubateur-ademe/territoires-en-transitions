@@ -1,7 +1,7 @@
 'use client';
 
 import { appLabels } from '@/app/labels/catalog';
-import { Button, cn, Field, FieldMessage, Icon } from '@tet/ui';
+import { Button, cn, Field, FieldMessage, Icon, Tooltip } from '@tet/ui';
 import { useEffect, useRef } from 'react';
 import type { IndicateurValeurField } from './types';
 import {
@@ -18,6 +18,8 @@ type Props = {
   periodeLabel: string;
   value: number | null;
   readonly?: boolean;
+  warning?: string;
+  incompleteLabel?: string;
   isEditing: boolean;
   onEditingChange: (isEditing: boolean) => void;
   edit: CellEdit;
@@ -29,6 +31,8 @@ export const IndicateurValeurSlot = ({
   periodeLabel,
   value,
   readonly,
+  warning,
+  incompleteLabel,
   isEditing,
   onEditingChange,
   edit,
@@ -56,18 +60,53 @@ export const IndicateurValeurSlot = ({
     }
   };
 
+  const incompleteIndicator = incompleteLabel ? (
+    <Tooltip label={incompleteLabel}>
+      <span>
+        <Icon
+          icon="information-fill"
+          size="sm"
+          className="text-info-1"
+          aria-hidden
+        />
+        <span className="sr-only">{incompleteLabel}</span>
+      </span>
+    </Tooltip>
+  ) : null;
   const content =
     value === null ? null : (
       <IndicateurValeurContent type={type} className="gap-1 text-base">
         {numberFormat.format(value)}
+        {warning && (
+          <Tooltip label={warning}>
+            <span>
+              <Icon
+                icon="alert-fill"
+                size="sm"
+                className="text-warning-1"
+                aria-hidden
+              />
+              <span className="sr-only">{warning}</span>
+            </span>
+          </Tooltip>
+        )}
       </IndicateurValeurContent>
     );
-  if (readonly)
-    return value === null ? null : (
+  if (readonly) {
+    const readonlyContent =
+      value === null && incompleteIndicator ? (
+        <IndicateurValeurContent type={type} className="gap-1 text-base">
+          {incompleteIndicator}
+        </IndicateurValeurContent>
+      ) : (
+        content
+      );
+    return readonlyContent === null ? null : (
       <span className="inline-flex items-center gap-1" aria-label={fieldLabel}>
-        {content}
+        {readonlyContent}
       </span>
     );
+  }
   return (
     <div className="min-w-24">
       <div className="relative">
@@ -86,7 +125,11 @@ export const IndicateurValeurSlot = ({
         >
           {value === null ? (
             <IndicateurValeurContent type={type} className="gap-1 text-base">
-              <Icon icon="add-line" size="xs" />
+              {incompleteIndicator ? (
+                incompleteIndicator
+              ) : (
+                <Icon icon="add-line" size="xs" />
+              )}
               <span className="sr-only">
                 {type === 'resultat'
                   ? appLabels.indicateurAjouterResultat
@@ -115,6 +158,9 @@ export const IndicateurValeurSlot = ({
           </Field>
         )}
       </div>
+      {isEditing && warning && !edit.error && (
+        <FieldMessage state="warning" message={warning} />
+      )}
       {isEditing && edit.error && (
         <FieldMessage
           state="error"

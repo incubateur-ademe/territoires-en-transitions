@@ -348,7 +348,7 @@ describe('IndicateurSousIndicateursTable', () => {
     );
 
     fireEvent.click(
-      screen.getByRole('button', {
+      within(getRowOf(/^Papier/)).getByRole('button', {
         name: getIndicateurValeurFieldLabel('resultat', '2020'),
       })
     );
@@ -373,16 +373,19 @@ describe('IndicateurSousIndicateursTable', () => {
     });
   });
 
-  it('ne rend éditable que la ligne de la feuille, ni le total ni un niveau intermédiaire', () => {
+  it('rend éditable chaque ligne visible, y compris le total et un niveau intermédiaire', () => {
     renderReadyTable(toData({ totalCells: COMPLETE_TOTAL_CELLS }), {
       isReadonly: false,
     });
 
     expect(
-      screen.getAllByRole('button', {
-        name: getIndicateurValeurFieldLabel('resultat', '2020'),
-      })
-    ).toHaveLength(1);
+      [TOTAL_ROW_NAME, /^Ménagers/, /^Papier/].map(
+        (rowName) =>
+          within(getRowOf(rowName)).getAllByRole('button', {
+            name: getIndicateurValeurFieldLabel('resultat', '2020'),
+          }).length
+      )
+    ).toEqual([1, 1, 1]);
   });
 
   it("déclare l'année ajoutée sur chaque feuille du tableau, pas sur les niveaux intermédiaires", async () => {
@@ -429,7 +432,7 @@ describe('IndicateurSousIndicateursTable', () => {
     ).toBeDefined();
   });
 
-  it('demande confirmation avant de supprimer une période qui a des valeurs, puis la supprime sur chaque feuille', async () => {
+  it('demande confirmation avant de supprimer une période qui a des valeurs, puis la supprime sur la racine et sur chaque sous-indicateur, intermédiaires compris', async () => {
     const { deletePeriode } = renderReadyTable(
       toData({ totalCells: COMPLETE_TOTAL_CELLS }),
       { isReadonly: false }
@@ -446,7 +449,7 @@ describe('IndicateurSousIndicateursTable', () => {
 
     await vi.waitFor(() => expect(deletePeriode).toHaveBeenCalledTimes(1));
     const [{ indicateurIds, periode }] = deletePeriode.mock.calls[0];
-    expect(indicateurIds).toEqual([1, 5, 6]);
+    expect(indicateurIds).toEqual([1, 2, 3, 4, 5, 6]);
     expect(IndicateurPeriodes.format(periode)).toBe('2020');
   });
 
@@ -466,23 +469,19 @@ describe('IndicateurSousIndicateursTable', () => {
     expect(deletePeriode).not.toHaveBeenCalled();
   });
 
-  it("supprime sans confirmation une période dont les feuilles n'ont aucune valeur", async () => {
-    const withoutLeafValues = toData({ totalCells: COMPLETE_TOTAL_CELLS });
+  it("supprime sans confirmation une période dont aucune ligne n'a de valeur", async () => {
+    const withoutValues = toData({ totalCells: COMPLETE_TOTAL_CELLS });
     const { deletePeriode } = renderReadyTable(
       {
-        ...withoutLeafValues,
-        rows: withoutLeafValues.rows.map((row) =>
-          row.isExpandable
-            ? row
-            : {
-                ...row,
-                cells: row.cells.map((cell) => ({
-                  ...cell,
-                  resultat: EMPTY,
-                  objectif: EMPTY,
-                })),
-              }
-        ),
+        ...withoutValues,
+        rows: withoutValues.rows.map((row) => ({
+          ...row,
+          cells: row.cells.map((cell) => ({
+            ...cell,
+            resultat: EMPTY,
+            objectif: EMPTY,
+          })),
+        })),
       },
       { isReadonly: false }
     );
@@ -1207,9 +1206,9 @@ describe('IndicateurSousIndicateursTable', () => {
     renderReadyTable(toData({ totalCells: COMPLETE_TOTAL_CELLS }));
     expandAll();
 
-    expect(toValuesOf(/^Ménagers/)).toEqual(['208', '215']);
-    expect(toValuesOf(/^Ordures/)).toEqual(['100', '110']);
-    expect(toValuesOf(TOTAL_ROW_NAME)).toEqual(['308', '321']);
+    expect(toValuesOf(/^Ménagers/)).toEqual(['R208', 'R215']);
+    expect(toValuesOf(/^Ordures/)).toEqual(['R100', 'R110']);
+    expect(toValuesOf(TOTAL_ROW_NAME)).toEqual(['R308', 'R321']);
   });
 
   it("affiche le résultat et l'objectif d'une même année avec leur libellé pour les lecteurs d'écran", () => {
@@ -1225,12 +1224,21 @@ describe('IndicateurSousIndicateursTable', () => {
     const [firstYearCell, secondYearCell] = within(
       getRowOf(TOTAL_ROW_NAME)
     ).getAllByRole('cell');
-    expect(within(firstYearCell).getByText(RESULTAT)).toBeDefined();
-    expect(within(firstYearCell).getByText('308')).toBeDefined();
-    expect(within(firstYearCell).getByText(OBJECTIF)).toBeDefined();
-    expect(within(firstYearCell).getByText('300')).toBeDefined();
-    expect(within(secondYearCell).queryByText(RESULTAT)).toBeNull();
-    expect(within(secondYearCell).getByText('310')).toBeDefined();
+    const toFieldText = (
+      cell: HTMLElement,
+      field: 'resultat' | 'objectif',
+      year: string
+    ) =>
+      within(cell).getByLabelText(getIndicateurValeurFieldLabel(field, year))
+        .textContent;
+    expect(toFieldText(firstYearCell, 'resultat', '2020')).toContain('308');
+    expect(toFieldText(firstYearCell, 'objectif', '2020')).toContain('300');
+    expect(toFieldText(secondYearCell, 'objectif', '2021')).toContain('310');
+    expect(
+      within(secondYearCell).queryByLabelText(
+        getIndicateurValeurFieldLabel('resultat', '2021')
+      )
+    ).toBeNull();
   });
 
   it('annonce le niveau de chaque sous-indicateur et donne un lien vers sa page à ceux qui ont des enfants', () => {

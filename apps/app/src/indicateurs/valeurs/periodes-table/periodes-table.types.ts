@@ -9,6 +9,8 @@ export type PeriodeTableValeursCell = Readonly<{
   isReadonly: boolean;
   emptyLabel: string;
   dataSource: string;
+  warnings?: Readonly<Partial<Record<IndicateurValeurField, string>>>;
+  incompleteLabels?: Readonly<Partial<Record<IndicateurValeurField, string>>>;
 }>;
 
 export type PeriodeTableContentCell = Readonly<{

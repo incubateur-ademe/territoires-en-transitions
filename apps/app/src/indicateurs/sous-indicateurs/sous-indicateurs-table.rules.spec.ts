@@ -677,6 +677,7 @@ describe('buildSousIndicateursTableData', () => {
 
   it('ne renvoie aucune ligne ni aucune année pour un indicateur sans sous-indicateur', () => {
     expect(toTableData({ rootId: 3 })).toEqual({
+      rootId: 3,
       columns: [],
       rows: [],
       totalCells: [],

@@ -23,7 +23,7 @@ const HIDDEN_VALUE_MARK = '-';
 
 const FIELDS: readonly IndicateurValeurField[] = ['resultat', 'objectif'];
 
-const toFieldLabel = (field: IndicateurValeurField): string =>
+export const toFieldLabel = (field: IndicateurValeurField): string =>
   capitalize(
     field === 'resultat'
       ? appLabels.indicateurResultat()

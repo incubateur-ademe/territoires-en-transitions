@@ -15,6 +15,8 @@ export const IndicateurValeursCombinedCell = ({
   readonly,
   isFuture,
   emptyLabel = appLabels.indicateurValeurAbsente,
+  warnings,
+  incompleteLabels,
   onSave,
 }: {
   periodeLabel: string;
@@ -23,6 +25,8 @@ export const IndicateurValeursCombinedCell = ({
   readonly?: boolean;
   isFuture: boolean;
   emptyLabel?: string;
+  warnings?: Readonly<Partial<Record<IndicateurValeurField, string>>>;
+  incompleteLabels?: Readonly<Partial<Record<IndicateurValeurField, string>>>;
   onSave: (
     type: IndicateurValeurField,
     value: number | null
@@ -43,7 +47,10 @@ export const IndicateurValeursCombinedCell = ({
     setEditingFields((fields) => ({ ...fields, [type]: isEditing }));
   };
   const isEditing = editingFields.resultat || editingFields.objectif;
-  const empty = resultat === null && objectif === null;
+  const hasIncompleteLabel =
+    incompleteLabels?.resultat !== undefined ||
+    incompleteLabels?.objectif !== undefined;
+  const empty = resultat === null && objectif === null && !hasIncompleteLabel;
   if (empty && readonly)
     return <div className="text-center text-sm text-grey-7">{emptyLabel}</div>;
   const showAddButton = empty && !isEditing;
@@ -99,7 +106,11 @@ export const IndicateurValeursCombinedCell = ({
   const visibleTypes = (['resultat', 'objectif'] as const).filter((type) => {
     const value = type === 'resultat' ? resultat : objectif;
     const isReadonly = readonly || (isFuture && type === 'resultat');
-    return !(isReadonly && value === null);
+    return !(
+      isReadonly &&
+      value === null &&
+      incompleteLabels?.[type] === undefined
+    );
   });
   return (
     <div className="relative">
@@ -131,6 +142,8 @@ export const IndicateurValeursCombinedCell = ({
                 periodeLabel={periodeLabel}
                 value={value}
                 readonly={isReadonly}
+                warning={warnings?.[type]}
+                incompleteLabel={incompleteLabels?.[type]}
                 isEditing={editingFields[type]}
                 onEditingChange={(isEditing) => setEditing(type, isEditing)}
                 edit={type === 'resultat' ? resultatEdit : objectifEdit}

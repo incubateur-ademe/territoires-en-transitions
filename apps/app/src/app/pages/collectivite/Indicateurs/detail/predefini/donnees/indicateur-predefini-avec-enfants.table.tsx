@@ -153,7 +153,6 @@ const ReadyTable = ({
       onNameEditingEnd: doNothing,
       isExpanded,
       onToggle: toggle,
-      parentValeursAreComputed: false,
       emptyLabel: isCollectivite
         ? undefined
         : appLabels.indicateurValeurSourceAbsente,
@@ -214,12 +213,7 @@ const ReadyTable = ({
     });
   const onDelete = (periode: IndicateurPeriode): void => {
     const needsConfirmation =
-      hasValeursOnPeriode({
-        data,
-        periode,
-        periodicite,
-        withOwnValeursOnParentRows: true,
-      }) ||
+      hasValeursOnPeriode({ data, periode, periodicite }) ||
       periodeKeysWithValeursPropres.has(IndicateurPeriodes.key(periode)) ||
       countCommentaires(commentaires.commentairesOf(periode)) > 0;
     if (needsConfirmation) {

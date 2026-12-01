@@ -126,7 +126,10 @@ const ReadyTable = ({
     useState<IndicateurPeriode | null>(null);
   const removePeriode = (periode: IndicateurPeriode): Promise<void> =>
     deletePeriode({
-      indicateurIds: [indicateurId, ...leafIndicateurIds],
+      indicateurIds: [
+        indicateurId,
+        ...uniq(data.rows.map((row) => row.indicateurId)),
+      ],
       periode,
     });
   const onDelete = (periode: IndicateurPeriode): void => {

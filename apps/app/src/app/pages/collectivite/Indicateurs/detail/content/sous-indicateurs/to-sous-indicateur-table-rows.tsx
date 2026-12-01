@@ -26,7 +26,10 @@ import { SousIndicateurDetachButton } from './sous-indicateur-detach.button';
 import { SousIndicateurOpenLink } from './sous-indicateur-open.link';
 import { SousIndicateurNameEditor } from './sous-indicateur-name.editor';
 import { SousIndicateurExpandToggle } from './sous-indicateur-expand.toggle';
-import { SousIndicateurPeriodCell } from './sous-indicateur-period.cell';
+import {
+  SousIndicateurPeriodCell,
+  toFieldLabel,
+} from './sous-indicateur-period.cell';
 import { SousIndicateurRowHeaderCell } from './sous-indicateur-row-header.cell';
 
 export type DetachTarget = Readonly<{ indicateurId: number; label: string }>;
@@ -58,12 +61,51 @@ const toValeurOrUndefined = (
     case 'entered':
       return cell.valeur;
     case 'empty':
-      return null;
     case 'incomplete':
+      return null;
     case 'hidden':
       return undefined;
   }
 };
+
+const toIncompleteLabels = (
+  cells: SousIndicateurPeriodCells
+): Readonly<Partial<Record<IndicateurValeurField, string>>> =>
+  Object.fromEntries(
+    (['resultat', 'objectif'] as const).flatMap((field) => {
+      const cell = cells[field];
+      return cell.status === 'incomplete'
+        ? [
+            [
+              field,
+              appLabels.indicateurTotalManquant({
+                champ: toFieldLabel(field),
+                sousIndicateurs: cell.missingLabels,
+              }),
+            ],
+          ]
+        : [];
+    })
+  );
+
+const toWarnings = (
+  cells: SousIndicateurPeriodCells
+): Readonly<Partial<Record<IndicateurValeurField, string>>> =>
+  Object.fromEntries(
+    (['resultat', 'objectif'] as const).flatMap((field) => {
+      const cell = cells[field];
+      return cell.status === 'entered' && cell.incoherentDetail !== null
+        ? [
+            [
+              field,
+              appLabels.indicateurTotalSaisiIncoherent({
+                detailSum: cell.incoherentDetail,
+              }),
+            ],
+          ]
+        : [];
+    })
+  );
 
 const isFilled = (cell: SousIndicateurCell): boolean => cell.status !== 'empty';
 
@@ -137,6 +179,8 @@ const toLeafCell = ({
     isReadonly,
     emptyLabel,
     dataSource: String(indicateurId),
+    warnings: toWarnings(cells),
+    incompleteLabels: toIncompleteLabels(cells),
   };
 };
 
@@ -155,9 +199,13 @@ const toContentCell = ({
 const toTotalRow = ({
   data,
   periodicite,
+  isReadonly,
+  saveValeur,
 }: {
   data: SousIndicateursTableData;
   periodicite: IndicateurPeriodicite;
+  isReadonly: boolean;
+  saveValeur: SaveSousIndicateurValeur;
 }): PeriodeTableRow => ({
   key: TOTAL_ROW_KEY,
   isHighlighted: true,
@@ -168,16 +216,30 @@ const toTotalRow = ({
       </span>
     </SousIndicateurRowHeaderCell>
   ),
-  cellOf: (periode) =>
-    toContentCell({
-      cells: toCellsOfPeriode({
+  cellOf: (periode) => {
+    const cells = toCellsOfPeriode({
+      cells: data.totalCells,
+      periode,
+      periodicite,
+    });
+    return (
+      toLeafCell({ cells, indicateurId: data.rootId, isReadonly }) ??
+      toContentCell({ cells, isBold: true })
+    );
+  },
+  onSave: (periode, field, value) =>
+    saveValeur({
+      indicateurId: data.rootId,
+      periode,
+      dateValeur: findDateOfFilledValeur({
         cells: data.totalCells,
         periode,
         periodicite,
+        field,
       }),
-      isBold: true,
+      field,
+      value,
     }),
-  onSave: SAVE_UNAVAILABLE,
 });
 
 const toSousIndicateurRow = ({
@@ -192,7 +254,6 @@ const toSousIndicateurRow = ({
   onNameEditingEnd,
   isExpanded,
   onToggle,
-  parentValeursAreComputed,
   emptyLabel,
 }: {
   row: SousIndicateurTableRow;
@@ -206,12 +267,10 @@ const toSousIndicateurRow = ({
   onNameEditingEnd: () => void;
   isExpanded: boolean;
   onToggle: () => void;
-  parentValeursAreComputed: boolean;
   emptyLabel: string | undefined;
 }): PeriodeTableRow => {
   const hasReadonlyValeurs =
-    row.isExpandable &&
-    (parentValeursAreComputed || row.acceptsOwnValeurs === false);
+    row.isExpandable && row.acceptsOwnValeurs === false;
   return {
     key: row.rowKey,
     title: (
@@ -322,7 +381,6 @@ export const toSousIndicateurTable = ({
   onNameEditingEnd,
   isExpanded,
   onToggle,
-  parentValeursAreComputed = true,
   emptyLabel,
 }: {
   data: SousIndicateursTableData;
@@ -338,7 +396,6 @@ export const toSousIndicateurTable = ({
   onNameEditingEnd: () => void;
   isExpanded: (rowKey: string) => boolean;
   onToggle: (rowKey: string) => void;
-  parentValeursAreComputed?: boolean;
   emptyLabel?: string;
 }): { periodes: IndicateurPeriode[]; rows: PeriodeTableRow[] } => ({
   periodes: uniqBy(
@@ -348,7 +405,9 @@ export const toSousIndicateurTable = ({
     (periode) => IndicateurPeriodes.key(periode)
   ),
   rows: [
-    ...(hasTotalRow ? [toTotalRow({ data, periodicite })] : []),
+    ...(hasTotalRow
+      ? [toTotalRow({ data, periodicite, isReadonly, saveValeur })]
+      : []),
     ...visibleRows.map((row) =>
       toSousIndicateurRow({
         row,
@@ -363,7 +422,6 @@ export const toSousIndicateurTable = ({
         isExpanded: isExpanded(row.rowKey),
         onToggle: () => onToggle(row.rowKey),
         emptyLabel,
-        parentValeursAreComputed,
       })
     ),
   ],
@@ -373,20 +431,16 @@ export const hasValeursOnPeriode = ({
   data,
   periode,
   periodicite,
-  withOwnValeursOnParentRows = false,
 }: {
   data: SousIndicateursTableData;
   periode: IndicateurPeriode;
   periodicite: IndicateurPeriodicite;
-  withOwnValeursOnParentRows?: boolean;
 }): boolean =>
-  data.rows
-    .filter((row) => withOwnValeursOnParentRows || !row.isExpandable)
-    .some((row) => {
-      const { resultat, objectif } = toCellsOfPeriode({
-        cells: row.cells,
-        periode,
-        periodicite,
-      });
-      return hasValeur(resultat) || hasValeur(objectif);
+  data.rows.some((row) => {
+    const { resultat, objectif } = toCellsOfPeriode({
+      cells: row.cells,
+      periode,
+      periodicite,
     });
+    return hasValeur(resultat) || hasValeur(objectif);
+  });
