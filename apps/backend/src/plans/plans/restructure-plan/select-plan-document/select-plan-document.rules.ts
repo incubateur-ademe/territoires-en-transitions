@@ -1,3 +1,4 @@
+import { AI_PLAN_IMPORT_MAX_SOURCE_BYTES } from '@tet/backend/plans/ai-plan-import/ai-plan-import.constants';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { PlanDocumentOrigin } from '../models/plan-restructuration';
 
@@ -19,7 +20,6 @@ export type SelectPlanDocumentError =
   | 'format_non_lu'
   | 'document_trop_gros';
 
-const MAX_SIZE_BYTES = 25 * 1024 * 1024;
 const READABLE_EXTENSIONS = ['pdf', 'xlsx', 'csv', 'docx'];
 const SPREADSHEET_EXTENSIONS = ['xlsx', 'xls', 'csv', 'ods'];
 
@@ -87,7 +87,7 @@ export const selectPlanDocument = (
   if (!READABLE_EXTENSIONS.includes(extensionOf(best.candidate.filename))) {
     return failure('format_non_lu');
   }
-  if ((best.candidate.sizeBytes ?? 0) > MAX_SIZE_BYTES) {
+  if ((best.candidate.sizeBytes ?? 0) > AI_PLAN_IMPORT_MAX_SOURCE_BYTES) {
     return failure('document_trop_gros');
   }
   return success({ ...best.candidate, origin: best.origin });
