@@ -125,8 +125,7 @@ test('Ajouter plusieurs mois et conserver une valeur après rechargement', async
   await expect(
     valeurs.table.getByRole('columnheader', { name: /mars 2026/ })
   ).toBeVisible();
-  await cell.getByTestId('indicateurs.valeurs.add').click();
-  await page.getByRole('button', { name: 'Résultat', exact: true }).click();
+  await cell.getByRole('button', { name: /^Ajouter une donnée/ }).click();
   const input = cell.getByRole('textbox', { name: 'Résultat — février 2026' });
   await input.fill('12,5');
   const response = valeurs.waitForUpsertValeurResponse();

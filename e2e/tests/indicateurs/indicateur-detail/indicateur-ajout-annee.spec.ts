@@ -302,13 +302,7 @@ test('Déclarer une année persiste après rafraîchissement', async ({
   await expect(uniteInput).toBeFocused();
   expect(writes).toHaveLength(1);
   const cell = valeurs.cell(2026);
-  await cell.getByTestId('indicateurs.valeurs.add').click();
-  const objectifOption = page.getByRole('button', {
-    name: 'Objectif',
-    exact: true,
-  });
-  await expect(objectifOption).toBeEnabled();
-  await objectifOption.click();
+  await cell.getByRole('button', { name: /^Ajouter une donnée/ }).click();
   const objectifInput = cell.getByRole('textbox', {
     name: 'Objectif — 2026',
     exact: true,
@@ -922,12 +916,8 @@ for (const {
     await expect(
       valeurs.table.getByText(nextLabel, { exact: true })
     ).toBeVisible();
-    await expect(
-      valeurs.cell(first).getByTestId('indicateurs.valeurs.add')
-    ).toBeVisible();
-    await expect(
-      valeurs.cell(second).getByTestId('indicateurs.valeurs.add')
-    ).toBeVisible();
+    await expect(valeurs.addButton(first)).toBeVisible();
+    await expect(valeurs.addButton(second)).toBeVisible();
 
     await add.click();
     await modal.getByRole('button', { name: fieldLabel, exact: true }).click();

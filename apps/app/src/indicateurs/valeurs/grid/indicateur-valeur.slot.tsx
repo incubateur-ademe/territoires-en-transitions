@@ -9,6 +9,7 @@ import {
   IndicateurValeurContent,
   IndicateurValeurInput,
 } from './indicateur-valeur.field';
+import { IndicateurValeurTypeBadge } from './indicateur-valeur-type.badge';
 import type { CellEdit } from './use-cell-edit';
 
 const numberFormat = new Intl.NumberFormat('fr', { maximumFractionDigits: 20 });
@@ -18,6 +19,9 @@ type Props = {
   periodeLabel: string;
   value: number | null;
   readonly?: boolean;
+  shouldFocus: boolean;
+  onInputFocus: () => void;
+  onInputBlur: (nextFocused: EventTarget | null) => void;
   isEditing: boolean;
   onEditingChange: (isEditing: boolean) => void;
   edit: CellEdit;
@@ -29,6 +33,9 @@ export const IndicateurValeurSlot = ({
   periodeLabel,
   value,
   readonly,
+  shouldFocus,
+  onInputFocus,
+  onInputBlur,
   isEditing,
   onEditingChange,
   edit,
@@ -36,7 +43,7 @@ export const IndicateurValeurSlot = ({
   const canceled = useRef(false);
   const editingSession = useRef(0);
   useEffect(() => {
-    // The empty-cell menu can reopen this mounted slot without clicking its button.
+    // The empty-cell button can reopen this mounted slot without clicking its button.
     if (isEditing) canceled.current = false;
   }, [isEditing]);
   const fieldLabel = getIndicateurValeurFieldLabel(type, periodeLabel);
@@ -81,7 +88,6 @@ export const IndicateurValeurSlot = ({
           )}
           title={fieldLabel}
           aria-label={fieldLabel}
-          data-test={`indicateurs.valeurs.${type}.edit`}
           onClick={() => onEditingChange(true)}
         >
           {value === null ? (
@@ -99,19 +105,26 @@ export const IndicateurValeurSlot = ({
         </Button>
         {isEditing && (
           <Field className="absolute inset-0">
-            <IndicateurValeurInput
-              type={type}
-              periodeLabel={periodeLabel}
-              edit={edit}
-              inputType="text"
-              containerClassname="h-10"
-              className="min-w-0 w-full text-center"
-              displaySize="sm"
-              onBlur={() => void save()}
-              onCommit={() => void save()}
-              onCancel={close}
-              data-test={`indicateurs.valeurs.${type}.input`}
-            />
+            <div className="flex h-full items-center gap-1">
+              <IndicateurValeurTypeBadge indicateurValeurType={type} />
+              <IndicateurValeurInput
+                type={type}
+                shouldFocus={shouldFocus}
+                onFocus={onInputFocus}
+                periodeLabel={periodeLabel}
+                edit={edit}
+                inputType="text"
+                containerClassname="h-10 min-w-0 flex-1"
+                className="min-w-0 w-full text-center"
+                displaySize="sm"
+                onBlur={(event) => {
+                  onInputBlur(event.relatedTarget);
+                  void save();
+                }}
+                onCommit={() => void save()}
+                onCancel={close}
+              />
+            </div>
           </Field>
         )}
       </div>

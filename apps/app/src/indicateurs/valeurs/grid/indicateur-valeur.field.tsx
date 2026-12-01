@@ -3,7 +3,7 @@
 import { appLabels } from '@/app/labels/catalog';
 import { cn, Input } from '@tet/ui';
 import { capitalize } from '@tet/ui/labels/plural';
-import { ComponentProps, ReactNode } from 'react';
+import { ComponentProps, FocusEventHandler, ReactNode } from 'react';
 import { IndicateurValeurTypeBadge } from './indicateur-valeur-type.badge';
 import type { IndicateurValeurField } from './types';
 import type { CellEdit } from './use-cell-edit';
@@ -42,6 +42,8 @@ type InputProps = {
   edit: CellEdit;
   periodeLabel?: string;
   isRequired?: boolean;
+  shouldFocus?: boolean;
+  onFocus?: () => void;
   /** PCAET keeps its formatted numeric input; text preserves annual input precision. */
   inputType?: 'number' | 'text';
   displaySize?: Extract<
@@ -50,10 +52,9 @@ type InputProps = {
   >['displaySize'];
   containerClassname?: string;
   className?: string;
-  'data-test'?: string;
   onCommit: () => void;
   onCancel: () => void;
-  onBlur?: () => void;
+  onBlur?: FocusEventHandler<HTMLInputElement>;
 };
 
 /** Keyboard and numeric draft UI shared by floating and inline editors. */
@@ -62,11 +63,12 @@ export const IndicateurValeurInput = ({
   edit,
   periodeLabel,
   isRequired,
+  shouldFocus = true,
+  onFocus,
   inputType = 'number',
   displaySize,
   containerClassname = 'grow border-none',
   className,
-  'data-test': dataTest,
   onCommit,
   onCancel,
   onBlur,
@@ -76,7 +78,7 @@ export const IndicateurValeurInput = ({
       ? ({ type: 'number', numType: 'float' } as const)
       : ({ type: 'text' } as const))}
     inputMode="decimal"
-    autoFocus
+    autoFocus={shouldFocus}
     displaySize={displaySize}
     containerClassname={containerClassname}
     className={className}
@@ -85,7 +87,10 @@ export const IndicateurValeurInput = ({
     aria-busy={edit.status === 'saving'}
     aria-required={isRequired}
     value={edit.text}
-    onFocus={(event) => event.currentTarget.select()}
+    onFocus={(event) => {
+      event.currentTarget.select();
+      onFocus?.();
+    }}
     onChange={(event) => edit.onChange(event.currentTarget.value)}
     onBlur={onBlur}
     onKeyDown={(event) => {
@@ -100,6 +105,5 @@ export const IndicateurValeurInput = ({
         onCancel();
       }
     }}
-    data-test={dataTest}
   />
 );

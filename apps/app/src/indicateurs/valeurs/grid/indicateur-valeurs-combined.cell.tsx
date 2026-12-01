@@ -1,12 +1,18 @@
 'use client';
 
 import { appLabels } from '@/app/labels/catalog';
-import { Button, ButtonMenu, cn } from '@tet/ui';
-import { capitalize } from '@tet/ui/labels/plural';
-import { useState } from 'react';
+import { Button, cn, Icon } from '@tet/ui';
+import { useRef, useState } from 'react';
 import { IndicateurValeurSlot } from './indicateur-valeur.slot';
 import type { IndicateurValeurField } from './types';
 import { useCellEdit } from './use-cell-edit';
+
+type FieldState = 'closed' | 'focused' | 'awaiting-focus';
+
+const ALL_CLOSED: Record<IndicateurValeurField, FieldState> = {
+  resultat: 'closed',
+  objectif: 'closed',
+};
 
 export const IndicateurValeursCombinedCell = ({
   periodeLabel,
@@ -36,17 +42,56 @@ export const IndicateurValeursCombinedCell = ({
     currentValue: objectif,
     onSave: (value) => onSave('objectif', value),
   });
-  const [editingFields, setEditingFields] = useState<
-    Record<IndicateurValeurField, boolean>
-  >({ resultat: false, objectif: false });
-  const setEditing = (type: IndicateurValeurField, isEditing: boolean) => {
-    setEditingFields((fields) => ({ ...fields, [type]: isEditing }));
+  const [fieldStates, setFieldStates] =
+    useState<Record<IndicateurValeurField, FieldState>>(ALL_CLOSED);
+  const editingFields = {
+    resultat: fieldStates.resultat !== 'closed',
+    objectif: fieldStates.objectif !== 'closed',
+  };
+  const openField = (type: IndicateurValeurField) =>
+    setFieldStates((states) => ({ ...states, [type]: 'focused' }));
+  const openBoth = () =>
+    setFieldStates({ resultat: 'focused', objectif: 'awaiting-focus' });
+  const markFocused = (type: IndicateurValeurField) =>
+    setFieldStates((states) =>
+      states[type] === 'awaiting-focus'
+        ? { ...states, [type]: 'focused' }
+        : states
+    );
+  const closeField = (type: IndicateurValeurField) =>
+    setFieldStates((states) => ({
+      resultat:
+        type === 'resultat' || states.resultat === 'awaiting-focus'
+          ? 'closed'
+          : states.resultat,
+      objectif:
+        type === 'objectif' || states.objectif === 'awaiting-focus'
+          ? 'closed'
+          : states.objectif,
+    }));
+  const rootRef = useRef<HTMLDivElement>(null);
+  const settleSiblingOnBlur = (
+    type: IndicateurValeurField,
+    nextFocused: EventTarget | null
+  ) => {
+    const isFocusStayingInCell =
+      nextFocused instanceof Node && rootRef.current?.contains(nextFocused);
+    const sibling = type === 'resultat' ? 'objectif' : 'resultat';
+    setFieldStates((states) =>
+      states[sibling] === 'awaiting-focus'
+        ? { ...states, [sibling]: isFocusStayingInCell ? 'focused' : 'closed' }
+        : states
+    );
   };
   const isEditing = editingFields.resultat || editingFields.objectif;
   const empty = resultat === null && objectif === null;
   if (empty && readonly)
     return <div className="text-center text-sm text-grey-7">{emptyLabel}</div>;
   const showAddButton = empty && !isEditing;
+  const addDonneeLabel = appLabels.indicateurChampValeur(
+    appLabels.indicateurAjouterDonnee,
+    periodeLabel
+  );
   const addButton = showAddButton ? (
     <div className="absolute inset-0 flex items-center justify-center gap-1">
       {isFuture ? (
@@ -62,37 +107,21 @@ export const IndicateurValeursCombinedCell = ({
             appLabels.indicateurAjouterObjectif,
             periodeLabel
           )}
-          data-test="indicateurs.valeurs.objectif.add"
-          onClick={() => setEditing('objectif', true)}
+          onClick={() => openField('objectif')}
         >
           {appLabels.indicateurAjouterObjectif}
         </Button>
       ) : (
-        <ButtonMenu
-          className="whitespace-nowrap"
+        <Button
+          className="h-10 w-full justify-center whitespace-nowrap border-transparent"
           size="xs"
           variant="white"
-          withArrow
-          title={appLabels.indicateurChampValeur(
-            appLabels.indicateurAjouterDonnee,
-            periodeLabel
-          )}
-          data-test="indicateurs.valeurs.add"
-          menu={{
-            actions: [
-              {
-                label: capitalize(appLabels.indicateurResultat()),
-                onClick: () => setEditing('resultat', true),
-              },
-              {
-                label: capitalize(appLabels.indicateurObjectif()),
-                onClick: () => setEditing('objectif', true),
-              },
-            ],
-          }}
+          title={addDonneeLabel}
+          onClick={openBoth}
         >
-          {appLabels.indicateurAjouterDonnee}
-        </ButtonMenu>
+          <Icon icon="add-line" size="xs" aria-hidden />
+          <span className="sr-only">{addDonneeLabel}</span>
+        </Button>
       )}
     </div>
   ) : null;
@@ -102,11 +131,10 @@ export const IndicateurValeursCombinedCell = ({
     return !(isReadonly && value === null);
   });
   return (
-    <div className="relative">
+    <div ref={rootRef} className="relative">
       {addButton}
       {/* Reserve the slots' dimensions even when only the add button is shown. */}
       <div
-        data-test="indicateurs.valeurs.slots"
         className={cn(
           'grid min-w-max grid-cols-2 items-center divide-x divide-grey-3',
           showAddButton && 'invisible'
@@ -131,8 +159,15 @@ export const IndicateurValeursCombinedCell = ({
                 periodeLabel={periodeLabel}
                 value={value}
                 readonly={isReadonly}
+                shouldFocus={fieldStates[type] === 'focused'}
+                onInputFocus={() => markFocused(type)}
+                onInputBlur={(nextFocused) =>
+                  settleSiblingOnBlur(type, nextFocused)
+                }
                 isEditing={editingFields[type]}
-                onEditingChange={(isEditing) => setEditing(type, isEditing)}
+                onEditingChange={(isEditing) =>
+                  isEditing ? openField(type) : closeField(type)
+                }
                 edit={type === 'resultat' ? resultatEdit : objectifEdit}
               />
             </div>
