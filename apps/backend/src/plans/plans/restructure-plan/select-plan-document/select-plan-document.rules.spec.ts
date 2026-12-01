@@ -51,19 +51,22 @@ describe('selectPlanDocument', () => {
     });
   });
 
-  it('drops deliberations and picks the biggest at equal rank', () => {
+  it('excludes a bigger deliberation file', () => {
     const delib = candidate({
       filename: 'CCDombes_DELIB-23261_ApprobationProgrammeAction.pdf',
-      sizeBytes: 300_000,
+      sizeBytes: 4_000_000,
     });
     const fiches = candidate({
       filename: 'CCDombes_PCAET_FichesActions.pdf',
-      sizeBytes: 4_000_000,
+      sizeBytes: 300_000,
     });
     const result = selectPlanDocument([delib, fiches]);
     expect(result).toMatchObject({
       success: true,
-      data: { fichierId: fiches.fichierId },
+      data: {
+        fichierId: fiches.fichierId,
+        origin: 'additionnel_programme',
+      },
     });
   });
 
