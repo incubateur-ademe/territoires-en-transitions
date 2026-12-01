@@ -29,6 +29,25 @@ describe('pickEmptyFields', () => {
     ).toEqual({});
   });
 
+  test('remplit une description faite de balises et d’espaces insécables', () => {
+    expect(
+      pickEmptyFields(fiche({ description: '<p>&nbsp;</p><br>' }), {
+        description: '<p>Proposée</p>',
+      })
+    ).toEqual({ description: '<p>Proposée</p>' });
+  });
+
+  test.each([
+    ['une image seule', '<p><img src="schema.png"></p>'],
+    ['une balise jamais refermée', '<p></p><script'],
+  ])('garde une description qui contient %s', (_, description) => {
+    expect(
+      pickEmptyFields(fiche({ description }), {
+        description: '<p>Proposée</p>',
+      })
+    ).toEqual({});
+  });
+
   test('remplit des pilotes vides', () => {
     expect(
       pickEmptyFields(fiche({ pilotes: [] }), { pilotes: [{ tagId: 3 }] })
