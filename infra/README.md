@@ -536,7 +536,7 @@ Mise en service d'une entrée :
 ### Tier data (Team « TeT - Data »)
 
 `tet-data-apps` vit dans une Team Coolify à part, « TeT - Data », où le data analyst
-déploie lui-même Streamlit, Metabase, le serveur MCP et les scripts de calcul. Notre Team
+déploie lui-même Streamlit, Metabase, le serveur MCP et les scripts de calcul (Windmill). Notre Team
 porte la prod, et Coolify donne ses droits par Team : l'y inviter lui ouvrirait tout. Le
 stack `data` y enregistre lui-même la clé et le serveur
 ([`data/coolify.tf`](data/coolify.tf)), avec le token de cette Team : le stack `coolify`,
@@ -558,12 +558,13 @@ Mise en place, une fois :
    `mcp_reader_private_connection_uri`, `metabase_private_connection_uri`) se collent dans
    les variables des ressources Coolify concernées.
 
-Metabase et Streamlit sont posés par Terraform ([`data/applications.tf`](data/applications.tf)),
-variables comprises, sans être déployés à l'apply. Premier déploiement :
+Metabase, Streamlit ([`data/applications.tf`](data/applications.tf)) et Windmill
+([`data/windmill.tf`](data/windmill.tf)) sont posés par Terraform, variables comprises,
+sans être déployés à l'apply. Premier déploiement :
 
-1. Chez Cloudflare, `metabase.data.territoiresentransitions.fr` et
-   `streamlit.data.territoiresentransitions.fr` en A vers `server_public_ip` (DNS only).
-2. Dans la Team « TeT - Data », projet `tet-data` : **Deploy** sur chaque application.
+1. Chez Cloudflare, `metabase`, `streamlit` et `windmill` `.data.territoiresentransitions.fr`
+   en A vers `server_public_ip` (DNS only).
+2. Dans la Team « TeT - Data », projet `tet-data` : **Deploy** sur chaque ressource.
 3. Metabase : créer le compte admin **dès la fin du Deploy**. Tant qu'il n'existe pas, la
    page `/setup` est ouverte à tous et le premier venu devient admin. Puis ajouter
    `stats` comme source en `mcp_reader`.
@@ -571,6 +572,15 @@ variables comprises, sans être déployés à l'apply. Premier déploiement :
    `terraform -chdir=infra/data output -raw streamlit_basic_auth_password`.
 4. Redéploiement de Streamlit au push : webhook GitHub sur le dépôt du dashboard, comme
    pour les [applications Git](#applications-git-aldo-rencontres).
+5. Windmill : se connecter **dès la fin du Deploy** en `admin@windmill.dev` / `changeme`,
+   créer le compte du data analyst en superadmin, puis supprimer `admin@windmill.dev`.
+   D'ici là, n'importe qui peut prendre l'instance, qui exécute du code. Dans **Instance
+   settings**, `Base URL` à `https://windmill.data.territoiresentransitions.fr` ; dans le
+   workspace, une ressource PostgreSQL avec `stats_writer_private_connection_uri`.
+
+Windmill embarque son Postgres (volume `db_data` du service) : il porte les schedules, les
+ressources et l'historique des runs, hors des sauvegardes de la RDB. Les scripts vivent dans
+le dépôt du data analyst et se poussent avec la CLI (`wmill sync push`).
 
 Modifier ces applications dans le HCL, pas dans l'UI : le prochain apply écraserait.
 

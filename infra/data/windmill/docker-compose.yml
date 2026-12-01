@@ -1,0 +1,69 @@
+# Windmill : crons et lancements à la demande des scripts Python du data
+# analyst (UI, API, MCP pour Claude Code). Service Coolify posé par
+# infra/data/windmill.tf, dans la Team « TeT - Data ».
+#
+# Réduit du compose officiel (windmill-labs/windmill, docker-compose.yml) :
+# - Postgres embarqué : Windmill crée ses rôles avec BYPASSRLS, ce que l'admin
+#   non superuser de la RDB stats ne peut pas faire ;
+# - un seul worker (groupe default : Python, Bash…), non privilégié ;
+# - ni worker natif (jobs SQL/TS natifs de Windmill), ni windmill_extra (LSP de
+#   l'éditeur web), ni Caddy : Traefik de Coolify sert windmill_server.
+#
+# Variables : poussées par windmill.tf. Le compose ne porte aucun secret.
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    shm_size: 1g
+    mem_limit: 1g
+    # Depuis 18, l'image range le cluster dans un sous-dossier versionné : le
+    # volume se monte sur le parent (cf. compose officiel).
+    volumes:
+      - db_data:/var/lib/postgresql
+    environment:
+      POSTGRES_PASSWORD: ${WINDMILL_DB_PASSWORD:?WINDMILL_DB_PASSWORD requis}
+      POSTGRES_DB: windmill
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  windmill_server:
+    image: ghcr.io/windmill-labs/windmill:1.894.1
+    restart: unless-stopped
+    mem_limit: 1g
+    expose:
+      - 8000
+    environment:
+      DATABASE_URL: postgres://postgres:${WINDMILL_DB_PASSWORD}@db/windmill?sslmode=disable
+      MODE: server
+      # Traefik de Coolify, pour que les logs d'audit et le rate limit du login
+      # voient l'IP du client.
+      TRUSTED_PROXIES: coolify-proxy
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - worker_logs:/tmp/windmill/logs
+
+  windmill_worker:
+    image: ghcr.io/windmill-labs/windmill:1.894.1
+    restart: unless-stopped
+    mem_limit: 2g
+    environment:
+      DATABASE_URL: postgres://postgres:${WINDMILL_DB_PASSWORD}@db/windmill?sslmode=disable
+      MODE: worker
+      WORKER_GROUP: default
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - worker_dependency_cache:/tmp/windmill/cache
+      - worker_logs:/tmp/windmill/logs
+
+volumes:
+  db_data:
+  worker_dependency_cache:
+  worker_logs:
