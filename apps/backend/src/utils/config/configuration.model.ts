@@ -129,7 +129,7 @@ export const backendConfigurationSchema = z
       ),
     ALBERT_MODEL_LIGHT: z
       .string()
-      .default('ministral-3-8b-instruct-2512')
+      .default('openweight-small')
       .describe(
         'Modèle Albert du palier léger, qui trie les extraits ; vide : le palier fort'
       ),
