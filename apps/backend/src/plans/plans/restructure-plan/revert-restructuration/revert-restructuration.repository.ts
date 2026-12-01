@@ -34,7 +34,8 @@ export class RevertRestructurationRepository {
       .for('update');
   }
 
-  async listSecteurAttributions(ficheIds: number[], tx: Transaction) {
+  /** Verrouillées : une saisie manuelle attend la fin de l'annulation. */
+  async lockSecteurAttributions(ficheIds: number[], tx: Transaction) {
     if (ficheIds.length === 0) return [];
     return tx
       .select({
@@ -43,7 +44,9 @@ export class RevertRestructurationRepository {
         modifiedBy: ficheActionSecteurAttributionTable.modifiedBy,
       })
       .from(ficheActionSecteurAttributionTable)
-      .where(inArray(ficheActionSecteurAttributionTable.ficheId, ficheIds));
+      .where(inArray(ficheActionSecteurAttributionTable.ficheId, ficheIds))
+      .orderBy(ficheActionSecteurAttributionTable.ficheId)
+      .for('update');
   }
 
   async listAxeIdsByFiche(

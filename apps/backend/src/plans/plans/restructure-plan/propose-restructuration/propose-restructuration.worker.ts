@@ -1,13 +1,16 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { AI_PLAN_IMPORT_LOCK_DURATION_MS } from '@tet/backend/plans/ai-plan-import/ai-plan-import.queue';
+import ConfigurationService from '@tet/backend/utils/config/configuration.service';
 import { DelayedError, Job, UnrecoverableError } from 'bullmq';
+import { ApplyRestructurationService } from '../apply-restructuration/apply-restructuration.service';
+import { PlanRestructurationRepository } from '../plan-restructuration.repository';
 import {
   PLAN_RESTRUCTURATION_QUEUE_NAME,
   PLAN_RESTRUCTURATION_RETRY_DELAY_MS,
   type PlanRestructurationJobData,
+  toEnqueuedAt,
 } from '../restructure-plan.queue';
-import { ApplyRestructurationService } from '../apply-restructuration/apply-restructuration.service';
 import { ProposeRestructurationRepository } from './propose-restructuration.repository';
 import { ProposeRestructurationService } from './propose-restructuration.service';
 
@@ -21,7 +24,9 @@ export class ProposeRestructurationWorker extends WorkerHost {
   constructor(
     private readonly service: ProposeRestructurationService,
     private readonly repository: ProposeRestructurationRepository,
-    private readonly applyService: ApplyRestructurationService
+    private readonly applyService: ApplyRestructurationService,
+    private readonly restructurations: PlanRestructurationRepository,
+    private readonly configuration: ConfigurationService
   ) {
     super();
   }
@@ -49,16 +54,51 @@ export class ProposeRestructurationWorker extends WorkerHost {
     await this.run(job.data);
   }
 
-  async run({ planId, autoApply }: PlanRestructurationJobData): Promise<void> {
+  async run({
+    planId,
+    autoApply,
+    enqueuedAt,
+  }: PlanRestructurationJobData): Promise<void> {
+    if (!(await this.isCurrentJob(planId, enqueuedAt))) return;
+
+    // Le job a pu être accepté sous Albert puis repris après un redémarrage sous un autre fournisseur.
+    const provider = this.configuration.get('LLM_PROVIDER');
+    if (provider !== 'albert') {
+      this.logger.error(
+        `Plan ${planId}: proposition refusée, fournisseur ${provider}`
+      );
+      await this.restructurations.markEchec(
+        planId,
+        'erreur_modele',
+        `fournisseur de modèle non autorisé : ${provider}`,
+        'en_file'
+      );
+      return;
+    }
+
     const proposed = await this.service.propose(planId);
     if (!proposed.success) {
       throw new UnrecoverableError(proposed.error);
     }
     if (!autoApply || proposed.data.status !== 'proposee') return;
+    if (!(await this.isCurrentJob(planId, enqueuedAt))) return;
 
     const applied = await this.applyService.apply(planId);
     if (!applied.success) {
       throw new UnrecoverableError(applied.error);
     }
+  }
+
+  /** Une remise en file postérieure a son propre job : celui-ci ne fait plus rien. */
+  private async isCurrentJob(
+    planId: number,
+    enqueuedAt: string
+  ): Promise<boolean> {
+    const row = await this.restructurations.get(planId);
+    if (row && toEnqueuedAt(row.createdAt) === enqueuedAt) return true;
+    this.logger.warn(
+      `Plan ${planId}: job périmé (mis en file le ${enqueuedAt}), ignoré`
+    );
+    return false;
   }
 }

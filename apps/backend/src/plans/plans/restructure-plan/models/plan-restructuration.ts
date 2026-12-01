@@ -99,6 +99,8 @@ export const avantFicheSchema = z.object({
     })
     .nullable(),
   secteursEcrits: z.boolean(),
+  /** Valeur d'avant des champs simples écrits ; absent des lignes anciennes. */
+  valeursAvant: z.record(z.string(), z.unknown()).optional(),
   /** Jauge avant, posée quand l'enrichissement écrit le statut. */
   jauge: z.number().int().nullable().optional(),
 });

@@ -16,6 +16,7 @@ import {
   PLAN_RESTRUCTURATION_QUEUE_NAME,
   PlanRestructurationJobData,
   PROPOSE_RESTRUCTURATION_JOB_NAME,
+  toEnqueuedAt,
 } from './restructure-plan.queue';
 import { restructurePlanErrorConfig } from './restructure-plan.trpc-errors';
 import { RevertRestructurationService } from './revert-restructuration/revert-restructuration.service';
@@ -86,13 +87,18 @@ export class RestructurePlanRouter {
           const enqueued: number[] = [];
           const echecs: { planId: number; error: string }[] = [];
           for (const candidate of candidates) {
-            // Faux : une ligne existe déjà dans un statut qui ne se rejoue pas.
-            if (!(await this.restructurations.enqueue(candidate))) continue;
+            // Null : une ligne existe déjà dans un statut qui ne se rejoue pas.
+            const createdAt = await this.restructurations.enqueue(candidate);
+            if (createdAt === null) continue;
             try {
               // Pas de jobId : il bloquerait la remise en file pendant la rétention.
               await this.queue.add(
                 PROPOSE_RESTRUCTURATION_JOB_NAME,
-                { planId: candidate.planId, autoApply: input.autoApply },
+                {
+                  planId: candidate.planId,
+                  autoApply: input.autoApply,
+                  enqueuedAt: toEnqueuedAt(createdAt),
+                },
                 PLAN_RESTRUCTURATION_JOB_OPTIONS
               );
               enqueued.push(candidate.planId);

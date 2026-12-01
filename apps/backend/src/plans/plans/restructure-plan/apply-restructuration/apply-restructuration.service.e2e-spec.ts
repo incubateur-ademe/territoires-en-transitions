@@ -10,6 +10,7 @@ import {
   addTestUserWithIdIfAbsent,
 } from '@tet/backend/users/users/users.test-fixture';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
+import ConfigurationService from '@tet/backend/utils/config/configuration.service';
 import { LlmService } from '@tet/backend/utils/llm/llm.service';
 import { LlmRepository } from '@tet/backend/utils/llm/repositories/llm.repository';
 import { StatutEnum } from '@tet/domain/plans';
@@ -30,6 +31,7 @@ import { ProposeRestructurationRepository } from '../propose-restructuration/pro
 import { ProposeRestructurationService } from '../propose-restructuration/propose-restructuration.service';
 import { ProposeRestructurationWorker } from '../propose-restructuration/propose-restructuration.worker';
 import { RESTRUCTURE_PLAN_ACTOR_ID } from '../restructure-plan.constants';
+import { toEnqueuedAt } from '../restructure-plan.queue';
 import { ApplyRestructurationService } from './apply-restructuration.service';
 import {
   AXE_1,
@@ -66,7 +68,6 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
   let service: ApplyRestructurationService;
   let restructurations: PlanRestructurationRepository;
   let lignesEcritesExists: boolean;
-  const cleanups: Array<() => Promise<void>> = [];
 
   beforeAll(async () => {
     app = await getDisposableTestApp({
@@ -96,9 +97,6 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
   });
 
   afterAll(async () => {
-    for (const cleanup of cleanups.reverse()) {
-      await cleanup();
-    }
     await app?.close();
   });
 
@@ -106,7 +104,6 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
     setupPlanProposeFixture({
       db,
       restructurations,
-      cleanups,
       lignesEcritesExists,
     });
 
@@ -233,6 +230,10 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
         reponseCommuns: null,
       },
       secteursEcrits: true,
+      valeursAvant: expect.objectContaining({
+        description: null,
+        statut: null,
+      }),
       jauge: 0,
     });
     expect(avant0?.filledFields).not.toContain('titre');
@@ -335,21 +336,85 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
     expect((await readRow(planId)).status).toBe('appliquee');
   });
 
-  test('le job applique la proposition seulement quand autoApply est demandé', async () => {
-    const { planId } = await setupPlanPropose();
-    const worker = new ProposeRestructurationWorker(
+  const buildWorker = (provider = 'albert') => {
+    const configuration = app.get(ConfigurationService);
+    return new ProposeRestructurationWorker(
       app.get(ProposeRestructurationService),
       app.get(ProposeRestructurationRepository),
-      service
+      service,
+      restructurations,
+      {
+        get: (key: Parameters<ConfigurationService['get']>[0]) =>
+          key === 'LLM_PROVIDER' ? provider : configuration.get(key),
+      } as ConfigurationService
     );
+  };
 
-    await worker.run({ planId, autoApply: false });
+  const currentEnqueuedAt = async (planId: number) =>
+    toEnqueuedAt((await readRow(planId)).createdAt);
+
+  /** Repasse la ligne en file comme un nouvel `enqueue` ; rend la génération du job. */
+  const requeue = async (planId: number, collectiviteId: number) => {
+    await restructurations.markEchec(planId, 'erreur_modele', 'remise en file');
+    const createdAt = await restructurations.enqueue({
+      planId,
+      demarcheId: null,
+      collectiviteId,
+    });
+    if (createdAt === null) throw new Error('remise en file refusée');
+    return toEnqueuedAt(createdAt);
+  };
+
+  test('le job applique la proposition seulement quand autoApply est demandé', async () => {
+    const { planId } = await setupPlanPropose();
+    const worker = buildWorker();
+    const enqueuedAt = await currentEnqueuedAt(planId);
+
+    await worker.run({ planId, autoApply: false, enqueuedAt });
     expect((await readRow(planId)).status).toBe('proposee');
     expect(await readSousAxes(planId)).toEqual([]);
 
-    await worker.run({ planId, autoApply: true });
+    await worker.run({ planId, autoApply: true, enqueuedAt });
     expect((await readRow(planId)).status).toBe('appliquee');
     expect(await readSousAxes(planId)).toHaveLength(3);
+  });
+
+  test('un job d’une mise en file antérieure ne propose ni n’applique', async () => {
+    const { planId, collectiviteId } = await setupPlanPropose();
+    const first = await requeue(planId, collectiviteId);
+    // Deux mises en file dans la même milliseconde se confondraient.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const second = await requeue(planId, collectiviteId);
+    expect(second).not.toBe(first);
+    const propose = vi.spyOn(app.get(ProposeRestructurationService), 'propose');
+    const apply = vi.spyOn(service, 'apply');
+    onTestFinished(() => {
+      propose.mockRestore();
+      apply.mockRestore();
+    });
+
+    await buildWorker().run({ planId, autoApply: true, enqueuedAt: first });
+
+    expect(propose).not.toHaveBeenCalled();
+    expect(apply).not.toHaveBeenCalled();
+    expect((await readRow(planId)).status).toBe('en_file');
+    expect(await readSousAxes(planId)).toEqual([]);
+  });
+
+  test('le job ne propose pas quand le backend n’est plus sous Albert', async () => {
+    const { planId, collectiviteId } = await setupPlanPropose();
+    const enqueuedAt = await requeue(planId, collectiviteId);
+    const propose = vi.spyOn(app.get(ProposeRestructurationService), 'propose');
+    onTestFinished(() => propose.mockRestore());
+
+    await buildWorker('gemini').run({ planId, autoApply: true, enqueuedAt });
+
+    expect(propose).not.toHaveBeenCalled();
+    const row = await readRow(planId);
+    expect(row.status).toBe('echec');
+    expect(row.motif).toBe('erreur_modele');
+    expect(row.erreur).toBe('fournisseur de modèle non autorisé : gemini');
+    expect(await readSousAxes(planId)).toEqual([]);
   });
 
   test('une erreur d’écriture annule tout et met la ligne en échec', async () => {
@@ -373,6 +438,30 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
     expect(await readFiche(ficheIds[0])).toEqual(fiche0Before);
 
     // Plus `proposee` : un nouveau lot ne la reprend pas.
+    expect(await service.apply(planId)).toMatchObject({
+      success: false,
+      error: 'NOT_PROPOSED',
+    });
+  });
+
+  test('une ligne proposée sans proposition passe en échec et sort du lot', async () => {
+    const { planId } = await setupPlanPropose();
+    await db.db
+      .update(planRestructurationTable)
+      .set({ proposition: null })
+      .where(eq(planRestructurationTable.planId, planId));
+
+    const result = await service.apply(planId);
+
+    expect(result).toMatchObject({
+      success: false,
+      error: 'INVALID_PROPOSITION',
+    });
+    const row = await readRow(planId);
+    expect(row.status).toBe('echec');
+    expect(row.motif).toBe('erreur_application');
+    expect(row.erreur).toContain('proposition illisible');
+    expect(await readSousAxes(planId)).toEqual([]);
     expect(await service.apply(planId)).toMatchObject({
       success: false,
       error: 'NOT_PROPOSED',

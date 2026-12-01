@@ -213,10 +213,10 @@ describe('buildProposition', () => {
         fiches: [{ id: 1, titre: long }],
         actions: [action(`12.3 ${long}`)],
       });
-      const titre = proposition.fiches[0].titre;
-      expect(titre).not.toBeNull();
-      expect(titre!.length).toBeLessThanOrEqual(300);
-      expect(titre!.startsWith('12.3 Rénover')).toBe(true);
+      const titre = proposition.fiches[0].titre ?? '';
+      expect(titre.length).toBeGreaterThan(0);
+      expect(titre.length).toBeLessThanOrEqual(300);
+      expect(titre.startsWith('12.3 Rénover')).toBe(true);
     });
   });
 

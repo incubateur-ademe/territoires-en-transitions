@@ -176,7 +176,6 @@ describe('ProposeRestructurationService', { timeout: 60_000 }, () => {
   let db: DatabaseService;
   let service: ProposeRestructurationService;
   let restructurations: PlanRestructurationRepository;
-  const cleanups: Array<() => Promise<void>> = [];
 
   beforeAll(async () => {
     app = await getDisposableTestApp({
@@ -202,9 +201,6 @@ describe('ProposeRestructurationService', { timeout: 60_000 }, () => {
   });
 
   afterAll(async () => {
-    for (const cleanup of cleanups.reverse()) {
-      await cleanup();
-    }
     await app?.close();
   });
 
@@ -217,8 +213,16 @@ describe('ProposeRestructurationService', { timeout: 60_000 }, () => {
   }: {
     withDocument: boolean;
   }) => {
+    // Hooks joués en ordre inverse : plan et démarche, ajouts du cas, collectivité.
     const { collectivite, cleanup } = await addTestCollectivite(db);
+    onTestFinished(cleanup);
     const collectiviteId = collectivite.id;
+    const extraCleanups: Array<() => Promise<void>> = [];
+    onTestFinished(async () => {
+      for (const extraCleanup of extraCleanups) {
+        await extraCleanup();
+      }
+    });
 
     const [plan] = await db.db
       .insert(axeTable)
@@ -228,6 +232,26 @@ describe('ProposeRestructurationService', { timeout: 60_000 }, () => {
         source: 'reprise_tec',
       })
       .returning({ id: axeTable.id });
+    let ficheIds: number[] = [];
+    let demarcheId: number | null = null;
+    onTestFinished(async () => {
+      if (ficheIds.length > 0) {
+        await db.db
+          .delete(ficheActionAxeTable)
+          .where(inArray(ficheActionAxeTable.ficheId, ficheIds));
+        await db.db
+          .delete(ficheActionTable)
+          .where(inArray(ficheActionTable.id, ficheIds));
+      }
+      await db.db.delete(axeTable).where(eq(axeTable.plan, plan.id));
+      // Démarches d'abord : elles retiennent le plan et les documents.
+      if (demarcheId !== null) {
+        await db.db
+          .delete(demarcheTable)
+          .where(eq(demarcheTable.id, demarcheId));
+      }
+      await db.db.delete(axeTable).where(eq(axeTable.id, plan.id));
+    });
 
     const fiches = await db.db
       .insert(ficheActionTable)
@@ -241,7 +265,7 @@ describe('ProposeRestructurationService', { timeout: 60_000 }, () => {
         }))
       )
       .returning({ id: ficheActionTable.id });
-    const ficheIds = fiches.map(({ id }) => id);
+    ficheIds = fiches.map(({ id }) => id);
     await db.db.insert(ficheActionAxeTable).values(
       ficheIds.map((ficheId) => ({
         ficheId,
@@ -254,6 +278,7 @@ describe('ProposeRestructurationService', { timeout: 60_000 }, () => {
       .insert(demarcheTable)
       .values({ collectiviteId, type: 'pcaet', titre: 'PCAET repris' })
       .returning({ id: demarcheTable.id });
+    demarcheId = demarche.id;
     await db.db
       .insert(demarchePlanActionTable)
       .values({ demarcheId: demarche.id, planActionId: plan.id });
@@ -291,27 +316,6 @@ describe('ProposeRestructurationService', { timeout: 60_000 }, () => {
       planId: plan.id,
       demarcheId: demarche.id,
       collectiviteId,
-    });
-
-    // Fiches, puis utilisateurs ajoutés par le cas, puis collectivité.
-    const extraCleanups: Array<() => Promise<void>> = [];
-    cleanups.push(async () => {
-      await db.db
-        .delete(ficheActionAxeTable)
-        .where(inArray(ficheActionAxeTable.ficheId, ficheIds));
-      await db.db
-        .delete(ficheActionTable)
-        .where(inArray(ficheActionTable.id, ficheIds));
-      await db.db.delete(axeTable).where(eq(axeTable.plan, plan.id));
-      // Démarches d'abord : elles retiennent le plan et les documents.
-      await db.db
-        .delete(demarcheTable)
-        .where(eq(demarcheTable.id, demarche.id));
-      await db.db.delete(axeTable).where(eq(axeTable.id, plan.id));
-      for (const extraCleanup of extraCleanups) {
-        await extraCleanup();
-      }
-      await cleanup();
     });
 
     return {

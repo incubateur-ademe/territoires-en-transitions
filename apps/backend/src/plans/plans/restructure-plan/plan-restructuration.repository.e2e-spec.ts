@@ -48,7 +48,7 @@ describe('PlanRestructurationRepository', () => {
 
   test('enqueue crée une ligne en_file', async () => {
     await reset();
-    expect(await repository.enqueue(plan())).toBe(true);
+    expect(await repository.enqueue(plan())).not.toBeNull();
     const created = await row();
     expect(created.status).toBe('en_file');
     expect(created.collectiviteId).toBe(collectiviteId);
@@ -63,7 +63,7 @@ describe('PlanRestructurationRepository', () => {
         .update(planRestructurationTable)
         .set({ status })
         .where(eq(planRestructurationTable.planId, planId));
-      expect(await repository.enqueue(plan())).toBe(false);
+      expect(await repository.enqueue(plan())).toBeNull();
       expect((await row()).status).toBe(status);
     }
   );
@@ -76,7 +76,7 @@ describe('PlanRestructurationRepository', () => {
       .update(planRestructurationTable)
       .set({ proposition: { version: 1 } as never })
       .where(eq(planRestructurationTable.planId, planId));
-    expect(await repository.enqueue(plan())).toBe(true);
+    expect(await repository.enqueue(plan())).not.toBeNull();
     const after = await row();
     expect(after.status).toBe('en_file');
     expect(after.proposition).toBeNull();
@@ -87,7 +87,7 @@ describe('PlanRestructurationRepository', () => {
   test('enqueue laisse une ligne en_file récente, reprend une ligne en_file restée plus d’une heure', async () => {
     await reset();
     await repository.enqueue(plan());
-    expect(await repository.enqueue(plan())).toBe(false);
+    expect(await repository.enqueue(plan())).toBeNull();
 
     const stale = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
     await db.db
@@ -95,8 +95,9 @@ describe('PlanRestructurationRepository', () => {
       .set({ createdAt: stale, erreur: 'job perdu' })
       .where(eq(planRestructurationTable.planId, planId));
 
-    expect(await repository.enqueue(plan())).toBe(true);
+    const enqueuedAt = await repository.enqueue(plan());
     const after = await row();
+    expect(enqueuedAt).toBe(after.createdAt);
     expect(after.status).toBe('en_file');
     expect(after.erreur).toBeNull();
     expect(new Date(after.createdAt).getTime()).toBeGreaterThan(
@@ -161,7 +162,7 @@ describe('PlanRestructurationRepository', () => {
   });
 
   test('enqueue repart sur une ligne annulée', async () => {
-    expect(await repository.enqueue(plan())).toBe(true);
+    expect(await repository.enqueue(plan())).not.toBeNull();
     expect((await row()).status).toBe('en_file');
   });
 

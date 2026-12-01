@@ -13,4 +13,12 @@ export const PLAN_RESTRUCTURATION_JOB_OPTIONS: JobsOptions = {
   removeOnFail: { age: 86400 },
 };
 
-export type PlanRestructurationJobData = { planId: number; autoApply: boolean };
+export type PlanRestructurationJobData = {
+  planId: number;
+  autoApply: boolean;
+  /** `created_at` de la ligne à la mise en file : un job d'une remise en file antérieure ne fait rien. */
+  enqueuedAt: string;
+};
+
+export const toEnqueuedAt = (createdAt: string): string =>
+  new Date(createdAt).toISOString();

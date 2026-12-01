@@ -35,7 +35,10 @@ import { planRestructurationTable } from './models/plan-restructuration.table';
 import { PlanRestructurationRepository } from './plan-restructuration.repository';
 import { ProposeRestructurationWorker } from './propose-restructuration/propose-restructuration.worker';
 import { RESTRUCTURE_PLAN_ACTOR_ID } from './restructure-plan.constants';
-import { PLAN_RESTRUCTURATION_QUEUE_NAME } from './restructure-plan.queue';
+import {
+  PLAN_RESTRUCTURATION_QUEUE_NAME,
+  toEnqueuedAt,
+} from './restructure-plan.queue';
 
 /** Lancer une restructuration n'appelle jamais le modèle. */
 class ForbiddenLlmRepository extends LlmRepository {
@@ -66,7 +69,6 @@ describe(
     let router: TrpcRouter;
     let restructurations: PlanRestructurationRepository;
     let lignesEcritesExists: boolean;
-    const cleanups: Array<() => Promise<void>> = [];
     const queueJobs: { name: string; data: unknown; opts: unknown }[] = [];
     let failNextQueueAdd = false;
     /** Fournisseur vu par la garde ; aucun modèle n'est appelé dans ce spec. */
@@ -141,9 +143,6 @@ describe(
     });
 
     afterAll(async () => {
-      for (const cleanup of cleanups.reverse()) {
-        await cleanup();
-      }
       await app?.close();
     });
 
@@ -152,6 +151,7 @@ describe(
       withDemarche = true,
     }: { source?: 'reprise_tec' | null; withDemarche?: boolean } = {}) => {
       const { collectivite, cleanup } = await addTestCollectivite(db);
+      onTestFinished(cleanup);
       const [plan] = await db.db
         .insert(axeTable)
         .values({
@@ -160,6 +160,9 @@ describe(
           source,
         })
         .returning({ id: axeTable.id });
+      onTestFinished(async () => {
+        await db.db.delete(axeTable).where(eq(axeTable.id, plan.id));
+      });
       let demarcheId: number | null = null;
       if (withDemarche) {
         const [demarche] = await db.db
@@ -171,20 +174,16 @@ describe(
           })
           .returning({ id: demarcheTable.id });
         demarcheId = demarche.id;
+        onTestFinished(async () => {
+          await db.db
+            .delete(demarcheTable)
+            .where(eq(demarcheTable.id, demarche.id));
+        });
         await db.db
           .insert(demarchePlanActionTable)
           .values({ demarcheId, planActionId: plan.id });
       }
       ownPlanIds.add(plan.id);
-      cleanups.push(async () => {
-        if (demarcheId) {
-          await db.db
-            .delete(demarcheTable)
-            .where(eq(demarcheTable.id, demarcheId));
-        }
-        await db.db.delete(axeTable).where(eq(axeTable.id, plan.id));
-        await cleanup();
-      });
       return { planId: plan.id, demarcheId, collectiviteId: collectivite.id };
     };
 
@@ -240,8 +239,16 @@ describe(
         });
         expect(await readRow(troisieme.planId)).toBeUndefined();
         expect(queueJobs.map(({ data }) => data)).toEqual([
-          { planId: premier.planId, autoApply: false },
-          { planId: deuxieme.planId, autoApply: false },
+          {
+            planId: premier.planId,
+            autoApply: false,
+            enqueuedAt: toEnqueuedAt((await readRow(premier.planId)).createdAt),
+          },
+          {
+            planId: deuxieme.planId,
+            autoApply: false,
+            enqueuedAt: expect.any(String),
+          },
         ]);
         expect(queueJobs[0].name).toBe('propose-restructuration');
 
@@ -254,6 +261,7 @@ describe(
         expect(queueJobs[2].data).toEqual({
           planId: troisieme.planId,
           autoApply: true,
+          enqueuedAt: expect.any(String),
         });
       }
     });
@@ -294,7 +302,6 @@ describe(
       const { planId } = await setupPlanProposeFixture({
         db,
         restructurations,
-        cleanups,
         lignesEcritesExists,
       });
       const serviceRole = asServiceRole();
@@ -380,7 +387,11 @@ describe(
       expect(row.motif).toBe('erreur_modele');
       expect(row.erreur).toContain('Redis injoignable');
       expect(queueJobs.map(({ data }) => data)).toEqual([
-        { planId: suivant.planId, autoApply: false },
+        {
+          planId: suivant.planId,
+          autoApply: false,
+          enqueuedAt: expect.any(String),
+        },
       ]);
 
       // Une ligne en échec repart au lot suivant.
