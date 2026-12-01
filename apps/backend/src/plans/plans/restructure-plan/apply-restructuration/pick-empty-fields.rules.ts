@@ -13,7 +13,7 @@ const hasVisibleContent = (html: string): boolean => {
   let openTag: string | null = null;
   for (const char of html.replace(/&nbsp;/gi, ' ')) {
     if (char === '<') openTag = '';
-    else if (char === '>') openTag = null;
+    else if (char === '>' && openTag !== null) openTag = null;
     else if (openTag !== null) openTag += char;
     else if (char.trim() !== '') return true;
   }

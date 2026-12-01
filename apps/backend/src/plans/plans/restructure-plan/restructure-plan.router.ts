@@ -111,7 +111,8 @@ export class RestructurePlanRouter {
                 candidate.planId,
                 'erreur_modele',
                 `mise en file impossible : ${message}`,
-                'en_file'
+                'en_file',
+                createdAt
               );
               echecs.push({ planId: candidate.planId, error: message });
             }

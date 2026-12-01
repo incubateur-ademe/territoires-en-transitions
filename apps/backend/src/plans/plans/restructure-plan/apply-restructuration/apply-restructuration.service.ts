@@ -89,19 +89,34 @@ export class ApplyRestructurationService {
     planId: number,
     { generation }: ApplyOptions = {}
   ): Promise<Result<ApplyOutcome, RestructurePlanError>> {
+    // Sans génération de l'appelant, celle lue sous verrou : un échec tardif ne
+    // doit pas marquer une proposition plus récente.
+    let failureGeneration = generation;
     // Un échec rend la main sans rien écrire : la transaction est annulée.
     const result = await this.transactionManager.executeSingle<
       ApplyOutcome,
       RestructurePlanError
     >(async (tx) => {
       try {
-        return await this.applyInTransaction(planId, generation, tx);
+        return await this.applyInTransaction(
+          planId,
+          generation,
+          tx,
+          (lockedGeneration) => {
+            failureGeneration ??= lockedGeneration;
+          }
+        );
       } catch (error) {
         return this.writeError(planId, error);
       }
     });
     if (result.success || result.error === 'NOT_PROPOSED') return result;
-    return this.recordFailure(planId, generation, result.error, result.cause);
+    return this.recordFailure(
+      planId,
+      failureGeneration,
+      result.error,
+      result.cause
+    );
   }
 
   /**
@@ -142,10 +157,12 @@ export class ApplyRestructurationService {
   private async applyInTransaction(
     planId: number,
     generation: string | undefined,
-    tx: Transaction
+    tx: Transaction,
+    onLocked: (lockedGeneration: string) => void
   ): Promise<Result<ApplyOutcome, RestructurePlanError>> {
     const row = await this.repository.lockRestructuration(planId, tx);
     if (!row) return failure('PLAN_NOT_FOUND');
+    onLocked(row.createdAt);
     if (row.status !== 'proposee') return failure('NOT_PROPOSED');
     // Ligne verrouillée : une remise en file ne peut plus passer entre la relecture et l'écriture.
     if (
