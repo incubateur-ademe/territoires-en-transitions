@@ -7,16 +7,20 @@ import { titlesMatch } from '../../../ai-plan-import/pipeline/extract-actions/si
 import { FicheMatchKind } from '../models/plan-restructuration';
 
 type FicheInput = { id: number; titre: string | null };
-type ActionInput = { titre: string };
+/** `numero` : lu avant normalisation ; absent, il se lit sur le titre. */
+type ActionInput = { titre: string; numero?: string | null };
 type FicheMatch = {
   ficheId: number;
   match: FicheMatchKind;
   actionIndex: number | null;
 };
 
+/** Titre, numéro et titre sans numéro. */
+type Titled = { numero: string | null; bare: string };
+
 type Pass = {
   kind: FicheMatchKind;
-  isCandidate: (fiche: string, action: string) => boolean;
+  isCandidate: (fiche: Titled, action: Titled) => boolean;
 };
 
 const NUMBERING_WORDS = new Set([
@@ -40,25 +44,39 @@ const hasContent = (titre: string): boolean =>
       (word) => word !== '' && !/^\d+$/.test(word) && !NUMBERING_WORDS.has(word)
     );
 
-const isExact = (fiche: string, action: string): boolean => {
-  const key = normalizeTitle(stripTitleNumber(fiche));
-  return key !== '' && key === normalizeTitle(stripTitleNumber(action));
+const titledFiche = (titre: string): Titled => ({
+  numero: extractTitleNumber(titre),
+  bare: stripTitleNumber(titre),
+});
+
+// Normalisé, « Fiche n°12 : Titre » est devenu « 12 Titre » : le numéro connu
+// se retire tel quel, stripTitleNumber ne le reconnaîtrait plus.
+const titledAction = ({ titre, numero }: ActionInput): Titled => {
+  const resolved = numero ?? extractTitleNumber(titre);
+  return {
+    numero: resolved,
+    bare:
+      resolved !== null && titre.startsWith(`${resolved} `)
+        ? titre.slice(resolved.length).trim()
+        : stripTitleNumber(titre),
+  };
 };
 
-const isClose = (fiche: string, action: string): boolean =>
-  titlesMatch(stripTitleNumber(fiche), stripTitleNumber(action));
+const isExact = (fiche: Titled, action: Titled): boolean => {
+  const key = normalizeTitle(fiche.bare);
+  return key !== '' && key === normalizeTitle(action.bare);
+};
+
+const isClose = (fiche: Titled, action: Titled): boolean =>
+  titlesMatch(fiche.bare, action.bare);
 
 const PASSES: Pass[] = [
   {
     kind: 'numero',
-    isCandidate: (fiche, action) => {
-      const number = extractTitleNumber(fiche);
-      return (
-        number !== null &&
-        number === extractTitleNumber(action) &&
-        isClose(fiche, action)
-      );
-    },
+    isCandidate: (fiche, action) =>
+      fiche.numero !== null &&
+      fiche.numero === action.numero &&
+      isClose(fiche, action),
   },
   { kind: 'titre_exact', isCandidate: isExact },
   // Jamais moins large que la passe exacte : sinon elle trancherait une égalité.
@@ -83,7 +101,8 @@ export const matchFiches = (
     { match: FicheMatchKind; actionIndex: number }
   >();
   const hadCandidate = new Set<number>();
-  const usableActions = actions.map((a) => hasContent(a.titre));
+  const titledActions = actions.map(titledAction);
+  const usableActions = titledActions.map(({ bare }) => hasContent(bare));
 
   for (const pass of PASSES) {
     const candidates = new Map<number, number[]>();
@@ -92,10 +111,11 @@ export const matchFiches = (
       if (!titre || !hasContent(titre) || matched.has(fiche.id)) {
         return;
       }
-      const actionIndexes = actions.flatMap((action, actionIndex) =>
+      const ficheTitled = titledFiche(titre);
+      const actionIndexes = titledActions.flatMap((action, actionIndex) =>
         usableActions[actionIndex] &&
         ![...matched.values()].some((m) => m.actionIndex === actionIndex) &&
-        pass.isCandidate(titre, action.titre)
+        pass.isCandidate(ficheTitled, action)
           ? [actionIndex]
           : []
       );

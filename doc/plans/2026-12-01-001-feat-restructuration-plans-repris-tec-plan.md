@@ -174,7 +174,7 @@ Table `public.plan_restructuration`, une ligne par plan traité :
 | --- | --- |
 | `plan_id`, `demarche_id`, `collectivite_id` | la cible |
 | `status` | `en_file`, `proposee`, `a_relire`, `appliquee`, `ecartee`, `echec`, `annulee` |
-| `motif` | pourquoi le plan est écarté ou à relire (`plan_touche`, `sans_document`, `format_non_lu`, `seuil_non_atteint`…) |
+| `motif` | pourquoi le plan est écarté, à relire ou en échec (`plan_touche`, `sans_document`, `format_non_lu`, `seuil_non_atteint`, `erreur_modele`, `erreur_application`…) |
 | `fichier_id` | le document lu |
 | `proposition` (jsonb) | squelette, rapprochements, scores |
 | `structure_appliquee`, `fiches_enrichies`, `secteurs_poses`, `titres_numerotes` | ce qui a été fait, en comptes |

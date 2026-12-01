@@ -19,6 +19,7 @@ export const planRestructurationMotifValues = [
   'document_trop_gros',
   'lecture_impossible',
   'erreur_modele',
+  'erreur_application',
   'seuil_non_atteint',
 ] as const;
 
@@ -67,6 +68,8 @@ export const planRestructurationPropositionSchema = z.object({
   }),
   /** Brouillon après normalizeExtractedActions. */
   actions: z.array(extractedActionSchema),
+  /** Numéro de chaque action, lu avant normalisation ; absent des lignes anciennes. */
+  numeros: z.array(z.string().nullable()).optional(),
   fiches: z.array(propositionFicheSchema),
   stats: z.object({
     fiches: z.number().int(),

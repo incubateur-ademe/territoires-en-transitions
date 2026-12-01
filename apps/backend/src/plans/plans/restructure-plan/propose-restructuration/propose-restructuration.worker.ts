@@ -1,4 +1,5 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Logger } from '@nestjs/common';
 import { AI_PLAN_IMPORT_LOCK_DURATION_MS } from '@tet/backend/plans/ai-plan-import/ai-plan-import.queue';
 import { DelayedError, Job, UnrecoverableError } from 'bullmq';
 import {
@@ -15,6 +16,8 @@ import { ProposeRestructurationService } from './propose-restructuration.service
   lockDuration: AI_PLAN_IMPORT_LOCK_DURATION_MS,
 })
 export class ProposeRestructurationWorker extends WorkerHost {
+  private readonly logger = new Logger(ProposeRestructurationWorker.name);
+
   constructor(
     private readonly service: ProposeRestructurationService,
     private readonly repository: ProposeRestructurationRepository,
@@ -28,7 +31,14 @@ export class ProposeRestructurationWorker extends WorkerHost {
     token?: string
   ): Promise<void> {
     // Les imports des utilisateurs passent avant : le modèle est partagé.
-    if ((await this.repository.countImportsInFlight()) > 0) {
+    const importsInFlight = await this.repository.countImportsInFlight();
+    if (importsInFlight > 0) {
+      // Un import bloqué retarderait la file sans fin : le dire à chaque report.
+      this.logger.warn(
+        `Plan ${job.data.planId}: proposition reportée de ${
+          PLAN_RESTRUCTURATION_RETRY_DELAY_MS / 1000
+        } s, ${importsInFlight} import(s) IA en cours`
+      );
       await job.moveToDelayed(
         Date.now() + PLAN_RESTRUCTURATION_RETRY_DELAY_MS,
         token

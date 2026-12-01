@@ -14,11 +14,20 @@ import {
   YOLO_DODO,
 } from '@tet/backend/test';
 import { addTestUserWithIdIfAbsent } from '@tet/backend/users/users/users.test-fixture';
+import ConfigurationService from '@tet/backend/utils/config/configuration.service';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { LlmService } from '@tet/backend/utils/llm/llm.service';
 import { LlmRepository } from '@tet/backend/utils/llm/repositories/llm.repository';
 import { eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from 'vitest';
 import { TrpcRouter } from '../../../utils/trpc/trpc.router';
 import { setupPlanPropose as setupPlanProposeFixture } from './apply-restructuration/restructuration.test-fixture';
 import { ListRestructurationCandidatesRepository } from './list-restructuration-candidates.repository';
@@ -59,6 +68,9 @@ describe(
     let lignesEcritesExists: boolean;
     const cleanups: Array<() => Promise<void>> = [];
     const queueJobs: { name: string; data: unknown; opts: unknown }[] = [];
+    let failNextQueueAdd = false;
+    /** Fournisseur vu par la garde ; aucun modèle n'est appelé dans ce spec. */
+    let llmProvider: 'albert' | 'gemini' = 'albert';
     /** Plans créés par ce spec : la base locale contient les plans repris réels. */
     const ownPlanIds = new Set<number>();
 
@@ -77,6 +89,10 @@ describe(
             .overrideProvider(getQueueToken(PLAN_RESTRUCTURATION_QUEUE_NAME))
             .useValue({
               add: async (name: string, data: unknown, opts: unknown) => {
+                if (failNextQueueAdd) {
+                  failNextQueueAdd = false;
+                  throw new Error('Redis injoignable');
+                }
                 queueJobs.push({ name, data, opts });
                 return { id: 'fake-job' };
               },
@@ -107,6 +123,12 @@ describe(
       db = await getTestDatabase(app);
       router = await getTestRouter(app);
       restructurations = app.get(PlanRestructurationRepository);
+
+      const configuration = app.get(ConfigurationService);
+      const readConfiguration = configuration.get.bind(configuration);
+      vi.spyOn(configuration, 'get').mockImplementation((key) =>
+        key === 'LLM_PROVIDER' ? llmProvider : readConfiguration(key)
+      );
 
       await addTestUserWithIdIfAbsent(db, {
         id: RESTRUCTURE_PLAN_ACTOR_ID,
@@ -206,6 +228,7 @@ describe(
         expect(first).toEqual({
           enqueued: [premier.planId, deuxieme.planId],
           skipped: [],
+          echecs: [],
         });
         expect(await readRow(premier.planId)).toMatchObject({
           status: 'en_file',
@@ -296,6 +319,7 @@ describe(
       expect(row).toBeDefined();
       expect(row).not.toHaveProperty('proposition');
       expect(row).not.toHaveProperty('avant');
+      expect(row).not.toHaveProperty('structureAppliquee');
       expect(row?.fichesRangees).toBeGreaterThan(0);
 
       await serviceRole.revert({ planId });
@@ -316,6 +340,54 @@ describe(
         skipped: [],
         echecs: [{ planId: -1, error: 'PLAN_NOT_FOUND' }],
       });
+    });
+
+    test('refuse de mettre en file quand le fournisseur n’est pas Albert', async () => {
+      const repris = await setupPlanRepris();
+      llmProvider = 'gemini';
+      onTestFinished(() => {
+        llmProvider = 'albert';
+      });
+      queueJobs.length = 0;
+
+      await expect(
+        asServiceRole().enqueue({ planIds: [repris.planId] })
+      ).rejects.toMatchObject({ code: 'PRECONDITION_FAILED' });
+
+      expect(queueJobs).toHaveLength(0);
+      expect(await readRow(repris.planId)).toBeUndefined();
+    });
+
+    test('une mise en file refusée par la file met la ligne en échec', async () => {
+      const enPanne = await setupPlanRepris();
+      const suivant = await setupPlanRepris();
+      queueJobs.length = 0;
+      failNextQueueAdd = true;
+
+      const result = await asServiceRole().enqueue({
+        planIds: [enPanne.planId, suivant.planId],
+      });
+
+      expect(result).toEqual({
+        enqueued: [suivant.planId],
+        skipped: [],
+        echecs: [
+          { planId: enPanne.planId, error: expect.stringContaining('Redis') },
+        ],
+      });
+      const row = await readRow(enPanne.planId);
+      expect(row.status).toBe('echec');
+      expect(row.motif).toBe('erreur_modele');
+      expect(row.erreur).toContain('Redis injoignable');
+      expect(queueJobs.map(({ data }) => data)).toEqual([
+        { planId: suivant.planId, autoApply: false },
+      ]);
+
+      // Une ligne en échec repart au lot suivant.
+      const again = await asServiceRole().enqueue({
+        planIds: [enPanne.planId],
+      });
+      expect(again.enqueued).toEqual([enPanne.planId]);
     });
   }
 );

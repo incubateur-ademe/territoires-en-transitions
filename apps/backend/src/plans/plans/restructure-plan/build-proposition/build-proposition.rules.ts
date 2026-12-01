@@ -1,5 +1,11 @@
-import { extractTitleNumber } from '../../../ai-plan-import/adapters/normalize-plan-labels';
-import { MAX_FICHE_TITLE_LENGTH } from '../../../ai-plan-import/adapters/extracted-action-to-import-action';
+import {
+  capExtractedActionTitles,
+  MAX_FICHE_TITLE_LENGTH,
+} from '../../../ai-plan-import/adapters/extracted-action-to-import-action';
+import {
+  extractTitleNumber,
+  normalizeTitleNumbers,
+} from '../../../ai-plan-import/adapters/normalize-plan-labels';
 import {
   axisPathOf,
   ExtractedAction,
@@ -33,22 +39,62 @@ const shouldEnrich = (action: ExtractedAction): boolean =>
   (action.confidence !== null &&
     action.confidence.score >= ENRICHMENT_MIN_CONFIDENCE);
 
+/**
+ * Numéro de chaque action normalisée, lu sur le titre brut : normalizeExtractedActions
+ * réécrit « Fiche n°12 : Titre » en « 12 Titre », où un nombre seul ne se lit
+ * plus comme un numéro (« 10 bornes de recharge »). Deux titres bruts qui
+ * donnent le même titre normalisé avec des numéros différents : aucun numéro.
+ */
+export const extractActionNumeros = (
+  rawActions: ExtractedAction[],
+  actions: ExtractedAction[]
+): (string | null)[] => {
+  const numeroByTitre = new Map<string, string | null>();
+  const conflicting = new Set<string>();
+  for (const raw of rawActions) {
+    // Mêmes étapes de titre que normalizeExtractedActions : coupe puis numéro.
+    const [normalized] = normalizeTitleNumbers(capExtractedActionTitles([raw]));
+    const numero = extractTitleNumber(raw.titre);
+    if (
+      numeroByTitre.has(normalized.titre) &&
+      numeroByTitre.get(normalized.titre) !== numero
+    ) {
+      conflicting.add(normalized.titre);
+    }
+    numeroByTitre.set(normalized.titre, numero);
+  }
+  return actions.map(({ titre }) =>
+    conflicting.has(titre) ? null : numeroByTitre.get(titre) ?? null
+  );
+};
+
 export const buildProposition = (input: {
   document: PlanRestructurationProposition['document'];
   fiches: { id: number; titre: string | null }[];
   actions: ExtractedAction[];
+  /** Alignés sur `actions` (voir extractActionNumeros). */
+  numeros?: (string | null)[];
 }): {
   proposition: PlanRestructurationProposition;
   status: Extract<PlanRestructurationStatus, 'proposee' | 'a_relire'>;
   motif: Extract<PlanRestructurationMotif, 'seuil_non_atteint'> | null;
 } => {
   const { document, fiches, actions } = input;
-  const matches = matchFiches(fiches, actions);
+  const numeros = actions.map(
+    (action, index) =>
+      input.numeros?.[index] ?? extractTitleNumber(action.titre)
+  );
+  const matches = matchFiches(
+    fiches,
+    actions.map((action, index) => ({
+      titre: action.titre,
+      numero: numeros[index],
+    }))
+  );
   const titreById = new Map(fiches.map((fiche) => [fiche.id, fiche.titre]));
 
   const actionsByNumber = new Map<string, number>();
-  for (const action of actions) {
-    const numero = extractTitleNumber(action.titre);
+  for (const numero of numeros) {
     if (numero !== null) {
       actionsByNumber.set(numero, (actionsByNumber.get(numero) ?? 0) + 1);
     }
@@ -69,7 +115,7 @@ export const buildProposition = (input: {
         };
       }
       const ficheTitre = titreById.get(ficheId) ?? null;
-      const numero = extractTitleNumber(matchedAction.titre);
+      const numero = actionIndex === null ? null : numeros[actionIndex];
       const numbered =
         ficheTitre !== null &&
         extractTitleNumber(ficheTitre) === null &&
@@ -103,6 +149,7 @@ export const buildProposition = (input: {
       version: 1,
       document,
       actions,
+      numeros,
       fiches: propositionFiches,
       stats: {
         fiches: fiches.length,

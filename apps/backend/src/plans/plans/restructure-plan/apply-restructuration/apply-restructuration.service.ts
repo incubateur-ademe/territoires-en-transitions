@@ -21,10 +21,12 @@ import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { TransactionManager } from '@tet/backend/utils/transaction/transaction-manager.service';
 import { applyJaugeStatutChange, FicheWithRelations } from '@tet/domain/plans';
 import { getErrorMessage } from '@tet/domain/utils';
+import { z } from 'zod';
 import { PlanToucheRepository } from '../detect-plan-touche/plan-touche.repository';
 import {
   AvantFiche,
   PlanRestructurationProposition,
+  planRestructurationPropositionSchema,
   PropositionFiche,
   StructureAppliquee,
 } from '../models/plan-restructuration';
@@ -84,7 +86,7 @@ export class ApplyRestructurationService {
     planId: number
   ): Promise<Result<ApplyOutcome, RestructurePlanError>> {
     // Un échec rend la main sans rien écrire : la transaction est annulée.
-    return this.transactionManager.executeSingle<
+    const result = await this.transactionManager.executeSingle<
       ApplyOutcome,
       RestructurePlanError
     >(async (tx) => {
@@ -94,6 +96,41 @@ export class ApplyRestructurationService {
         return this.writeError(planId, error);
       }
     });
+    if (result.success || result.error === 'NOT_PROPOSED') return result;
+    return this.recordFailure(planId, result.error, result.cause);
+  }
+
+  /**
+   * Hors de la transaction annulée : sans trace, la ligne resterait `proposee`
+   * et chaque lot `applyProposed` la reprendrait en premier.
+   */
+  private async recordFailure(
+    planId: number,
+    error: unknown,
+    cause?: Error
+  ): Promise<Result<never, RestructurePlanError>> {
+    // Une exception au commit remonte telle quelle, pas sous forme de code.
+    const code: RestructurePlanError =
+      typeof error === 'string'
+        ? (error as RestructurePlanError)
+        : 'DATABASE_ERROR';
+    const why =
+      cause ?? (typeof error === 'string' ? undefined : toError(error));
+    try {
+      await this.restructurations.markEchec(
+        planId,
+        'erreur_application',
+        why ? `${code} : ${why.message}` : code,
+        'proposee'
+      );
+    } catch (markError) {
+      this.logger.error(
+        `Plan ${planId}: échec d'application non enregistré (${getErrorMessage(
+          markError
+        )})`
+      );
+    }
+    return failure(code, why);
   }
 
   private async applyInTransaction(
@@ -105,6 +142,16 @@ export class ApplyRestructurationService {
     if (row.status !== 'proposee' || !row.proposition) {
       return failure('NOT_PROPOSED');
     }
+    const parsed = planRestructurationPropositionSchema.safeParse(
+      row.proposition
+    );
+    if (!parsed.success) {
+      return failure(
+        'INVALID_PROPOSITION',
+        new Error(`proposition illisible (${z.prettifyError(parsed.error)})`)
+      );
+    }
+    const proposition = parsed.data;
 
     const plan = await this.repository.lockPlan(planId, tx);
     if (!plan) return failure('PLAN_NOT_FOUND');
@@ -123,7 +170,7 @@ export class ApplyRestructurationService {
       tx
     );
     // Une fiche retirée du plan ne laisse pas de trace dans « plan touché ».
-    const ficheSortie = row.proposition.fiches.some(
+    const ficheSortie = proposition.fiches.some(
       ({ ficheId }) => !rootFicheIds.has(ficheId)
     );
     if (touched || ficheSortie) {
@@ -142,11 +189,11 @@ export class ApplyRestructurationService {
       user: buildRequesterUser(RESTRUCTURE_PLAN_ACTOR_ID),
       tx,
     };
-    const axes = await this.createAxes(row.proposition, context);
+    const axes = await this.createAxes(proposition, context);
     if (!axes.success) return axes;
 
     const fiches = await this.applyFiches(
-      row.proposition,
+      proposition,
       axes.data.idsByPath,
       context
     );

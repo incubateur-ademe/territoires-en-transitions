@@ -84,6 +84,26 @@ describe('PlanRestructurationRepository', () => {
     expect(after.motif).toBeNull();
   });
 
+  test('enqueue laisse une ligne en_file récente, reprend une ligne en_file restée plus d’une heure', async () => {
+    await reset();
+    await repository.enqueue(plan());
+    expect(await repository.enqueue(plan())).toBe(false);
+
+    const stale = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
+    await db.db
+      .update(planRestructurationTable)
+      .set({ createdAt: stale, erreur: 'job perdu' })
+      .where(eq(planRestructurationTable.planId, planId));
+
+    expect(await repository.enqueue(plan())).toBe(true);
+    const after = await row();
+    expect(after.status).toBe('en_file');
+    expect(after.erreur).toBeNull();
+    expect(new Date(after.createdAt).getTime()).toBeGreaterThan(
+      Date.now() - 60_000
+    );
+  });
+
   test('saveProposition, markEcartee, markAppliquee, markAnnulee, list, get', async () => {
     await reset();
     await repository.enqueue(plan());
@@ -97,9 +117,14 @@ describe('PlanRestructurationRepository', () => {
     expect(proposed?.status).toBe('proposee');
     expect(proposed?.fichierId).toBe(12);
     expect(proposed?.proposedAt).not.toBeNull();
-    expect(
-      (await repository.list({ status: 'proposee' })).map((r) => r.planId)
-    ).toContain(planId);
+    const summary = (
+      await repository.listSummaries({ status: 'proposee' })
+    ).find((r) => r.planId === planId);
+    expect(summary?.fichierId).toBe(12);
+    expect(summary).not.toHaveProperty('proposition');
+    expect(summary).not.toHaveProperty('avant');
+    expect(summary).not.toHaveProperty('structureAppliquee');
+    expect(await repository.listProposedPlanIds(100)).toContain(planId);
 
     await repository.markEcartee(planId, 'seuil_non_atteint');
     expect((await row()).motif).toBe('seuil_non_atteint');
