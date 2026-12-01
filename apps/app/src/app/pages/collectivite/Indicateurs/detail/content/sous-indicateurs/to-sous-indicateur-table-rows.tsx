@@ -1,12 +1,13 @@
 import { makeCollectiviteIndicateursUrl } from '@/app/app/paths';
 import type { RenameSousIndicateur } from '@/app/indicateurs/sous-indicateurs/data/use-rename-sous-indicateur';
 import { SOUS_INDICATEURS_TOTAL_COLOR } from '@/app/indicateurs/sous-indicateurs/sous-indicateurs-colors';
-import type {
-  SousIndicateurCell,
-  SousIndicateurPeriodCells,
-  SousIndicateurRowCell,
-  SousIndicateursTableData,
-  SousIndicateurTableRow,
+import {
+  hasValeur,
+  type SousIndicateurCell,
+  type SousIndicateurPeriodCells,
+  type SousIndicateurRowCell,
+  type SousIndicateursTableData,
+  type SousIndicateurTableRow,
 } from '@/app/indicateurs/sous-indicateurs/sous-indicateurs-table.rules';
 import type {
   PeriodeTableCell,
@@ -54,6 +55,7 @@ const toValeurOrUndefined = (
 ): number | null | undefined => {
   switch (cell.status) {
     case 'value':
+    case 'entered':
       return cell.valeur;
     case 'empty':
       return null;
@@ -106,7 +108,7 @@ const findDateOfFilledValeur = ({
 }): string | undefined =>
   cells.find(
     (cell) =>
-      cell[field].status === 'value' &&
+      hasValeur(cell[field]) &&
       IndicateurPeriodes.key(
         toPeriode({ periodicite, dateValeur: cell.dateValeur })
       ) === IndicateurPeriodes.key(periode)
@@ -386,5 +388,5 @@ export const hasValeursOnPeriode = ({
         periode,
         periodicite,
       });
-      return resultat.status === 'value' || objectif.status === 'value';
+      return hasValeur(resultat) || hasValeur(objectif);
     });

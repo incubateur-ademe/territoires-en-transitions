@@ -28,6 +28,11 @@ export type SousIndicateurCell =
   | Readonly<{
       status: 'value';
       valeur: Extract<IndicateurTotal, { status: 'complete' }>['valeur'];
+    }>
+  | Readonly<{
+      status: 'entered';
+      valeur: number;
+      incoherentDetail: number | null;
     }>;
 
 export type SousIndicateurPeriodCells = Readonly<
@@ -78,6 +83,7 @@ export type SousIndicateursSource = Readonly<{
 }>;
 
 const EMPTY_CELL: SousIndicateurCell = { status: 'empty' };
+const SUM_TOLERANCE = 1e-6;
 
 export const toSousIndicateurNode = ({
   id,
@@ -97,6 +103,11 @@ export const toSousIndicateurNode = ({
   sansValeurUtilisateur,
   categoryNames: categories?.map(({ nom }) => nom),
 });
+
+export const hasValeur = (
+  cell: SousIndicateurCell | undefined
+): cell is Extract<SousIndicateurCell, { status: 'value' | 'entered' }> =>
+  cell?.status === 'value' || cell?.status === 'entered';
 
 const toCellFromValeur = (valeur: number | null): SousIndicateurCell =>
   valeur === null ? EMPTY_CELL : { status: 'value', valeur };
@@ -263,26 +274,99 @@ const toMissingLabelsLister =
     })
       .filter(
         (child) =>
-          toCellsByDateOfNode({ node: child, context }).get(dateValeur)?.[field]
-            .status !== 'value'
+          !hasValeur(
+            toCellsByDateOfNode({ node: child, context }).get(dateValeur)?.[
+              field
+            ]
+          )
       )
       .map(({ label }) => label);
+
+const toEnteredCell = ({
+  valeur,
+  childrenCells,
+}: {
+  valeur: number;
+  childrenCells: readonly (SousIndicateurCell | undefined)[];
+}): SousIndicateurCell => {
+  const filledCells = childrenCells.filter(hasValeur);
+  const detailSum = filledCells.reduce((sum, cell) => sum + cell.valeur, 0);
+  const isDetailComplete = filledCells.length === childrenCells.length;
+  const isIncoherent =
+    filledCells.length > 0 &&
+    (valeur < detailSum - SUM_TOLERANCE ||
+      (isDetailComplete && Math.abs(valeur - detailSum) > SUM_TOLERANCE));
+  return {
+    status: 'entered',
+    valeur,
+    incoherentDetail: isIncoherent ? detailSum : null,
+  };
+};
 
 const toCellsByDateOfNode = ({
   node,
   context,
+  visitedIds = new Set([node.id]),
 }: {
   node: SousIndicateurNode;
   context: SousIndicateursSource;
-}): CellsByDate =>
-  node.enfantIds.length > 0 && context.totalsByIndicateurId.has(node.id)
-    ? toCellsByDateFromTotals({
-        totals: context.totalsByIndicateurId.get(node.id) ?? [],
-        listMissingLabels: toMissingLabelsLister({ parent: node, context }),
-      })
-    : toCellsByDateFromValeurs(
-        context.valeursByIndicateurId.get(node.id) ?? []
-      );
+  visitedIds?: ReadonlySet<number>;
+}): CellsByDate => {
+  if (
+    node.enfantIds.length === 0 ||
+    !context.totalsByIndicateurId.has(node.id)
+  ) {
+    return toCellsByDateFromValeurs(
+      context.valeursByIndicateurId.get(node.id) ?? []
+    );
+  }
+  const computedCellsByDate = toCellsByDateFromTotals({
+    totals: context.totalsByIndicateurId.get(node.id) ?? [],
+    listMissingLabels: toMissingLabelsLister({ parent: node, context }),
+  });
+  const enteredCellsByDate = toCellsByDateFromValeurs(
+    context.valeursByIndicateurId.get(node.id) ?? []
+  );
+  const childrenCellsByDate = listChildNodes({
+    enfantIds: node.enfantIds,
+    visitedIds,
+    nodesById: context.nodesById,
+  }).map((child) =>
+    toCellsByDateOfNode({
+      node: child,
+      context,
+      visitedIds: new Set([...visitedIds, child.id]),
+    })
+  );
+
+  const toFieldCell = ({
+    dateValeur,
+    field,
+  }: {
+    dateValeur: string;
+    field: IndicateurValeurField;
+  }): SousIndicateurCell => {
+    const entered = enteredCellsByDate.get(dateValeur)?.[field];
+    return entered?.status === 'value'
+      ? toEnteredCell({
+          valeur: entered.valeur,
+          childrenCells: childrenCellsByDate.map(
+            (cellsByDate) => cellsByDate.get(dateValeur)?.[field]
+          ),
+        })
+      : computedCellsByDate.get(dateValeur)?.[field] ?? EMPTY_CELL;
+  };
+
+  return new Map(
+    listDates([computedCellsByDate, enteredCellsByDate]).map((dateValeur) => [
+      dateValeur,
+      {
+        resultat: toFieldCell({ dateValeur, field: 'resultat' }),
+        objectif: toFieldCell({ dateValeur, field: 'objectif' }),
+      },
+    ])
+  );
+};
 
 const listDates = (cellsByDateList: readonly CellsByDate[]): string[] =>
   uniq(
@@ -321,17 +405,11 @@ export const buildSousIndicateursTableData = ({
     tableNode,
     cellsByDate: toCellsByDateOfNode({ node: tableNode.node, context }),
   }));
-  const rootTotals = context.totalsByIndicateurId.get(rootId) ?? [];
-  const totalCellsByDate = toCellsByDateFromTotals({
-    totals: rootTotals,
-    listMissingLabels: toMissingLabelsLister({
-      parent: {
-        id: rootId,
-        enfantIds: context.nodesById.get(rootId)?.enfantIds ?? [],
-      },
-      context,
-    }),
-  });
+  const rootNode = context.nodesById.get(rootId);
+  const totalCellsByDate: CellsByDate =
+    rootNode === undefined
+      ? new Map()
+      : toCellsByDateOfNode({ node: rootNode, context });
   const columns = listDates([
     totalCellsByDate,
     ...rowsWithCellsByDate.map(({ cellsByDate }) => cellsByDate),
@@ -365,7 +443,7 @@ export const findLatestResultatDate = ({
     ...rows.flatMap(({ cells }) => cells),
     ...totalCells,
   ]
-    .filter(({ resultat }) => resultat.status === 'value')
+    .filter(({ resultat }) => hasValeur(resultat))
     .map(({ dateValeur }) => dateValeur);
 
   return datesWithResultat.length === 0

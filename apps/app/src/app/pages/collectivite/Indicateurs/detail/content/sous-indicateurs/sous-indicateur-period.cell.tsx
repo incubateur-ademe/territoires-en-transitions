@@ -46,6 +46,7 @@ const MutedText = ({ children }: PropsWithChildren): JSX.Element => (
 const FilledCellContent = ({ field, cell }: FilledField): JSX.Element => {
   switch (cell.status) {
     case 'value':
+    case 'entered':
       return <span>{toLocaleFixed(cell.valeur, 2)}</span>;
     case 'incomplete': {
       const label = appLabels.indicateurTotalManquant({
