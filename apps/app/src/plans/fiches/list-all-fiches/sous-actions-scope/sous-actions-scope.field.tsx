@@ -1,5 +1,6 @@
 import { appLabels } from '@/app/labels/catalog';
 import { Checkbox } from '@tet/ui';
+import { useId } from 'react';
 
 type Props = {
   /** `true` : les filtres s'appliquent aussi aux sous-actions */
@@ -11,17 +12,22 @@ type Props = {
 export const SousActionsScopeField = ({
   withSousActionsMatches,
   onChange,
-}: Props) => (
-  <div>
-    <Checkbox
-      variant="switch"
-      label={appLabels.filtresInclureSousActions}
-      checked={withSousActionsMatches}
-      onChange={(event) => onChange(event.target.checked)}
-      data-test="plans.fiches.filtres.perimetre.actions-et-sous-actions"
-    />
-    <p className="mt-2 mb-0 text-xs text-grey-7">
-      {appLabels.filtresPerimetreInfo}
-    </p>
-  </div>
-);
+}: Props) => {
+  const infoId = useId();
+
+  return (
+    <div>
+      <Checkbox
+        variant="switch"
+        label={appLabels.filtresInclureSousActions}
+        checked={withSousActionsMatches}
+        onChange={(event) => onChange(event.target.checked)}
+        aria-describedby={infoId}
+        data-test="plans.fiches.filtres.perimetre.actions-et-sous-actions"
+      />
+      <p id={infoId} className="mt-2 mb-0 text-xs text-grey-7">
+        {appLabels.filtresPerimetreInfo}
+      </p>
+    </div>
+  );
+};
