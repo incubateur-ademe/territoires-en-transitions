@@ -36,6 +36,12 @@ export class IndicateurValeursPom {
     );
   }
 
+  addButton(annee: number | IndicateurPeriode, source = 'collectivite') {
+    return this.cell(annee, source).getByRole('button', {
+      name: /^Ajouter une donnée/,
+    });
+  }
+
   async expectPeriodeInView(annee: number) {
     const periode = IndicateurPeriodes.fromYear(annee);
     // Check geometry before any interaction can scroll the cell into view.
@@ -112,11 +118,12 @@ export class IndicateurValeursPom {
   ) {
     const cell = this.cell(annee);
     await expect(cell).toBeVisible();
-    const add = cell.getByTestId('indicateurs.valeurs.add');
-    const addObjectif = cell.getByTestId('indicateurs.valeurs.objectif.add');
+    const add = this.addButton(annee);
+    const addObjectif = cell.getByRole('button', {
+      name: /^Ajouter un objectif/,
+    });
     if (await add.count()) {
       await add.click();
-      await this.page.getByRole('button', { name: type, exact: true }).click();
     } else if (type === 'Objectif' && (await addObjectif.count())) {
       await addObjectif.click();
     } else {

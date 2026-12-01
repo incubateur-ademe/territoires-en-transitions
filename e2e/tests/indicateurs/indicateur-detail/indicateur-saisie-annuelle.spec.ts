@@ -125,7 +125,7 @@ test('Regrouper deux versions annuelles successives de la même source après re
   }
 });
 
-test('Choisir un résultat ou un objectif et quitter le menu au clavier', async ({
+test('Saisir un résultat puis un objectif au clavier et quitter la saisie', async ({
   page,
   collectivites,
   indicateurs,
@@ -150,57 +150,37 @@ test('Choisir un résultat ou un objectif et quitter le menu au clavier', async 
   await indicateurDetailPom.goto(collectivite.data.id, indicateurId);
   const valeurs = new IndicateurValeursPom(page);
 
-  const firstAdd = valeurs.cell(2025).getByTestId('indicateurs.valeurs.add');
-  const secondAdd = valeurs.cell(2026).getByTestId('indicateurs.valeurs.add');
+  const firstAdd = valeurs.addButton(2025);
+  const secondAdd = valeurs.addButton(2026);
   await firstAdd.focus();
   await page.keyboard.press('Tab');
   await expect(secondAdd).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(firstAdd).toBeFocused();
   await page.keyboard.press('Enter');
-  const resultat = page.getByRole('button', { name: 'Résultat', exact: true });
-  const objectif = page.getByRole('button', { name: 'Objectif', exact: true });
+  const resultat = valeurs.valueInput(2025, 'Résultat');
+  const objectif = valeurs.valueInput(2025, 'Objectif');
   await expect(resultat).toBeFocused();
-  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Tab');
   await expect(objectif).toBeFocused();
-  await page.keyboard.press('ArrowUp');
-  await expect(resultat).toBeFocused();
-  await page.keyboard.press('ArrowUp');
-  await expect(objectif).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await expect(resultat).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(firstAdd).toBeFocused();
-  await expect(firstAdd).toHaveAttribute('aria-expanded', 'false');
+  await expect(resultat).toHaveCount(0);
+  await expect(objectif).toHaveCount(0);
+  await expect(firstAdd).toBeVisible();
 
+  await firstAdd.focus();
   await page.keyboard.press('Enter');
   await expect(resultat).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(objectif).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(secondAdd).toBeFocused();
-  await expect(firstAdd).toHaveAttribute('aria-expanded', 'false');
-
-  await page.keyboard.press('Shift+Tab');
-  await expect(firstAdd).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(resultat).toBeFocused();
-  await page.keyboard.press('Enter');
-  const resultatInput = valeurs.valueInput(2025, 'Résultat');
-  await expect(resultatInput).toBeFocused();
-  await resultatInput.fill('10');
+  await resultat.fill('10');
   const resultatSaved = valeurs.waitForUpsertValeurResponse();
-  await resultatInput.press('Enter');
+  await resultat.press('Enter');
   await resultatSaved;
+  await expect(resultat).toHaveCount(0);
+  await expect(objectif).toHaveCount(0);
 
   await secondAdd.focus();
   await page.keyboard.press('Space');
-  await expect(resultat).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await expect(objectif).toBeFocused();
-  await page.keyboard.press('Enter');
   const objectifInput = valeurs.valueInput(2026, 'Objectif');
-  await expect(objectifInput).toBeFocused();
   await objectifInput.fill('20');
   const objectifSaved = valeurs.waitForUpsertValeurResponse();
   await objectifInput.press('Enter');
@@ -363,7 +343,7 @@ test('Saisir résultat et objectif dans la même période annuelle', async ({
 
   const valueHalves = valeurs
     .cell(2025)
-    .getByTestId('indicateurs.valeurs.slots')
+    .locator('.grid')
     .locator(':scope > div');
   const expectCenteredSeparator = async () => {
     await expect(valueHalves).toHaveCount(2);
@@ -469,9 +449,7 @@ test('Distinguer les données locales non renseignées des données externes ind
   const missingExternal = valeurs.cell(2024, 'citepa');
   await expect(missingExternal).toHaveText('Donnée indisponible');
   await expect(missingExternal.getByRole('button')).toHaveCount(0);
-  await expect(
-    valeurs.cell(2025).getByTestId('indicateurs.valeurs.add')
-  ).toBeVisible();
+  await expect(valeurs.addButton(2025)).toBeVisible();
   await collectivite.addUser({ role: 'lecture', autoLogin: true });
   await page.reload();
   await expect(missingExternal).toHaveText('Donnée indisponible');
@@ -532,14 +510,12 @@ test('Proposer uniquement un objectif pour une année future', async ({
   }
   await indicateurDetailPom.goto(collectiviteId, indicateurId);
   const valeurs = new IndicateurValeursPom(page);
-  await valeurs.cell(2026).getByTestId('indicateurs.valeurs.add').click();
-  await expect(
-    page.getByRole('button', { name: 'Résultat', exact: true })
-  ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Objectif', exact: true })
-  ).toBeVisible();
+  await valeurs.addButton(2026).click();
+  await expect(valeurs.valueInput(2026, 'Résultat')).toBeFocused();
+  await expect(valeurs.valueInput(2026, 'Objectif')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(valeurs.valueInput(2026, 'Résultat')).toHaveCount(0);
+  await expect(valeurs.valueInput(2026, 'Objectif')).toHaveCount(0);
 
   await valeurs.ajouterAnneeInput.fill('2027');
   await valeurs.ajouterAnneeInput.press('Enter');
@@ -551,9 +527,7 @@ test('Proposer uniquement un objectif pour une année future', async ({
     exact: true,
   });
   await expect(addObjectif).toHaveText('Ajouter un objectif');
-  await expect(
-    valeurs.cell(2027).getByTestId('indicateurs.valeurs.add')
-  ).toHaveCount(0);
+  await expect(valeurs.addButton(2027)).toHaveCount(0);
   await addObjectif.focus();
   await page.keyboard.press('Enter');
   const input = valeurs.valueInput(2027, 'Objectif');
@@ -586,10 +560,8 @@ test('Proposer uniquement un objectif pour une année future', async ({
   // La période devient courante : la saisie d'un résultat est alors disponible.
   await page.clock.setFixedTime(new Date('2027-01-01T12:00:00+01:00'));
   await page.reload();
-  await valeurs.cell(2027).getByTestId('indicateurs.valeurs.add').click();
-  await expect(
-    page.getByRole('button', { name: 'Résultat', exact: true })
-  ).toBeVisible();
+  await valeurs.addButton(2027).click();
+  await expect(valeurs.valueInput(2027, 'Résultat')).toBeFocused();
 });
 
 test('Enregistrer les deux commentaires annuels et les consulter en lecture seule', async ({
@@ -783,8 +755,7 @@ test('Attendre la sauvegarde d’un objectif zéro et conserver sa saisie après
   const valeurs = new IndicateurValeursPom(page);
   await valeurs.ajouterAnneeInput.fill('2026');
   await valeurs.ajouterAnneeInput.press('Enter');
-  await valeurs.cell(2026).getByTestId('indicateurs.valeurs.add').click();
-  await page.getByRole('button', { name: 'Objectif', exact: true }).click();
+  await valeurs.addButton(2026).click();
   const input = valeurs.valueInput(2026, 'Objectif');
   await input.fill('0');
 
@@ -980,9 +951,8 @@ for (const [field, otherField, type, otherType] of [
     });
     await indicateurDetailPom.goto(collectiviteId, indicateurId);
     const valeurs = new IndicateurValeursPom(page);
-    const add = valeurs.cell(2026).getByTestId('indicateurs.valeurs.add');
+    const add = valeurs.addButton(2026);
     await add.click();
-    await page.getByRole('button', { name: type, exact: true }).click();
     const input = valeurs.valueInput(2026, type);
     await input.fill('20');
 
@@ -1005,11 +975,10 @@ for (const [field, otherField, type, otherType] of [
       await expect(input).toHaveAttribute('aria-busy', 'true');
       await input.press('Escape');
       await add.click();
-      await page.getByRole('button', { name: type, exact: true }).click();
       await input.fill('30');
 
       // La seconde écriture doit attendre la première, même après le retour
-      // au menu vide. Observer les requêtes avant de libérer la réponse lente.
+      // à la cellule vide. Observer les requêtes avant de libérer la réponse lente.
       const concurrentWrite = page
         .waitForRequest(/indicateurs\.valeurs\.upsert/, { timeout: 1000 })
         .then(
