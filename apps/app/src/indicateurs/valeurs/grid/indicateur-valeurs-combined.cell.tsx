@@ -5,7 +5,8 @@ import { Button, ButtonMenu, cn } from '@tet/ui';
 import { capitalize } from '@tet/ui/labels/plural';
 import { useState } from 'react';
 import { IndicateurValeurSlot } from './indicateur-valeur.slot';
-import type { IndicateurValeurField } from './types';
+import { IndicateurValeurSommeHint } from './indicateur-valeur-somme.hint';
+import type { IndicateurValeurField, IndicateurValeurWarning } from './types';
 import { useCellEdit } from './use-cell-edit';
 
 export const IndicateurValeursCombinedCell = ({
@@ -25,7 +26,9 @@ export const IndicateurValeursCombinedCell = ({
   readonly?: boolean;
   isFuture: boolean;
   emptyLabel?: string;
-  warnings?: Readonly<Partial<Record<IndicateurValeurField, string>>>;
+  warnings?: Readonly<
+    Partial<Record<IndicateurValeurField, IndicateurValeurWarning>>
+  >;
   incompleteLabels?: Readonly<Partial<Record<IndicateurValeurField, string>>>;
   onSave: (
     type: IndicateurValeurField,
@@ -47,6 +50,12 @@ export const IndicateurValeursCombinedCell = ({
     setEditingFields((fields) => ({ ...fields, [type]: isEditing }));
   };
   const isEditing = editingFields.resultat || editingFields.objectif;
+  const fieldWithSommeHint = (['resultat', 'objectif'] as const).find(
+    (type) =>
+      editingFields[type] &&
+      warnings?.[type] !== undefined &&
+      (type === 'resultat' ? resultatEdit : objectifEdit).status === 'idle'
+  );
   const hasIncompleteLabel =
     incompleteLabels?.resultat !== undefined ||
     incompleteLabels?.objectif !== undefined;
@@ -152,6 +161,19 @@ export const IndicateurValeursCombinedCell = ({
           );
         })}
       </div>
+      {fieldWithSommeHint && warnings?.[fieldWithSommeHint] && (
+        <IndicateurValeurSommeHint
+          warning={warnings[fieldWithSommeHint]}
+          onUse={() => {
+            (fieldWithSommeHint === 'resultat'
+              ? resultatEdit
+              : objectifEdit
+            ).cancel();
+            setEditing(fieldWithSommeHint, false);
+            void onSave(fieldWithSommeHint, null);
+          }}
+        />
+      )}
     </div>
   );
 };

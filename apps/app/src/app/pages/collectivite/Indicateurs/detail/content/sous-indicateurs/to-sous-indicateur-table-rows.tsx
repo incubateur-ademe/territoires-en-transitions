@@ -14,7 +14,10 @@ import type {
   PeriodeTableRow,
 } from '@/app/indicateurs/valeurs/periodes-table/periodes-table.types';
 import type { SaveSousIndicateurValeur } from '@/app/indicateurs/sous-indicateurs/data/use-save-sous-indicateur-valeur';
-import type { IndicateurValeurField } from '@/app/indicateurs/valeurs/grid/types';
+import type {
+  IndicateurValeurField,
+  IndicateurValeurWarning,
+} from '@/app/indicateurs/valeurs/grid/types';
 import { appLabels } from '@/app/labels/catalog';
 import {
   IndicateurPeriodes,
@@ -90,7 +93,7 @@ const toIncompleteLabels = (
 
 const toWarnings = (
   cells: SousIndicateurPeriodCells
-): Readonly<Partial<Record<IndicateurValeurField, string>>> =>
+): Readonly<Partial<Record<IndicateurValeurField, IndicateurValeurWarning>>> =>
   Object.fromEntries(
     (['resultat', 'objectif'] as const).flatMap((field) => {
       const cell = cells[field];
@@ -98,9 +101,17 @@ const toWarnings = (
         ? [
             [
               field,
-              appLabels.indicateurTotalSaisiIncoherent({
-                detailSum: cell.incoherentDetail,
-              }),
+              {
+                message: appLabels.indicateurTotalSaisiIncoherent({
+                  detailSum: cell.incoherentDetail,
+                }),
+                sumLabel: appLabels.indicateurTotalSaisiSomme({
+                  detailSum: cell.incoherentDetail,
+                }),
+                revertLabel: appLabels.indicateurTotalSaisiRevenirSomme({
+                  detailSum: cell.incoherentDetail,
+                }),
+              },
             ],
           ]
         : [];

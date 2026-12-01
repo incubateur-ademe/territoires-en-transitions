@@ -216,7 +216,13 @@ describe('toSousIndicateurTable : valeurs d’une ligne qui a des enfants', () =
       kind: 'valeurs',
       resultat: 80,
       warnings: {
-        resultat: appLabels.indicateurTotalSaisiIncoherent({ detailSum: 90 }),
+        resultat: {
+          message: appLabels.indicateurTotalSaisiIncoherent({ detailSum: 90 }),
+          sumLabel: appLabels.indicateurTotalSaisiSomme({ detailSum: 90 }),
+          revertLabel: appLabels.indicateurTotalSaisiRevenirSomme({
+            detailSum: 90,
+          }),
+        },
       },
     });
   });

@@ -32,6 +32,11 @@ export const indicateursLabels = {
   indicateurValeurMasquee: 'Valeur masquée',
   indicateurTotalSaisiIncoherent: ({ detailSum }: { detailSum: number }) =>
     `Le détail fait déjà ${detailSum}`,
+  indicateurTotalSaisiSomme: ({ detailSum }: { detailSum: number }) =>
+    `Somme : ${detailSum}`,
+  indicateurTotalSaisiUtiliser: 'Utiliser',
+  indicateurTotalSaisiRevenirSomme: ({ detailSum }: { detailSum: number }) =>
+    `Revenir à la somme du détail (${detailSum})`,
   indicateurTotalManquant: ({
     champ,
     sousIndicateurs,

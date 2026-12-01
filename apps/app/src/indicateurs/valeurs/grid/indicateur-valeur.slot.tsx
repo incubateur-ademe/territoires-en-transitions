@@ -3,7 +3,7 @@
 import { appLabels } from '@/app/labels/catalog';
 import { Button, cn, Field, FieldMessage, Icon, Tooltip } from '@tet/ui';
 import { useEffect, useRef } from 'react';
-import type { IndicateurValeurField } from './types';
+import type { IndicateurValeurField, IndicateurValeurWarning } from './types';
 import {
   getIndicateurValeurFieldLabel,
   IndicateurValeurContent,
@@ -18,7 +18,7 @@ type Props = {
   periodeLabel: string;
   value: number | null;
   readonly?: boolean;
-  warning?: string;
+  warning?: IndicateurValeurWarning;
   incompleteLabel?: string;
   isEditing: boolean;
   onEditingChange: (isEditing: boolean) => void;
@@ -78,7 +78,7 @@ export const IndicateurValeurSlot = ({
       <IndicateurValeurContent type={type} className="gap-1 text-base">
         {numberFormat.format(value)}
         {warning && (
-          <Tooltip label={warning}>
+          <Tooltip label={warning.message}>
             <span>
               <Icon
                 icon="alert-fill"
@@ -86,7 +86,7 @@ export const IndicateurValeurSlot = ({
                 className="text-warning-1"
                 aria-hidden
               />
-              <span className="sr-only">{warning}</span>
+              <span className="sr-only">{warning.message}</span>
             </span>
           </Tooltip>
         )}
@@ -158,9 +158,6 @@ export const IndicateurValeurSlot = ({
           </Field>
         )}
       </div>
-      {isEditing && warning && !edit.error && (
-        <FieldMessage state="warning" message={warning} />
-      )}
       {isEditing && edit.error && (
         <FieldMessage
           state="error"

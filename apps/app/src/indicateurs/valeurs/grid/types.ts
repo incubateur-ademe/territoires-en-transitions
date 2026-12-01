@@ -39,3 +39,9 @@ export type IndicateurTableRow = {
  * d'en-tête collant.
  */
 export type GridMaxHeight = 'compact' | 'viewport' | 'none';
+
+export type IndicateurValeurWarning = Readonly<{
+  message: string;
+  sumLabel: string;
+  revertLabel: string;
+}>;
