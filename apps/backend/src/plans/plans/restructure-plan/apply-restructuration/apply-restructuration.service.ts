@@ -333,7 +333,7 @@ export class ApplyRestructurationService {
       RestructurePlanError
     >
   > {
-    const filled =
+    const picked =
       enrichment?.resolved !== undefined
         ? pickEmptyFields(
             existing,
@@ -343,6 +343,10 @@ export class ApplyRestructurationService {
             )
           )
         : {};
+    // Une jauge déjà saisie est un champ rempli : le statut la recalculerait.
+    const { statut: _statut, ...withoutStatut } = picked;
+    const filled: UpdateFicheInput =
+      existing.jauge != null && existing.jauge > 0 ? withoutStatut : picked;
     const axeId =
       axisPath.length > 0 ? axeIdsByPath.get(pathKey(axisPath)) : undefined;
     const retitled = titre !== null && titre !== existing.titre;
@@ -400,6 +404,9 @@ export class ApplyRestructurationService {
           ? {
               origine: secteursAvant.origine,
               secteurs: secteursAvant.secteurs,
+              methode: secteursAvant.methode,
+              justification: secteursAvant.justification,
+              reponseCommuns: secteursAvant.reponseCommuns,
             }
           : null,
         secteursEcrits,

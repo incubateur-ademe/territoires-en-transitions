@@ -142,9 +142,12 @@ export async function addTestUser(
   };
 }
 
+const SYSTEM_ACCOUNT_ID = '00000000-0000-0000-0000-000000000001';
+
 /**
  * Compte à identifiant fixe (compte système…) : créé s'il manque, retiré par
- * `cleanup` seulement si la fixture l'a créé. Les lignes qui le référencent
+ * `cleanup` seulement si la fixture l'a créé, jamais pour le compte système
+ * `00000000-0000-0000-0000-000000000001`. Les lignes qui le référencent
  * doivent être nettoyées avant.
  */
 export async function addTestUserWithIdIfAbsent(
@@ -170,11 +173,12 @@ export async function addTestUserWithIdIfAbsent(
       createdAt: sql`now()`,
       updatedAt: sql`now()`,
     })
-    .onConflictDoNothing()
+    .onConflictDoNothing({ target: authUsersTable.id })
     .returning({ id: authUsersTable.id });
 
   const cleanup = async () => {
-    if (created.length === 0) return;
+    // Plusieurs specs partagent ce compte et peuvent tourner en parallèle.
+    if (created.length === 0 || id === SYSTEM_ACCOUNT_ID) return;
     await db.delete(dcpTable).where(eq(dcpTable.id, id));
     await db
       .delete(utilisateurVerifieTable)
