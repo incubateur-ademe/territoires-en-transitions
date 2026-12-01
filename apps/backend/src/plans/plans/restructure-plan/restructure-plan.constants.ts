@@ -10,6 +10,9 @@ const PLAN_REPRIS_IMPORT_WINDOW_MS = 15 * 60 * 1000;
 export const planRepriseReference = (planCreatedAt: string): Date =>
   new Date(new Date(planCreatedAt).getTime() + PLAN_REPRIS_IMPORT_WINDOW_MS);
 
+/** Une ligne `en_file` plus ancienne a perdu son job : `enqueue` la reprend. */
+export const RESTRUCTURATION_EN_FILE_STALE_MS = 60 * 60 * 1000;
+
 /** Part minimale de fiches rapprochées pour proposer sans relecture. */
 export const RESTRUCTURATION_MIN_COVERAGE = 0.6;
 

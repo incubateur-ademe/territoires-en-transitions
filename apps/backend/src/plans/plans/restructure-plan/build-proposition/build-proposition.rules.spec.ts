@@ -1,8 +1,12 @@
+import { normalizeExtractedActions } from '../../../ai-plan-import/adapters/extracted-action-to-import-action';
 import {
   createEmptyExtractedAction,
   ExtractedAction,
 } from '../../../ai-plan-import/models/extracted-action';
-import { buildProposition } from './build-proposition.rules';
+import {
+  buildProposition,
+  extractActionNumeros,
+} from './build-proposition.rules';
 
 const document = {
   origin: 'case_programme' as const,
@@ -36,9 +40,7 @@ const build = (fichesCount: number, matchedCount: number) =>
       id: i + 1,
       titre: titleOf(i),
     })),
-    actions: Array.from({ length: matchedCount }, (_, i) =>
-      action(titleOf(i))
-    ),
+    actions: Array.from({ length: matchedCount }, (_, i) => action(titleOf(i))),
   });
 
 describe('buildProposition', () => {
@@ -124,6 +126,55 @@ describe('buildProposition', () => {
         ],
       });
       expect(proposition.fiches[0].match).not.toBe('aucun');
+      expect(proposition.fiches[0].titre).toBeNull();
+    });
+
+    it('lit le numéro sur le titre brut, avant normalizeExtractedActions', () => {
+      const raw = [
+        action('Fiche n°12 : Rénover les écoles'),
+        action('Action 3 - Développer le vélo'),
+      ];
+      const { actions } = normalizeExtractedActions(raw);
+      expect(actions.map(({ titre }) => titre)).toEqual([
+        '12 Rénover les écoles',
+        '3 Développer le vélo',
+      ]);
+
+      const { proposition } = buildProposition({
+        document,
+        fiches: [
+          { id: 1, titre: 'Rénover les écoles' },
+          { id: 2, titre: 'Développer le vélo' },
+        ],
+        actions,
+        numeros: extractActionNumeros(raw, actions),
+      });
+
+      expect(proposition.numeros).toEqual(['12', '3']);
+      expect(proposition.fiches.map(({ titre }) => titre)).toEqual([
+        '12 Rénover les écoles',
+        '3 Développer le vélo',
+      ]);
+      expect(proposition.fiches.map(({ match }) => match)).toEqual([
+        'titre_exact',
+        'titre_exact',
+      ]);
+    });
+
+    it('ne lit jamais un nombre en tête de titre comme un numéro', () => {
+      const raw = [action('10 bornes de recharge')];
+      const { actions } = normalizeExtractedActions(raw);
+      const numeros = extractActionNumeros(raw, actions);
+      expect(numeros).toEqual([null]);
+
+      const { proposition } = buildProposition({
+        document,
+        fiches: [{ id: 1, titre: 'Bornes de recharge' }],
+        actions,
+        numeros,
+      });
+
+      expect(proposition.numeros).toEqual([null]);
       expect(proposition.fiches[0].titre).toBeNull();
     });
 

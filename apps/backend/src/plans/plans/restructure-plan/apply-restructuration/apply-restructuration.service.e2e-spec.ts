@@ -14,7 +14,16 @@ import { LlmService } from '@tet/backend/utils/llm/llm.service';
 import { LlmRepository } from '@tet/backend/utils/llm/repositories/llm.repository';
 import { StatutEnum } from '@tet/domain/plans';
 import { and, asc, eq, ne, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { FicheActionRepository } from '@tet/backend/plans/fiches/fiche-action.repository';
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from 'vitest';
 import { planRestructurationTable } from '../models/plan-restructuration.table';
 import { PlanRestructurationRepository } from '../plan-restructuration.repository';
 import { ProposeRestructurationRepository } from '../propose-restructuration/propose-restructuration.repository';
@@ -341,5 +350,54 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
     await worker.run({ planId, autoApply: true });
     expect((await readRow(planId)).status).toBe('appliquee');
     expect(await readSousAxes(planId)).toHaveLength(3);
+  });
+
+  test('une erreur d’écriture annule tout et met la ligne en échec', async () => {
+    const { planId, ficheIds } = await setupPlanPropose();
+    const fiche0Before = await readFiche(ficheIds[0]);
+    const applyUpdate = vi
+      .spyOn(app.get(FicheActionRepository), 'applyUpdate')
+      .mockRejectedValueOnce(new Error('écriture impossible'));
+    onTestFinished(() => applyUpdate.mockRestore());
+
+    const result = await service.apply(planId);
+
+    expect(result).toMatchObject({ success: false, error: 'DATABASE_ERROR' });
+    const row = await readRow(planId);
+    expect(row.status).toBe('echec');
+    expect(row.motif).toBe('erreur_application');
+    expect(row.erreur).toContain('écriture impossible');
+    expect(row.appliedAt).toBeNull();
+    expect(await readSousAxes(planId)).toEqual([]);
+    expect(await readAxeIdsOf(ficheIds[0])).toEqual([planId]);
+    expect(await readFiche(ficheIds[0])).toEqual(fiche0Before);
+
+    // Plus `proposee` : un nouveau lot ne la reprend pas.
+    expect(await service.apply(planId)).toMatchObject({
+      success: false,
+      error: 'NOT_PROPOSED',
+    });
+  });
+
+  test('une proposition illisible met la ligne en échec sans rien écrire', async () => {
+    const { planId, ficheIds } = await setupPlanPropose();
+    const fiche0Before = await readFiche(ficheIds[0]);
+    await db.db
+      .update(planRestructurationTable)
+      .set({ proposition: { version: 1, fiches: 'abîmée' } as never })
+      .where(eq(planRestructurationTable.planId, planId));
+
+    const result = await service.apply(planId);
+
+    expect(result).toMatchObject({
+      success: false,
+      error: 'INVALID_PROPOSITION',
+    });
+    const row = await readRow(planId);
+    expect(row.status).toBe('echec');
+    expect(row.motif).toBe('erreur_application');
+    expect(row.erreur).toContain('proposition illisible');
+    expect(await readSousAxes(planId)).toEqual([]);
+    expect(await readFiche(ficheIds[0])).toEqual(fiche0Before);
   });
 });

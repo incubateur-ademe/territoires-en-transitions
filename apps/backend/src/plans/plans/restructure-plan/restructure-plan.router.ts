@@ -1,7 +1,10 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
+import ConfigurationService from '@tet/backend/utils/config/configuration.service';
 import { createTrpcErrorHandler } from '@tet/backend/utils/trpc/trpc-error-handler';
 import { TrpcService } from '@tet/backend/utils/trpc/trpc.service';
+import { getErrorMessage } from '@tet/domain/utils';
+import { TRPCError } from '@trpc/server';
 import { Queue } from 'bullmq';
 import { z } from 'zod';
 import { ApplyRestructurationService } from './apply-restructuration/apply-restructuration.service';
@@ -53,6 +56,7 @@ export class RestructurePlanRouter {
     private readonly candidates: ListRestructurationCandidatesRepository,
     private readonly applyService: ApplyRestructurationService,
     private readonly revertService: RevertRestructurationService,
+    private readonly configuration: ConfigurationService,
     @InjectQueue(PLAN_RESTRUCTURATION_QUEUE_NAME)
     private readonly queue: Queue<PlanRestructurationJobData>
   ) {}
@@ -66,27 +70,54 @@ export class RestructurePlanRouter {
       enqueue: this.trpc.serviceRoleProcedure
         .input(enqueueInputSchema)
         .mutation(async ({ input }) => {
+          // Le job appelle le modèle de LLM_PROVIDER : jamais Gemini, payant.
+          if (this.configuration.get('LLM_PROVIDER') !== 'albert') {
+            throw new TRPCError({
+              code: 'PRECONDITION_FAILED',
+              message:
+                'La restructuration ne se lance qu’avec LLM_PROVIDER=albert',
+            });
+          }
+
           const candidates = input.planIds
             ? await this.candidates.listByPlanIds(input.planIds)
             : await this.candidates.listNew(input.limit);
 
           const enqueued: number[] = [];
+          const echecs: { planId: number; error: string }[] = [];
           for (const candidate of candidates) {
             // Faux : une ligne existe déjà dans un statut qui ne se rejoue pas.
             if (!(await this.restructurations.enqueue(candidate))) continue;
-            // Pas de jobId : il bloquerait la remise en file pendant la rétention.
-            await this.queue.add(
-              PROPOSE_RESTRUCTURATION_JOB_NAME,
-              { planId: candidate.planId, autoApply: input.autoApply },
-              PLAN_RESTRUCTURATION_JOB_OPTIONS
-            );
-            enqueued.push(candidate.planId);
+            try {
+              // Pas de jobId : il bloquerait la remise en file pendant la rétention.
+              await this.queue.add(
+                PROPOSE_RESTRUCTURATION_JOB_NAME,
+                { planId: candidate.planId, autoApply: input.autoApply },
+                PLAN_RESTRUCTURATION_JOB_OPTIONS
+              );
+              enqueued.push(candidate.planId);
+            } catch (error) {
+              // Sans job, la ligne resterait en_file une heure sans rien faire.
+              const message = getErrorMessage(error) || 'file indisponible';
+              this.logger.error(
+                `Mise en file en échec, plan ${candidate.planId} : ${message}`
+              );
+              await this.restructurations.markEchec(
+                candidate.planId,
+                'erreur_modele',
+                `mise en file impossible : ${message}`,
+                'en_file'
+              );
+              echecs.push({ planId: candidate.planId, error: message });
+            }
           }
 
           const skipped = (input.planIds ?? []).filter(
-            (planId) => !enqueued.includes(planId)
+            (planId) =>
+              !enqueued.includes(planId) &&
+              !echecs.some((echec) => echec.planId === planId)
           );
-          return { enqueued, skipped };
+          return { enqueued, skipped, echecs };
         }),
 
       applyProposed: this.trpc.serviceRoleProcedure
@@ -94,10 +125,7 @@ export class RestructurePlanRouter {
         .mutation(async ({ input }) => {
           const planIds =
             input.planIds ??
-            (await this.restructurations.list({ status: 'proposee' }))
-              .map(({ planId }) => planId)
-              .sort((a, b) => a - b)
-              .slice(0, input.limit);
+            (await this.restructurations.listProposedPlanIds(input.limit));
 
           const appliquees: number[] = [];
           const ecartees: number[] = [];
@@ -138,12 +166,9 @@ export class RestructurePlanRouter {
             status: z.enum(planRestructurationStatusValues).optional(),
           })
         )
-        .query(async ({ input }) => {
-          const rows = await this.restructurations.list({
-            status: input.status,
-          });
-          return rows.map(({ proposition, avant, ...row }) => row);
-        }),
+        .query(({ input }) =>
+          this.restructurations.listSummaries({ status: input.status })
+        ),
     }),
   });
 }

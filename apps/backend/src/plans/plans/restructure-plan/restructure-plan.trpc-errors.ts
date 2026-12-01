@@ -18,6 +18,10 @@ export const restructurePlanErrorConfig: TrpcErrorHandlerConfig<SpecificError> =
         code: 'BAD_REQUEST',
         message: "Aucune proposition n'attend d'être appliquée sur ce plan",
       },
+      INVALID_PROPOSITION: {
+        code: 'INTERNAL_SERVER_ERROR',
+        message: 'La proposition enregistrée pour ce plan est illisible',
+      },
       NOT_APPLIED: {
         code: 'BAD_REQUEST',
         message: "Cette restructuration n'est pas appliquée : rien à annuler",

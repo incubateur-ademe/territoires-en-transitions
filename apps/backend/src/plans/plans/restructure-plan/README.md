@@ -17,22 +17,31 @@ Avec `autoApply: true`, le job applique lui-même la proposition ; sans, une per
 
 ## Statuts
 
-| Statut | Sens |
-| --- | --- |
-| `en_file` | job en attente ou en cours |
-| `proposee` | proposition enregistrée, à relire |
-| `a_relire` | proposition enregistrée mais sous le seuil de couverture : elle ne s'applique pas, relancer `enqueue` ou la traiter à part |
-| `appliquee` | écrite dans le plan |
-| `ecartee` | rien à écrire (voir le motif) |
-| `echec` | erreur pendant le job ou l'application (voir `erreur`) |
-| `annulee` | application annulée |
+| Statut      | Sens                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------- |
+| `en_file`   | job en attente ou en cours                                                                        |
+| `proposee`  | proposition enregistrée, à relire                                                                 |
+| `a_relire`  | proposition enregistrée mais sous le seuil de couverture : elle ne s'applique pas (voir plus bas) |
+| `appliquee` | écrite dans le plan                                                                               |
+| `ecartee`   | rien à écrire (voir le motif)                                                                     |
+| `echec`     | erreur pendant le job ou l'application (voir `motif` et `erreur`)                                 |
+| `annulee`   | application annulée                                                                               |
 
 Motifs : `plan_touche` (plan modifié depuis l'import), `sans_demarche`, `sans_document` (aucun programme d'actions
-déposé), `format_non_lu`, `document_trop_gros`, `lecture_impossible`, `erreur_modele`, `seuil_non_atteint`
-(trop peu de fiches rapprochées du document).
+déposé), `format_non_lu`, `document_trop_gros`, `lecture_impossible`, `erreur_modele` (échec du job ou de sa mise en
+file), `erreur_application` (application annulée : erreur d'écriture ou proposition enregistrée illisible ; rien
+n'est écrit dans le plan), `seuil_non_atteint` (trop peu de fiches rapprochées du document).
 
-Les plans `echec`, `ecartee`, `a_relire` et `annulee` repartent en file sur un nouvel `enqueue` ; les autres
-restent figés.
+Les plans `echec`, `ecartee`, `a_relire` et `annulee` repartent en file sur un nouvel `enqueue`, comme une ligne
+`en_file` depuis plus d'une heure (job perdu) ; les autres restent figés.
+
+Une ligne `a_relire` ne s'applique qu'après relecture humaine : si la proposition convient, la passer en `proposee`
+par SQL, puis `applyProposed` avec son `planId`. La remettre en file jette la proposition et rappelle le modèle.
+
+```sql
+update plan_restructuration set status = 'proposee', motif = null
+where plan_id = 123 and status = 'a_relire';
+```
 
 ## Appels
 
@@ -50,17 +59,22 @@ AUTH="Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY"
 #    Sans planIds : les plans repris sans ligne, par identifiant croissant.
 curl -X POST "$B.enqueue" -H "$AUTH" -H 'Content-Type: application/json' \
   -d '{"limit": 10}'
-#  → {"enqueued":[…],"skipped":[…]} ; avec "planIds":[…], les plans qui ne sont pas des plans repris
-#    rattachés à une démarche, ou dont la ligne est figée, ressortent dans skipped.
+#  → {"enqueued":[…],"skipped":[…],"echecs":[{"planId":…,"error":"…"}]} ; avec "planIds":[…], les plans
+#    qui ne sont pas des plans repris rattachés à une démarche, ou dont la ligne est figée, ressortent dans
+#    skipped. echecs : job refusé par la file, la ligne passe en `echec` / `erreur_modele`.
+#  → 412 (PRECONDITION_FAILED) si le backend ne tourne pas avec LLM_PROVIDER=albert.
 
-# 2. Lister les lignes (sans proposition ni état d'avant) ; "status" est facultatif.
+# 2. Lister les lignes (colonnes scalaires seulement). input est obligatoire, même sans filtre.
+curl -G "$B.list" -H "$AUTH" --data-urlencode 'input={}'
 curl -G "$B.list" -H "$AUTH" --data-urlencode 'input={"status":"proposee"}'
 
-# 3. Appliquer les propositions, un plan à la fois. Sans planIds : les lignes `proposee`, limit au plus.
+# 3. Appliquer les propositions, un plan à la fois. Sans planIds : les lignes `proposee` par identifiant
+#    croissant, limit au plus. Tout le lot tourne dans la requête HTTP : garder des lots petits.
 curl -X POST "$B.applyProposed" -H "$AUTH" -H 'Content-Type: application/json' \
   -d '{"limit": 10}'
 #  → {"appliquees":[…],"ecartees":[…],"skipped":[…],"echecs":[{"planId":…,"error":"…"}]}
-#    skipped : plan sans proposition à appliquer ; echecs : toute autre erreur (journalisée côté backend).
+#    skipped : plan sans proposition à appliquer ; echecs : toute autre erreur, journalisée côté backend,
+#    la ligne passe en `echec` / `erreur_application` et sort des lots suivants.
 
 # 4. Annuler une application.
 curl -X POST "$B.revert" -H "$AUTH" -H 'Content-Type: application/json' \
@@ -73,6 +87,16 @@ La procédure d'application s'appelle `applyProposed` et non `apply` : tRPC rés
 Premier lot conseillé : `enqueue` avec `{"limit": 10}` sans `autoApply`, lire les propositions
 (`proposition` dans la table, par `make db-shell` en local), puis `applyProposed` sur ceux qui conviennent
 (`{"planIds": [...]}`).
+
+## Débloquer une ligne en file
+
+Une ligne `en_file` sans job (backend arrêté, file vidée) repart d'elle-même sur un `enqueue` une heure après sa
+mise en file. Pour la reprendre plus tôt, la passer en échec puis relancer `enqueue` avec son `planId` :
+
+```sql
+update plan_restructuration set status = 'echec', motif = 'erreur_modele', erreur = 'débloquée à la main'
+where plan_id = 123 and status = 'en_file';
+```
 
 ## Démarches restructurées
 

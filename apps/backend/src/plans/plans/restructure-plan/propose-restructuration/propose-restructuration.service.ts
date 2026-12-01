@@ -17,7 +17,10 @@ import { LlmService } from '@tet/backend/utils/llm/llm.service';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { DocumentStorageService } from '@tet/backend/utils/supabase/document-storage.service';
 import { getErrorMessage } from '@tet/domain/utils';
-import { buildProposition } from '../build-proposition/build-proposition.rules';
+import {
+  buildProposition,
+  extractActionNumeros,
+} from '../build-proposition/build-proposition.rules';
 import { PlanToucheRepository } from '../detect-plan-touche/plan-touche.repository';
 import {
   PlanRestructurationMotif,
@@ -187,6 +190,7 @@ export class ProposeRestructurationService {
       },
       fiches: await this.repository.listRootFiches(planId),
       actions,
+      numeros: extractActionNumeros(outcome.draft.actions, actions),
     });
     const saved = await this.restructurations.saveProposition(
       planId,

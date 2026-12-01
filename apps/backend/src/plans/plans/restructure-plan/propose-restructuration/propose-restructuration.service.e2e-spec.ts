@@ -57,8 +57,9 @@ const FICHE_TITRES = [
   'Réduire les déchets ménagers',
 ];
 
+// Numérotée comme dans un document : le numéro se lit avant normalisation.
 const DOCUMENT_ACTIONS = [
-  { axe: 'Axe 1 Sobriété', titre: FICHE_TITRES[0] },
+  { axe: 'Axe 1 Sobriété', titre: `Fiche n°12 : ${FICHE_TITRES[0]}` },
   { axe: 'Axe 1 Sobriété', titre: FICHE_TITRES[1] },
   { axe: 'Axe 2 Énergies renouvelables', titre: FICHE_TITRES[2] },
   { axe: 'Axe 3 Économie circulaire', titre: FICHE_TITRES[3] },
@@ -356,6 +357,20 @@ describe('ProposeRestructurationService', { timeout: 60_000 }, () => {
       row.proposition?.fiches.map(({ ficheId }) => ficheId).sort()
     ).toEqual([...ficheIds].sort());
     expect(llmCalls.length).toBeGreaterThan(0);
+
+    const actions = row.proposition?.actions ?? [];
+    const numeros = row.proposition?.numeros ?? [];
+    expect(numeros).toHaveLength(actions.length);
+    const numbered = actions.findIndex(
+      ({ titre }) => titre === `12 ${FICHE_TITRES[0]}`
+    );
+    expect(numbered).toBeGreaterThanOrEqual(0);
+    expect(numeros[numbered]).toBe('12');
+    expect(numeros.filter((numero) => numero !== null)).toEqual(['12']);
+    expect(
+      row.proposition?.fiches.find(({ ficheId }) => ficheId === ficheIds[0])
+        ?.titre
+    ).toBe(`12 ${FICHE_TITRES[0]}`);
 
     const sousAxes = await db.db
       .select({ id: axeTable.id })

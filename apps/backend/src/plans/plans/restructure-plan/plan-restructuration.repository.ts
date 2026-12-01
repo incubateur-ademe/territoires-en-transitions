@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import {
   AvantFiche,
   PlanRestructurationMotif,
@@ -13,6 +13,7 @@ import {
   PlanRestructuration,
   planRestructurationTable,
 } from './models/plan-restructuration.table';
+import { RESTRUCTURATION_EN_FILE_STALE_MS } from './restructure-plan.constants';
 
 /** Statuts d'où un plan peut repartir en file ; les autres restent figés. */
 const REQUEUEABLE_STATUSES = [
@@ -21,6 +22,30 @@ const REQUEUEABLE_STATUSES = [
   'a_relire',
   'annulee',
 ] as const satisfies PlanRestructurationStatus[];
+
+/** Colonnes scalaires : ni proposition, ni état d'avant, ni structure posée. */
+const summaryColumns = {
+  planId: planRestructurationTable.planId,
+  demarcheId: planRestructurationTable.demarcheId,
+  collectiviteId: planRestructurationTable.collectiviteId,
+  status: planRestructurationTable.status,
+  motif: planRestructurationTable.motif,
+  fichierId: planRestructurationTable.fichierId,
+  fichesRangees: planRestructurationTable.fichesRangees,
+  fichesEnrichies: planRestructurationTable.fichesEnrichies,
+  secteursPoses: planRestructurationTable.secteursPoses,
+  titresNumerotes: planRestructurationTable.titresNumerotes,
+  erreur: planRestructurationTable.erreur,
+  createdAt: planRestructurationTable.createdAt,
+  proposedAt: planRestructurationTable.proposedAt,
+  appliedAt: planRestructurationTable.appliedAt,
+  revertedAt: planRestructurationTable.revertedAt,
+};
+
+export type PlanRestructurationSummary = Pick<
+  PlanRestructuration,
+  keyof typeof summaryColumns
+>;
 
 export type AppliedCounts = {
   fichesRangees: number;
@@ -37,7 +62,10 @@ export class PlanRestructurationRepository {
     return this.databaseService.db;
   }
 
-  /** Faux si une ligne existe déjà dans un statut qui ne se rejoue pas. */
+  /**
+   * Faux si une ligne existe déjà dans un statut qui ne se rejoue pas. Une
+   * ligne `en_file` depuis plus d'une heure (job perdu) repart.
+   */
   async enqueue(
     plan: { planId: number; demarcheId: number | null; collectiviteId: number },
     tx?: Transaction
@@ -74,7 +102,11 @@ export class PlanRestructurationRepository {
         setWhere: sql`${planRestructurationTable.status} in (${sql.join(
           REQUEUEABLE_STATUSES.map((status) => sql`${status}`),
           sql`, `
-        )})`,
+        )}) or (${planRestructurationTable.status} = 'en_file' and ${
+          planRestructurationTable.createdAt
+        } < current_timestamp - make_interval(secs => ${
+          RESTRUCTURATION_EN_FILE_STALE_MS / 1000
+        }))`,
       })
       .returning({ planId: planRestructurationTable.planId });
     return rows.length > 0;
@@ -186,19 +218,27 @@ export class PlanRestructurationRepository {
       .where(eq(planRestructurationTable.planId, planId));
   }
 
-  async list(
+  async listSummaries(
     filter: { status?: PlanRestructurationStatus } = {}
-  ): Promise<PlanRestructuration[]> {
+  ): Promise<PlanRestructurationSummary[]> {
     return this.db
-      .select()
+      .select(summaryColumns)
       .from(planRestructurationTable)
       .where(
-        and(
-          filter.status
-            ? eq(planRestructurationTable.status, filter.status)
-            : undefined
-        )
+        filter.status
+          ? eq(planRestructurationTable.status, filter.status)
+          : undefined
       )
       .orderBy(desc(planRestructurationTable.createdAt));
+  }
+
+  async listProposedPlanIds(limit: number): Promise<number[]> {
+    const rows = await this.db
+      .select({ planId: planRestructurationTable.planId })
+      .from(planRestructurationTable)
+      .where(eq(planRestructurationTable.status, 'proposee'))
+      .orderBy(asc(planRestructurationTable.planId))
+      .limit(limit);
+    return rows.map(({ planId }) => planId);
   }
 }
