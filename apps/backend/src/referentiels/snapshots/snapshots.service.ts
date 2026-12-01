@@ -66,6 +66,11 @@ export class SnapshotsService {
   private async onPersonnalisationResponseSaved(
     event: SetPersonnalisationReponseSavedEvent
   ): Promise<void> {
+    // une justification seule ne modifie pas le score
+    if (!event.reponseChanged) {
+      return;
+    }
+
     const actionIds =
       await this.actionPersonnalisationService.getActionIdsForQuestion(
         event.questionId
