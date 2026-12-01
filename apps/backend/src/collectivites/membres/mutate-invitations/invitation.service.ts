@@ -118,13 +118,20 @@ export class InvitationService {
 
           // Relie les tags donnés
           if (invitation.tagIds && invitation.tagIds.length > 0) {
-            await this.personneTagService.convertTagsToUser(
-              invitedUser.id,
-              invitation.tagIds,
-              invitation.collectiviteId,
-              user,
-              trx
-            );
+            const convertTagsResult =
+              await this.personneTagService.convertTagsToUser(
+                invitedUser.id,
+                invitation.tagIds,
+                invitation.collectiviteId,
+                user,
+                trx
+              );
+            if (!convertTagsResult.success) {
+              throw (
+                convertTagsResult.cause ??
+                new Error(convertTagsResult.error)
+              );
+            }
           }
         });
         return success(null);

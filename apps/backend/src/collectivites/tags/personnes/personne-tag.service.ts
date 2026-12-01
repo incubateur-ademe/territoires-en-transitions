@@ -13,9 +13,15 @@ import { PermissionService } from '@tet/backend/users/authorizations/permission.
 import { AuthUser } from '@tet/backend/users/models/auth.models';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
+import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { PermissionOperationEnum, ResourceType } from '@tet/domain/users';
+import { getErrorMessage } from '@tet/domain/utils';
 import { AnyColumn, and, eq, getTableName, inArray, sql } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
+import {
+  ConvertToUserError,
+  ConvertToUserErrorEnum,
+} from './convert-to-user.errors';
 import { invitationTable } from '../../membres/invitation.table';
 import { invitationPersonneTagTable } from '../../membres/mutate-invitations/invitation-personne-tag.table';
 
@@ -110,18 +116,10 @@ export class PersonneTagService {
     collectiviteId: number,
     token: AuthUser,
     trx?: Transaction
-  ) {
-    await this.permissionService.assertAllowed(
-      token,
-      PermissionOperationEnum['COLLECTIVITES.TAGS.MUTATE'],
-      ResourceType.COLLECTIVITE,
-      { collectiviteId }
-    );
-    if (tagIds.length == 0) {
-      return;
-    }
-    const execute = async (tx: Transaction) => {
-      // Vérifie que l'utilisateur donné appartient à la collectivité
+  ): Promise<Result<void, ConvertToUserError>> {
+    const execute = async (
+      tx: Transaction
+    ): Promise<Result<void, ConvertToUserError>> => {
       const isMember = await this.listMembresService.isActiveMember({
         userId,
         collectiviteId,
@@ -129,37 +127,93 @@ export class PersonneTagService {
       });
 
       if (!isMember) {
-        throw new Error(
-          `L'utilisateur ${userId} n'est pas rattaché à la collectivité ${collectiviteId}.`
+        return failure(
+          ConvertToUserErrorEnum.USER_NOT_MEMBER,
+          new Error(
+            `L'utilisateur ${userId} n'est pas rattaché à la collectivité ${collectiviteId}.`
+          )
         );
       }
-      // Vérifie que les tags existent
+
       const tagsToAdd = await tx
         .select()
         .from(personneTagTable)
         .where(inArray(personneTagTable.id, tagIds));
 
-      // Attribuer les tags
       for (const tag of tagsToAdd) {
-        if (tag.collectiviteId != collectiviteId) {
-          throw new Error(
-            `Le tag "${tag.nom}" (${tag.id}) appartient à la collectivité ${tag.collectiviteId} et non à la collectivité donnée ${collectiviteId}`
+        if (tag.collectiviteId !== collectiviteId) {
+          return failure(
+            ConvertToUserErrorEnum.TAG_COLLECTIVITE_MISMATCH,
+            new Error(
+              `Le tag "${tag.nom}" (${tag.id}) appartient à la collectivité ${tag.collectiviteId} et non à la collectivité donnée ${collectiviteId}`
+            )
           );
         }
+
         this.logger.log(
           `Remplace le tag ${tag.nom} (${tag.id}) de la collectivité ${tag.collectiviteId} par l'utilisateur ${userId} :`
         );
         await this.changeTagAndDelete(tx, tag.id, userId, token.id ?? userId);
       }
+
+      return success(undefined);
     };
-    // Exécuter les requêtes dans la transaction trx donnée si elle existe
-    // Ou dans une nouvelle transaction si elle n'existe pas
-    if (trx) {
-      await execute(trx);
-    } else {
-      await this.databaseService.db.transaction(async (newTrx) => {
-        await execute(newTrx);
+
+    const isControlledFailure = (
+      error: unknown
+    ): error is Result<void, ConvertToUserError> => {
+      return (
+        typeof error === 'object' &&
+        error !== null &&
+        'success' in error &&
+        error.success === false
+      );
+    };
+
+    try {
+      const permissionResult = await this.permissionService.isAllowed(
+        token,
+        PermissionOperationEnum['COLLECTIVITES.TAGS.MUTATE'],
+        ResourceType.COLLECTIVITE,
+        { collectiviteId },
+        trx
+      );
+      if (!permissionResult.success) {
+        return failure(
+          ConvertToUserErrorEnum.UNAUTHORIZED,
+          permissionResult.cause ?? new Error(permissionResult.error)
+        );
+      }
+
+      if (tagIds.length === 0) {
+        return success(undefined);
+      }
+
+      if (trx) {
+        return await execute(trx);
+      }
+
+      return await this.databaseService.db.transaction(async (newTrx) => {
+        const result = await execute(newTrx);
+        if (!result.success) {
+          throw result;
+        }
+        return result;
       });
+    } catch (error) {
+      if (isControlledFailure(error)) {
+        return error;
+      }
+
+      this.logger.error(
+        `Erreur lors de la conversion de tags en utilisateur: ${getErrorMessage(
+          error
+        )}`
+      );
+      return failure(
+        ConvertToUserErrorEnum.DATABASE_ERROR,
+        error instanceof Error ? error : new Error(String(error))
+      );
     }
   }
 
