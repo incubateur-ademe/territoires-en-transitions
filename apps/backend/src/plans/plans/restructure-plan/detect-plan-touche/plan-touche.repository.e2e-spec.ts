@@ -182,4 +182,20 @@ describe('PlanToucheRepository', () => {
     expect(await isTouched(planId, [sousAxeId])).toBe(false);
     expect(await isTouched(planId, [])).toBe(true);
   });
+
+  test('une écriture de notre compte après la référence ne touche pas le plan', async () => {
+    const { planId, fiches } = await setup();
+    const later = new Date(Date.now() + HOUR).toISOString();
+    await db.db
+      .update(ficheActionTable)
+      .set({ modifiedAt: later, modifiedBy: actorId })
+      .where(eq(ficheActionTable.id, fiches[0]));
+    expect(await isTouched(planId)).toBe(false);
+
+    await db.db
+      .update(ficheActionTable)
+      .set({ modifiedAt: later, modifiedBy: null })
+      .where(eq(ficheActionTable.id, fiches[1]));
+    expect(await isTouched(planId)).toBe(true);
+  });
 });

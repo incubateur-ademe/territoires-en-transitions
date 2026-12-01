@@ -11,7 +11,9 @@ export type PlanToucheSince = {
 
 /**
  * Un plan repris est « touché » dès qu'une collectivité (ou une autre
- * écriture que la nôtre) l'a modifié depuis la référence. Les `created_at`
+ * écriture que la nôtre) l'a modifié depuis la référence. Un `modified_at` postérieur
+ * à la référence ne compte pas s'il est de notre compte : l'horloge de Node
+ * peut devancer celle de la base. Les `created_at`
  * des fiches reprises datent de T&C : on ne s'en sert jamais.
  */
 @Injectable()
@@ -35,13 +37,15 @@ export class PlanToucheRepository {
           select 1 from axe p
           where p.id = ${planId}
             and ((p.modified_by is not null and p.modified_by <> ${actor})
-                 or p.modified_at > ${ref})
+                 or (p.modified_by is null and p.modified_at > ${ref}))
         )
         or exists (
           select 1 from axe a
           where coalesce(a.plan, a.id) = ${planId}
             and a.id <> ${planId}
-            and (a.id <> all(${known}) or a.modified_at > ${ref})
+            and (a.id <> all(${known})
+                 or (a.modified_at > ${ref}
+                     and (a.modified_by is null or a.modified_by <> ${actor})))
         )
         or exists (
           select 1
@@ -51,7 +55,7 @@ export class PlanToucheRepository {
           where coalesce(a.plan, a.id) = ${planId}
             and (coalesce(f.deleted, false)
                  or (f.modified_by is not null and f.modified_by <> ${actor})
-                 or f.modified_at > ${ref})
+                 or (f.modified_by is null and f.modified_at > ${ref}))
         )
         or exists (
           select 1

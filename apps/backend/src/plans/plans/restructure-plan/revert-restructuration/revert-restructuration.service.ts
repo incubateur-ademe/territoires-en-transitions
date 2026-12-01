@@ -93,6 +93,8 @@ export class RevertRestructurationService {
       tx
     );
 
+    await this.repository.lockAxes(createdAxeIds, tx);
+
     const touched = await this.planTouche.isTouched(
       planId,
       {
@@ -104,6 +106,7 @@ export class RevertRestructurationService {
     );
     if (
       touched ||
+      (await this.hasChangedSecteurs(avant, tx)) ||
       (await this.hasDetachedFiche(planId, avant, createdAxeIds, tx))
     ) {
       return failure('PLAN_TOUCHED_SINCE_APPLY');
@@ -126,6 +129,31 @@ export class RevertRestructurationService {
       `Plan ${planId}: restructuration annulée, ${createdAxeIds.length} axes supprimés`
     );
     return success(undefined);
+  }
+
+  /**
+   * La saisie manuelle des secteurs n'écrit que dans leur table : `isTouched`
+   * ne la voit pas. Une ligne absente, d'une autre origine ou d'un autre
+   * auteur que la nôtre n'est plus celle qu'on a posée.
+   */
+  private async hasChangedSecteurs(
+    avant: AvantFiche[],
+    tx: Transaction
+  ): Promise<boolean> {
+    const written = avant.filter(({ secteursEcrits }) => secteursEcrits);
+    const rows = await this.repository.listSecteurAttributions(
+      written.map(({ ficheId }) => ficheId),
+      tx
+    );
+    const byFiche = new Map(rows.map((row) => [row.ficheId, row]));
+    return written.some(({ ficheId }) => {
+      const row = byFiche.get(ficheId);
+      return (
+        !row ||
+        row.origine !== 'import_ia' ||
+        row.modifiedBy !== RESTRUCTURE_PLAN_ACTOR_ID
+      );
+    });
   }
 
   /** Une fiche sortie du plan depuis « appliquer » : même garde que dans « appliquer ». */
