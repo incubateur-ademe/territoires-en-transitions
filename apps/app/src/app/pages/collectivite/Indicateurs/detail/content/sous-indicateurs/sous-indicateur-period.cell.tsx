@@ -23,7 +23,7 @@ const HIDDEN_VALUE_MARK = '-';
 
 const FIELDS: readonly IndicateurValeurField[] = ['resultat', 'objectif'];
 
-const toFieldLabel = (field: IndicateurValeurField): string =>
+export const toFieldLabel = (field: IndicateurValeurField): string =>
   capitalize(
     field === 'resultat'
       ? appLabels.indicateurResultat()
@@ -46,6 +46,7 @@ const MutedText = ({ children }: PropsWithChildren): JSX.Element => (
 const FilledCellContent = ({ field, cell }: FilledField): JSX.Element => {
   switch (cell.status) {
     case 'value':
+    case 'entered':
       return <span>{toLocaleFixed(cell.valeur, 2)}</span>;
     case 'incomplete': {
       const label = appLabels.indicateurTotalManquant({

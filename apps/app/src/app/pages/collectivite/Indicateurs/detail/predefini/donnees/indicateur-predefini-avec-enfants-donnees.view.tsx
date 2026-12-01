@@ -33,7 +33,7 @@ export const IndicateurPredefiniAvecEnfantsDonnees = () => {
         <Divider color="primary" className="mb-6" />
 
         {canChoose && (
-          <div className="flex flex-row">
+          <div className="w-fit">
             <TypeSegmentationSelect
               chartInfo={chartInfo}
               allowedTypes={SECTEUR_ET_VECTEUR}

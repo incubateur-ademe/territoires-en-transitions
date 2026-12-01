@@ -29,6 +29,13 @@ export const indicateursLabels = {
     `Objectif – ${label}`,
   indicateurValeurSourceAbsente: '-',
   indicateurValeurMasquee: 'Valeur masquée',
+  indicateurTotalSaisiIncoherent:
+    'La somme des sous-indicateurs contredit ce total',
+  indicateurTotalSaisiSomme: ({ detailSum }: { detailSum: number }) =>
+    `Somme : ${detailSum}`,
+  indicateurTotalSaisiAppliquer: 'Appliquer',
+  indicateurTotalSaisiRevenirSomme: ({ detailSum }: { detailSum: number }) =>
+    `Revenir à la somme du détail (${detailSum})`,
   indicateurTotalManquant: ({
     champ,
     sousIndicateurs,

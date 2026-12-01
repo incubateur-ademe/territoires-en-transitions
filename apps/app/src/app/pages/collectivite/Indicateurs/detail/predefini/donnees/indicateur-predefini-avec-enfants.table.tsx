@@ -159,7 +159,6 @@ const ReadyTable = ({
       onNameEditingEnd: doNothing,
       isExpanded,
       onToggle: toggle,
-      parentValeursAreComputed: false,
       emptyLabel: isCollectivite
         ? undefined
         : appLabels.indicateurValeurSourceAbsente,
@@ -172,6 +171,10 @@ const ReadyTable = ({
           parentSource: valeursPropres.sources.find(
             ({ source }) => source.key === group.key
           ),
+          childRows: rowKeysOfGroup.filter(
+            ({ parentRowKey }) => parentRowKey === groupRowKey
+          ),
+          periodicite,
           isExpanded: isExpanded(groupRowKey),
           onToggle: () => toggle(groupRowKey),
           getColor: chartInfo.getColorBySourceId,
@@ -230,12 +233,7 @@ const ReadyTable = ({
     });
   const onDelete = (periode: IndicateurPeriode): void => {
     const needsConfirmation =
-      hasValeursOnPeriode({
-        data,
-        periode,
-        periodicite,
-        withOwnValeursOnParentRows: true,
-      }) ||
+      hasValeursOnPeriode({ data, periode, periodicite }) ||
       periodeKeysWithValeursPropres.has(IndicateurPeriodes.key(periode)) ||
       countCommentaires(commentaires.commentairesOf(periode)) > 0;
     if (needsConfirmation) {

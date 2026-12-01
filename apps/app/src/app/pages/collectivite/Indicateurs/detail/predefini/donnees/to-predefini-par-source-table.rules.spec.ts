@@ -1,7 +1,9 @@
 import type { SousIndicateurTableRow } from '@/app/indicateurs/sous-indicateurs/sous-indicateurs-table.rules';
+import { IndicateurPeriodes } from '@tet/domain/indicateurs';
 import { describe, expect, it } from 'vitest';
 import {
   filterRowsBySegmentation,
+  listIncoherentDetailSums,
   listSourceGroups,
   toGroupRowKey,
   toGroupedTreeRows,
@@ -265,5 +267,84 @@ describe('toGroupedTreeRows', () => {
     expect(tree.groupKeyByRowKey.get(toGroupRowKey('collectivite'))).toBe(
       'collectivite'
     );
+  });
+});
+
+describe('listIncoherentDetailSums', () => {
+  const periode = IndicateurPeriodes.fromYear(2022);
+  const toCell = (resultat: number | null, objectif: number | null) => ({
+    resultat:
+      resultat === null
+        ? ({ status: 'empty' } as const)
+        : ({ status: 'value', valeur: resultat } as const),
+    objectif:
+      objectif === null
+        ? ({ status: 'empty' } as const)
+        : ({ status: 'value', valeur: objectif } as const),
+  });
+  const toChild = (
+    indicateurId: number,
+    cells: {
+      dateValeur: string;
+      resultat: number | null;
+      objectif: number | null;
+    }[]
+  ): SousIndicateurTableRow => ({
+    ...toRow({ rowKey: `1/${indicateurId}`, indicateurId }),
+    cells: cells.map(({ dateValeur, resultat, objectif }) => ({
+      dateValeur,
+      ...toCell(resultat, objectif),
+    })),
+  });
+
+  it('signale, par champ, la somme du détail quand elle ne correspond pas à la valeur du parent', () => {
+    expect(
+      listIncoherentDetailSums({
+        parentValeurs: { resultat: 100, objectif: 80 },
+        childRows: [
+          toChild(2, [
+            { dateValeur: '2022-01-01', resultat: 60, objectif: 90 },
+          ]),
+          toChild(3, [
+            { dateValeur: '2022-06-30', resultat: 30, objectif: null },
+          ]),
+        ],
+        periode,
+        periodicite: 'annuelle',
+      })
+    ).toEqual({ resultat: 90, objectif: 90 });
+  });
+
+  it('ne signale rien quand le parent est la somme du détail', () => {
+    expect(
+      listIncoherentDetailSums({
+        parentValeurs: { resultat: 100, objectif: null },
+        childRows: [
+          toChild(2, [
+            { dateValeur: '2022-01-01', resultat: 60, objectif: null },
+          ]),
+          toChild(3, [
+            { dateValeur: '2022-01-01', resultat: 40, objectif: null },
+          ]),
+        ],
+        periode,
+        periodicite: 'annuelle',
+      })
+    ).toEqual({});
+  });
+
+  it("ignore les valeurs d'une autre période", () => {
+    expect(
+      listIncoherentDetailSums({
+        parentValeurs: { resultat: 100, objectif: null },
+        childRows: [
+          toChild(2, [
+            { dateValeur: '2021-01-01', resultat: 5, objectif: null },
+          ]),
+        ],
+        periode,
+        periodicite: 'annuelle',
+      })
+    ).toEqual({});
   });
 });
