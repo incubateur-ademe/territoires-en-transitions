@@ -140,9 +140,9 @@ jobs:
             --env LLM_PROVIDER=albert \
             --env ALBERT_API_KEY=@ALBERT_API_KEY \
             --env ALBERT_MAX_CONCURRENT_CALLS=5 \
-            --env ALBERT_MODEL=gpt-oss-120b \
+            --env ALBERT_MODEL=openweight-large \
             --env ALBERT_MODEL_LIGHT=ministral-3-8b-instruct-2512 \
-            --env ALBERT_MODEL_OCR=lightonocr-2-1b \
+            --env ALBERT_MODEL_OCR=openweight-ocr \
             --env SUPABASE_DATABASE_URL=@SUPABASE_DATABASE_URL_$ENV_NAME \
             --env SUPABASE_URL=@SUPABASE_URL_$ENV_NAME \
             --env BACKEND_PUBLIC_URL=${{ vars.BACKEND_URL }} \
@@ -234,9 +234,9 @@ jobs:
             --env LLM_PROVIDER=albert \
             --env ALBERT_API_KEY=@ALBERT_API_KEY \
             --env ALBERT_MAX_CONCURRENT_CALLS=5 \
-            --env ALBERT_MODEL=gpt-oss-120b \
+            --env ALBERT_MODEL=openweight-large \
             --env ALBERT_MODEL_LIGHT=ministral-3-8b-instruct-2512 \
-            --env ALBERT_MODEL_OCR=lightonocr-2-1b \
+            --env ALBERT_MODEL_OCR=openweight-ocr \
             --env SUPABASE_DATABASE_URL=@SUPABASE_DATABASE_URL_$ENV_NAME \
             --env SUPABASE_URL=@SUPABASE_URL_$ENV_NAME \
             --env BACKEND_PUBLIC_URL=${{ vars.BACKEND_TEST_URL }} \

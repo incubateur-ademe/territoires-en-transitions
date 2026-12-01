@@ -103,7 +103,7 @@ export const backendConfigurationSchema = z
       .string()
       .default('https://albert.api.etalab.gouv.fr/v1')
       .describe("URL de base de l'API Albert, compatible OpenAI"),
-    // Contexte de 131 072 tokens pour gpt-oss-120b : il faut y loger la sortie
+    // Contexte de 131 072 tokens pour openweight-large : il faut y loger la sortie
     // (DEFAULT_MAX_OUTPUT_TOKENS) et les consignes des prompts.
     ALBERT_MAX_INPUT_TOKENS: z.coerce
       .number()
@@ -125,7 +125,7 @@ export const backendConfigurationSchema = z
       .string()
       .optional()
       .describe(
-        'Modèle Albert du palier fort, qui extrait et structure (ex : gpt-oss-120b) ; requis avec LLM_PROVIDER=albert'
+        'Modèle Albert du palier fort, qui extrait et structure (ex : openweight-large) ; requis avec LLM_PROVIDER=albert'
       ),
     ALBERT_MODEL_LIGHT: z
       .string()
@@ -135,7 +135,7 @@ export const backendConfigurationSchema = z
       ),
     ALBERT_MODEL_OCR: z
       .string()
-      .default('lightonocr-2-1b')
+      .default('openweight-ocr')
       .describe(
         "Modèle image-texte d'Albert qui transcrit les pages scannées ; vide : OCR désactivé"
       ),
