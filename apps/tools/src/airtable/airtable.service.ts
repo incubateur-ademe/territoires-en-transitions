@@ -48,7 +48,7 @@ export class AirtableService {
 
   private readonly BASE_FEEDBACK_RECORD: AirtableFeedbackRecord = {
     Date: '',
-    "Origine de l'échange": 'Support et REX',
+    "Origine de l'échange": 'Équipe',
     Source: ['Support (CRISP)'],
     CR: '',
   };
