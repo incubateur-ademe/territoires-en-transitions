@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 test.skip(
-  !process.env.CI && process.env.E2E_APP_MODE === 'development',
+  (!process.env.CI || process.env.CI === 'false') &&
+    process.env.E2E_APP_MODE === 'development',
   "L'identifiant de déploiement est désactivé sur le serveur de développement."
 );
 
