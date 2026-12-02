@@ -8,6 +8,7 @@ import {
   getDefaultReactSlashMenuItems,
   SuggestionMenuController,
 } from '@blocknote/react';
+import { useCallback } from 'react';
 
 const ENABLED_ITEMS = ['numbered_list', 'bullet_list', 'paragraph', 'emoji'];
 
@@ -21,12 +22,17 @@ const getMenuItems = (
 };
 
 export function SuggestionMenu({ editor }: { editor: BlockNoteEditor }) {
+  // BlockNote relance le chargement quand getItems change, même si la saisie
+  // du menu est inchangée (par exemple lors d'une sauvegarde du commentaire).
+  const getItems = useCallback(
+    async (query: string) => filterSuggestionItems(getMenuItems(editor), query),
+    [editor]
+  );
+
   return (
     <SuggestionMenuController
       triggerCharacter="/"
-      getItems={async (query) =>
-        filterSuggestionItems(getMenuItems(editor), query)
-      }
+      getItems={getItems}
       floatingOptions={{
         strategy: 'fixed',
       }}
