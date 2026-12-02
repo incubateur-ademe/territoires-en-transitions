@@ -55,7 +55,7 @@ test.describe("Sous-indicateurs d'un indicateur personnalisé", () => {
     await expect(page.getByText(/s'appuie sur l'unité/)).toHaveCount(0);
   });
 
-  test('La suppression du parent annonce que ses sous-indicateurs deviennent indépendants et les conserve', async ({
+  test('La suppression du parent propose de conserver ses sous-indicateurs, ce qui est le choix par défaut, et les conserve', async ({
     page,
     indicateurDetailPom,
   }) => {
@@ -68,10 +68,13 @@ test.describe("Sous-indicateurs d'un indicateur personnalisé", () => {
       page.getByText('Vous êtes sur le point de supprimer cet indicateur.')
     ).toBeVisible();
     await expect(
-      page.getByText(
-        'Ses 2 sous-indicateurs ne seront pas supprimés : ils deviennent des indicateurs indépendants, avec leurs données.'
-      )
+      page.getByText('Cet indicateur a 2 sous-indicateurs directs.')
     ).toBeVisible();
+    await expect(
+      page.getByRole('radio', {
+        name: 'Les conserver comme indicateurs indépendants, avec leurs données',
+      })
+    ).toBeChecked();
 
     await page.getByRole('button', { name: 'Supprimer', exact: true }).click();
 
