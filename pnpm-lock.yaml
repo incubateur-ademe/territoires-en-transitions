@@ -244,6 +244,9 @@ importers:
       '@hookform/resolvers':
         specifier: 5.2.2
         version: 5.2.2(react-hook-form@7.61.1(react@19.3.1))
+      '@incubateur-ademe/planet':
+        specifier: 0.1.0
+        version: 0.1.0
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(supports-color@8.1.1)(zod@4.6.6)
@@ -352,9 +355,6 @@ importers:
       '@zxcvbn-ts/language-fr':
         specifier: 3.0.2
         version: 3.0.2
-      ademe-planet:
-        specifier: 0.4.2
-        version: 0.4.2
       archiver:
         specifier: ^7.0.1
         version: 7.0.1
@@ -2838,6 +2838,10 @@ packages:
     engines: {node: '>=20.9.0'}
     cpu: [x64]
     os: [win32]
+
+  '@incubateur-ademe/planet@0.1.0':
+    resolution: {integrity: sha512-nLUrF6dSI7Bux/d0ugg/uo/0xHdmT09xX0Le+og5oDGpfurfLSE12SO12TRAau74YL8B6omEanfO1ipRL31CNw==}
+    engines: {node: '>=24'}
 
   '@inquirer/ansi@1.0.2':
     resolution: {integrity: sha512-S8qNSZiYzFd0wAcyG5AXCvUHC5Sr7xpZ9wZ2py9XR88jUz8wooStVx5M6dRzczbBWjic9NP7+rY0Xi7qqK/aMQ==}
@@ -7309,10 +7313,6 @@ packages:
   address@2.0.3:
     resolution: {integrity: sha512-XNAb/a6TCqou+TufU8/u11HCu9x1gYvOoxLwtlXgIqmkrYQADVv6ljyW2zwiPhHz9R1gItAWpuDrdJMmrOBFEA==}
     engines: {node: '>= 16.0.0'}
-
-  ademe-planet@0.4.2:
-    resolution: {integrity: sha512-2f2vVU9W14naomQBQ5QmJZ9MBB/d5gnxJi3jdqWLwGF8LCpG6CaGiUgxNh6wPOn1E49tkjb6MlQF1zYg+QIg1g==}
-    engines: {node: '>=24'}
 
   agent-base@6.0.2:
     resolution: {integrity: sha512-RZNwNclF7+MS/8bDg70amg32dyeZGZxiDuQmZxKLAlQjr3jGyLx+4Kkk58UO7D2QdgFIQCovuSuZESne6RG6XQ==}
@@ -16469,6 +16469,15 @@ snapshots:
   '@img/sharp-win32-x64@0.35.5':
     optional: true
 
+  '@incubateur-ademe/planet@0.1.0':
+    dependencies:
+      bignumber.js: 11.1.5
+      csv-parse: 7.0.3
+      es-toolkit: 1.52.0
+      neverthrow: 8.2.0
+      ts-pattern: 5.9.0
+      zod: 4.6.6
+
   '@inquirer/ansi@1.0.2': {}
 
   '@inquirer/checkbox@4.3.2(@types/node@24.1.0)':
@@ -21361,15 +21370,6 @@ snapshots:
   acorn@8.18.0: {}
 
   address@2.0.3: {}
-
-  ademe-planet@0.4.2:
-    dependencies:
-      bignumber.js: 11.1.5
-      csv-parse: 7.0.3
-      es-toolkit: 1.52.0
-      neverthrow: 8.2.0
-      ts-pattern: 5.9.0
-      zod: 4.6.6
 
   agent-base@6.0.2(supports-color@7.2.0):
     dependencies:

@@ -8,7 +8,7 @@ import {
 } from '@tet/backend/test';
 import ConfigurationService from '@tet/backend/utils/config/configuration.service';
 import { CollectiviteRole } from '@tet/domain/users';
-import { ESTIMATE_STATUSES } from 'ademe-planet';
+import { ESTIMATE_STATUSES } from '@incubateur-ademe/planet';
 import { default as request } from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 

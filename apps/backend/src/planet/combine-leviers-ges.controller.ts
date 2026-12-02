@@ -12,7 +12,7 @@ import {
 import { ApiUsageEnum } from '@tet/backend/utils/api/api-usage-type.enum';
 import { ApiUsage } from '@tet/backend/utils/api/api-usage.decorator';
 import { createControllerErrorHandler } from '@tet/backend/utils/nest/controller-error-handler';
-import type { CombinationEstimate } from 'ademe-planet';
+import type { CombinationEstimate } from '@incubateur-ademe/planet';
 import { CombineLeviersGesService } from './combine-leviers-ges.service';
 import { levierGesErrorConfig } from './levier-ges.errors';
 

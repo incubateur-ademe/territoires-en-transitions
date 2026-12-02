@@ -1,6 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { success, Result } from '@tet/backend/utils/result.type';
-import type { Estimate, EstimateUntrustedRequest } from 'ademe-planet';
+import type {
+  Estimate,
+  EstimateUntrustedRequest,
+} from '@incubateur-ademe/planet';
 import {
   LevierGesError,
   logInvalidDataset,

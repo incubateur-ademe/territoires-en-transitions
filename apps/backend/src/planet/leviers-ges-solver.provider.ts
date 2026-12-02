@@ -1,5 +1,8 @@
 import type { Provider } from '@nestjs/common';
-import { createSolver, type EstimateUntrustedRequest } from 'ademe-planet';
+import {
+  createSolver,
+  type EstimateUntrustedRequest,
+} from '@incubateur-ademe/planet';
 import { LEVIERS_GES_ESTIMATOR } from './leviers-ges-estimator.provider';
 
 export const LEVIERS_GES_SOLVER = Symbol('LEVIERS_GES_SOLVER');

@@ -16,7 +16,7 @@ import {
   ESTIMATE_REQUEST_JSON_SCHEMA,
   ESTIMATE_RESPONSE_JSON_SCHEMA,
   type Estimate,
-} from 'ademe-planet';
+} from '@incubateur-ademe/planet';
 import { EstimateLevierGesService } from './estimate-levier-ges.service';
 import { levierGesErrorConfig } from './levier-ges.errors';
 import { toOpenApiSchema } from './to-open-api-schema';

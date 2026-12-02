@@ -17,7 +17,7 @@ import {
   SOLVE_REQUEST_JSON_SCHEMA,
   type Solution,
   type SolveInput,
-} from 'ademe-planet';
+} from '@incubateur-ademe/planet';
 import { levierGesErrorConfig } from './levier-ges.errors';
 import { SolveLevierGesService } from './solve-levier-ges.service';
 import { toOpenApiSchema } from './to-open-api-schema';

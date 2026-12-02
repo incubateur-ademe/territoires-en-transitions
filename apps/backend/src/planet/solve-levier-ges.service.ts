@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { success, Result } from '@tet/backend/utils/result.type';
-import type { Solution, SolveInput, Solver } from 'ademe-planet';
+import type { Solution, SolveInput, Solver } from '@incubateur-ademe/planet';
 import {
   LevierGesError,
   logInvalidDataset,

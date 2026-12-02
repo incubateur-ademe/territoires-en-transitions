@@ -1,4 +1,7 @@
-import { describeEstimationError, type SolveError } from 'ademe-planet';
+import {
+  describeEstimationError,
+  type SolveError,
+} from '@incubateur-ademe/planet';
 import { describe, expect, test } from 'vitest';
 import { toLevierGesFailure } from './levier-ges.errors';
 

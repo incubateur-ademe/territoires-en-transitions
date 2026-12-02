@@ -5,7 +5,7 @@ import {
   describeEstimationError,
   type SolveError,
   type SolveErrorKind,
-} from 'ademe-planet';
+} from '@incubateur-ademe/planet';
 
 export type LevierGesError = SolveErrorKind;
 

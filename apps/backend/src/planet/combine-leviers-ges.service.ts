@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { success, Result } from '@tet/backend/utils/result.type';
-import type { CombinationEstimate, Combiner } from 'ademe-planet';
+import type { CombinationEstimate, Combiner } from '@incubateur-ademe/planet';
 import {
   LevierGesError,
   logInvalidDataset,
