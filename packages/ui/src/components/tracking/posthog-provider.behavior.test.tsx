@@ -109,6 +109,7 @@ describe('PostHogProvider — ordre init / capture', () => {
     // Un événement sans super-properties, comme après un reset de l'identité.
     const event = beforeSend({
       event: '$exception',
+      uuid: '00000000-0000-4000-8000-000000000001',
       properties: {
         crash_id: 'test-crash',
         $current_url: 'https://app.test/login?token_hash=secret',
