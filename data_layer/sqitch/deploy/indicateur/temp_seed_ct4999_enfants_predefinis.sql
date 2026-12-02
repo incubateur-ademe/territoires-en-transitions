@@ -3,6 +3,9 @@
 
 BEGIN;
 
+do $ct4999$
+begin
+if exists (select 1 from public.indicateur_definition where identifiant_referentiel = 'cae_2.a') then
 insert into public.indicateur_definition (identifiant_referentiel, groupement_id, titre, titre_long, description, unite, borne_min, borne_max, participation_score, sans_valeur_utilisateur, valeur_calcule, titre_court, version, precision, expr_cible, expr_seuil, libelle_cible_seuil, periodicite, total_est_cumul_des_sous_indicateurs)
 select v.identifiant_referentiel, v.groupement_id::integer, v.titre, v.titre_long, v.description, v.unite, v.borne_min::float8, v.borne_max::float8, v.participation_score::boolean, v.sans_valeur_utilisateur::boolean, v.valeur_calcule, v.titre_court, v.version, v.precision::integer, v.expr_cible, v.expr_seuil, v.libelle_cible_seuil, v.periodicite, v.total_est_cumul_des_sous_indicateurs::boolean from (values
 ('s_66', '1', 'Production d''énergie renouvelable (EnR) par filière', 'Production d''énergie renouvelable (EnR) par filière', 'L''indicateur "Production annuelle d''ENR par vecteur (Éolien, PV, Bois énergie, Hydraulique, Géothermie, Aérothermie, Solaire Thermique, Méthanisation, Réseaux de Chaleurs, Biocarburants, Gaz…) en GWh/an et en %"" représente la quantité d''énergie renouvelable produite annuellement pour chaque type de source d''énergie renouvelable (vecteur) dans un territoire ou un département, exprimée en gigawattheures par an (GWh/an) et en pourcentage du total de la production d''énergie renouvelable. Cet indicateur permet d''évaluer la répartition des différentes sources d''énergie renouvelable sur le territoire et d''identifier les domaines dans lesquels il est possible d''augmenter la production d''ENR.
@@ -218,5 +221,8 @@ select p.id, e.id from (values
 join public.indicateur_definition p on p.identifiant_referentiel = v.parent and p.collectivite_id is null
 join public.indicateur_definition e on e.identifiant_referentiel = v.enfant and e.collectivite_id is null
 on conflict do nothing;
+end if;
+end
+$ct4999$;
 
 COMMIT;

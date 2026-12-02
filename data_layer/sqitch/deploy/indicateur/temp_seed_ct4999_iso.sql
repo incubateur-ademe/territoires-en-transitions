@@ -3,6 +3,9 @@
 
 BEGIN;
 
+do $ct4999$
+begin
+if exists (select 1 from public.indicateur_definition where identifiant_referentiel = 'cae_2.a') then
 insert into public.collectivite (id, nom, type, population, access_restreint)
 select 4999, 'Métropole de Lyon', 'epci', 1451961, false
 where not exists (select 1 from public.collectivite where id = 4999);
@@ -8003,5 +8006,8 @@ insert into public.private_utilisateur_droit (user_id, collectivite_id, active, 
 select u.id, 4999, true, 'admin' from auth.users u
 where u.id = '17440546-f389-4d4f-bfdb-b0c94a1bd0f9'
 and not exists (select 1 from public.private_utilisateur_droit e where e.user_id = u.id and e.collectivite_id = 4999);
+end if;
+end
+$ct4999$;
 
 COMMIT;
