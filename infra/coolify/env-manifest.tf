@@ -38,10 +38,23 @@ locals {
       axeptio_id                = "65ef34473dcae5d0c7a47699"
       strapi_url                = "https://phenomenal-trust-ee3da2c906.strapiapp.com"
     }
-    # Pour l'instant, seules les applications Git y tournent. Secrets dans le
-    # projet tet-prod, celui du serveur.
+    # Secrets dans le projet tet-prod, celui du serveur. Phase 1 de la bascule
+    # (doc/plans/2026-05-15-001-…, « Stratégie de bascule ») : applications
+    # sur Coolify, base, auth et fichiers encore sur Supabase Cloud. URL en
+    # https même tant que les domaines sont déclarés en http:// (applications.tf).
     prod = {
       secret_project_id = local.server_key_project_ids.prod
+      env_name          = "prod"
+      app_url           = replace(local.application_environments_catalog.prod.domains.app[0], "/^https?:/", "https:")
+      backend_url       = replace(local.application_environments_catalog.prod.domains.backend[0], "/^https?:/", "https:")
+      site_url          = replace(local.application_environments_catalog.prod.domains.site[0], "/^https?:/", "https:")
+      supabase_url      = "https://rlarzronkgoyvtdkltqy.supabase.co"
+      # Nom en service sur Koyeb, à garder tel quel en phase 2 : en changer
+      # déconnecterait tout le monde, même avec le même JWT secret.
+      supabase_auth_cookie_name = "__Host-sb-rlarzronkgoyvtdkltqy-auth-token"
+      crisp_website_id          = "582ff50a-5ac4-4f38-a8bc-62f51beeef89"
+      axeptio_id                = "65ef34473dcae5d0c7a47699"
+      strapi_url                = "https://phenomenal-trust-ee3da2c906.strapiapp.com"
     }
   }
 
@@ -262,6 +275,129 @@ locals {
     }
 
     prod = {
+      app = {
+        ENV_NAME                  = { value = local.coolify_env_settings.prod.env_name }
+        APP_URL                   = { value = local.coolify_env_settings.prod.app_url }
+        BACKEND_URL               = { value = local.coolify_env_settings.prod.backend_url }
+        SITE_URL                  = { value = local.coolify_env_settings.prod.site_url }
+        SUPABASE_URL              = { value = local.coolify_env_settings.prod.supabase_url }
+        SUPABASE_AUTH_COOKIE_NAME = { value = local.coolify_env_settings.prod.supabase_auth_cookie_name }
+        BACKEND_BROWSER_URL       = { value = local.coolify_env_settings.prod.app_url }
+        CRISP_WEBSITE_ID          = { value = local.coolify_env_settings.prod.crisp_website_id }
+        POSTHOG_HOST              = { value = local.coolify_env_posthog_host }
+        SUPABASE_ANON_KEY         = { secret = "supabase-anon-key" }
+        POSTHOG_KEY               = { secret = "posthog-key" }
+      }
+
+      # Repris du service Koyeb prod-backend/backend, sans ce qui n'est plus lu
+      # (DATABASE_URL, SENTRY_DSN) ni les valeurs par défaut du schéma.
+      backend = {
+        ENV_NAME                  = { value = local.coolify_env_settings.prod.env_name }
+        APP_URL                   = { value = local.coolify_env_settings.prod.app_url }
+        BACKEND_PUBLIC_URL        = { value = local.coolify_env_settings.prod.backend_url }
+        SUPABASE_URL              = { value = local.coolify_env_settings.prod.supabase_url }
+        SUPABASE_AUTH_COOKIE_NAME = { value = local.coolify_env_settings.prod.supabase_auth_cookie_name }
+
+        # Supabase Cloud (pooler Supavisor en mode session, comme Koyeb : la
+        # connexion directe n'est qu'en IPv6). Pas supabase-database-url, que
+        # infra/prod réécrit avec l'URL de la RDB à chaque apply. La phase 2
+        # rebranche cette clé sur supabase-database-url, avec
+        # SUPABASE_DATABASE_SSL_ROOT_CERT = postgres-tls-ca.
+        SUPABASE_DATABASE_URL     = { secret = "supabase-cloud-database-url" }
+        SUPABASE_JWT_SECRET       = { secret = "supabase-jwt-secret" }
+        SUPABASE_SERVICE_ROLE_KEY = { secret = "supabase-service-role-key" }
+        SUPABASE_ANON_KEY         = { secret = "supabase-anon-key" }
+
+        # Base de stats Koyeb tant que les calculs du data analyst ne tournent
+        # pas sur le tier data (tet-stats-pg figée au 2026-11-27). Ensuite :
+        # URL de tet-stats-pg et ANALYTICS_DATABASE_SSL_ROOT_CERT, comme en
+        # preprod.
+        ANALYTICS_DATABASE_URL = { secret = "analytics-database-url" }
+
+        # Pas de RUN_MIGRATIONS tant que le backend Koyeb sert la prod : le
+        # premier déploiement (avant toute bascule DNS) appliquerait sur
+        # Supabase Cloud les migrations de main, alors que Koyeb peut avoir
+        # plusieurs livraisons de retard (l'ADR 0025 ne garantit que N-1).
+        # Ajouter RUN_MIGRATIONS = "true" une fois le backend Koyeb en pause
+        # (plan de bascule, phase 1, étape 2.5).
+
+        # Redis Scaleway, partagé avec tools : les deux changent de Redis
+        # ensemble (file webhook-notifications). tools sur Coolify, branchée sur
+        # ce Redis, est donc un prérequis de la bascule DNS du backend : sans
+        # elle, les jobs de cette file ne sont jamais traités.
+        QUEUE_REDIS_URL    = { secret = "queue-redis-url" }
+        QUEUE_REDIS_TLS_CA = { secret = "queue-redis-tls-ca", multiline = true }
+
+        GCLOUD_SERVICE_ACCOUNT_KEY  = { secret = "gcloud-service-account-key" }
+        GOOGLE_CLOUD_PROJECT        = { value = "tet-gcloud" }
+        GOOGLE_CLOUD_LOCATION       = { value = "eu" }
+        GEMINI_MODEL                = { value = "gemini-3.5-flash" }
+        ALBERT_API_KEY              = { secret = "albert-api-key" }
+        ALBERT_MODEL                = { value = "openweight-large" }
+        ALBERT_MAX_CONCURRENT_CALLS = { value = "5" }
+
+        TRAJECTOIRE_SNBC_SHEET_ID           = { value = "1JsZyIVCa0qn2wGzilUeVUZ3hHm1GiIWA0DRwbtwguGQ" }
+        TRAJECTOIRE_SNBC_XLSX_ID            = { value = "1EYPH3_rsJQFn0pZ1ONCQWlUeMUCyp6S3" }
+        TRAJECTOIRE_SNBC_RESULT_FOLDER_ID   = { value = "1VJ_-iUK8emArszdPO_Gh7r3LRdb55BWZ" }
+        REFERENTIEL_TE_SHEET_ID             = { value = "13HGNkJez8wiLpjQEoKS_C1ibYIrHPEYCS5I6lP9F_gs" }
+        REFERENTIEL_CAE_SHEET_ID            = { value = "1c8cPHSSulW8SAraqmVq1zH3hOQDYQB6yRa9w8Q1zdzE" }
+        REFERENTIEL_ECI_SHEET_ID            = { value = "1obiQ6ijwvjmJoHuMeE0O1pKaz2eqbt43iFr7xYbc4oA" }
+        INDICATEUR_DEFINITIONS_SHEET_ID     = { value = "1im08NvNBGsVb-xB2Lmh-3sgKO7Tje7jUAYQOCNixnuM" }
+        PERSONNALISATION_QUESTIONS_SHEET_ID = { value = "14zHHgti8nkDI7URZ6VTaJ4ARLr9SJAtOHnQtjs41AYA" }
+
+        GRIST_API_KEY                              = { secret = "grist-api-key" }
+        ELECTRIFICATION_LAUREATS_GRIST_DOCUMENT_ID = { value = "mmaV6245VHYR" }
+        COMMUNS_API_URL                            = { secret = "communs-api-url" }
+        COMMUNS_API_KEY                            = { secret = "communs-api-key" }
+
+        BREVO_API_KEY = { secret = "brevo-api-key" }
+
+        POSTHOG_HOST             = { value = local.coolify_env_posthog_host }
+        POSTHOG_KEY              = { secret = "posthog-key" }
+        POSTHOG_PERSONAL_API_KEY = { secret = "posthog-personal-api-key" }
+        CRISP_API_IDENTIFIER     = { secret = "crisp-api-identifier" }
+        CRISP_API_KEY            = { secret = "crisp-api-key" }
+        GITHUB_API_TOKEN         = { secret = "github-api-token" }
+
+        # URI déclarées chez l'ADEME pour ce client : sur l'origine de l'app.
+        MON_COMPTE_ADEME_ENABLED                  = { value = "true" }
+        MON_COMPTE_ADEME_ISSUER                   = { value = "https://moncompte.ademe.fr/auth/realms/master" }
+        MON_COMPTE_ADEME_CLIENT_ID                = { value = "prod-territoiresentransitions" }
+        MON_COMPTE_ADEME_CLIENT_SECRET            = { secret = "mon-compte-ademe-client-secret" }
+        MON_COMPTE_ADEME_REDIRECT_URI             = { value = "${local.coolify_env_settings.prod.app_url}/api/v1/moncompteademe/callback" }
+        MON_COMPTE_ADEME_POST_LOGOUT_REDIRECT_URI = { value = "${local.coolify_env_settings.prod.app_url}/api/v1/moncompteademe/logout/callback" }
+        OIDC_TICKET_SECRET                        = { secret = "oidc-ticket-secret" }
+
+        OTEL_EXPORTER_OTLP_ENDPOINT = { value = "https://eu.i.posthog.com/i" }
+        OTEL_SERVICE_NAME           = { value = "backend" }
+        OTEL_RESOURCE_ATTRIBUTES    = { value = "deployment.environment.name=prod" }
+
+        # Brevo. smtp-url porte l'identifiant : smtp://<login>@smtp-relay.brevo.com:2525
+        # tant que Scaleway bloque 25/465/587 sur tet-prod.
+        SMTP_URL  = { secret = "smtp-url" }
+        SMTP_KEY  = { secret = "smtp-key" }
+        SMTP_FROM = { value = "Territoires en Transitions <notifications@territoiresentransitions.fr>" }
+
+        # ponytail: pas de CLAMAV_HOST, faute de ClamAV sur le serveur prod :
+        # l'analyse antivirus (en audit sur Koyeb) est coupée. L'ajouter avec
+        # FICHIER_SCAN_BATCH_SIZE = 2000 quand ClamAV y tourne : prérequis de
+        # la bascule DNS du backend (plan de bascule, phase 1).
+      }
+
+      site = {
+        ENV_NAME         = { value = local.coolify_env_settings.prod.env_name }
+        APP_URL          = { value = local.coolify_env_settings.prod.app_url }
+        BACKEND_URL      = { value = local.coolify_env_settings.prod.backend_url }
+        SITE_URL         = { value = local.coolify_env_settings.prod.site_url }
+        CRISP_WEBSITE_ID = { value = local.coolify_env_settings.prod.crisp_website_id }
+        AXEPTIO_ID       = { value = local.coolify_env_settings.prod.axeptio_id }
+        STRAPI_URL       = { value = local.coolify_env_settings.prod.strapi_url }
+        STRAPI_KEY       = { secret = "strapi-key" }
+        POSTHOG_HOST     = { value = local.coolify_env_posthog_host }
+        POSTHOG_KEY      = { secret = "posthog-key" }
+        PCAET_LAUNCHED   = { value = "true" }
+      }
+
       aldo = merge(local.coolify_env_common.aldo, {
         BASE_URL = { value = local.git_application_urls["prod/aldo"] }
       })

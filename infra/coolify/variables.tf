@@ -56,13 +56,19 @@ variable "ghcr_pull_credentials_revision" {
 # --- Applications ---
 
 variable "application_environments" {
-  description = "Environnements dont les applications sont déclarées dans Coolify (cf. applications.tf). Ouverture progressive : preprod d'abord, prod à la bascule DNS."
+  description = "Environnements dont les applications sont déclarées dans Coolify (cf. applications.tf). Ouverture progressive : preprod d'abord, prod en phase 1 de la bascule (domaines en http:// jusqu'à leur bascule DNS)."
   type        = set(string)
   default     = ["preprod"]
   validation {
     condition     = alltrue([for e in var.application_environments : contains(["preprod", "prod"], e)])
     error_message = "application_environments n'accepte que preprod et prod. Les previews ont leur propre application (preview-application.tf)."
   }
+}
+
+variable "supabase_api_environments" {
+  description = "Environnements dont le service supabase-api (GoTrue + Storage API) est déclaré dans Coolify (cf. services.tf). La prod n'y entre qu'en phase 2 de la bascule : en phase 1, ses applications utilisent Supabase Cloud. Un environnement absent de application_environments est ignoré."
+  type        = set(string)
+  default     = ["preprod"]
 }
 
 variable "application_initial_image_tag" {

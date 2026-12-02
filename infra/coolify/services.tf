@@ -23,8 +23,8 @@ locals {
 
   supabase_api_compose_raw = file("${local.supabase_api_dir}/docker-compose.yml")
 
-  # Hôte servi par environnement. Les noms de prod restent hors de
-  # var.application_environments jusqu'à la bascule DNS (cf. applications.tf).
+  # Hôte servi par environnement. La prod n'y passe qu'en phase 2 de la
+  # bascule (données hors de Supabase Cloud) : var.supabase_api_environments.
   service_environments_catalog = {
     preprod = { server = "nonprod", supabase_api_host = "supabase-api.preprod.territoiresentransitions.fr" }
     prod    = { server = "prod", supabase_api_host = "supabase-api.territoiresentransitions.fr" }
@@ -40,7 +40,7 @@ locals {
       docker_compose_raw = replace(
         replace(local.supabase_api_compose_raw, "/\\$\\{STACK_ENV(:\\?[^}]*)?\\}/", env),
       "/\\$\\{SUPABASE_API_HOST(:\\?[^}]*)?\\}/", e.supabase_api_host)
-    } if contains(var.application_environments, env)
+    } if contains(var.supabase_api_environments, env) && contains(var.application_environments, env)
   }
 }
 
@@ -115,10 +115,12 @@ locals {
   # porte l'environnement : blackbox veut des noms uniques, et un serveur peut
   # héberger plusieurs environnements.
   alloy_probes = concat(
+    # Comme pour les applications Git (plus bas) : pas de sonde tant que le
+    # domaine est en http://.
     [for id, a in local.applications : {
       server  = a.server, env = a.env, name = "${a.env}-${a.app}", service = a.app
       address = "${a.domains[0]}${a.probe_path}"
-    }],
+    } if startswith(a.domains[0], "https://")],
     flatten([for id, s in local.services : [
       for name, c in { auth = { container = "gotrue", path = "/auth/v1/health" }, storage = { container = "storage", path = "/storage/v1/status" } } : {
         server              = s.server, env = s.env, name = "${s.env}-${name}", service = s.app, container = c.container
