@@ -130,6 +130,24 @@ jobs:
           TO_DB_URL: postgresql://postgres:postgres@localhost:54322/postgres
         run: psql -X -v ON_ERROR_STOP=1 -d "$TO_DB_URL" -f _workflow/data_layer/backup/clean_data_preview.sql
 
+      # UPDATE et DELETE laissent les anciennes versions des lignes dans les
+      # fichiers et le WAL : la copie du volume les emporterait. VACUUM FULL
+      # réécrit tables et index ; sans recyclage, les checkpoints suppriment
+      # les segments WAL d'avant. En supabase_admin : postgres n'est pas
+      # superutilisateur.
+      - name: Purge les anciennes versions des données
+        run: |
+          docker exec -i supabase_db_tet psql -X -v ON_ERROR_STOP=1 -U supabase_admin -h localhost -d postgres <<'SQL'
+          alter system set wal_recycle = off;
+          select pg_reload_conf();
+          vacuum full;
+          checkpoint;
+          select pg_switch_wal();
+          checkpoint;
+          alter system reset wal_recycle;
+          select pg_reload_conf();
+          SQL
+
       # Copie à froid, comme save-volume. Le fichier .preview-db-source et
       # l'étiquette disent la source au compose (db-seed) et à
       # preview-deploy.yml.
