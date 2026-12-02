@@ -6,6 +6,7 @@ import {
   getAuthUserFromUserCredentials,
   getTestApp,
   getTestDatabase,
+  restrictToApiKeyPermissions,
 } from '@tet/backend/test';
 import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
 import { addTestUser } from '@tet/backend/users/users/users.test-fixture';
@@ -143,6 +144,50 @@ describe('Create Fiche Action', () => {
         statut: StatutEnum.REALISE,
         jauge: 0,
       });
+    });
+  });
+
+  describe('Create Fiche Action - clé API restreinte', () => {
+    test('une clé API en lecture seule ne crée pas de sous-action sous une fiche que son propriétaire peut modifier', async () => {
+      const caller = router.createCaller({ user: editorUser });
+      const { id: parentId } = await caller.plans.fiches.create({
+        fiche: { collectiviteId: collectivite.id },
+      });
+      onTestFinished(async () => {
+        await caller.plans.fiches.delete({
+          ficheId: parentId,
+          deleteMode: 'hard',
+        });
+      });
+
+      const keyCaller = router.createCaller({
+        user: restrictToApiKeyPermissions(editorUser, ['plans.fiches.read']),
+      });
+      await expect(
+        keyCaller.plans.fiches.create({
+          fiche: { collectiviteId: collectivite.id, parentId },
+        })
+      ).rejects.toThrow(/plans.fiches.create/);
+    });
+
+    test('une clé API sans plans.fiches.update ne modifie pas une fiche que son propriétaire peut modifier', async () => {
+      const caller = router.createCaller({ user: editorUser });
+      const { id: ficheId } = await caller.plans.fiches.create({
+        fiche: { collectiviteId: collectivite.id },
+      });
+      onTestFinished(async () => {
+        await caller.plans.fiches.delete({ ficheId, deleteMode: 'hard' });
+      });
+
+      const keyCaller = router.createCaller({
+        user: restrictToApiKeyPermissions(editorUser, ['plans.fiches.read']),
+      });
+      await expect(
+        keyCaller.plans.fiches.update({
+          ficheId,
+          ficheFields: { titre: 'via une clé en lecture seule' },
+        })
+      ).rejects.toThrow();
     });
   });
 

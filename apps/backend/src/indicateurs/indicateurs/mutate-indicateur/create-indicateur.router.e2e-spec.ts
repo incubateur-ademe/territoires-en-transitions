@@ -7,6 +7,7 @@ import {
   getAuthUserFromUserCredentials,
   getDisposableTestApp,
   getTestDatabase,
+  restrictToApiKeyPermissions,
 } from '@tet/backend/test';
 import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
@@ -790,6 +791,47 @@ describe('createIndicateurPerso', () => {
       });
 
       expect(await readConfidentiel(sousIndicateurId)).toBe(false);
+    });
+
+    test("refuse à une clé d'API limitée à la création de reprendre les valeurs du parent", async () => {
+      const { parentId } = await createParentWithValeurs({
+        estConfidentiel: true,
+      });
+      const keyCaller = router.createCaller({
+        user: restrictToApiKeyPermissions(authenticatedUser, [
+          'indicateurs.indicateurs.create',
+        ]),
+      });
+
+      await expect(
+        createSousIndicateur({
+          caller: keyCaller,
+          parentId,
+          titre: 'Sous-indicateur via une clé',
+          estConfidentiel: false,
+        })
+      ).rejects.toThrow();
+    });
+
+    test("une clé d'API qui peut écrire les valeurs mais pas modifier l'indicateur ne lève pas la confidentialité du parent", async () => {
+      const { parentId } = await createParentWithValeurs({
+        estConfidentiel: true,
+      });
+      const keyCaller = router.createCaller({
+        user: restrictToApiKeyPermissions(authenticatedUser, [
+          'indicateurs.indicateurs.create',
+          'indicateurs.valeurs.mutate',
+        ]),
+      });
+
+      const sousIndicateurId = await createSousIndicateur({
+        caller: keyCaller,
+        parentId,
+        titre: 'Sous-indicateur via une clé',
+        estConfidentiel: false,
+      });
+
+      expect(await readConfidentiel(sousIndicateurId)).toBe(true);
     });
 
     test('rend confidentiel un sous-indicateur demandé confidentiel sous un parent public qui a des valeurs', async () => {

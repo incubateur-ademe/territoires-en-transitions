@@ -66,7 +66,15 @@ export class GetPreuvesArchiveService {
         referentielId: archive.referentielId as ReferentielId,
       }
     );
-    if (!permissionResult.success) {
+    // L'archive peut contenir des documents confidentiels : une clé d'API sans
+    // cette lecture n'obtient pas le lien de téléchargement.
+    if (
+      !permissionResult.success ||
+      !this.permissions.isApiKeyAllowed(
+        user,
+        'collectivites.documents.read_confidentiel'
+      ).success
+    ) {
       return archiveNotFound;
     }
 

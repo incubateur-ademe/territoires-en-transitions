@@ -76,7 +76,8 @@ export class SimulerInstructionDemoService {
     for (const demande of demandes) {
       const fichier = await this.fichiersService.ensureFichier(
         demande.collectiviteId,
-        DEMO_RAPPORT_INSTRUCTION
+        DEMO_RAPPORT_INSTRUCTION,
+        user
       );
       if (!fichier.success) {
         return failure(DemarchePcaetDemoErrorEnum.DEMO_FICHIER_ERROR);

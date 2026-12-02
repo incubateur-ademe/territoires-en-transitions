@@ -214,7 +214,16 @@ export class GenerateReportsApplicationService {
       ResourceType.COLLECTIVITE,
       { collectiviteId: plan.data.collectiviteId }
     );
-    if (!permissionResult.success) {
+    // Le worker lit ensuite les fiches sans contrôle, notes et budgets
+    // confidentiels compris, et ne connaît que l'identifiant de l'utilisateur :
+    // une clé d'API doit donc porter ces lectures dès la demande.
+    if (
+      !permissionResult.success ||
+      !this.permissionService.isApiKeyAllowed(
+        user,
+        'plans.fiches.read_confidentiel'
+      ).success
+    ) {
       return {
         success: false,
         error: 'UNAUTHORIZED',

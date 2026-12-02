@@ -105,6 +105,14 @@ export class EnqueueImportService {
   ): Promise<Result<EnqueueImportOutput, AiPlanImportError>> {
     const { collectiviteId, user, file, options, confirmReimport } = input;
 
+    // Le worker reconstruit l'utilisateur à partir de son identifiant : la
+    // liste d'opérations d'une clé d'API ne lui parviendrait pas, et ses
+    // écritures prendraient tous les droits du propriétaire. Tant que le job
+    // ne la transporte pas, les clés restreintes n'importent pas.
+    if (user.jwtPayload?.permissions !== undefined) {
+      return failure(AiPlanImportErrorEnum.UNAUTHORIZED);
+    }
+
     const admission = await this.capabilities.authorizeAdmission(
       { collectiviteId, options },
       { user }

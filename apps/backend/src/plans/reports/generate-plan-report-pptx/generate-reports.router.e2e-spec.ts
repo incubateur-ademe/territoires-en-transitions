@@ -5,6 +5,7 @@ import {
   getTestApp,
   getTestDatabase,
   getTestRouter,
+  restrictToApiKeyPermissions,
 } from '@tet/backend/test';
 import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
 import { addTestUser } from '@tet/backend/users/users/users.test-fixture';
@@ -100,6 +101,33 @@ describe('generate-reports.router.e2e-spec.ts', () => {
     await expect(() =>
       caller.plans.reports.create({
         planId: SEED_DATA_PLAN_ID,
+        templateKey: 'general_bilan_template',
+      })
+    ).rejects.toThrowError(/Vous n'avez pas les permissions nécessaires/i);
+  });
+
+  it("Refuse une clé d'API sans lecture confidentielle des fiches, même d'un admin", async () => {
+    const db = await getTestDatabase(app);
+    const { collectivite, user } = await addTestCollectiviteAndUser(db, {
+      user: { role: CollectiviteRole.ADMIN },
+    });
+    const admin = getAuthUserFromUserCredentials(user);
+    const plan = await router.createCaller({ user: admin }).plans.plans.create({
+      nom: 'Plan clé restreinte',
+      collectiviteId: collectivite.id,
+    });
+
+    const keyCaller = router.createCaller({
+      user: restrictToApiKeyPermissions(admin, [
+        'plans.read',
+        'plans.read_confidentiel',
+        'plans.fiches.read',
+      ]),
+    });
+
+    await expect(() =>
+      keyCaller.plans.reports.create({
+        planId: plan.id,
         templateKey: 'general_bilan_template',
       })
     ).rejects.toThrowError(/Vous n'avez pas les permissions nécessaires/i);

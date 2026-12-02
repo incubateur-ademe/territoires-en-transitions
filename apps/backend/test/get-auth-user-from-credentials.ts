@@ -24,3 +24,17 @@ export function getAuthUserFromUserCredentials(user: {
     },
   };
 }
+
+/**
+ * Le même utilisateur vu à travers une clé API dont la liste d'opérations est
+ * `permissions` (claim `permissions` du JWT émis pour la clé).
+ */
+export function restrictToApiKeyPermissions(
+  user: AuthenticatedUser,
+  permissions: string[]
+): AuthenticatedUser {
+  return {
+    ...user,
+    jwtPayload: { ...user.jwtPayload, client_id: 'test-api-key', permissions },
+  };
+}

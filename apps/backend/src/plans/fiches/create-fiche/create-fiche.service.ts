@@ -168,6 +168,19 @@ export class CreateFicheService {
       return;
     }
 
+    // L'héritage du droit du parent vaut pour une session humaine ; une clé
+    // API doit en plus avoir la création dans sa liste d'opérations.
+    if (
+      !this.permissionService.isApiKeyAllowed(
+        user,
+        PermissionOperationEnum['PLANS.FICHES.CREATE']
+      ).success
+    ) {
+      throw new ForbiddenException(
+        `Droits insuffisants, la clé d'api n'a pas l'autorisation ${PermissionOperationEnum['PLANS.FICHES.CREATE']}.`
+      );
+    }
+
     await this.ficheActionPermissionsService.canWriteFiche(parentId, user, tx);
 
     const parentFiche = await this.ficheActionPermissionsService.getFicheFromId(

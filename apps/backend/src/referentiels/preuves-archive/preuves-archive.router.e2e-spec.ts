@@ -4,6 +4,7 @@ import {
   getAuthUserFromUserCredentials,
   getDisposableTestApp,
   getTestDatabase,
+  restrictToApiKeyPermissions,
 } from '@tet/backend/test';
 import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
 import { addTestUser } from '@tet/backend/users/users/users.test-fixture';
@@ -170,6 +171,22 @@ describe('Archive de preuves - tRPC', () => {
   describe("Archive de preuves - Cas d'erreur", () => {
     test('request échoue pour un utilisateur sans droits sur la collectivité', async () => {
       const caller = router.createCaller({ user: unauthorizedUser });
+
+      await expect(
+        caller.referentiels.preuvesArchive.request({
+          collectiviteId: collectivite.id,
+          referentielId: 'cae',
+        })
+      ).rejects.toThrow("Vous n'avez pas les permissions nécessaires");
+    });
+
+    test("request refuse une clé d'API sans lecture des documents confidentiels, même d'un admin", async () => {
+      const caller = router.createCaller({
+        user: restrictToApiKeyPermissions(adminUser, [
+          'referentiels.read',
+          'referentiels.read_confidentiel',
+        ]),
+      });
 
       await expect(
         caller.referentiels.preuvesArchive.request({
