@@ -50,6 +50,10 @@ const nextConfig: NextConfig = {
   // See https://nextjs.org/docs/app/api-reference/next-config-js/output#automatically-copying-traced-files
   output: 'standalone',
 
+  // Détecte les onglets ouverts sur une version précédente lors d'une navigation.
+  deploymentId:
+    process.env.GITHUB_SHA || process.env.GIT_SHORT_HASH || undefined,
+
   generateBuildId: async () => {
     return process.env.GIT_SHORT_HASH || crypto.randomUUID();
   },
