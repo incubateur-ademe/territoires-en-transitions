@@ -5,18 +5,22 @@ import { ShareFicheService } from '@tet/backend/plans/fiches/share-fiches/share-
 import { ficheActionLibreTagTable } from '@tet/backend/plans/fiches/shared/models/fiche-action-libre-tag.table';
 import { ficheActionTable } from '@tet/backend/plans/fiches/shared/models/fiche-action.table';
 import { PermissionService } from '@tet/backend/users/authorizations/permission.service';
-import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
+import { ServiceSecondArg } from '@tet/backend/utils/nest/service-second-arg.utils';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
-import { getDataOrThrow } from '@tet/backend/utils/result.type';
+import { catchDatabaseFailure } from '@tet/backend/utils/database/catch-database-failure';
+import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { applyJaugeStatutChange, Statut } from '@tet/domain/plans';
 import { PermissionOperationEnum, ResourceType } from '@tet/domain/users';
-import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, or } from 'drizzle-orm';
 import { NotifyPiloteService } from '../notify-pilote/notify-pilote.service';
 import { ficheActionPiloteTable } from '../shared/models/fiche-action-pilote.table';
 import { ficheActionReferentTable } from '../shared/models/fiche-action-referent.table';
 import { ficheActionServiceTagTable } from '../shared/models/fiche-action-service-tag.table';
+import { BulkEditError, BulkEditErrorEnum } from './bulk-edit.errors';
 import { BulkEditRequest } from './bulk-edit.input';
+
+type BulkEditContext = Pick<ServiceSecondArg, 'user'>;
 
 @Injectable()
 export class BulkEditService {
@@ -33,15 +37,27 @@ export class BulkEditService {
     private readonly notificationsFicheService: NotifyPiloteService
   ) {}
 
-  async bulkEdit(
+  // Pas de `tx` : l'édition groupée ouvre sa propre transaction.
+  bulkEdit(
     request: BulkEditRequest,
-    user: AuthenticatedUser
-  ): Promise<void> {
+    context: BulkEditContext
+  ): Promise<Result<void, BulkEditError>> {
+    return catchDatabaseFailure(() => this.applyBulkEdit(request, context));
+  }
+
+  private async applyBulkEdit(
+    request: BulkEditRequest,
+    { user }: BulkEditContext
+  ): Promise<Result<void, BulkEditError>> {
+    if (request.ficheIds !== 'all' && request.ficheIds.length === 0) {
+      return success(undefined);
+    }
+
     const filters =
       request.ficheIds === 'all'
         ? request.filters
         : { ficheIds: request.ficheIds };
-    const currentFiches = getDataOrThrow(
+    const currentFichesResult =
       await this.listFichesService.getFichesActionResumes(
         {
           collectiviteId: request.collectiviteId,
@@ -49,69 +65,64 @@ export class BulkEditService {
           readsMaskedFields: true,
         },
         { user }
-      )
-    );
+      );
+    if (!currentFichesResult.success) {
+      return currentFichesResult;
+    }
+    const currentFiches = currentFichesResult.data;
+    // An explicit selection must be fully readable: no silent partial write.
+    if (request.ficheIds !== 'all') {
+      const loadedIds = new Set(currentFiches.data.map((fiche) => fiche.id));
+      if (request.ficheIds.some((id) => !loadedIds.has(id))) {
+        return failure(BulkEditErrorEnum.UNAUTHORIZED);
+      }
+    }
+    if (currentFiches.data.length === 0) {
+      return success(undefined);
+    }
+
     const actualFicheIds = currentFiches.data.map((fiche) => fiche.id);
+    const fichesByCollectivite = new Map<number, typeof currentFiches.data>();
+    for (const fiche of currentFiches.data) {
+      const fiches = fichesByCollectivite.get(fiche.collectiviteId) ?? [];
+      fiches.push(fiche);
+      fichesByCollectivite.set(fiche.collectiviteId, fiches);
+    }
 
-    // Get all the distinct collectiviteIds of the fiches
-    const ficheBycollectiviteIds = await this.db
-      .select({
-        collectiviteId: ficheActionTable.collectiviteId,
-        ficheIds: sql<number[]>`array_agg(${ficheActionTable.id})`.as(
-          'fiche_ids'
-        ),
-      })
-      .from(ficheActionTable)
-      .where(inArray(ficheActionTable.id, actualFicheIds))
-      .groupBy(ficheActionTable.collectiviteId);
-
-    // Check if the user has edition access to all the collectivites
-    for (const c of ficheBycollectiviteIds) {
+    const operation = PermissionOperationEnum['PLANS.FICHES.BULK_UPDATE'];
+    for (const [collectiviteId, fiches] of fichesByCollectivite) {
       const permissionResult = await this.permission.isAllowed(
         user,
-        PermissionOperationEnum['PLANS.FICHES.BULK_UPDATE'],
+        operation,
         ResourceType.COLLECTIVITE,
-        { collectiviteId: c.collectiviteId }
+        { collectiviteId }
       );
       if (!permissionResult.success) {
-        this.logger.log(
-          `Edition not allowed for collectivite ${c.collectiviteId}, checking fiche sharing`
-        );
-        const { data: fiches } = getDataOrThrow(
-          await this.listFichesService.getFichesActionResumes(
-            {
-              collectiviteId: c.collectiviteId,
-              filters: { ficheIds: c.ficheIds },
-              readsMaskedFields: true,
-            },
-            { user }
+        // Check sharing for every selected fiche, without another visibility filter.
+        const accessModes = await Promise.all(
+          fiches.map((fiche) =>
+            this.fichePermissionsService.isAllowedByFicheSharings(
+              fiche,
+              operation,
+              user,
+              true
+            )
           )
         );
-        // TODO: Optimize by avoid checking each fiche independently
-        const ficheSharingsChecks = fiches.map((fiche) =>
-          this.fichePermissionsService.isAllowedByFicheSharings(
-            fiche,
-            PermissionOperationEnum['PLANS.FICHES.BULK_UPDATE'],
-            user
-          )
-        );
-        await Promise.all(ficheSharingsChecks);
+        if (accessModes.some((accessMode) => accessMode === null)) {
+          return failure(BulkEditErrorEnum.UNAUTHORIZED);
+        }
       }
     }
 
-    const {
-      pilotes,
-      referents,
-      services,
-      libreTags,
-      sharedWithCollectivites,
-      statut,
-      priorite,
-      dateFin,
-      ameliorationContinue,
-    } = request;
-    // Selection context can include fiches owned by other collectivités.
-    const plainValues = { statut, priorite, dateFin, ameliorationContinue };
+    const { pilotes, referents, services, libreTags, sharedWithCollectivites } =
+      request;
+    const plainValues = {
+      statut: request.statut,
+      priorite: request.priorite,
+      dateFin: request.dateFin,
+      ameliorationContinue: request.ameliorationContinue,
+    };
 
     await this.db.transaction(async (tx) => {
       // Update modified and plain values
@@ -123,38 +134,33 @@ export class BulkEditService {
         sharedWithCollectivites !== undefined ||
         Object.values(plainValues).some((value) => value !== undefined)
       ) {
-        const updateGroups =
-          statut === undefined
-            ? [{ ficheIds: actualFicheIds, jauge: undefined }]
-            : await this.groupFichesByJaugeAfterStatutChange(
-                actualFicheIds,
-                statut,
-                tx
-              );
+        for (const [collectiviteId, fiches] of fichesByCollectivite) {
+          const ficheIds = fiches.map((fiche) => fiche.id);
+          const updateGroups =
+            plainValues.statut === undefined
+              ? [{ ficheIds, jauge: undefined }]
+              : await this.groupFichesByJaugeAfterStatutChange(
+                  ficheIds,
+                  plainValues.statut,
+                  tx
+                );
 
-        const authorizedFiches = or(
-          ...ficheBycollectiviteIds.map(({ collectiviteId, ficheIds }) =>
-            and(
-              eq(ficheActionTable.collectiviteId, collectiviteId),
-              inArray(ficheActionTable.id, ficheIds)
-            )
-          )
-        );
-        for (const group of updateGroups) {
-          await tx
-            .update(ficheActionTable)
-            .set({
-              ...plainValues,
-              ...(group.jauge !== undefined && { jauge: group.jauge }),
-              modifiedBy: user.id,
-              modifiedAt: new Date().toISOString(),
-            })
-            .where(
-              and(
-                inArray(ficheActionTable.id, group.ficheIds),
-                authorizedFiches
-              )
-            );
+          for (const group of updateGroups) {
+            await tx
+              .update(ficheActionTable)
+              .set({
+                ...plainValues,
+                ...(group.jauge !== undefined && { jauge: group.jauge }),
+                modifiedBy: user.id,
+                modifiedAt: new Date().toISOString(),
+              })
+              .where(
+                and(
+                  inArray(ficheActionTable.id, group.ficheIds),
+                  eq(ficheActionTable.collectiviteId, collectiviteId)
+                )
+              );
+          }
         }
       }
 
@@ -311,7 +317,7 @@ export class BulkEditService {
 
     if ((request.isNotificationEnabled ?? true) && request.pilotes) {
       // recharge les fiches mises à jour
-      const updatedFiches = getDataOrThrow(
+      const updatedFichesResult =
         await this.listFichesService.getFichesActionResumes(
           {
             collectiviteId: request.collectiviteId,
@@ -319,8 +325,16 @@ export class BulkEditService {
             readsMaskedFields: true,
           },
           { user }
-        )
-      );
+        );
+      // The edit is committed: a failed reload only skips the notifications.
+      if (!updatedFichesResult.success) {
+        this.logger.error(
+          "Rechargement des fiches impossible, notifications pilote de l'édition groupée non envoyées",
+          updatedFichesResult.cause
+        );
+        return success(undefined);
+      }
+      const updatedFiches = updatedFichesResult.data;
 
       // prépare les paires de fiches (avant/après)
       const fichesPairs = actualFicheIds
@@ -348,6 +362,8 @@ export class BulkEditService {
         }
       }
     }
+
+    return success(undefined);
   }
 
   private async groupFichesByJaugeAfterStatutChange(

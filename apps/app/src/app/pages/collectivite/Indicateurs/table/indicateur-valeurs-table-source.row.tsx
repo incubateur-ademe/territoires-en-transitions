@@ -50,7 +50,7 @@ export const IndicateurValeursTableSourceRow = ({
         return (
           <TableCell
             key={key}
-            className="border-b border-r border-primary-4 !px-2"
+            className="border-b border-r border-primary-4 !px-2 focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-primary-7"
             data-periode={periode.dateDebut}
             data-periodicite={periode.periodicite}
             data-source={row.source.source}

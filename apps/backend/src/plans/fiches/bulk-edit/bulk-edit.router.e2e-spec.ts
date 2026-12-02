@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { addTestCollectiviteAndUser } from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
 import { libreTagTable } from '@tet/backend/collectivites/tags/libre-tag.table';
 import {
   getAuthUserFromUserCredentials,
@@ -282,7 +283,12 @@ describe('BulkEditRouter', () => {
         .insert(ficheActionPiloteTable)
         .values([
           { ficheId: 1, userId: null, tagId: 1, createdBy: testUser.id },
-          { ficheId: 1, userId: testUser.id, tagId: null, createdBy: testUser.id },
+          {
+            ficheId: 1,
+            userId: testUser.id,
+            tagId: null,
+            createdBy: testUser.id,
+          },
           { ficheId: 2, userId: null, tagId: 1, createdBy: testUser.id },
           { ficheId: 3, userId: null, tagId: 3, createdBy: testUser.id },
           { ficheId: 4, userId: null, tagId: 3, createdBy: testUser.id },
@@ -585,6 +591,137 @@ describe('BulkEditRouter', () => {
         .delete(ficheActionServiceTagTable)
         .where(inArray(ficheActionServiceTagTable.ficheId, ficheIds));
     });
+  });
+
+  test('bulk editing a shared fiche from the recipient collectivité preserves its owner', async () => {
+    const owner = await addTestCollectiviteAndUser(db, {
+      user: { role: CollectiviteRole.ADMIN },
+    });
+    const recipient = await addTestCollectiviteAndUser(db, {
+      user: { role: CollectiviteRole.EDITION },
+    });
+    const ownerCaller = router.createCaller({
+      user: getAuthUserFromUserCredentials(owner.user),
+    });
+    const recipientCaller = router.createCaller({
+      user: getAuthUserFromUserCredentials(recipient.user),
+    });
+    const ficheId = await createFiche({
+      caller: ownerCaller,
+      ficheInput: { collectiviteId: owner.collectivite.id },
+    });
+    await ownerCaller.plans.fiches.update({
+      ficheId,
+      ficheFields: {
+        restreint: true,
+        sharedWithCollectivites: [{ id: recipient.collectivite.id }],
+      },
+      isNotificationEnabled: false,
+    });
+
+    await recipientCaller.plans.fiches.bulkEdit({
+      collectiviteId: recipient.collectivite.id,
+      ficheIds: [ficheId],
+      statut: StatutEnum.EN_RETARD,
+    });
+
+    const [fiche] = await fetchFiches(db, [ficheId]);
+    expect(fiche).toMatchObject({
+      collectiviteId: owner.collectivite.id,
+      statut: StatutEnum.EN_RETARD,
+    });
+  });
+
+  test('bulk editing a selection with an unreadable fiche rejects the whole batch', async () => {
+    const owner = await addTestCollectiviteAndUser(db, {
+      user: { role: CollectiviteRole.ADMIN },
+    });
+    const recipient = await addTestCollectiviteAndUser(db, {
+      user: { role: CollectiviteRole.EDITION },
+    });
+    const ownerCaller = router.createCaller({
+      user: getAuthUserFromUserCredentials(owner.user),
+    });
+    const recipientCaller = router.createCaller({
+      user: getAuthUserFromUserCredentials(recipient.user),
+    });
+    const sharedFicheId = await createFiche({
+      caller: ownerCaller,
+      ficheInput: { collectiviteId: owner.collectivite.id },
+    });
+    await ownerCaller.plans.fiches.update({
+      ficheId: sharedFicheId,
+      ficheFields: {
+        sharedWithCollectivites: [{ id: recipient.collectivite.id }],
+      },
+      isNotificationEnabled: false,
+    });
+    const hiddenFicheId = await createFiche({
+      caller: ownerCaller,
+      ficheInput: { collectiviteId: owner.collectivite.id, restreint: true },
+    });
+
+    await expect(() =>
+      recipientCaller.plans.fiches.bulkEdit({
+        collectiviteId: recipient.collectivite.id,
+        ficheIds: [sharedFicheId, hiddenFicheId],
+        statut: StatutEnum.EN_RETARD,
+      })
+    ).rejects.toThrowError(/droits insuffisants/i);
+
+    const fiches = await fetchFiches(db, [sharedFicheId, hiddenFicheId]);
+    expect(fiches.map((f) => f.statut)).not.toContain(StatutEnum.EN_RETARD);
+  });
+
+  test('bulk editing a readable but non-editable shared fiche rejects the batch', async () => {
+    const owner = await addTestCollectiviteAndUser(db, {
+      user: { role: CollectiviteRole.ADMIN },
+    });
+    const recipient = await addTestCollectiviteAndUser(db, {
+      user: { role: CollectiviteRole.LECTURE },
+    });
+    const ownerCaller = router.createCaller({
+      user: getAuthUserFromUserCredentials(owner.user),
+    });
+    const recipientCaller = router.createCaller({
+      user: getAuthUserFromUserCredentials(recipient.user),
+    });
+    const ficheId = await createFiche({
+      caller: ownerCaller,
+      ficheInput: { collectiviteId: owner.collectivite.id },
+    });
+    await ownerCaller.plans.fiches.update({
+      ficheId,
+      ficheFields: {
+        restreint: true,
+        sharedWithCollectivites: [{ id: recipient.collectivite.id }],
+      },
+      isNotificationEnabled: false,
+    });
+
+    // The recipient can read the fiche, so it reaches the sharing check.
+    const { data: readable } = await recipientCaller.plans.fiches.listFiches({
+      collectiviteId: recipient.collectivite.id,
+      filters: { ficheIds: [ficheId] },
+    });
+    expect(readable.map((f) => f.id)).toEqual([ficheId]);
+
+    await expect(() =>
+      recipientCaller.plans.fiches.bulkEdit({
+        collectiviteId: recipient.collectivite.id,
+        ficheIds: [ficheId],
+        statut: StatutEnum.EN_RETARD,
+        sharedWithCollectivites: {
+          remove: [{ id: recipient.collectivite.id }],
+        },
+      })
+    ).rejects.toThrowError(/droits insuffisants/i);
+
+    const fiche = await ownerCaller.plans.fiches.get({ id: ficheId });
+    expect(fiche.statut).not.toBe(StatutEnum.EN_RETARD);
+    expect(fiche.sharedWithCollectivites?.map((c) => c.id)).toEqual([
+      recipient.collectivite.id,
+    ]);
   });
 
   test('authenticated, without access to some fiches', async () => {

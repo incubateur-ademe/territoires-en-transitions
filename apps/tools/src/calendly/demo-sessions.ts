@@ -24,52 +24,32 @@ export const DemoSessions: DemoSession[] = [
   {
     slug: 'session-accueil',
     source: 'Démo Accueil',
-    origin: 'Activation continue',
+    origin: 'Activation',
   },
   {
     slug: 'demo-fonctionnalite-plans-d-action',
     source: 'Démo Pilotage (1/2)',
-    origin: 'Activation continue',
-  },
-  {
-    slug: 'session-demo-nouvelles-fonctionnalites',
-    source: 'Démo Nouvelles Fonctionnalités',
-    origin: 'Activation continue',
-  },
-  {
-    slug: 'entretien-support-plan-d-action',
-    source: 'Support (Calendly)',
-    origin: 'Support et REX',
+    origin: 'Activation',
   },
   {
     slug: 'demo-optimisation-pilotage-actions',
     source: 'Démo pilotage (2/2)',
-    origin: 'Activation continue',
+    origin: 'Activation',
   },
   {
-    slug: '30-pour-preparer-la-mise-en-ligne-de-votre-p-clone',
-    source: 'Echange suivi',
-    origin: 'Suivi utilisateurs PA',
+    slug: 'entretien-support-plan-d-action',
+    source: 'Entretien support',
+    origin: 'Support',
   },
   {
     slug: 'suivi-super-utilisateurs-3-mois-de-pilotage',
-    source: 'Echange suivi',
-    origin: 'Suivi utilisateurs PA',
-  },
-  {
-    slug: 'territoires-en-transitions-demo-collectivite',
-    source: 'Démo Pilotage (collective)',
-    origin: 'Activation continue',
-  },
-  {
-    slug: 'session-demo-nouvelles-fonctionnalites',
-    source: 'Démo Nouvelles Fonctionnalités',
-    origin: 'Produit / Investigations',
+    source: 'Visio ou échange suivi',
+    origin: 'Rétention',
   },
   {
     slug: 'les-rdv-territoires-en-transitions',
     source: 'RDV Territoires en Transitions',
-    origin: 'Wébinaire',
+    origin: 'Rétention',
   },
 ];
 

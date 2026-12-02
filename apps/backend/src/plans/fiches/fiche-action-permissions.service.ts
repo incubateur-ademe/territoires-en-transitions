@@ -4,6 +4,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import CollectivitesService from '@tet/backend/collectivites/services/collectivites.service';
 import {
   FicheAccessMode,
   FicheAccessModeEnum,
@@ -15,6 +16,7 @@ import {
 } from '@tet/backend/users/authorizations/permission.service';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
+import { getDataOrThrow } from '@tet/backend/utils/result.type';
 import { Fiche, FicheWithRelations } from '@tet/domain/plans';
 import {
   hasPermission,
@@ -36,7 +38,8 @@ export default class FicheActionPermissionsService {
     private readonly permissionService: PermissionService,
     private readonly getUserPermissionsService: GetUserRolesAndPermissionsService,
     private readonly databaseService: DatabaseService,
-    private readonly shareFicheService: ShareFicheService
+    private readonly shareFicheService: ShareFicheService,
+    private readonly collectivitesService: CollectivitesService
   ) {}
 
   /** Renvoi une fiche à partir de son id */
@@ -150,23 +153,17 @@ export default class FicheActionPermissionsService {
     doNotThrow?: boolean,
     tx?: Transaction
   ): Promise<FicheAccessMode | null> {
-    // Check direct permissions first
-    const operation = this.getReadFichePermission(fiche);
-    const hasDirectPermission = await this.hasReadFichePermission(
+    return this.resolveReadAccess(
       fiche,
       tokenInfo,
-      true,
-      tx
-    );
-    if (hasDirectPermission) {
-      return FicheAccessModeEnum.DIRECT;
-    }
-
-    return this.isAllowedByFicheSharings(
-      fiche,
-      operation,
-      tokenInfo,
-      doNotThrow,
+      (operation) =>
+        this.isAllowedByFicheSharings(
+          fiche,
+          operation,
+          tokenInfo,
+          doNotThrow,
+          tx
+        ),
       tx
     );
   }
@@ -181,18 +178,37 @@ export default class FicheActionPermissionsService {
       throw new NotFoundException(`Action non trouvée pour l'id ${ficheId}`);
     }
 
-    // Check direct permissions first
-    const operation = this.getReadFichePermission(fiche);
-    const hasDirectPermission = await this.hasReadFichePermission(
-      fiche,
-      tokenInfo,
-      true
+    return this.resolveReadAccess(fiche, tokenInfo, (operation) =>
+      this.isAllowedByFicheIdSharings(fiche, operation, tokenInfo)
     );
-    if (hasDirectPermission) {
-      return FicheAccessModeEnum.DIRECT;
-    }
+  }
 
-    return this.isAllowedByFicheIdSharings(fiche, operation, tokenInfo);
+  private async resolveReadAccess(
+    fiche: Pick<Fiche, 'collectiviteId' | 'restreint'>,
+    tokenInfo: AuthUser,
+    checkSharings: (
+      operation: NonReferentielPermissionOperation
+    ) => Promise<FicheAccessMode | null>,
+    tx?: Transaction
+  ): Promise<FicheAccessMode | null> {
+    // Le droit de visite ne donne accès ni à une fiche confidentielle ni
+    // à une fiche d'une collectivité privée, même via un partage.
+    const restreint =
+      fiche.restreint ||
+      getDataOrThrow(
+        await this.collectivitesService.isPrivate(fiche.collectiviteId, tx)
+      );
+    const operation = this.getReadFichePermission({ restreint });
+    const directPermission = await this.permissionService.isAllowed(
+      tokenInfo,
+      operation,
+      ResourceType.COLLECTIVITE,
+      { collectiviteId: fiche.collectiviteId },
+      tx
+    );
+    return directPermission.success
+      ? FicheAccessModeEnum.DIRECT
+      : checkSharings(operation);
   }
 
   getReadFichePermission(
@@ -238,16 +254,26 @@ export default class FicheActionPermissionsService {
     }
 
     const operation = PermissionOperationEnum['PLANS.FICHES.DELETE'];
+    const resourceId = { collectiviteId: fiche.collectiviteId };
+
+    // La liste d'opérations de la clé s'applique aussi au fallback parent-pilote.
+    if (!this.permissionService.isApiKeyAllowed(user, operation).success) {
+      if (!doNotThrow) {
+        throw new ForbiddenException(
+          `Droits insuffisants, la clé d'api n'a pas l'autorisation ${operation}.`
+        );
+      }
+      return false;
+    }
 
     // Vérifie d'abord la permission directe de suppression au niveau
     // collectivité.
-    const directDeletePermissionResult =
-      await this.permissionService.isAllowed(
-        user,
-        operation,
-        ResourceType.COLLECTIVITE,
-        { collectiviteId: fiche.collectiviteId }
-      );
+    const directDeletePermissionResult = await this.permissionService.isAllowed(
+      user,
+      operation,
+      ResourceType.COLLECTIVITE,
+      resourceId
+    );
     if (directDeletePermissionResult.success) {
       return true;
     }
@@ -276,23 +302,15 @@ export default class FicheActionPermissionsService {
       }
     }
 
-    // Ni permission directe, ni fallback parent-pilote : on redonne la main
-    // à `permissionService.isAllowed` pour conserver le message d'erreur habituel.
-    const permissionResult = await this.permissionService.isAllowed(
-      user,
-      operation,
-      ResourceType.COLLECTIVITE,
-      { collectiviteId: fiche.collectiviteId }
-    );
-    if (!permissionResult.success && !doNotThrow) {
+    if (!doNotThrow) {
       this.permissionService.throwForbiddenException(
         user,
         operation,
         ResourceType.COLLECTIVITE,
-        { collectiviteId: fiche.collectiviteId }
+        resourceId
       );
     }
-    return permissionResult.success;
+    return false;
   }
 
   /** Détermine si un utilisateur peut modifier une fiche */

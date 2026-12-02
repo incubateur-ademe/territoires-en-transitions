@@ -92,6 +92,46 @@ export class FicheSecteursAttributionRepository {
     );
   }
 
+  /**
+   * Écrit si la fiche n'a pas d'attribution ou si la sienne est
+   * `indisponible` ; ne touche jamais une attribution manuelle ni automatique.
+   */
+  async setFromImportIaIfUnset(
+    {
+      ficheId,
+      secteurs,
+      justification,
+      modifiedBy,
+    }: Pick<FicheSecteursAttributionCreate, 'ficheId' | 'secteurs'> & {
+      justification: string;
+      modifiedBy: string;
+    },
+    tx?: Transaction
+  ): Promise<boolean> {
+    const attribution = {
+      secteurs,
+      origine: OrigineSecteursEnum.IMPORT_IA,
+      methode: IMPORT_IA_METHODE,
+      reponseCommuns: null,
+      justification: justification || null,
+      modifiedAt: sql`now()`,
+      modifiedBy,
+    };
+    const written = await (tx ?? this.databaseService.db)
+      .insert(ficheActionSecteurAttributionTable)
+      .values({ ficheId, ...attribution })
+      .onConflictDoUpdate({
+        target: ficheActionSecteurAttributionTable.ficheId,
+        set: attribution,
+        setWhere: eq(
+          ficheActionSecteurAttributionTable.origine,
+          OrigineSecteursEnum.INDISPONIBLE
+        ),
+      })
+      .returning({ ficheId: ficheActionSecteurAttributionTable.ficheId });
+    return written.length > 0;
+  }
+
   async upsertManuelle(
     {
       ficheId,

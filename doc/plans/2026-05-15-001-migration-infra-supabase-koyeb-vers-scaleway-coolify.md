@@ -16,7 +16,7 @@ Migration complète de l'infrastructure de TET pour atteindre un hébergement so
 - **Infrastructure as Code** : l'ensemble des ressources Scaleway et le bootstrap de Coolify sont décrits en Terraform, dans le monorepo, et permettent un re-provisioning complet en < 1h
 - **Auth** : bascule de Supabase Auth managé vers GoTrue self-hosté avec préservation du `JWT_SECRET`, des hashes bcrypt et du schéma `auth.*` — zéro reset de mot de passe, zéro déconnexion utilisateur
 
-La bascule se fait en une fenêtre de maintenance planifiée (option A), pas en shadow mode.
+La bascule de prod se fait en deux phases : les applications passent de Koyeb à Coolify sans maintenance, puis les données quittent Supabase Cloud en une fenêtre de maintenance planifiée, pas en shadow mode (cf. Stratégie de bascule).
 
 ---
 
@@ -136,37 +136,86 @@ Ce chantier est cohérent avec P2 (portage Edge Functions) et peut être conduit
 
 ## Stratégie de bascule
 
-### Approche retenue : maintenance window planifiée
+### Approche retenue : deux phases, une seule fenêtre de maintenance
 
-Une **fenêtre de maintenance unique** (typiquement un week-end), pendant laquelle l'application est en lecture seule ou totalement inaccessible. RTO cible : **2-4 heures** pour TET (taille DB modeste, charge faible).
+La bascule de prod se fait en deux temps :
 
-L'option shadow mode (réplication logique parallèle, bascule progressive) a été évaluée et écartée : complexité opérationnelle disproportionnée par rapport au coût d'une fenêtre de maintenance acceptée par les utilisateurs.
+- **Phase 1, sans maintenance** : app, backend, site et tools passent de Koyeb à Coolify (serveur prod), en gardant Supabase Cloud comme base, auth et stockage. Seuls le DNS et l'hébergement des conteneurs changent.
+- **Phase 2, en fenêtre de maintenance** : base, auth et fichiers passent de Supabase Cloud à Scaleway (RDB, GoTrue et Storage API self-hostés, Object Storage). Les applications restent où elles sont, seules leurs variables changent.
 
-### Séquence de bascule
+Pourquoi deux phases :
 
-0. **J-15 (admin Scaleway, à faire une seule fois par projet)** : ouvrir un ticket support Scaleway pour débloquer le SMTP sortant sur le projet hébergeant la VM Coolify (ports 25/465/587). Sans ce déblocage, seul le port 2525 est utilisable côté Brevo (voir Risques opérationnels). Le ticket est indépendant de la fenêtre de bascule mais doit être résolu avant la prod.
-1. **J-7** : annonce maintenance aux collectivités utilisatrices, bannière in-app
-2. **J-3** : `terraform apply` complet sur l'environnement cible (VM Coolify, RDB, Redis, Object Storage, DNS pré-créés mais non basculés)
-3. **J-3** : bootstrap Coolify + déploiement de tous les conteneurs (app, auth, backend, site, panier, GoTrue, Storage API) pointant vers une copie de la DB de preprod pour smoke test
-4. **J-1** : pré-synchronisation des objets Supabase Storage → Scaleway Object Storage via `rclone` (gros du volume)
-5. **J-0 H+0** : début maintenance, application en lecture seule
-6. **J-0 H+0:15** : dump final de Supabase Cloud (DB complète, tous schémas dont `auth`)
-7. **J-0 H+0:45** : restore vers Scaleway RDB + sync différentiel storage
-8. **J-0 H+1:15** : démarrage des services pointant vers la nouvelle infra
-9. **J-0 H+1:30** : bascule DNS (TTL bas pré-configuré 24h avant)
-10. **J-0 H+1:45** : smoke tests bout-en-bout : login OTP, login password, signup, reset password, magic link, refresh token, upload preuve, export indicateur
-11. **J-0 H+2:30** : réouverture
-12. **J+1 à J+7** : monitoring renforcé, Supabase Cloud reste actif en read-only pour fallback d'urgence
-13. **J+14** : décommissionnement Supabase Cloud + Koyeb après validation
+- On valide sous le vrai trafic tout le runtime (Coolify, Traefik, certificats, CD `cd-prod`, observabilité, SMTP, ClamAV) sans toucher aux données.
+- Le retour arrière de la phase 1 se limite à repointer le DNS vers Koyeb, qui reste en place.
+- La fenêtre de maintenance ne porte plus que sur les données, sans changement DNS applicatif : plus courte, moins de pièces en mouvement.
+- Le backend prod obtient une IP de sortie fixe, prérequis pour lire `tet-stats-pg` et éteindre la base de stats Koyeb.
 
-### Plan de rollback
+RTO cible de la phase 2 : **2-4 heures** (taille DB modeste, charge faible). L'option shadow mode (réplication logique parallèle, bascule progressive) a été évaluée et écartée : complexité opérationnelle disproportionnée par rapport au coût d'une fenêtre de maintenance acceptée par les utilisateurs.
 
-À chaque étape, le rollback consiste à :
-- Repointer le DNS vers les anciens endpoints Koyeb/Supabase (TTL bas)
-- Restaurer les variables d'environnement applicatives vers les valeurs Supabase Cloud
-- Documenter dans le journal d'incident
+### Phase 1 : applications vers Coolify, base sur Supabase Cloud
 
-Le rollback reste possible **tant que Supabase Cloud n'est pas décommissionné** (J+14 minimum).
+**Prérequis**
+
+- **Latence mesurée** : la base est désormais jointe depuis Scaleway Paris au lieu de Koyeb. Mesurer, depuis le serveur prod, le temps d'aller-retour vers Supabase Cloud et le temps de réponse de quelques routes tRPC lourdes (backend prod sur Coolify, non exposé, pointé sur Supabase). Si l'écart avec Koyeb est inacceptable, raccourcir la phase 1 au strict minimum avant la phase 2.
+- **Connexion à Supabase** : la connexion directe de Supabase n'est joignable qu'en IPv6. Utiliser la même URL que Koyeb (pooler Supavisor), ou vérifier l'IPv6 du serveur prod. Si les restrictions réseau Supabase ou les IP autorisées de la clé API Brevo sont actives, y ajouter l'IP publique du serveur prod.
+- **Manifeste prod** dans `infra/coolify/env-manifest.tf` : variables d'app, backend, site et tools pour `prod`, puis `prod` ajouté à `application_environments`. Valeurs de phase 1 :
+  - `SUPABASE_URL`, clés anon et service role, `SUPABASE_JWT_SECRET` : celles de Supabase Cloud.
+  - `SUPABASE_DATABASE_URL` : Supabase Cloud, lue dans un secret posé à la main (`supabase-cloud-database-url`). Pas dans `supabase-database-url` : `infra/prod` y écrit l'URL de la RDB à chaque apply, et une valeur manuelle serait écrasée, ce qui ferait écrire le backend dans une RDB encore vide. La phase 2 rebranche la variable sur `supabase-database-url` dans le manifeste.
+  - `SUPABASE_AUTH_COOKIE_NAME` : le nom actuel, `sb-<ref du projet Supabase>-auth-token`. Le garder **identique** en phase 2 : changer le nom du cookie déconnecterait tout le monde, même avec le même `JWT_SECRET`.
+  - `ANALYTICS_DATABASE_URL` : la base de stats Koyeb, tant que les calculs du data analyst ne tournent pas sur le tier data (`tet-stats-pg` est figée au 2026-11-27 d'ici là).
+  - Redis de file : celui de Scaleway (secret dérivé `queue-redis-url`), pour le backend **et** tools.
+- **tools sur Coolify** : l'application n'existe pas encore dans `infra/coolify`, ni en preprod ni en prod, et se déploie encore sur Koyeb (`cd-tools`). À ajouter : application et manifeste preprod et prod, image construite par `cd-preprod` et promue par `cd-prod`. tools partage le Redis du backend : elle traite la file `webhook-notifications` que le backend alimente, et ses tâches planifiées (`apps/tools/src/cron/cron.config.ts`, dont `send-notifications` chaque minute) appellent le backend via `TET_API_URL`. Elle doit donc changer de Redis en même temps que le backend. Variables reprises de `cd-tools` (Crisp, Notion, Airtable, `EXTERNAL_SYSTEM_SECRET_MAP`, `SUPABASE_DATABASE_URL` sur le même secret manuel que le backend, `TET_API_TOKEN` = clé service role). `ENABLE_CRON_JOBS` reste **absente** au premier déploiement : la variable passe par `z.coerce.boolean`, donc `false` vaut vrai. Mettre à jour l'URL de rappel Crisp (`/crisp/sessions/callback`), qui pointe vers le domaine Koyeb.
+- **SMTP sortant** : ticket Scaleway pour débloquer les ports 25/465/587 sur le projet tet-prod, ou Brevo sur le port 2525 en attendant (cf. Risques opérationnels).
+- **ClamAV** et toute dépendance du backend déployée sur Koyeb : présentes sur le serveur prod.
+- **Déploiement** : `cd-prod` (promotion depuis la preprod, environnement `prod-scaleway`). Applications déployées et testées avec `curl --resolve` avant tout changement DNS. Domaines déclarés d'abord en `http://`, comme pour les applications Git (cf. `infra/README.md`), pour ne pas épuiser Let's Encrypt.
+
+**Séquence**
+
+1. **J-1** : baisser le TTL DNS des domaines du backend, de l'app et du site.
+2. **Backend et tools** :
+   1. tools tourne déjà sur Coolify, sans tâches planifiées : elle traite dès le départ les webhooks du backend Coolify.
+   2. Passer le DNS du backend vers le serveur prod (A, DNS only), puis enchaîner sans attendre : déclarer `https://`, appliquer, redéployer, et contrôler avec `curl -sI https://<domaine>/`. Redéployer aussi Alloy pour la sonde HTTPS. Le certificat Let's Encrypt ne peut être émis qu'une fois le DNS basculé : un client qui résout déjà la nouvelle adresse n'a pas de HTTPS valide pendant quelques minutes. Cette coupure est inévitable avec le challenge HTTP ; sa durée est mesurée lors de la répétition en preprod.
+   3. Laisser tourner le backend Koyeb le temps de l'ancien TTL : les clients au cache DNS périmé l'appellent encore. Pas de traitement en double : chaque couple backend + tools consomme sa propre file Redis, et le backend n'a ni tâche planifiée ni écoute `pg_notify`. Les seules tâches planifiées sont celles de tools, actives uniquement sur Koyeb à ce stade.
+   4. Couper les tâches planifiées de tools Koyeb (retirer `ENABLE_CRON_JOBS`, redéployer), sinon elle remplit l'ancienne file chaque minute. Attendre que l'ancien Redis soit vide (aucun job en attente, différé ou en cours, toutes files confondues), puis mettre en pause les services backend et tools Koyeb. Un job resté dans cette file ne serait jamais traité par Coolify.
+   5. Recontrôler l'ancien Redis après la pause : une requête tardive a pu ajouter un job entre le contrôle et la pause. S'il n'est pas vide, relancer backend et tools Koyeb le temps de le vider (le DNS ne pointe plus vers eux, aucun nouveau job n'arrive), puis les remettre en pause. Mettre le backend en pause seul avant le contrôle ne suffirait pas : ses jobs à lui (archives de preuves, scan de fichiers…) sont traités par ses propres workers, pas par tools.
+   6. Définir `ENABLE_CRON_JOBS=true` sur tools Coolify et redéployer. Les tâches planifiées ne tournent jamais sur les deux hébergements à la fois ; le trou de quelques minutes est rattrapé par le passage suivant de chaque tâche.
+   7. Vérifier : login, upload et téléchargement d'une preuve, export d'un indicateur, Mon Compte ADEME, envoi d'un email, logs et métriques dans Cockpit.
+3. **App**, puis **site** (le site lit les stats via le backend) : même séquence DNS ; mise en pause du service Koyeb correspondant une fois l'ancien TTL écoulé.
+4. **J+1 à J+7** : surveillance (latence, erreurs Sentry, files). Les services Koyeb restent en pause, prêts à repartir.
+5. **Après validation** : suppression des services Koyeb app, backend et site, tools, et des workflows `cd-app`, `cd-backend`, `cd-site` et `cd-tools`.
+
+**Rollback** : relancer les services Koyeb (tools sans tâches planifiées), repointer le DNS vers Koyeb, couper les tâches planifiées de tools Coolify, puis, une fois le TTL écoulé et la file du Redis Scaleway vide, mettre en pause les applications Coolify et réactiver les tâches planifiées de tools Koyeb. Même raison que pour l'aller : Koyeb ne lit pas cette file. Recontrôler ensuite la file du Redis Scaleway : si une requête tardive y a ajouté un job entre le contrôle et la pause, relancer les applications Coolify le temps de la vider, puis les remettre en pause. Pas de donnée à reprendre : la base n'a pas bougé.
+
+### Phase 2 : données vers Scaleway (fenêtre de maintenance)
+
+Procédure détaillée : `infra/RUNBOOKS.md`, « Bascule de production ».
+
+**Prérequis**
+
+- Phase 1 terminée et stable.
+- **GoTrue** : version de l'image figée d'après `auth.schema_migrations` de la prod Supabase.
+- **supabase-api prod** (GoTrue + Storage API) déployé sur le serveur prod, pointé sur la RDB, non utilisé par les applications.
+- **Répétition** de `restore-prod-db` sur la RDB prod, durée notée (RTO réel).
+- Valeurs de phase 2 préparées dans le manifeste, sans être poussées : `SUPABASE_URL` vers `supabase-api.territoiresentransitions.fr`, `SUPABASE_DATABASE_URL` du backend et de tools rebranchée sur le secret dérivé `supabase-database-url`, même `SUPABASE_JWT_SECRET`, même `SUPABASE_AUTH_COOKIE_NAME`.
+
+**Séquence**
+
+1. **J-7** : annonce de la maintenance aux collectivités, bannière in-app.
+2. **J-3 à J-1** : passe 1 des fichiers Supabase Storage → Object Storage (environ 3 h), application en ligne. Noter l'instant `T` au moment du `select` qui liste les objets, **avant** la copie : un fichier modifié pendant la passe 1 sera ainsi repris par la passe 2. La passe 2 part de `T` moins une heure : `updated_at` vaut `now()`, soit le début de la transaction, et un objet dont la transaction a commencé avant `T` mais a été validée après le `select` échapperait sinon aux deux passes. Les objets déjà copiés sont sautés par `copyto`, la marge ne coûte presque rien.
+3. **J-0 H+0** : début de maintenance, dans cet ordre :
+   1. Page de maintenance sur l'app.
+   2. Retirer `ENABLE_CRON_JOBS` de tools et la redéployer : ses tâches planifiées appellent le backend chaque minute et écriraient dans la base.
+   3. Attendre qu'aucun job ne soit en cours dans le Redis Scaleway (toutes files), puis arrêter les applications backend et tools dans Coolify. Leurs workers ne prennent ainsi plus aucun job. Les jobs en attente ou différés restent dans ce Redis, qui ne change pas en phase 2, et sont traités au redémarrage, sur la nouvelle base, qui contient tout ce qu'ils référencent puisque le dump est pris après l'arrêt.
+   4. Arrêt des écritures restantes sur Supabase Cloud (client Supabase de l'app, Storage API) : `alter database postgres set default_transaction_read_only = on`, puis fin des sessions ouvertes (`pg_terminate_backend`).
+4. **H+0:15** : contrôle de l'arrêt, puis dump frais de Supabase Cloud (`data_layer/backup/backup.sh`). Contrôle : backend et tools arrêtés dans Coolify, une écriture de test est refusée et `pg_stat_activity` ne montre plus de session applicative. Sinon, pas de dump.
+5. **H+0:45** : `restore-prod-db`, puis passe 2 des fichiers (objets modifiés depuis `T`) et contrôle des comptages. Les suppressions faites après la passe 1 ne sont pas répercutées : les objets restent orphelins dans le bucket, sans conséquence, et le contrôle accepte donc **au moins** autant d'objets dans la cible que dans la source (cf. `infra/RUNBOOKS.md`).
+6. **H+1:15** : poussée des variables de phase 2 dans Coolify, redéploiement de backend, app, site et tools (`ENABLE_CRON_JOBS` toujours absente). Les jobs restés en attente dans le Redis Scaleway reprennent à ce moment. Aucun changement DNS applicatif.
+7. **H+1:30** : tests de bout en bout : login OTP, login mot de passe, inscription, réinitialisation, magic link, refresh token et session existante conservée, upload de preuve, export d'indicateur.
+8. **H+2:30** : réouverture, puis `ENABLE_CRON_JOBS=true` sur tools et redéploiement.
+9. **J+1 à J+14** : surveillance renforcée. Supabase Cloud reste actif en lecture seule pour un retour arrière d'urgence.
+10. **J+14** : décommissionnement de Supabase Cloud et de la base de stats Koyeb (après autorisation de `prod` dans `pg_public_reader_tiers`, si les calculs du data analyst ont migré).
+
+**Rollback** : rétablir les écritures sur Supabase Cloud (`alter database postgres reset default_transaction_read_only`, puis `pg_terminate_backend` des sessions ouvertes : le réglage ne s'applique qu'aux nouvelles sessions, et celles des services Supabase restent sinon en lecture seule). Remettre ensuite les variables de phase 1 (Supabase Cloud) dans Coolify et redéployer, ce qui renouvelle aussi les connexions des applications. Contrôler qu'une écriture de test passe avant la réouverture. Pas de DNS à toucher. Possible tant que Supabase Cloud n'est pas décommissionné. Les jobs restés en file reprennent dès le redéploiement de H+1:15 et peuvent écrire sur la RDB avant les tests : en cas de retour arrière, ces écritures sont perdues et les jobs ne sont pas rejoués (ils ont quitté la file). Les workers tournent dans le process du backend, qu'il faut démarrer pour les tests : on accepte cette perte, limitée aux quelques jobs en file à H+0. Les relever avant l'arrêt de H+0 (nom et données dans le Redis Scaleway) permet de les relancer à la main si le retour arrière a lieu. De même, les écritures faites sur la RDB après la réouverture sont perdues au retour arrière : au-delà de quelques heures, préférer corriger en avant.
 
 ### Test exhaustif en preprod
 

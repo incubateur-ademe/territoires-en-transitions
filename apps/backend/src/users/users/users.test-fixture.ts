@@ -142,6 +142,53 @@ export async function addTestUser(
   };
 }
 
+const SYSTEM_ACCOUNT_ID = '00000000-0000-0000-0000-000000000001';
+
+/**
+ * Compte à identifiant fixe (compte système…) : créé s'il manque, retiré par
+ * `cleanup` seulement si la fixture l'a créé, jamais pour le compte système
+ * `00000000-0000-0000-0000-000000000001`. Les lignes qui le référencent
+ * doivent être nettoyées avant.
+ */
+export async function addTestUserWithIdIfAbsent(
+  { db }: DatabaseServiceInterface,
+  { id, email }: { id: string; email: string }
+): Promise<{ cleanup: () => Promise<void> }> {
+  // le trigger sync_dcp crée la ligne dcp
+  const created = await db
+    .insert(authUsersTable)
+    .values({
+      instanceId: '00000000-0000-0000-0000-000000000000',
+      id,
+      aud: 'authenticated',
+      role: 'authenticated',
+      email,
+      encryptedPassword: '',
+      confirmationToken: '',
+      recoveryToken: '',
+      emailChangeTokenNew: '',
+      emailChange: '',
+      rawAppMetaData: { provider: 'email', providers: ['email'] },
+      rawUserMetaData: { nom: 'Système', prenom: 'Compte' },
+      createdAt: sql`now()`,
+      updatedAt: sql`now()`,
+    })
+    .onConflictDoNothing({ target: authUsersTable.id })
+    .returning({ id: authUsersTable.id });
+
+  const cleanup = async () => {
+    // Plusieurs specs partagent ce compte et peuvent tourner en parallèle.
+    if (created.length === 0 || id === SYSTEM_ACCOUNT_ID) return;
+    await db.delete(dcpTable).where(eq(dcpTable.id, id));
+    await db
+      .delete(utilisateurVerifieTable)
+      .where(eq(utilisateurVerifieTable.userId, id));
+    await db.delete(authUsersTable).where(eq(authUsersTable.id, id));
+  };
+
+  return { cleanup };
+}
+
 const VOWELS = ['a', 'e', 'i', 'o', 'u', 'y'];
 function randomVowel() {
   return VOWELS[Math.floor(Math.random() * (VOWELS.length - 1))];

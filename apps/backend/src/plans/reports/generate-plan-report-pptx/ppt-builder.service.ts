@@ -32,6 +32,7 @@ import {
 } from '@tet/domain/utils';
 import { EChartsOption } from 'echarts/types/dist/echarts';
 import { chunk, isNil } from 'es-toolkit';
+import { ConcurrencyLimiter } from '@tet/backend/utils/concurrency-limiter';
 import { writeFileSync } from 'fs';
 import { convert } from 'html-to-text';
 import { DateTime } from 'luxon';
@@ -75,6 +76,10 @@ export class PptBuilderService {
   private readonly EMU_PER_PX = 914400 / 96;
 
   private readonly INDICATEUR_CHART_IMAGE_FILES_CHUNK_LIMIT = 10;
+
+  // Chaque graphique lance plusieurs lectures en parallèle. Le pool (20
+  // connexions) est partagé avec les requêtes des utilisateurs.
+  private readonly indicateurChartLimiter = new ConcurrencyLimiter(2);
 
   /** Convert EMU → pixels */
   private emuToPx(emu: number): number {
@@ -404,7 +409,7 @@ export class PptBuilderService {
           this.INDICATEUR_CHART_IMAGE_FILES_CHUNK_LIMIT
         );
         for (const filteredFichesIndicateurChunk of filteredFicheIndicateurChunks) {
-          const indicateurChartImageFilesChunk = await Promise.all(
+          const indicateurChartImageFilesChunk = await Promise.allSettled(
             filteredFichesIndicateurChunk.map((indicateurId) =>
               this.writeIndicateurChartImageFileAndLoadMedia({
                 indicateurId,
@@ -416,7 +421,17 @@ export class PptBuilderService {
               })
             )
           );
-          indicateurChartImageFiles.push(...indicateurChartImageFilesChunk);
+          // Attendre les écritures déjà lancées avant que l'appelant nettoie
+          // le répertoire du rapport en cas d'échec.
+          const failedChart = indicateurChartImageFilesChunk.find(
+            (result) => result.status === 'rejected'
+          );
+          if (failedChart) throw failedChart.reason;
+          for (const result of indicateurChartImageFilesChunk) {
+            if (result.status === 'fulfilled') {
+              indicateurChartImageFiles.push(result.value);
+            }
+          }
         }
       }
       for (const axe of axes) {
@@ -1588,13 +1603,15 @@ export class PptBuilderService {
       this.getDonneesTerritorialesIndicateurs(isSnbc3Enabled).map(
         async (configuration) => {
           const { chartData } = getIndicateurChartDataOrThrow(
-            await this.indicateurChartService.getIndicateurValeursAndChartData({
-              collectiviteId: args.collectivite.id,
-              identifiantReferentiel: configuration.identifiantReferentiel,
-              sources: configuration.sources,
-              includeSegmentation: configuration.segmentation,
-              trajectoireSnbc3Enabled: isSnbc3Enabled,
-            })
+            await this.indicateurChartLimiter.run(() =>
+              this.indicateurChartService.getIndicateurValeursAndChartData({
+                collectiviteId: args.collectivite.id,
+                identifiantReferentiel: configuration.identifiantReferentiel,
+                sources: configuration.sources,
+                includeSegmentation: configuration.segmentation,
+                trajectoireSnbc3Enabled: isSnbc3Enabled,
+              })
+            )
           );
           return {
             configuration,
@@ -1742,16 +1759,18 @@ export class PptBuilderService {
     } = args;
 
     const { chartData, indicateurValeurs } = getIndicateurChartDataOrThrow(
-      await this.indicateurChartService.getIndicateurValeursAndChartData({
-        collectiviteId: collectivite.id,
-        indicateurId,
-        collectiviteAvecType: collectivite,
-        personnalisationReponses,
-        includeReferenceValeurs: true,
-        includeMoyenne: false,
-        includeSegmentation: {},
-        chartSize,
-      })
+      await this.indicateurChartLimiter.run(() =>
+        this.indicateurChartService.getIndicateurValeursAndChartData({
+          collectiviteId: collectivite.id,
+          indicateurId,
+          collectiviteAvecType: collectivite,
+          personnalisationReponses,
+          includeReferenceValeurs: true,
+          includeMoyenne: false,
+          includeSegmentation: {},
+          chartSize,
+        })
+      )
     );
 
     const buffer = await this.echartsService.renderToPngBuffer({

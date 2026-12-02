@@ -1,7 +1,7 @@
 import { appLabels } from '@/app/labels/catalog';
 import SpinnerLoader from '@/app/ui/shared/SpinnerLoader';
 import { getExtension } from '@/app/utils/file';
-import { Button, Field, Icon, Option, SelectFilter } from '@tet/ui';
+import { Alert, Button, Field, Icon, Option, SelectFilter } from '@tet/ui';
 import classNames from 'classnames';
 import { useState } from 'react';
 import {
@@ -166,7 +166,11 @@ const AddFromBibliothequeConnected = (
   props: Omit<AddFromBibliothequeProps, 'items' | 'onSearch'>
 ) => {
   const [search, setSearch] = useState('');
-  const { data, isLoading } = useFichiers(search);
+  const { data, isLoading, canRead } = useFichiers(search);
+
+  if (!canRead) {
+    return <Alert description={appLabels.bibliothequeAccesRefuse} />;
+  }
 
   if (isLoading) {
     return (
