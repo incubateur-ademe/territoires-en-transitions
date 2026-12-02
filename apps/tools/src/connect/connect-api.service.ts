@@ -4,7 +4,7 @@ import { inferProcedureOutput } from '@trpc/server';
 import ConfigurationService from '../config/configuration.service';
 import { contactSchema, ContactUpsert } from './contact.model';
 
-const SOURCE_TET = 'Territoires en transitions';
+const SOURCE_TET = 'Territoires en Transitions';
 
 type Membre = inferProcedureOutput<
   AppRouter['collectivites']['membres']['listExportConnect']
