@@ -18,6 +18,7 @@ import {
 import { ResourceType } from '@tet/domain/users';
 import { partition, uniq } from 'es-toolkit';
 import { Readable } from 'node:stream';
+import { isRegionSupportee } from '../../trajectoire-leviers/trajectoire-leviers.config';
 import { Snbc3ReleaseStorageService } from '../import-snbc3/snbc3-release-storage.service';
 import { TrajectoireSnbc3FeatureFlagService } from '../trajectoire-snbc3-feature-flag.service';
 import TrajectoiresDataService from '../trajectoires-data.service';
@@ -89,6 +90,9 @@ export class TrajectoireSnbc3Service {
 
     return success({
       status,
+      leviersDisponibles:
+        status === StatutTrajectoireSnbc3.DISPONIBLE &&
+        isRegionSupportee(collectivite.regionCode),
       millesime: this.toMillesimeOutput(millesime),
       ...(collectiviteRattachement ? { collectiviteRattachement } : {}),
     });

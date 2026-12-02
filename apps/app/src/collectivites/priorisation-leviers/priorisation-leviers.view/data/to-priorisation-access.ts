@@ -1,3 +1,5 @@
+import { StatutTrajectoireSnbc3 } from '@tet/domain/indicateurs';
+
 type TrajectoireState =
   | 'loading'
   | 'failed'
@@ -25,6 +27,7 @@ export const toTrajectoireState = ({
   isTrajectoireNotAvailable,
   isRegionNotSupported,
   isCollectiviteNotEpci,
+  snbc3,
 }: {
   hasTrajectoire: boolean;
   isLoadingError: boolean;
@@ -34,7 +37,21 @@ export const toTrajectoireState = ({
   /** SNBC 3 : EPCI des DROM, sans pourcentages régionaux SGPE. */
   isRegionNotSupported: boolean;
   isCollectiviteNotEpci: boolean;
+  snbc3?: { status: StatutTrajectoireSnbc3; leviersDisponibles?: boolean };
 }): TrajectoireState => {
+  if (snbc3) {
+    switch (snbc3.status) {
+      case StatutTrajectoireSnbc3.DROITS_INSUFFISANTS:
+        return 'failed';
+      case StatutTrajectoireSnbc3.ABSENT_DU_MILLESIME:
+        return 'notAvailable';
+      case StatutTrajectoireSnbc3.COMMUNE_NON_SUPPORTEE:
+      case StatutTrajectoireSnbc3.SUPRA_NON_SUPPORTE:
+        return 'reservedToEpci';
+      case StatutTrajectoireSnbc3.DISPONIBLE:
+        if (snbc3.leviersDisponibles === false) return 'regionNotSupported';
+    }
+  }
   if (hasTrajectoire) {
     return 'computed';
   }

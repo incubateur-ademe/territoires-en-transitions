@@ -75,16 +75,16 @@ describe('TrajectoireSnbc3Service.checkStatus : collectivité de rattachement', 
   beforeEach(() => {
     vi.clearAllMocks();
     repository.getMillesime.mockResolvedValue(millesime);
-    repository.findCommuneByCode.mockImplementation(async (code: string) =>
-      ({ '75056': paris, '69123': lyon })[code] ?? null
+    repository.findCommuneByCode.mockImplementation(
+      async (code: string) => ({ '75056': paris, '69123': lyon }[code] ?? null)
     );
     repository.findEpciParent.mockImplementation(
       async (collectiviteId: number) =>
         collectiviteId === lyon.id
           ? metropoleDeLyon
           : collectiviteId === 1
-            ? ccDeLaCommune
-            : null
+          ? ccDeLaCommune
+          : null
     );
     withMillesime(paris.id);
   });
@@ -96,7 +96,30 @@ describe('TrajectoireSnbc3Service.checkStatus : collectivité de rattachement', 
     expect(repository.findCommuneByCode).not.toHaveBeenCalled();
   });
 
-  it("renvoie un arrondissement de Paris vers Paris, présente dans le millésime", async () => {
+  it.each([
+    ['11', true, true],
+    ['01', true, false],
+    ['11', false, false],
+  ] as const)(
+    'annonce les leviers pour la région %s avec présence au millésime %s',
+    async (regionCode, isInMillesime, expected) => {
+      // Paris est une commune couverte : ne pas restreindre les leviers aux EPCI.
+      repository.getCollectivite.mockResolvedValue({
+        ...commune('75056'),
+        regionCode,
+      });
+      withMillesime(...(isInMillesime ? [1] : []));
+
+      const result = await service.checkStatus({ collectiviteId: 1 }, { user });
+
+      expect(result).toMatchObject({
+        success: true,
+        data: { leviersDisponibles: expected },
+      });
+    }
+  );
+
+  it('renvoie un arrondissement de Paris vers Paris, présente dans le millésime', async () => {
     const data = await checkStatus(commune('75101'));
 
     expect(data.collectiviteRattachement).toEqual(paris);
@@ -172,5 +195,4 @@ describe('TrajectoireSnbc3Service.getMethodologie', () => {
 
     expect(await getMethodologie()).toEqual(failure('SERVER_ERROR'));
   });
-
 });

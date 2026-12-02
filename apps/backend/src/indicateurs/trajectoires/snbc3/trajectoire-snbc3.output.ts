@@ -12,6 +12,10 @@ export const millesimeSnbc3Schema = z
 
 export const checkStatusTrajectoireSnbc3OutputSchema = z.object({
   status: z.enum(StatutTrajectoireSnbc3),
+  leviersDisponibles: z
+    .boolean()
+    .optional()
+    .describe('Trajectoire disponible avec des pourcentages régionaux SGPE'),
   millesime: millesimeSnbc3Schema.nullable(),
   collectiviteRattachement: z
     .object({ id: z.number(), nom: z.string() })
