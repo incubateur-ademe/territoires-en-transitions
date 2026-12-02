@@ -698,7 +698,8 @@ peut pas, le dire avant de lui donner plus : c'est un choix de droits, pas un ou
 
 ### Previews
 
-Une stack complète par pull request labellisée `preview`, créée par la CI via l'API de
+Une stack complète par pull request labellisée `preview-db-seed` ou `preview-db-prod-anon`,
+créée par la CI via l'API de
 Coolify, qui la déploie et la supprime (les _preview deployments_ natifs restent
 désactivés) : [`preview/docker-compose.yml`](preview/docker-compose.yml) (app, backend, site,
 GoTrue, Storage, Redis, Postgres ; `app.…/api` routé au backend comme en prod), déclaré comme
@@ -708,13 +709,23 @@ application compose `stack` (environnement `preview`) dans
 volume de la preview au premier démarrage, supprimée avec elle ; le backend y applique au
 démarrage les migrations de la PR.
 
-**Usage** : poser le label `preview` sur une PR (hors brouillon, branche du dépôt).
+**Base issue de la prod** : avec le label `preview-db-prod-anon` (à la place de
+`preview-db-seed` ; il l'emporte si les deux sont posés), la preview part de la copie
+anonymisée du dernier backup de la prod (`clean_data.sql`, comme staging),
+reconstruite chaque lundi par [`preview-db-prod.yml`](../.github/workflows/preview-db-prod.yml)
+dans le registre Scaleway privé `rg.fr-par.scw.cloud/tet-preview-db` (jamais sur GHCR : ce
+sont des données de production). Passer d'un label à l'autre supprime la preview puis la
+redéploie : sa base repart de zéro. Tous les comptes ont le mot de passe d'anonymisation
+(`RESTORE_ENCRYPTED_PASSWORD`). Pas de fichiers Storage (preuves, documents). Environ 7 Go de
+disque par preview : pas plus de deux ou trois à la fois sur le serveur.
+
+**Usage** : poser le label `preview-db-seed` sur une PR (hors brouillon, branche du dépôt).
 À chaque push, [`preview-build.yml`](../.github/workflows/preview-build.yml) construit app,
 backend et site au commit de tête (images taguées du SHA complet), puis
 [`preview-deploy.yml`](../.github/workflows/preview-deploy.yml) crée ou redéploie la preview
 à ce commit par l'API Coolify ; le compose prend ses images dans `SOURCE_COMMIT`. URL :
 `https://<n>-app.preview.territoiresentransitions.fr`. Fermer la PR supprime la preview
-(webhook de la GitHub App) ; retirer le label la laisse en place jusqu'à la fermeture.
+(webhook de la GitHub App) ; retirer les labels la laisse en place jusqu'à la fermeture.
 Coolify lit le compose sur `main`, pas sur la branche de la PR : une modification de
 `preview/docker-compose.yml` ne vaut pour les previews qu'une fois mergée.
 
@@ -747,7 +758,21 @@ Mise en service :
    désactivées : c'est la CI qui les crée.
 5. Environnement GitHub `preview-scaleway`, restreint à `main` comme `preprod-scaleway` :
    secret `COOLIFY_TOKEN` (write + deploy, jamais root) et variable `COOLIFY_ENDPOINT`. Créer
-   le label `preview` dans le dépôt.
+   le label `preview-db-seed` dans le dépôt.
+6. Bases de départ. Variable de dépôt `PREVIEW_DB_SEED_TAG` : tag de `supabase_db_tet` des
+   previews (à faire suivre à la main). Pour `preview-db-prod-anon`, l'admin de l'organisation
+   crée,
+   sur le projet du tier preview :
+   - une clé API d'écriture sur le registre (`ContainerRegistryFullAccess`), en secret
+     `SCW_REGISTRY_SECRET_KEY` des environnements GitHub `prod` (construction) et
+     `preview-scaleway` (copie à chaque déploiement) ;
+   - une clé API de lecture (`ContainerRegistryReadOnly`), dont la clé secrète va dans le
+     secret SM `tet-preview-db-registry-pull` du projet de `infra/coolify` ; un apply de
+     `infra/coolify` (sur le VPN) l'écrit dans `/root/.docker/config.json` du serveur
+     preview.
+
+   Créer le label `preview-db-prod-anon`, puis lancer une première fois le workflow « Base de
+   preview issue de la prod ».
 
 À la fermeture d'une PR, Coolify supprime sa preview, mais un `docker rm` en échec n'est que
 journalisé. Sur le serveur preview, rien ne doit rester au nom de la PR :
@@ -942,7 +967,7 @@ Coolify, reconfigure le proxy : revérifier ensuite les flags ci-dessus.
   l'approbation de l'équipe TeT Admin. Ne pas le remettre en secret du repo : n'importe
   quelle branche pourrait le lire. Un token Coolify vaut pour toute la Team : celui de la
   preprod peut aussi déployer la prod, d'où la restriction à `main` des deux côtés.
-- **Previews** : `preview-build` construit les images d'une PR labellisée `preview` (code
+- **Previews** : `preview-build` construit les images d'une PR labellisée pour une preview (code
   de la PR, sans token Coolify), puis `preview-deploy`, lancé par `workflow_run` depuis
   `main`, la déploie avec le token de l'environnement `preview-scaleway`, restreint à
   `main` pour la même raison.

@@ -27,3 +27,8 @@ output "server_sshd_host_public_key" {
   description = "Clé d'hôte SSH du serveur, imposée par Terraform. Valeur sshd_host_public_key de app_servers.<tier> dans infra/coolify, et à épingler dans le known_hosts des opérateurs."
   value       = module.app_server.sshd_host_public_key
 }
+
+output "db_registry" {
+  description = "Namespace du registre des bases de preview. Variable preview_db_registry de infra/coolify ; en dur dans preview-db-prod.yml, preview-deploy.yml (REGISTRY) et preview/docker-compose.yml."
+  value       = scaleway_registry_namespace.preview_db.endpoint
+}

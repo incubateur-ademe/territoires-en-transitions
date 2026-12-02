@@ -6,7 +6,7 @@
 # réseau et volumes propres), supprimé à la fermeture.
 #
 # C'est la CI qui crée et déploie les previews, pour les PR portant le label
-# `preview`, une fois leurs images construites (preview-build.yml puis
+# `preview-db-seed` ou `preview-db-prod-anon`, une fois leurs images construites (preview-build.yml puis
 # preview-deploy.yml, par l'API). Le webhook de Coolify ne fait que les
 # supprimer à la fermeture des PR.
 #

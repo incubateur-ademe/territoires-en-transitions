@@ -1,12 +1,13 @@
 # Tier preview : environnements éphémères, un par pull request.
 #
-# Aucune ressource managée ici. Chaque preview embarque son propre Postgres et
+# Aucune base managée ici. Chaque preview embarque son propre Postgres et
 # son propre Redis conteneurisés, créés et détruits avec elle — provisionner une
 # instance RDB par PR serait lent (plusieurs minutes) et coûteux à l'unité.
 #
-# Ce stack ne fait que fournir le socle : le serveur et le ramasse-miettes
-# disque. La stack d'une PR est décrite par docker-compose.yml, que Coolify
-# déploie en preview (infra/coolify/preview-application.tf).
+# Ce stack ne fait que fournir le socle : le serveur, le ramasse-miettes
+# disque et le registre des bases issues de la prod. La stack d'une PR est
+# décrite par docker-compose.yml, que Coolify déploie en preview
+# (infra/coolify/preview-application.tf).
 
 module "app_server" {
   source = "../modules/app-server"
@@ -31,4 +32,14 @@ module "app_server" {
 
   # Rien à préserver : chaque preview est recréable depuis sa PR.
   deletion_protection = false
+}
+
+# Images de base des previews tirées de la prod (anonymisée), construites par
+# .github/workflows/preview-db-prod.yml et choisies par le label `preview-db-prod-anon`.
+# Données de production : registre privé, en France, plutôt que GHCR. Les clés
+# API (écriture pour la CI, lecture pour le serveur) sont créées à la main par
+# l'admin de l'organisation (cf. infra/README.md, Previews).
+resource "scaleway_registry_namespace" "preview_db" {
+  name      = "tet-preview-db"
+  is_public = false
 }
