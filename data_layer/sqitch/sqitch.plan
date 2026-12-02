@@ -1185,3 +1185,4 @@ plan_action/plan_restructuration [plan_action/plan_indicateur_ordre] 2026-12-01T
 indicateur/temp_seed_ct4999_vers_ct1 [plan_action/plan_indicateur_ordre] 2026-12-02T15:00:00Z Gaël Servaud <servauga@gmail.com> # TEMPORAIRE, a retirer : open data de la 4999 locale sur la collectivite 1 des previews
 indicateur/temp_seed_ct4999_iso [indicateur/temp_seed_ct4999_vers_ct1] 2026-12-02T16:00:00Z Gaël Servaud <servauga@gmail.com> # TEMPORAIRE, a retirer : donnees de la collectivite 4999 locale reprises sur les previews
 indicateur/temp_seed_ct4999_enfants_predefinis [indicateur/temp_seed_ct4999_iso] 2026-12-02T17:00:00Z Gaël Servaud <servauga@gmail.com> # TEMPORAIRE, a retirer : sous-indicateurs predefinis absents des previews
+indicateur/temp_seed_ct4999_ordre_sources [indicateur/temp_seed_ct4999_enfants_predefinis] 2026-12-02T18:00:00Z Gaël Servaud <servauga@gmail.com> # TEMPORAIRE, a retirer : libelle et ordre des sources open data alignes sur la base locale
