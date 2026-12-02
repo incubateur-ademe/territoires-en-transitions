@@ -14,14 +14,7 @@ import {
   INDICATEURS_OBJECTIFS_HORIZONS,
   PlanNode,
 } from '@tet/domain/plans';
-import {
-  Alert,
-  Button,
-  ButtonGroup,
-  Icon,
-  SearchCombobox,
-  type SearchComboboxSelection,
-} from '@tet/ui';
+import { Alert, Button, ButtonGroup, Icon, SearchCombobox } from '@tet/ui';
 import {
   parseAsNumberLiteral,
   parseAsStringLiteral,
@@ -48,7 +41,10 @@ import { useExportIndicateursObjectifs } from '../data/use-export-indicateurs-ob
 import { useGetIndicateursObjectifs } from '../data/use-get-indicateurs-objectifs';
 import { ExportBlocButton } from '../export-bloc.button';
 import { SuiviPlanBloc } from '../suivi-plan.bloc';
-import { SuiviPlanFilterBadges } from '../suivi-plan-filter-badges';
+import {
+  SuiviPlanExtraBadgeCategory,
+  SuiviPlanFilterBadges,
+} from '../suivi-plan-filter-badges';
 import { SuiviPlanFiltersButton } from '../suivi-plan-filters.button';
 import { useSuiviPlanBlocFilters } from '../use-suivi-plan-bloc-filters';
 import { IndicateurObjectifCard } from './indicateur-objectif.card';
@@ -165,10 +161,28 @@ export const IndicateursObjectifsBloc = ({
     : filtres.slice(0, NB_INDICATEURS_VISIBLES);
   const nbMasques = filtres.length - NB_INDICATEURS_VISIBLES;
 
-  const selections: SearchComboboxSelection[] = selectionIds.map((id) => ({
-    id: String(id),
-    label: indicateurs?.find((indicateur) => indicateur.id === id)?.titre ?? '',
-  }));
+  // la recherche et les indicateurs choisis s'affichent en badges, avec les
+  // filtres du bloc, sous le champ
+  const badgesRecherche: SuiviPlanExtraBadgeCategory[] = [
+    {
+      key: 'recherche',
+      title: appLabels.recherche,
+      options: recherche.trim()
+        ? [{ value: recherche, label: recherche.trim() }]
+        : [],
+      onChange: (values) => setRecherche(values[0] ?? ''),
+    },
+    {
+      key: 'indicateurs',
+      title: appLabels.indicateursObjectifsRechercheGroupe,
+      options: selectionIds.map((id) => ({
+        value: String(id),
+        label:
+          indicateurs?.find((indicateur) => indicateur.id === id)?.titre ?? '',
+      })),
+      onChange: (values) => setSelectionIds(values.map(Number)),
+    },
+  ];
   const toggleSelection = (id: number) =>
     setSelectionIds((ids) =>
       ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id]
@@ -234,15 +248,8 @@ export const IndicateursObjectifsBloc = ({
       titre={appLabels.indicateursObjectifsTitre}
       dataTest="plans.suivi.indicateurs-objectifs"
       ref={blocRef}
-      filterBadges={<SuiviPlanFilterBadges filters={filters} axes={axes} />}
       actions={
         <>
-          <SuiviPlanFiltersButton
-            filters={filters}
-            axes={axes}
-            withServicesPilotes
-            dataTest="plans.suivi.indicateurs-objectifs.filtres"
-          />
           <div className="flex items-center gap-2 text-sm text-grey-8">
             {appLabels.indicateursObjectifsHorizon}
             <ButtonGroup
@@ -257,6 +264,12 @@ export const IndicateursObjectifsBloc = ({
               }))}
             />
           </div>
+          <SuiviPlanFiltersButton
+            filters={filters}
+            axes={axes}
+            withServicesPilotes
+            dataTest="plans.suivi.indicateurs-objectifs.filtres"
+          />
           <ExportBlocButton
             blocRef={blocRef}
             fileName={appLabels.indicateursObjectifsTitre}
@@ -279,51 +292,13 @@ export const IndicateursObjectifsBloc = ({
           state="error"
           title={appLabels.indicateursObjectifsErreurChargement}
         />
-      ) : indicateurs === undefined ? (
-        <div className="flex justify-center p-12">
-          <Icon icon="loader-4-line" className="animate-spin text-grey-6" />
-        </div>
-      ) : indicateurs.length === 0 ? (
-        <p className="mb-0 text-sm text-grey-8">
-          {appLabels.indicateursObjectifsAucun}
-        </p>
       ) : (
         <div className="flex flex-col gap-4">
-          <div
-            className="flex flex-wrap items-center gap-x-6 gap-y-3"
-            data-html2canvas-ignore
-          >
-            <SearchCombobox
-              label={appLabels.indicateursObjectifsRecherche}
-              placeholder={appLabels.indicateursObjectifsRecherche}
-              value={recherche}
-              onSearch={(value) => {
-                setRecherche(value);
-                setIsAllVisible(false);
-              }}
-              debounce={200}
-              getSuggestions={getSuggestions}
-              isOptionSelected={(option) =>
-                selectionIds.includes(Number(option.id))
-              }
-              onSelectOption={(option) =>
-                parseSuggestionFiltre(option.id)
-                  ? toggleFiltre(option.id, true)
-                  : toggleSelection(Number(option.id))
-              }
-              onDeselectOption={(option) =>
-                parseSuggestionFiltre(option.id)
-                  ? toggleFiltre(option.id, false)
-                  : toggleSelection(Number(option.id))
-              }
-              selections={selections}
-              onRemoveSelection={(id) => toggleSelection(Number(id))}
-              fieldClassName="w-full sm:w-[28rem]"
-              data-test="plans.suivi.indicateurs-objectifs.recherche"
-            />
-            {hasReglementaires && (
-              <div className="flex items-center gap-2 text-sm text-grey-8">
-                {appLabels.indicateursObjectifsAfficher}
+          {/* la recherche reste en place pendant qu'un filtre recharge la liste
+              et quand il n'en garde rien : les deux se cumulent */}
+          <div className="flex flex-col gap-3" data-html2canvas-ignore>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+              {hasReglementaires && (
                 <ButtonGroup
                   size="xs"
                   label={appLabels.indicateursObjectifsAfficher}
@@ -340,11 +315,50 @@ export const IndicateursObjectifsBloc = ({
                     })
                   )}
                 />
-              </div>
-            )}
+              )}
+              <SearchCombobox
+                label={appLabels.indicateursObjectifsRechercheLabel}
+                placeholder={appLabels.indicateursObjectifsRecherche}
+                value={recherche}
+                onSearch={(value) => {
+                  setRecherche(value);
+                  setIsAllVisible(false);
+                }}
+                debounce={200}
+                getSuggestions={getSuggestions}
+                isOptionSelected={(option) =>
+                  selectionIds.includes(Number(option.id))
+                }
+                onSelectOption={(option) =>
+                  parseSuggestionFiltre(option.id)
+                    ? toggleFiltre(option.id, true)
+                    : toggleSelection(Number(option.id))
+                }
+                onDeselectOption={(option) =>
+                  parseSuggestionFiltre(option.id)
+                    ? toggleFiltre(option.id, false)
+                    : toggleSelection(Number(option.id))
+                }
+                fieldClassName="w-full sm:w-[28rem]"
+                data-test="plans.suivi.indicateurs-objectifs.recherche"
+              />
+            </div>
+            <SuiviPlanFilterBadges
+              filters={filters}
+              axes={axes}
+              extraCategories={badgesRecherche}
+            />
           </div>
 
-          {filtres.length === 0 ? (
+          {indicateurs === undefined ? (
+            <div className="flex justify-center p-12">
+              <Icon icon="loader-4-line" className="animate-spin text-grey-6" />
+            </div>
+          ) : indicateurs.length === 0 ? (
+            <p className="mb-0 text-sm text-grey-8">
+              {appLabels.indicateursObjectifsAucun}
+            </p>
+          ) : filtres.length === 0 ? (
             <p className="mb-0 text-sm text-grey-8">
               {appLabels.indicateursObjectifsAucunRecherche}
             </p>
