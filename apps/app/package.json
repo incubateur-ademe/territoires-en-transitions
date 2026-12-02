@@ -7,6 +7,18 @@
       "frontend"
     ],
     "targets": {
+      "build": {
+        "inputs": [
+          "production",
+          "^production",
+          {
+            "env": "GITHUB_SHA"
+          },
+          {
+            "env": "GIT_SHORT_HASH"
+          }
+        ]
+      },
       "dev": {
         "continuous": true,
         "dependsOn": [
