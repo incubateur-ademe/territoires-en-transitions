@@ -51,7 +51,16 @@ export const getUserOrNull = cache(async () => {
  * est déjà garanti par la DAL en amont.
  */
 export const getUser = cache(async () => {
-  const user = await getUserOrNull();
+  const user = await getUserOrNull().catch((error: unknown) => {
+    // La session peut expirer entre sa vérification et le chargement du profil.
+    if (
+      error instanceof TRPCClientError &&
+      error.data?.code === 'UNAUTHORIZED'
+    ) {
+      return null;
+    }
+    throw error;
+  });
 
   if (!user) {
     redirect('/');

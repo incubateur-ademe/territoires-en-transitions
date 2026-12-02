@@ -5,6 +5,7 @@ import { getAuthUser } from '@tet/api/utils/supabase/auth-user.server';
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { cache } from 'react';
+import { TRPCClientError } from '@trpc/client';
 import { makeSignInUrl, signUpPath } from '@/app/app/paths';
 import { sanitizeNextPath } from '@/app/users/authentications/sanitize-next-path';
 
@@ -27,7 +28,20 @@ export const requireOnboardedUser = cache(async () => {
     redirect(makeSignInUrl(sanitizeNextPath(currentPath)));
   }
 
-  const user = await getUserOrNull();
+  let user;
+  try {
+    user = await getUserOrNull();
+  } catch (error) {
+    if (
+      !(error instanceof TRPCClientError) ||
+      error.data?.code !== 'UNAUTHORIZED'
+    ) {
+      throw error;
+    }
+    // Une session expirée n'est pas un profil incomplet.
+    const currentPath = (await headers()).get('x-current-path');
+    redirect(makeSignInUrl(sanitizeNextPath(currentPath)));
+  }
 
   // Session valide (authUser présent) mais pas de DCP → complétion du profil.
   if (!user) {
