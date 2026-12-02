@@ -5,9 +5,10 @@
 # dans Coolify. Noms alignés sur local.coolify_env_derived_secrets
 # (infra/coolify/env-manifest.tf) : tet-prod-<nom> dans /coolify-env/prod.
 #
-# Les secrets de TET (Postgres, Redis) ne sont lus par
-# aucune application tant que prod n'est pas dans application_environments
-# (infra/coolify) : les poser avant la bascule ne change rien au service.
+# Phase 1 de la bascule : le backend prod lit déjà les secrets Redis
+# (queue-redis-url, queue-redis-tls-ca). Après une rotation, incrémenter
+# coolify_env_revision (infra/coolify). Ceux de Postgres ne sont lus qu'en
+# phase 2, quand le manifeste rebranche SUPABASE_DATABASE_URL dessus.
 
 locals {
   coolify_env_secrets = {

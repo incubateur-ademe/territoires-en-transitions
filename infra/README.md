@@ -92,7 +92,9 @@ Un Postgres conteneurisé, superuser, masquerait cette classe de bug jusqu'à la
 
 Sur chaque serveur applicatif tournent, déployés par Coolify : `app`, `backend`, `site`,
 `supabase-api` (GoTrue + Storage, [`nonprod/supabase-api/`](nonprod/supabase-api/)) et
-l'agent Alloy. Pour l'instant, seule la preprod est ouverte (`application_environments`).
+l'agent Alloy. `application_environments` ouvre les applications (preprod et prod),
+`supabase_api_environments` le service `supabase-api` (preprod seule : la prod reste sur
+Supabase Cloud jusqu'à la phase 2 de la bascule).
 
 ## Réseau
 
@@ -500,7 +502,11 @@ Les scripts retrouvent chaque application par le marqueur `(tet-app=<env>/<app>)
 description (`(tet-service=…)` pour un service, `(tet-server=…)` pour un serveur) : la CD
 n'a besoin d'aucun UUID. Coolify ≥ 4.7 refuse `[ ] :` dans une description, d'où ce format.
 Les environnements s'ouvrent un par un via `application_environments` (défaut
-`["preprod"]`). Retirer une application du catalogue ne la supprime pas de Coolify. Feuille de route :
+`["preprod"]`) pour les applications, et via `supabase_api_environments` pour le service
+`supabase-api` (un environnement absent de `application_environments` y est ignoré). Tant
+que le DNS d'un nom pointe ailleurs, le déclarer en `http://`, puis le passer en `https://`
+juste après sa bascule, hôte par hôte : `app.…/api` (backend) suit l'hôte de l'app, dans le
+même apply, avec redéploiement des deux applications. Retirer une application du catalogue ne la supprime pas de Coolify. Feuille de route :
 [`doc/plans/2026-10-06-001-infra-applications-coolify-as-code-plan.md`](../doc/plans/2026-10-06-001-infra-applications-coolify-as-code-plan.md).
 
 ### Applications Git (aldo, rencontres)

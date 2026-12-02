@@ -46,10 +46,15 @@ locals {
   # les routers par longueur de règle : Host && PathPrefix(/api) passe devant
   # le Host seul de l'app.
   #
-  # Les noms de prod restent chez le registrar actuel : les ajouter ici avant
-  # la bascule DNS ferait tenter à Traefik des certificats Let's Encrypt sur des
-  # noms qui pointent encore vers Koyeb. C'est var.application_environments qui
-  # retient la prod tant qu'elle n'est pas prête.
+  # Les noms de prod pointent encore vers Koyeb : déclarés en http:// tant que
+  # leur DNS n'est pas basculé, sinon Traefik tenterait des certificats Let's
+  # Encrypt voués à l'échec (cf. infra/README.md « Applications Git »). La
+  # bascule en https:// se fait par hôte, pas par application, juste après la
+  # bascule de son DNS : app.…/api (backend) passe en https avec l'app, dans le
+  # même apply, et les deux applications sont redéployées. Sinon Traefik
+  # demande un certificat pour un hôte encore sur Koyeb, ou https://app.…/api
+  # tombe sur l'app (précondition plus bas). Le premier domaine est l'URL
+  # publique (env-manifest.tf), toujours en https.
   application_environments_catalog = {
     preprod = {
       server = "nonprod"
@@ -62,9 +67,10 @@ locals {
     prod = {
       server = "prod"
       domains = {
-        app     = ["https://app.territoiresentransitions.fr"]
-        backend = ["https://api.territoiresentransitions.fr", "https://app.territoiresentransitions.fr/api"]
-        site    = ["https://territoiresentransitions.fr", "https://www.territoiresentransitions.fr"]
+        app     = ["http://app.territoiresentransitions.fr"]
+        backend = ["http://api.territoiresentransitions.fr", "http://app.territoiresentransitions.fr/api"]
+        # www d'abord : c'est l'URL canonique du site sur Koyeb (SITE_URL).
+        site = ["http://www.territoiresentransitions.fr", "http://territoiresentransitions.fr"]
       }
     }
   }
@@ -81,6 +87,12 @@ locals {
       })
     } if contains(var.application_environments, env)
   ]...)
+
+  # Schémas déclarés par hôte, toutes applications confondues.
+  application_host_schemes = {
+    for d in flatten([for a in local.applications : a.domains]) :
+    regex("^https?://([^/]+)", d)[0] => split("://", d)[0]...
+  }
 }
 
 # Le marqueur (tet-app=env/app) de la description est la clé que
@@ -103,7 +115,7 @@ resource "coolify_application_docker_image" "app" {
   ports_exposes             = tostring(each.value.port)
   domains                   = join(",", each.value.domains)
   redirect                  = "both"
-  is_force_https_enabled    = true
+  is_force_https_enabled    = alltrue([for d in each.value.domains : startswith(d, "https://")])
   # Chemin conservé tel quel pour app.…/api (cf. ci-dessus).
   is_stripprefix_enabled = false
   # Hors prod, X-Robots-Tag: noindex, nofollow sur tous les domaines : le site
@@ -121,6 +133,10 @@ resource "coolify_application_docker_image" "app" {
 
   lifecycle {
     ignore_changes = [docker_registry_image_tag]
+    precondition {
+      condition     = alltrue([for schemes in local.application_host_schemes : length(distinct(schemes)) == 1])
+      error_message = "Un même hôte est déclaré en http:// et en https:// (app.…/api du backend suit l'hôte de l'app) : passer tous ses domaines en https:// dans le même apply."
+    }
   }
 }
 

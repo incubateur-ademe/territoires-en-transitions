@@ -38,9 +38,17 @@ if [ "${RUN_MIGRATIONS:-}" = "true" ]; then
   else
     # lock_timeout : une migration qui n'obtient pas son verrou échoue au lieu
     # de bloquer les requêtes de l'API en place derrière elle.
+    # Un pooler (Supavisor, PgBouncer) peut ne pas transmettre PGOPTIONS : on
+    # vérifie que le réglage est bien appliqué plutôt que de migrer sans lui.
     # Sqitch masque le mot de passe de la cible dans ses logs.
-    PGOPTIONS="${PGOPTIONS:-} -c lock_timeout=5s" \
-      sqitch deploy --mode change --verify \
+    # Pas d'export : le pool Node (pg lit PGOPTIONS) n'en hérite pas.
+    migration_pgoptions="${PGOPTIONS:-} -c lock_timeout=5s"
+    applied="$(PGOPTIONS="$migration_pgoptions" psql "$SUPABASE_DATABASE_URL" -Atc 'show lock_timeout')"
+    if [ "$applied" != "5s" ]; then
+      echo "Migrations : lock_timeout=5s non appliqué par la connexion (lu : '$applied'), abandon." >&2
+      exit 1
+    fi
+    PGOPTIONS="$migration_pgoptions" sqitch deploy --mode change --verify \
       --target "db:pg:${SUPABASE_DATABASE_URL#*:}"
   fi
 fi
