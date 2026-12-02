@@ -5,6 +5,7 @@ import {
 import {
   extractTitleNumber,
   normalizeTitleNumbers,
+  unifyAxisLabels,
 } from '../../../ai-plan-import/adapters/normalize-plan-labels';
 import {
   axisPathOf,
@@ -165,5 +166,27 @@ export const buildProposition = (input: {
     },
     status: belowThreshold ? 'a_relire' : 'proposee',
     motif: belowThreshold ? 'seuil_non_atteint' : null,
+  };
+};
+
+/**
+ * Rejoue l'unification des libellés d'axes sur une proposition enregistrée :
+ * celles d'avant la fusion de « Axe 1 : Titre » et « Axe : Titre » créeraient
+ * deux axes. Sans effet sur une proposition déjà unifiée.
+ */
+export const unifyPropositionAxes = (
+  proposition: PlanRestructurationProposition
+): PlanRestructurationProposition => {
+  const actions = unifyAxisLabels(proposition.actions);
+  return {
+    ...proposition,
+    actions,
+    fiches: proposition.fiches.map((fiche) => {
+      const action =
+        fiche.actionIndex === null ? undefined : actions[fiche.actionIndex];
+      return fiche.axisPath.length > 0 && action
+        ? { ...fiche, axisPath: axisPathOf(action) }
+        : fiche;
+    }),
   };
 };

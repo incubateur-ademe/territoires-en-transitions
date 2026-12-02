@@ -117,6 +117,62 @@ describe('unifyAxisLabels', () => {
     ]);
   });
 
+  it('fond un même axe libellé avec et sans numéro, ou précédé de « Axe : »', () => {
+    const actions = unifyAxisLabels([
+      action(
+        "Axe 1 : Réduire la consommation d'énergie et les émissions de gaz à effet de serre"
+      ),
+      action(
+        "Axe : Réduire la consommation d'énergie et les émissions de gaz à effet de serre"
+      ),
+      action('Axe : Produire de l’énergie renouvelable'),
+      action('Produire de l’énergie renouvelable'),
+      action('Axe 3'),
+    ]);
+
+    expect(actions.map(({ axe }) => axe)).toEqual([
+      "Axe 1 : Réduire la consommation d'énergie et les émissions de gaz à effet de serre",
+      "Axe 1 : Réduire la consommation d'énergie et les émissions de gaz à effet de serre",
+      'Produire de l’énergie renouvelable',
+      'Produire de l’énergie renouvelable',
+      'Axe 3',
+    ]);
+  });
+
+  it('ne rattache pas un titre sans numéro qui existe sous deux numéros', () => {
+    const actions = unifyAxisLabels([
+      action('Axe 1 : Mobilité'),
+      action('Axe 2 : Mobilité'),
+      action('Axe : Mobilité'),
+    ]);
+
+    expect(actions.map(({ axe }) => axe)).toEqual([
+      'Axe 1 : Mobilité',
+      'Axe 2 : Mobilité',
+      'Mobilité',
+    ]);
+  });
+
+  it('garde distincts deux sous-axes de même titre et de numéros différents', () => {
+    const actions = unifyAxisLabels([
+      action('Axe 1 : Bâtiments', '1.1 Sensibiliser'),
+      action('Axe 1 : Bâtiments', '1.2 Sensibiliser'),
+    ]);
+
+    expect(actions.map(({ sousAxe }) => sousAxe)).toEqual([
+      '1.1 Sensibiliser',
+      '1.2 Sensibiliser',
+    ]);
+  });
+
+  it('garde un titre qui commence par « Axe » sans séparateur', () => {
+    const actions = unifyAxisLabels([action('Axes de circulation apaisés')]);
+
+    expect(actions.map(({ axe }) => axe)).toEqual([
+      'Axes de circulation apaisés',
+    ]);
+  });
+
   it('garde distincts deux axes de même numéro mais de titres différents', () => {
     const actions = unifyAxisLabels([
       action('Axe 1 : Mobilité'),

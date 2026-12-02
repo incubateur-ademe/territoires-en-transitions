@@ -36,6 +36,7 @@ import { ApplyRestructurationService } from './apply-restructuration.service';
 import {
   AXE_1,
   AXE_2,
+  buildProposition,
   FICHE_TITRES,
   PAST,
   setupPlanPropose as setupPlanProposeFixture,
@@ -264,6 +265,33 @@ describe('ApplyRestructurationService', { timeout: 60_000 }, () => {
         lignes.rows.map(({ ligne_id }) => Number(ligne_id)).sort()
       ).toEqual(sousAxes.map(({ id }) => id).sort());
     }
+  });
+
+  test('fond les libellés d’axe d’une proposition enregistrée avant leur unification', async () => {
+    const { planId, ficheIds } = await setupPlanPropose();
+    const proposition = buildProposition(ficheIds);
+    proposition.actions[2] = {
+      ...proposition.actions[2],
+      axe: 'Axe : Sobriété',
+    };
+    proposition.fiches[2] = {
+      ...proposition.fiches[2],
+      axisPath: ['Axe : Sobriété', SOUS_AXE_1_1],
+    };
+    await db.db
+      .update(planRestructurationTable)
+      .set({ proposition })
+      .where(eq(planRestructurationTable.planId, planId));
+
+    const result = await service.apply(planId);
+
+    expect(result).toEqual({ success: true, data: { status: 'appliquee' } });
+    const sousAxes = await readSousAxes(planId);
+    expect(sousAxes.map(({ nom }) => nom).sort()).toEqual(
+      [AXE_1, AXE_2, SOUS_AXE_1_1].sort()
+    );
+    const sousAxe11 = sousAxes.find(({ nom }) => nom === SOUS_AXE_1_1);
+    expect(await readAxeIdsOf(ficheIds[2])).toEqual([sousAxe11?.id]);
   });
 
   test("n'écrit pas le statut quand la jauge est déjà saisie", async () => {
