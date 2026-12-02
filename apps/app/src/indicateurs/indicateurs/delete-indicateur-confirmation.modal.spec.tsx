@@ -28,38 +28,72 @@ describe('DeleteIndicateurConfirmationModal', () => {
     ).toBeNull();
   });
 
-  it('prévient que les sous-indicateurs deviennent indépendants, avec leur nombre, quand il y en a plusieurs', () => {
+  it('annonce le nombre de sous-indicateurs et propose de les conserver ou de tout supprimer', () => {
     renderModal({ enfantsCount: 2 });
 
     expect(
-      screen.getByText(appLabels.indicateurSuppressionParentTitre)
-    ).toBeDefined();
-    expect(
       screen.getByText(
-        'Ses 2 sous-indicateurs ne seront pas supprimés : ils deviennent des indicateurs indépendants, avec leurs données.'
+        appLabels.indicateurSuppressionParentSousIndicateurs({ count: 2 })
       )
     ).toBeDefined();
     expect(
       screen.queryByText(appLabels.suppressionIndicateurDescription)
     ).toBeNull();
+    expect(
+      screen.getByRole('radio', {
+        name: appLabels.indicateurSuppressionParentConserver,
+      })
+    ).toHaveProperty('checked', true);
+    expect(
+      screen.getByRole('radio', {
+        name: appLabels.indicateurSuppressionParentSupprimer,
+      })
+    ).toHaveProperty('checked', false);
   });
 
-  it('accorde le message au singulier pour un seul sous-indicateur', () => {
+  it('annonce que la suppression touche aussi les sous-indicateurs de leurs sous-indicateurs', () => {
     renderModal({ enfantsCount: 1 });
 
     expect(
-      screen.getByText(
-        'Son sous-indicateur ne sera pas supprimé : il devient un indicateur indépendant, avec ses données.'
-      )
+      screen.getByRole('radio', {
+        name: 'Les supprimer aussi, ainsi que tous les sous-indicateurs en dessous, avec leurs données',
+      })
     ).toBeDefined();
   });
 
-  it('supprime à la confirmation seulement', () => {
+  it('accorde le message au singulier pour un seul sous-indicateur direct', () => {
+    renderModal({ enfantsCount: 1 });
+
+    expect(
+      screen.getByText('Cet indicateur a 1 sous-indicateur direct.')
+    ).toBeDefined();
+  });
+
+  it('ne propose aucun choix pour un indicateur sans sous-indicateur', () => {
+    renderModal({ enfantsCount: 0 });
+
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+  });
+
+  it('conserve les sous-indicateurs à la confirmation par défaut', () => {
     const { onConfirm } = renderModal({ enfantsCount: 2 });
 
     expect(onConfirm).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: appLabels.supprimer }));
 
-    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(onConfirm).toHaveBeenCalledWith('conserver');
+  });
+
+  it('supprime aussi les sous-indicateurs quand on choisit de tout supprimer', () => {
+    const { onConfirm } = renderModal({ enfantsCount: 2 });
+
+    fireEvent.click(
+      screen.getByRole('radio', {
+        name: appLabels.indicateurSuppressionParentSupprimer,
+      })
+    );
+    fireEvent.click(screen.getByRole('button', { name: appLabels.supprimer }));
+
+    expect(onConfirm).toHaveBeenCalledWith('supprimer');
   });
 });

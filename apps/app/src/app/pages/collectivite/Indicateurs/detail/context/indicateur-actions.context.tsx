@@ -1,5 +1,6 @@
 'use client';
 
+import type { SousIndicateursOnDelete } from '@/app/indicateurs/indicateurs/use-delete-indicateur';
 import type { DefinitionFieldsInput } from '@/app/indicateurs/indicateurs/use-update-indicateur';
 import type { RouterInput } from '@tet/api';
 import type { IndicateurPeriode } from '@tet/domain/indicateurs';
@@ -16,7 +17,7 @@ export type IndicateurActionsValue = {
   updateUnite: (unite: string) => void;
   updateCommentaire: (commentaire: string) => void;
   exportIndicateur: () => void;
-  deleteIndicateur: () => void;
+  deleteIndicateur: (sousIndicateurs: SousIndicateursOnDelete) => void;
   saveValeur: (input: SaveIndicateurValeurInput) => Promise<void>;
   declarePeriode: (periode: IndicateurPeriode) => Promise<void>;
   declarePeriodes: (periodes: IndicateurPeriode[]) => Promise<void>;
