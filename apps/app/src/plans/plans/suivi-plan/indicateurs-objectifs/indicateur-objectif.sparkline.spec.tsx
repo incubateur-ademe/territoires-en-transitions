@@ -290,6 +290,19 @@ describe('IndicateurObjectifSparkline : survol des objectifs et de la référenc
     expect(infobulle).not.toContain('Résultats de la collectivité');
   });
 
+  it('donne sans survol toutes les séries en texte, référence et objectifs compris', () => {
+    const { container } = rendre();
+    const lignes = [
+      ...container.querySelectorAll('[data-test$="resultats-texte"] li'),
+    ].map((li) => li.textContent);
+    expect(lignes).toEqual([
+      '2015 : Année de référence 152',
+      '2021 : Résultats de la collectivité 140',
+      '2024 : Résultats de la collectivité 124',
+      '2030 : Objectif 90',
+    ]);
+  });
+
   it('dessine les lignes horizontales de cadrage', () => {
     const { container } = rendre();
     expect(container.querySelectorAll('[data-test$="grille"]')).toHaveLength(3);
