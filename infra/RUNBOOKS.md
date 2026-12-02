@@ -120,8 +120,13 @@ rollback) : section « Stratégie de bascule » de
 
    ```sql
    select bucket_id, name, coalesce(version, '') from storage.objects
-   where updated_at > '<T>'
+   where updated_at > timestamptz '<T>' - interval '1 hour'
    ```
+
+   La marge d'une heure couvre les objets dont la transaction a commencé avant `T` et a été
+   validée après le `select` de la passe 1 : `updated_at` vaut `now()`, le début de la
+   transaction, et ces objets échapperaient sinon aux deux passes. `copyto` saute les
+   objets déjà identiques, la marge ne coûte presque rien.
 
 Les objets supprimés entre-temps restent dans le bucket Scaleway, orphelins et sans
 conséquence. Ils faussent aussi le contrôle final : `rclone size` doit compter **au moins**
