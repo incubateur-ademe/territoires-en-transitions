@@ -1,8 +1,9 @@
 # Construit la base de départ des previews labellisées `preview-db-prod-anon` : le
 # dernier backup de la prod, anonymisé, dans le schéma de la base seedée de la
 # CI. Même chemin que la restauration de staging (data_layer/backup/restore.sh,
-# clean_data.sql compris), mais vers la stack Supabase locale du runner, dont
-# le volume est ensuite sauvegardé en image, comme supabase_db_tet.
+# clean_data.sql compris), mais vers la stack Supabase locale du runner, puis
+# emails et noms pseudonymisés (clean_data_preview.sql). Le volume est ensuite
+# sauvegardé en image, comme supabase_db_tet.
 #
 # L'image contient des données de production : elle va dans le registre
 # Scaleway privé du tier preview (infra/preview), jamais sur GHCR.
@@ -59,6 +60,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.release.outputs.tag }}
+          persist-credentials: false
+
+      # La pseudonymisation propre aux previews, elle, suit main : elle doit
+      # couvrir les données d'aujourd'hui, pas celles de la release. De même
+      # pour clean_data.sql, rejoué dans sa version de main : restore.sh a
+      # passé celle de la release, sans les corrections mergées depuis.
+      # ref explicite : une relance garderait sinon le SHA du premier run.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          path: _workflow
+          sparse-checkout: |
+            data_layer/backup/clean_data.sql
+            data_layer/backup/clean_data_preview.sql
+          sparse-checkout-cone-mode: false
           persist-credentials: false
 
       # Base (~7 Go) présente trois fois au pire : volume, copie dans le
@@ -121,12 +137,71 @@ jobs:
           rm -rf /tmp/backups
           df -h /
 
+      # Témoins pour la vérification du WAL avant la sauvegarde du volume.
+      # Dans un fichier du runner, jamais dans les logs.
+      - name: Relève des emails témoins
+        env:
+          TO_DB_URL: postgresql://postgres:postgres@localhost:54322/postgres
+        run: |
+          psql -XAt -v ON_ERROR_STOP=1 -d "$TO_DB_URL" -o "$RUNNER_TEMP/emails-temoins" -c \
+            "select email from auth.users where email !~* '@territoiresentransitions\.fr$' and email <> '' limit 50"
+          [ -s "$RUNNER_TEMP/emails-temoins" ] || { echo "::error::Aucun email témoin relevé."; exit 1; }
+
+      # Previews publiques et ouvertes à l'inscription : emails et noms
+      # remplacés en plus (clean_data_preview.sql, qui vérifie son résultat).
+      - name: Pseudonymise les données personnelles
+        env:
+          TO_DB_URL: postgresql://postgres:postgres@localhost:54322/postgres
+          RESTORE_ENCRYPTED_PASSWORD: ${{ secrets.RESTORE_ENCRYPTED_PASSWORD }}
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -d "$TO_DB_URL" -v pwd="$RESTORE_ENCRYPTED_PASSWORD" \
+            -f _workflow/data_layer/backup/clean_data.sql
+          psql -X -v ON_ERROR_STOP=1 -d "$TO_DB_URL" -f _workflow/data_layer/backup/clean_data_preview.sql
+
+      # UPDATE et DELETE laissent les anciennes versions des lignes dans les
+      # fichiers et le WAL : la copie du volume les emporterait. VACUUM FULL
+      # réécrit tables et index ; sans recyclage, les checkpoints suppriment
+      # les segments WAL d'avant. ANALYZE recalcule les statistiques du
+      # planificateur (pg_statistic), qui gardent sinon des échantillons des
+      # valeurs d'origine. Il passe avant, sur toute la base : VACUUM (FULL,
+      # ANALYZE) analyse table par table, et pg_statistic, réécrit en cours de
+      # route, garderait les versions remplacées ensuite. En supabase_admin :
+      # postgres n'est pas superutilisateur.
+      - name: Purge les anciennes versions des données
+        run: |
+          docker exec -i supabase_db_tet psql -X -v ON_ERROR_STOP=1 -U supabase_admin -h localhost -d postgres <<'SQL'
+          alter system set wal_recycle = off;
+          select pg_reload_conf();
+          analyze;
+          vacuum full;
+          checkpoint;
+          select pg_switch_wal();
+          checkpoint;
+          alter system reset wal_recycle;
+          select pg_reload_conf();
+          SQL
+
+      # La purge suppose qu'aucun slot de réplication ni wal_keep_size ne
+      # retient d'anciens segments : on le vérifie sur le volume à froid, avec
+      # les emails témoins relevés avant la pseudonymisation.
+      - name: Vérifie que le WAL ne garde aucun email d'origine
+        run: |
+          docker stop --signal SIGINT --timeout 120 supabase_db_tet
+          rc=0
+          docker run --rm -v supabase_db_tet:/volume:ro -v "$RUNNER_TEMP/emails-temoins:/temoins:ro" alpine \
+            grep -rqFf /temoins /volume/pg_wal || rc=$?
+          rm -f "$RUNNER_TEMP/emails-temoins"
+          # grep : 0 trouvé, 1 rien trouvé, autre : erreur.
+          [ "$rc" -eq 1 ] || {
+            echo "::error::pg_wal contient encore des emails d'origine (ou grep a échoué, code $rc) : image non construite."
+            exit 1
+          }
+
       # Copie à froid, comme save-volume. Le fichier .preview-db-source et
       # l'étiquette disent la source au compose (db-seed) et à
       # preview-deploy.yml.
       - name: Sauvegarde le volume en image
         run: |
-          docker stop --signal SIGINT --timeout 120 supabase_db_tet
           docker run --name preview-db-save -v supabase_db_tet:/volume alpine \
             ash -c "mkdir /save && cp -a /volume/. /save && echo prod > /save/.preview-db-source"
           docker commit --change 'LABEL fr.territoiresentransitions.preview-db=prod' \
