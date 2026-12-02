@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { RouterOutput, useTRPC } from '@tet/api';
-import { useCurrentCollectivite } from '@tet/api/collectivites';
-import { getReferentielIdFromActionId } from '@tet/domain/referentiels';
+import { useCollectiviteId } from '@tet/api/collectivites';
 
 export type MesureAuditStatut =
   RouterOutput['referentiels']['labellisations']['getMesureAuditStatut'];
@@ -13,23 +12,16 @@ export const useGetMesureAuditStatut = ({
   mesureId: string;
   enabled: boolean;
 }) => {
-  const { collectiviteId, hasReferentielPermission } = useCurrentCollectivite();
-  const canRead = hasReferentielPermission(
-    'referentiels.read_confidentiel',
-    getReferentielIdFromActionId(mesureId)
-  );
+  const collectiviteId = useCollectiviteId();
   const trpc = useTRPC();
 
-  const query = useQuery(
+  return useQuery(
     trpc.referentiels.labellisations.getMesureAuditStatut.queryOptions(
       {
         collectiviteId,
         mesureId,
       },
-      { enabled: enabled && canRead, refetchOnMount: 'always' }
+      { enabled, refetchOnMount: 'always' }
     )
   );
-
-  // Une query désactivée peut encore contenir les données de son cache.
-  return { ...query, data: canRead && enabled ? query.data : undefined };
 };
