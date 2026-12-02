@@ -42,17 +42,21 @@ export const normalizeTitleNumbers = (
     titre: normalizeTitleNumber(action.titre),
   }));
 
-const AXE_PREFIX = /^axe\s+(\d{1,2}|[IVX]{1,4})\b\s*[:.\-–—]?\s*/iu;
+// « Axe 6 : », « AXE VI - », « Axe 3 », et « Axe : » dont le numéro manque.
+const AXE_PREFIX =
+  /^axe(?:\s+(\d{1,2}|[IVX]{1,4})\b\s*[:.\-–—]?|\s*[:.\-–—])\s*/iu;
 const SOUS_AXE_PREFIX = /^(\d{1,2}(?:\.\d{1,2})+)\.?\s*/u;
 
 /**
  * Un même axe libellé de deux façons par deux extraits (« Axe 6 : DEVELOPPER
  * LE POTENTIEL » et « Axe 6 : Développer le potentiel ») deviendrait deux
- * axes dans le plan. Les libellés identiques aux accents et à la casse près
- * prennent une seule graphie, en casse normale de préférence ; un numéro nu
- * (« Axe 6 », « 6.2 ») rejoint le seul libellé complet de même numéro. Deux
- * titres différents de même numéro restent deux axes. Chaque niveau s'unifie
- * parmi les libellés qui partagent le même chemin au-dessus de lui.
+ * axes dans le plan. Les libellés de même numéro et de même titre aux accents
+ * et à la casse près prennent une seule graphie, en casse normale de
+ * préférence. Un « Axe : » sans numéro tombe ; un titre sans numéro rejoint le
+ * seul numéro sous lequel ce titre apparaît, et un numéro nu (« Axe 6 »,
+ * « 6.2 ») le seul libellé complet de même numéro. Deux titres différents de
+ * même numéro restent deux axes. Chaque niveau s'unifie parmi les libellés qui
+ * partagent le même chemin au-dessus de lui.
  */
 export const unifyAxisLabels = (
   extracted: ExtractedAction[]
@@ -103,31 +107,56 @@ const unifyLabels = (
   prefix: RegExp
 ): ((label: string) => string) => {
   const numberOf = (label: string) =>
-    label.trim().match(prefix)?.[1].toUpperCase() ?? null;
-  const titleOf = (label: string) => label.trim().replace(prefix, '');
+    label.match(prefix)?.[1]?.toUpperCase() ?? null;
+  const titleOf = (label: string) => label.replace(prefix, '');
+  const clean = (label: string) => {
+    const trimmed = label.trim();
+    return numberOf(trimmed) === null && titleOf(trimmed)
+      ? titleOf(trimmed)
+      : trimmed;
+  };
 
-  const countsByKey = new Map<string, Map<string, number>>();
-  for (const label of labels.map((label) => label.trim())) {
-    if (!titleOf(label)) {
-      continue;
+  const titled = labels.map(clean).filter((label) => titleOf(label));
+  const titleKeyOf = (label: string) => normalizeTitle(titleOf(label));
+  const numbersByTitle = new Map<string, Set<string>>();
+  for (const label of titled) {
+    const number = numberOf(label);
+    if (number) {
+      const numbers = numbersByTitle.get(titleKeyOf(label)) ?? new Set();
+      numbersByTitle.set(titleKeyOf(label), numbers.add(number));
     }
-    const key = normalizeTitle(label);
-    const counts = countsByKey.get(key) ?? new Map<string, number>();
-    counts.set(label, (counts.get(label) ?? 0) + 1);
-    countsByKey.set(key, counts);
   }
-  const chosenByKey = new Map(
-    [...countsByKey].map(([key, counts]) => [
-      key,
+  const groupOf = (label: string) => {
+    const titleKey = titleKeyOf(label);
+    const numbers = numbersByTitle.get(titleKey);
+    const number =
+      numberOf(label) ?? (numbers?.size === 1 ? [...numbers][0] : null);
+    return JSON.stringify([number, titleKey]);
+  };
+
+  const countsByGroup = new Map<string, Map<string, number>>();
+  for (const label of titled) {
+    const counts = countsByGroup.get(groupOf(label)) ?? new Map();
+    countsByGroup.set(
+      groupOf(label),
+      counts.set(label, (counts.get(label) ?? 0) + 1)
+    );
+  }
+  const chosenByGroup = new Map(
+    [...countsByGroup].map(([group, counts]) => [
+      group,
       [...counts].sort(
         ([labelA, countA], [labelB, countB]) =>
+          Number(numberOf(labelA) === null) -
+            Number(numberOf(labelB) === null) ||
           Number(isAllCaps(titleOf(labelA))) -
-            Number(isAllCaps(titleOf(labelB))) || countB - countA
+            Number(isAllCaps(titleOf(labelB))) ||
+          countB - countA
       )[0][0],
     ])
   );
   const titledByNumber = new Map<string, Set<string>>();
-  for (const chosen of chosenByKey.values()) {
+  for (const chosen of chosenByGroup.values()) {
     const number = numberOf(chosen);
     if (number) {
       titledByNumber.set(
@@ -138,16 +167,16 @@ const unifyLabels = (
   }
 
   return (label: string) => {
-    const trimmed = label.trim();
-    if (!trimmed) {
+    const cleaned = clean(label);
+    if (!cleaned) {
       return label;
     }
-    if (titleOf(trimmed)) {
-      return chosenByKey.get(normalizeTitle(trimmed)) ?? label;
+    if (titleOf(cleaned)) {
+      return chosenByGroup.get(groupOf(cleaned)) ?? cleaned;
     }
-    const number = numberOf(trimmed);
-    const titled = number ? titledByNumber.get(number) : undefined;
-    return titled?.size === 1 ? [...titled][0] : label;
+    const number = numberOf(cleaned);
+    const sameNumber = number ? titledByNumber.get(number) : undefined;
+    return sameNumber?.size === 1 ? [...sameNumber][0] : cleaned;
   };
 };
 

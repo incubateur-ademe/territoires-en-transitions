@@ -22,6 +22,7 @@ import { TransactionManager } from '@tet/backend/utils/transaction/transaction-m
 import { applyJaugeStatutChange, FicheWithRelations } from '@tet/domain/plans';
 import { getErrorMessage } from '@tet/domain/utils';
 import { z } from 'zod';
+import { unifyPropositionAxes } from '../build-proposition/build-proposition.rules';
 import { PlanToucheRepository } from '../detect-plan-touche/plan-touche.repository';
 import {
   AvantFiche,
@@ -191,7 +192,8 @@ export class ApplyRestructurationService {
         new Error(`proposition illisible (${z.prettifyError(parsed.error)})`)
       );
     }
-    const proposition = parsed.data;
+    // Les propositions anciennes gardent des doublons d'axes (« Axe 1 : X », « Axe : X »).
+    const proposition = unifyPropositionAxes(parsed.data);
 
     const plan = await this.repository.lockPlan(planId, tx);
     if (!plan) return failure('PLAN_NOT_FOUND');

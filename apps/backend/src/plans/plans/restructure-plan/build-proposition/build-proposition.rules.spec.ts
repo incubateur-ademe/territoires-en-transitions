@@ -6,6 +6,7 @@ import {
 import {
   buildProposition,
   extractActionNumeros,
+  unifyPropositionAxes,
 } from './build-proposition.rules';
 
 const document = {
@@ -263,5 +264,31 @@ describe('buildProposition', () => {
     });
     expect(proposition.fiches).toHaveLength(1);
     expect(proposition.stats.actionsSansFiche).toBe(1);
+  });
+});
+
+describe('unifyPropositionAxes', () => {
+  it('fond les axes d’une proposition enregistrée sans toucher aux fiches à la racine', () => {
+    const { proposition } = buildProposition({
+      document,
+      fiches: [
+        { id: 1, titre: titleOf(0) },
+        { id: 2, titre: titleOf(1) },
+        { id: 3, titre: 'Sans action' },
+      ],
+      actions: [
+        action(titleOf(0), { axe: 'Axe 1 : Réduire les émissions' }),
+        action(titleOf(1), { axe: 'Axe : Réduire les émissions' }),
+      ],
+    });
+
+    const unified = unifyPropositionAxes(proposition);
+
+    expect(unified.fiches.map(({ axisPath }) => axisPath)).toEqual([
+      ['Axe 1 : Réduire les émissions'],
+      ['Axe 1 : Réduire les émissions'],
+      [],
+    ]);
+    expect(unifyPropositionAxes(unified)).toEqual(unified);
   });
 });
