@@ -715,8 +715,10 @@ anonymisée du dernier backup de la prod (`clean_data.sql`, comme staging),
 reconstruite chaque lundi par [`preview-db-prod.yml`](../.github/workflows/preview-db-prod.yml)
 dans le registre Scaleway privé `rg.fr-par.scw.cloud/tet-preview-db` (jamais sur GHCR : ce
 sont des données de production). Passer d'un label à l'autre supprime la preview puis la
-redéploie : sa base repart de zéro. Tous les comptes ont le mot de passe d'anonymisation
-(`RESTORE_ENCRYPTED_PASSWORD`). Pas de fichiers Storage (preuves, documents). Environ 7 Go de
+redéploie : sa base repart de zéro. Emails et noms y sont pseudonymisés
+([`clean_data_preview.sql`](../data_layer/backup/clean_data_preview.sql)) : un compte s'y
+connecte en `<user_id>@preview.invalid`, sauf ceux de l'équipe (`@territoiresentransitions.fr`),
+gardés tels quels, tous avec le mot de passe d'anonymisation (`RESTORE_ENCRYPTED_PASSWORD`). Pas de fichiers Storage (preuves, documents). Environ 7 Go de
 disque par preview : pas plus de deux ou trois à la fois sur le serveur.
 
 **Usage** : poser le label `preview-db-seed` sur une PR (hors brouillon, branche du dépôt).
