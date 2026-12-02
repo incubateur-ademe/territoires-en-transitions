@@ -7,17 +7,25 @@
       "frontend"
     ],
     "targets": {
-      "build": {
-        "inputs": [
-          "production",
-          "^production",
-          {
-            "env": "GITHUB_SHA"
-          },
-          {
-            "env": "GIT_SHORT_HASH"
-          }
-        ]
+      "start": {
+        "continuous": true,
+        "dependsOn": [
+          "build"
+        ],
+        "command": "node --import ./runtime-deployment.mjs ../../node_modules/next/dist/bin/next start",
+        "options": {
+          "cwd": "apps/app"
+        }
+      },
+      "serve-static": {
+        "continuous": true,
+        "dependsOn": [
+          "build"
+        ],
+        "command": "node --import ./runtime-deployment.mjs ../../node_modules/next/dist/bin/next start",
+        "options": {
+          "cwd": "apps/app"
+        }
       },
       "dev": {
         "continuous": true,
