@@ -30,6 +30,8 @@ const categorieActionShortLabels = {
 } satisfies Record<CategorieAction, string>;
 
 export const collectivitesLabels = {
+  bibliothequeAccesRefuse:
+    "Vous n'avez pas les droits nécessaires pour consulter la bibliothèque de cette collectivité.",
   /** Le nom de la collectivité s'insère entre les deux, en gras. */
   visiteEspaceDe: 'Vous visitez l’espace de',
   visiteLectureSeule: ', en lecture seule',
@@ -69,7 +71,8 @@ export const collectivitesLabels = {
   priorisationMethodologie: 'Méthodologie',
   priorisationVisiteRelancer: restartTourLabel,
   priorisationVisiteBienvenueBadge: 'Visite guidée · 2 min',
-  priorisationVisiteBienvenueTitre: 'Bienvenue : où agir pour réduire vos GES ?',
+  priorisationVisiteBienvenueTitre:
+    'Bienvenue : où agir pour réduire vos GES ?',
   priorisationVisiteBienvenueDescription:
     'Nous analysons les actions de vos plans pour voir où vous en êtes sur chaque levier de réduction des émissions de GES. Nous vous proposons ensuite de nouvelles actions à engager, que vous gardez pour en discuter avec vos élus.',
   priorisationVisiteParcoursTitre: 'Votre parcours en 3 étapes',
