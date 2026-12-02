@@ -12,6 +12,9 @@ type PostHogConfig = {
   host?: string;
   key?: string;
   shouldIdentifyUser?: boolean;
+  environment?: string;
+  service?: string;
+  version?: string;
 };
 
 /**
@@ -30,14 +33,20 @@ let initializedFor: string | null = null;
  * et posthog-js jetterait l'appel. Le rendu du parent, lui, précède toujours
  * celui des enfants.
  */
-const ensureInitialized = ({ host, key }: PostHogConfig): void => {
+const ensureInitialized = ({
+  host,
+  key,
+  environment,
+  service,
+  version,
+}: PostHogConfig): void => {
   // Le provider est rendu côté serveur (`root-providers.tsx`) : pas de client
   // à initialiser là, et `getConsent()` a besoin de `document`.
   if (typeof window === 'undefined' || !key) {
     return;
   }
 
-  const configKey = `${key}|${host ?? ''}`;
+  const configKey = JSON.stringify([key, host, environment, service, version]);
   if (initializedFor === configKey) {
     return;
   }
@@ -58,7 +67,17 @@ const ensureInitialized = ({ host, key }: PostHogConfig): void => {
     // pas de requête `/flags` depuis le navigateur.
     advanced_disable_feature_flags: true,
     // Les liens de connexion portent OTP, tickets et jetons dans l'URL.
-    before_send: redactSensitiveUrlsBeforeSend,
+    before_send: (event) => {
+      if (event.event === '$exception') {
+        // À chaque envoi, y compris après le reset de l'identité à la déconnexion.
+        Object.assign(event.properties, {
+          environment: environment || 'unknown',
+          service: service || 'unknown',
+          version: version || 'unknown',
+        });
+      }
+      return redactSensitiveUrlsBeforeSend(event);
+    },
     loaded: (posthog) => {
       if (process.env.NODE_ENV === 'development') posthog.debug();
     },

@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { PostHog } from 'posthog-node';
+import { TRPCClientError } from '@trpc/client';
 
 let client: PostHog | null | undefined;
 
@@ -31,7 +32,20 @@ export async function captureServerException(
   }: { distinctId?: string; properties?: Record<string, unknown> } = {}
 ) {
   try {
-    await getClient()?.captureExceptionImmediate(error, distinctId, properties);
+    await getClient()?.captureExceptionImmediate(error, distinctId, {
+      ...properties,
+      ...(error instanceof TRPCClientError && {
+        trpc_path: error.data?.path,
+        trpc_code: error.data?.code,
+        error_key: error.data?.errorKey,
+      }),
+      environment: process.env.ENV_NAME || 'unknown',
+      service: 'app',
+      version:
+        process.env.APPLICATION_VERSION ||
+        process.env.GIT_SHORT_HASH ||
+        'unknown',
+    });
   } catch (sendError) {
     console.warn("Échec de l'envoi de l'erreur à PostHog", sendError);
   }

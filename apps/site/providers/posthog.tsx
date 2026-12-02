@@ -35,7 +35,12 @@ export const Trackers = ({
   nonce,
   children,
 }: {
-  config: { host?: string; key?: string };
+  config: {
+    host?: string;
+    key?: string;
+    environment?: string;
+    version?: string;
+  };
   nonce: string;
   children: React.ReactNode;
 }) => {
@@ -45,6 +50,9 @@ export const Trackers = ({
         config={{
           host: config.host,
           key: config.key,
+          environment: config.environment,
+          service: 'site',
+          version: config.version,
           shouldIdentifyUser: false,
         }}
       >

@@ -10,7 +10,21 @@ function createClient({
   const key = process.env.POSTHOG_KEY;
   const host = process.env.POSTHOG_HOST;
   return key && host
-    ? new PostHog(key, { host, enableExceptionAutocapture })
+    ? new PostHog(key, {
+        host,
+        enableExceptionAutocapture,
+        before_send: (event) => {
+          if (!event) return event;
+          // Les erreurs de bootstrap/autocapture n'ont pas de contexte NestJS.
+          event.properties = {
+            environment: process.env.ENV_NAME || 'unknown',
+            service: process.env.APPLICATION_NAME || 'backend',
+            version: process.env.APPLICATION_VERSION || 'unknown',
+            ...event.properties,
+          };
+          return event;
+        },
+      })
     : null;
 }
 

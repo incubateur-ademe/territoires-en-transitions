@@ -96,6 +96,9 @@ export default async function RootLayout({
           config={{
             host: process.env.POSTHOG_HOST,
             key: process.env.POSTHOG_KEY,
+            environment: process.env.ENV_NAME,
+            version:
+              process.env.APPLICATION_VERSION || process.env.GIT_SHORT_HASH,
           }}
         >
           <RootProviders>

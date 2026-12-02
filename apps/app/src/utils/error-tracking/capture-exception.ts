@@ -1,6 +1,7 @@
 import { getPublicEnv } from '@tet/api/public-env';
 import { redactSensitiveUrlsBeforeSend } from '@tet/ui';
 import posthog from 'posthog-js';
+import { TRPCClientError } from '@trpc/client';
 
 /**
  * Initialise PostHog au minimum si `PostHogProvider` ne l'a pas fait : sans
@@ -46,5 +47,16 @@ export function captureException({
   crashId?: string;
 }) {
   ensureInitialized();
-  posthog.captureException(error, crashId ? { crash_id: crashId } : undefined);
+  const { ENV_NAME, APPLICATION_VERSION, GIT_SHORT_HASH } = getPublicEnv();
+  posthog.captureException(error, {
+    environment: ENV_NAME || 'unknown',
+    service: 'app',
+    version: APPLICATION_VERSION || GIT_SHORT_HASH || 'unknown',
+    ...(error instanceof TRPCClientError && {
+      trpc_path: error.data?.path,
+      trpc_code: error.data?.code,
+      error_key: error.data?.errorKey,
+    }),
+    ...(crashId ? { crash_id: crashId } : {}),
+  });
 }
