@@ -161,6 +161,7 @@ describe('Lecture de la trajectoire SNBC 3 (indicateurs.trajectoires.snbc3)', ()
       });
       expect(result).toEqual({
         status: StatutTrajectoireSnbc3.DISPONIBLE,
+        leviersDisponibles: true,
         millesime: { dateVersion: expect.any(String) },
       });
     });
@@ -312,9 +313,9 @@ describe('Lecture de la trajectoire SNBC 3 (indicateurs.trajectoires.snbc3)', ()
     });
 
     test('nomme SNBC 2 et SNBC 3 quand les deux trajectoires sont sur le graphe', async () => {
-      const nomsDesSeries = (
-        { chartData }: Awaited<ReturnType<typeof getGraphe>>
-      ) =>
+      const nomsDesSeries = ({
+        chartData,
+      }: Awaited<ReturnType<typeof getGraphe>>) =>
         [chartData.series ?? []]
           .flat()
           .map((serie) => serie.name)

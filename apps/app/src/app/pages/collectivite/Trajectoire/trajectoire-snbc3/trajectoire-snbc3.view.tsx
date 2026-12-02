@@ -57,7 +57,9 @@ export const TrajectoireSnbc3View = ({
       />
     ))
     .with(StatutTrajectoireSnbc3.DISPONIBLE, () => (
-      <TrajectoireSnbc3DisponibleView />
+      <TrajectoireSnbc3DisponibleView
+        showLeviers={data.leviersDisponibles !== false}
+      />
     ))
     .with(StatutTrajectoireSnbc3.ABSENT_DU_MILLESIME, () => (
       <TrajectoireSnbc3IndisponibleCard

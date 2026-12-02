@@ -45,7 +45,11 @@ const DISPLAYABLE_INDICATEURS_TRAJECTOIRE: IndicateurTrajectoireId[] = [
  * résultats de la collectivité, et mondrian. Reprend `TrajectoireCalculee`,
  * sans « Recalculer » ni saisie de données.
  */
-export const TrajectoireSnbc3DisponibleView = () => {
+export const TrajectoireSnbc3DisponibleView = ({
+  showLeviers = true,
+}: {
+  showLeviers?: boolean;
+}) => {
   const { collectiviteId, hasCollectivitePermission } =
     useCurrentCollectivite();
   const trackEvent = useEventTracker();
@@ -313,7 +317,9 @@ export const TrajectoireSnbc3DisponibleView = () => {
           </Card>
         </VisibleWhen>
 
-        <VisibleWhen condition={indicateurId === 'emissions_ges'}>
+        <VisibleWhen
+          condition={showLeviers && indicateurId === 'emissions_ges'}
+        >
           <SgpeMondrian
             selectedSecteurIdentifiant={selectedSecteur?.identifiant}
             onSelected={(secteurIdentifiants) => {

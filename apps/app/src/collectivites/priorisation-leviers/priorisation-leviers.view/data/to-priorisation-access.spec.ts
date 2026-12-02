@@ -1,10 +1,35 @@
 import { describe, expect, it } from 'vitest';
+import { StatutTrajectoireSnbc3 } from '@tet/domain/indicateurs';
 import {
   toPriorisationAccess,
   toTrajectoireState,
 } from './to-priorisation-access';
 
 describe('toTrajectoireState', () => {
+  it.each([
+    [StatutTrajectoireSnbc3.ABSENT_DU_MILLESIME, false, 'notAvailable'],
+    [StatutTrajectoireSnbc3.COMMUNE_NON_SUPPORTEE, false, 'reservedToEpci'],
+    [StatutTrajectoireSnbc3.DROITS_INSUFFISANTS, false, 'failed'],
+    [StatutTrajectoireSnbc3.DISPONIBLE, false, 'regionNotSupported'],
+    [StatutTrajectoireSnbc3.DISPONIBLE, true, 'computed'],
+    [StatutTrajectoireSnbc3.DISPONIBLE, undefined, 'computed'],
+  ] as const)(
+    'utilise le statut SNBC 3 %s / leviers %s sans attendre un appel refusé',
+    (status, leviersDisponibles, expected) => {
+      expect(
+        toTrajectoireState({
+          hasTrajectoire: true,
+          isLoadingError: false,
+          isTrajectoireNotComputed: false,
+          isTrajectoireNotAvailable: false,
+          isRegionNotSupported: false,
+          isCollectiviteNotEpci: false,
+          snbc3: { status, leviersDisponibles },
+        })
+      ).toBe(expected);
+    }
+  );
+
   it('considère la trajectoire calculée dès que ses données sont là', () => {
     expect(
       toTrajectoireState({
