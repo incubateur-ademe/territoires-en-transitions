@@ -15,12 +15,22 @@ type BadgeKey = PlanFilterKey | 'thematiqueIds' | 'axeIds' | 'servicePiloteIds';
 
 type Option = { value: string; label: string };
 
+/** Une catégorie propre à un bloc, hors des filtres partagés (recherche…) */
+export type SuiviPlanExtraBadgeCategory = {
+  key: string;
+  title: string;
+  options: Option[];
+  onChange: (values: string[]) => void;
+};
+
 export const SuiviPlanFilterBadges = ({
   filters,
   axes = [],
+  extraCategories = [],
 }: {
   filters: ReturnType<typeof useSuiviPlanBlocFilters>;
   axes?: PlanNode[];
+  extraCategories?: SuiviPlanExtraBadgeCategory[];
 }) => {
   const { data: personnes } = usePersonneListe();
   const { thematiqueListe } = useGetThematiqueOptions();
@@ -59,48 +69,67 @@ export const SuiviPlanFilterBadges = ({
     ),
   };
 
-  const filterCategories = (Object.keys(optionsByKey) as BadgeKey[])
-    .filter((key) => (optionsByKey[key]?.length ?? 0) > 0)
-    .map((key) => ({
+  const extras = extraCategories.filter(({ options }) => options.length > 0);
+  const findExtra = (key: string) =>
+    extras.find((category) => category.key === key);
+
+  const filterCategories = [
+    ...extras.map(({ key, title, options }) => ({
       key,
-      title:
-        key === 'thematiqueIds'
-          ? appLabels.suiviPlanThematiques
-          : key === 'axeIds'
-          ? appLabels.suiviPlanAxe
-          : key === 'servicePiloteIds'
-          ? appLabels.directionOuServicePilote()
-          : planFilterLabels[key],
-      selectedFilters: optionsByKey[key]?.map((option) => option.label) ?? [],
-    }));
+      title,
+      selectedFilters: options.map((option) => option.label),
+    })),
+    ...(Object.keys(optionsByKey) as BadgeKey[])
+      .filter((key) => (optionsByKey[key]?.length ?? 0) > 0)
+      .map((key) => ({
+        key,
+        title:
+          key === 'thematiqueIds'
+            ? appLabels.suiviPlanThematiques
+            : key === 'axeIds'
+            ? appLabels.suiviPlanAxe
+            : key === 'servicePiloteIds'
+            ? appLabels.directionOuServicePilote()
+            : planFilterLabels[key],
+        selectedFilters: optionsByKey[key]?.map((option) => option.label) ?? [],
+      })),
+  ];
 
   if (filterCategories.length === 0) {
     return null;
   }
 
-  const setValues = (key: BadgeKey, values: string[]) => {
-    if (key === 'thematiqueIds') {
+  const setValues = (key: string, values: string[]) => {
+    const extra = findExtra(key);
+    if (extra) {
+      extra.onChange(values);
+    } else if (key === 'thematiqueIds') {
       filters.setThematiqueIds(values.map(Number));
     } else if (key === 'axeIds') {
       filters.setAxeIds(values.map(Number));
     } else if (key === 'servicePiloteIds') {
       filters.setServicePiloteIds(values.map(Number));
     } else {
-      filters.setFormFilters({ ...filters.formFilters, [key]: values });
+      filters.setFormFilters({
+        ...filters.formFilters,
+        [key as PlanFilterKey]: values,
+      });
     }
   };
 
-  const toKeys = (key: BadgeKey | BadgeKey[]) =>
-    Array.isArray(key) ? key : [key];
+  const toKeys = (key: string | string[]) => (Array.isArray(key) ? key : [key]);
+
+  const optionsOf = (key: string) =>
+    findExtra(key)?.options ?? optionsByKey[key as BadgeKey] ?? [];
 
   return (
-    <BadgeFilters<BadgeKey>
+    <BadgeFilters<string>
       filterCategories={filterCategories}
       onDeleteFilterValue={({ categoryKey, valueToDelete }) =>
         toKeys(categoryKey).forEach((key) =>
           setValues(
             key,
-            (optionsByKey[key] ?? [])
+            optionsOf(key)
               .filter((option) => option.label !== valueToDelete)
               .map((option) => option.value)
           )
@@ -109,7 +138,10 @@ export const SuiviPlanFilterBadges = ({
       onDeleteFilterCategory={(categoryKey) =>
         toKeys(categoryKey).forEach((key) => setValues(key, []))
       }
-      onClearAllFilters={filters.resetFilters}
+      onClearAllFilters={() => {
+        filters.resetFilters();
+        extras.forEach(({ onChange }) => onChange([]));
+      }}
     />
   );
 };
