@@ -8,7 +8,7 @@
 
 ### Environnement
 
-Aucune variable n'est à exporter à la main : [`playwright.config.mjs`](./playwright.config.mjs) déchiffre lui-même ce dont les tests ont besoin ([`load-local-env.mjs`](./load-local-env.mjs), via dotenvx). L'environnement est donc le même quel que soit le lanceur — terminal, mode `--ui`, ou extension Playwright de l'éditeur, qui lance `playwright` sans passer par le `Makefile`.
+Les variables de connexion sont chargées automatiquement : [`playwright.config.mjs`](./playwright.config.mjs) déchiffre ce dont les tests ont besoin ([`load-local-env.mjs`](./load-local-env.mjs), via dotenvx). Ces valeurs sont donc les mêmes quel que soit le lanceur : terminal, mode `--ui`, ou extension Playwright de l'éditeur, qui lance `playwright` sans passer par le `Makefile`.
 
 Les variables déjà définies dans l'environnement gagnent toujours, ce qui permet de pointer les tests ailleurs sans toucher au code :
 
@@ -24,6 +24,14 @@ Depuis un worktree, `APP_PORT` / `BACKEND_PORT` viennent du `.env.local` génér
 
 En CI, ce chargement est court-circuité (`CI=true`) : le workflow injecte les variables lui-même.
 
+Avec `make dev apps=app,backend`, définir `E2E_APP_MODE=development` dans l'environnement du lanceur Playwright (terminal ou éditeur). Le test de l'identifiant de déploiement est alors ignoré, car Next désactive cet identifiant en dev. Par exemple :
+
+```sh
+E2E_APP_MODE=development pnpm exec playwright test --config ./e2e/playwright.config.mjs
+```
+
+Pour tester une version compilée (`make up` ou `run-apps.sh`), laisser cette variable absente ou utiliser `E2E_APP_MODE=production`. Le test reste obligatoire en CI, quelle que soit cette variable.
+
 ## Jouer les tests existants
 
 Pour exécuter les tests, il y a plusieurs méthodes possibles.
@@ -38,7 +46,7 @@ Pour accélérer l'exécution des tests il est également possible de démarrer 
 # build les apps
 pnpm nx run-many -t build -p app auth backend
 # démarre les versions de build
-sh ./e2e/run-apps.sh
+bash ./e2e/run-apps.sh
 # jouer les tests...
 ```
 

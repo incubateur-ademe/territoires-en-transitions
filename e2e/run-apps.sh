@@ -14,10 +14,14 @@ fi
 mkdir -p "$LOG_DIR"
 
 function startFrontApp() {
+  local node_options=()
+  if [ "$1" = "app" ]; then
+    node_options+=(--import "./apps/$1/runtime-deployment.mjs")
+  fi
   cp -r "./apps/$1/public" "./apps/$1/.next/standalone/apps/$1/public"
   cp -r "./apps/$1/.next/static" "./apps/$1/.next/standalone/apps/$1/.next/static"
   echo "Starting $1"
-  HOSTNAME=0.0.0.0 PORT="$2" COOKIE_DOMAIN=localhost node --env-file="./apps/$1/.env" "./apps/$1/.next/standalone/apps/$1/server.js" > "$LOG_DIR/$1.log" 2>&1 &
+  HOSTNAME=0.0.0.0 PORT="$2" COOKIE_DOMAIN=localhost node --env-file="./apps/$1/.env" "${node_options[@]}" "./apps/$1/.next/standalone/apps/$1/server.js" > "$LOG_DIR/$1.log" 2>&1 &
   PID=$!
   echo "$1 starting (PID: $PID)"
 }
