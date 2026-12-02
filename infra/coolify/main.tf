@@ -167,6 +167,7 @@ resource "terraform_data" "ghcr_docker_login" {
     each.value.sshd_host_public_key,
     var.ghcr_pull_secret_name,
     var.ghcr_pull_credentials_revision,
+    var.preview_db_registry,
     var.preview_db_registry_pull_secret_name,
     # Recréation de la clé du serveur ⇒ rejouer le login.
     coolify_private_key.server[each.key].uuid,

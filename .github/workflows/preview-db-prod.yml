@@ -43,7 +43,9 @@ jobs:
       # restore.sh exige des migrations Sqitch identiques entre le backup et la
       # cible : on part de la base seedée de la version en prod (dernière
       # release, cf. cd-prod.yml), pas de main. Le backend de la preview
-      # applique ensuite les migrations de la PR.
+      # applique ensuite les migrations de la PR. Release avec migration
+      # publiée après le dernier backup : restore.sh refuse (échec attendu),
+      # le run suivant passe.
       - name: Trouve la version en prod
         id: release
         env:

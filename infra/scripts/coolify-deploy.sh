@@ -87,7 +87,13 @@ preview_status() { # code HTTP de GET de la preview PR_ID (200, 404…)
 if [ -n "${PR_ID:-}" ]; then
   : "${COMMIT:?COMMIT requis avec PR_ID}"
   _version="PR #${PR_ID} au commit ${COMMIT}"
-  if [ "${RESET_PREVIEW:-}" = true ] && [ "$(preview_status)" = 200 ]; then
+  _status=404
+  [ "${RESET_PREVIEW:-}" = true ] && _status="$(preview_status)" || true
+  if [ "$_status" != 200 ] && [ "$_status" != 404 ]; then
+    echo "✗ État de la preview de la PR #${PR_ID} inconnu (HTTP ${_status}) : pas de déploiement." >&2
+    exit 1
+  fi
+  if [ "$_status" = 200 ]; then
     echo "→ Suppression de la preview de la PR #${PR_ID} (volumes compris)…"
     # Suppression mise en file : on attend que la preview ait disparu, sans
     # quoi le déploiement suivant retrouverait ses volumes.

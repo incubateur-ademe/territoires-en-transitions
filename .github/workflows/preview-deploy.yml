@@ -123,17 +123,21 @@ jobs:
           PR_ID: ${{ github.event.workflow_run.pull_requests[0].number }}
           COMMIT: ${{ github.event.workflow_run.head_sha }}
         run: |
+          # Tag absent : « absente ». Toute autre erreur du registre arrête
+          # le job, plutôt que de prendre la base en place pour le seed.
           source_of() { # prod | seed | absente
             local img
-            img="$(docker buildx imagetools inspect "$1" --format '{{json .Image}}' 2>/dev/null)" || {
-              echo absente
-              return
-            }
+            if ! img="$(docker buildx imagetools inspect "$1" --format '{{json .Image}}' 2>"$RUNNER_TEMP/inspect.err")"; then
+              grep -q ': not found' "$RUNNER_TEMP/inspect.err" && { echo absente; return; }
+              cat "$RUNNER_TEMP/inspect.err" >&2
+              return 1
+            fi
             jq -r '.config.Labels["fr.territoiresentransitions.preview-db"] // "seed"' <<<"$img"
           }
           if [ "$DB" = prod ]; then
             src="$REGISTRY/db:prod"
-            [ "$(source_of "$src")" = prod ] || {
+            kind="$(source_of "$src")"
+            [ "$kind" = prod ] || {
               echo "::error::$src introuvable : lancer le workflow « Base de preview issue de la prod »."
               exit 1
             }
