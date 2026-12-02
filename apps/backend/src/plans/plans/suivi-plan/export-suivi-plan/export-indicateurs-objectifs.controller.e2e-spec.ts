@@ -139,8 +139,7 @@ describe('Suivi du plan : export Excel des indicateurs et objectifs', () => {
         'Année de l’objectif',
         'Chemin parcouru',
       ],
-      // sans valeur ni objectif, les cellules restent vides
-      ['A - consommation', 'MWh', "Lié au plan d'action"],
+      // l'indicateur avec résultats passe avant celui qui n'en a pas
       [
         'B - émissions',
         'tCO2e',
@@ -153,6 +152,8 @@ describe('Suivi du plan : export Excel des indicateurs et objectifs', () => {
         2030,
         expect.closeTo(1 / 3, 5),
       ],
+      // sans valeur ni objectif, les cellules restent vides
+      ['A - consommation', 'MWh', "Lié au plan d'action"],
     ]);
   });
 
