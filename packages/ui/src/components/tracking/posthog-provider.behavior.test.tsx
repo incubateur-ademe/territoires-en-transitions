@@ -106,11 +106,13 @@ describe('PostHogProvider — ordre init / capture', () => {
     );
     const beforeSend = vi.mocked(posthog.init).mock.lastCall?.[1]
       ?.before_send as BeforeSendFn;
-    // Un événement sans super-properties, comme après un reset de l'identité.
+    // Sans super-properties, le runtime reste prioritaire sur le contexte
+    // fourni par l'appelant.
     const event = beforeSend({
       event: '$exception',
       uuid: '00000000-0000-4000-8000-000000000001',
       properties: {
+        environment: 'autre',
         crash_id: 'test-crash',
         $current_url: 'https://app.test/login?token_hash=secret',
       },
