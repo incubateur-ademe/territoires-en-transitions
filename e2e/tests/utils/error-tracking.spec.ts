@@ -8,7 +8,14 @@ test("l'erreur affichée transmet son contexte et son identifiant à PostHog", a
   page,
 }) => {
   const events: { event: string; properties: Record<string, unknown> }[] = [];
-  await page.route('**/posthog-e2e/**', (route) => route.fulfill({ json: {} }));
+  await page.route('**/posthog-e2e/**', (route) =>
+    route.request().url().endsWith('/config.js')
+      ? route.fulfill({
+          contentType: 'application/javascript',
+          body: 'window._POSTHOG_REMOTE_CONFIG = { phc_e2e: { config: { hasFeatureFlags: false } } };',
+        })
+      : route.fulfill({ json: { hasFeatureFlags: false } })
+  );
   // Intercepter le vrai transport du SDK, sans envoyer d'événement à PostHog.
   await page.route(/\/(?:i\/v0\/e|e)\/?(?:\?|$)/, async (route) => {
     const body = route.request().postDataBuffer();
@@ -24,11 +31,17 @@ test("l'erreur affichée transmet son contexte et son identifiant à PostHog", a
           ).toString()
         : text;
       const payload = JSON.parse(json);
-      events.push(...(Array.isArray(payload) ? payload : [payload]));
+      events.push(
+        ...(Array.isArray(payload) ? payload : payload.batch ?? [payload])
+      );
     }
     await route.fulfill({ json: { status: 1 } });
   });
   await page.addInitScript(() => {
+    // Le SDK ignore les événements WebDriver et le marqueur HeadlessChrome
+    // des Client Hints. Le user-agent Playwright émule déjà Chrome standard.
+    Object.defineProperty(navigator, 'webdriver', { get: () => false });
+    Object.defineProperty(navigator, 'userAgentData', { get: () => undefined });
     let publicEnv: PublicEnv;
     // La CI n'a pas de clé PostHog. Fournir une clé synthétique à l'init de
     // secours, tout en conservant le véritable contexte runtime de l'app.
@@ -37,9 +50,8 @@ test("l'erreur affichée transmet son contexte et son identifiant à PostHog", a
       set: (value: PublicEnv) => {
         publicEnv = {
           ...value,
-          POSTHOG_KEY: value.POSTHOG_KEY || 'phc_e2e',
-          POSTHOG_HOST:
-            value.POSTHOG_HOST || `${window.location.origin}/posthog-e2e`,
+          POSTHOG_KEY: 'phc_e2e',
+          POSTHOG_HOST: `${window.location.origin}/posthog-e2e`,
         };
       },
     });
