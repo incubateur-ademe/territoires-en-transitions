@@ -122,7 +122,7 @@ const IndicateurActionsMutationsProvider = ({
       updateCommentaire: (commentaire) =>
         updateTexte('commentaire', commentaire),
       exportIndicateur: () => exportIndicateurs(),
-      deleteIndicateur: () => removeIndicateur(),
+      deleteIndicateur: removeIndicateur,
       saveValeur: async (input) => {
         await upsertValeur({ ...input, collectiviteId, indicateurId });
       },
