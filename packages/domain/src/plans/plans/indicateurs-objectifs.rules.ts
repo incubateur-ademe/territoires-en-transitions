@@ -266,13 +266,15 @@ export function getHorizonParDefaut(
 
 /**
  * L'ordre du bloc : d'abord celui que la collectivité a choisi (`ordrePlan`),
- * puis les réglementaires dans l'ordre du dépôt PCAET, puis les autres par
- * titre. Un identifiant absent de `ordrePlan` n'a pas de place choisie.
+ * puis les indicateurs qui ont des résultats à montrer, enfin ceux qui n'en ont
+ * aucun. Dans chacun de ces deux groupes, les réglementaires dans l'ordre du
+ * dépôt PCAET, puis les autres par titre. Un identifiant absent de `ordrePlan`
+ * n'a pas de place choisie.
  */
 export function sortIndicateursObjectifs<
   T extends Pick<
     IndicateurObjectif,
-    'id' | 'titre' | 'sources' | 'identifiantReferentiel'
+    'id' | 'titre' | 'sources' | 'identifiantReferentiel' | 'resultats'
   >
 >(
   indicateurs: readonly T[],
@@ -284,13 +286,16 @@ export function sortIndicateursObjectifs<
     if (choisi !== -1) {
       return [0, choisi];
     }
+    // une carte « Aucun résultat saisi » passe après toutes les courbes
+    const sansResultat = (indicateur.resultats?.points.length ?? 0) === 0;
+    const groupe = sansResultat ? 2 : 0;
     const reglementaire = indicateur.identifiantReferentiel
       ? ordreReglementaires.indexOf(indicateur.identifiantReferentiel)
       : -1;
     if (indicateur.sources.includes('reglementaire') && reglementaire !== -1) {
-      return [1, reglementaire];
+      return [groupe + 1, reglementaire];
     }
-    return [2, 0];
+    return [groupe + 2, 0];
   };
 
   return indicateurs.toSorted((a, b) => {

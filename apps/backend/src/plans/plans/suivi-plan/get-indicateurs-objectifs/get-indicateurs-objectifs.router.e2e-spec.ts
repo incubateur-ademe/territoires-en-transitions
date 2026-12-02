@@ -122,7 +122,7 @@ describe('Suivi du plan : indicateurs et objectifs', () => {
       .createCaller({ user })
       .plans.suivi.getIndicateursObjectifs({ planId });
 
-  it('liste les indicateurs des fiches et des axes, une carte par indicateur, avec ses résultats et ses objectifs, par ordre alphabétique', async () => {
+  it('liste les indicateurs des fiches et des axes, une carte par indicateur, avec ses résultats et ses objectifs, ceux qui en ont d’abord, puis par ordre alphabétique', async () => {
     const { planId, axeId } = await createPlan();
     const indicateurFiche = await createIndicateur('B - émissions', {
       valeurs: [
@@ -155,16 +155,9 @@ describe('Suivi du plan : indicateurs et objectifs', () => {
       sources: ['plan'],
       departDepot: null,
     };
-    // sans ordre choisi : alphabétique, le favori n'est plus remonté en tête
+    // sans ordre choisi : les cartes avec résultats d'abord, puis alphabétique ;
+    // le favori n'est plus remonté en tête
     expect(indicateurs).toEqual([
-      {
-        ...definition,
-        id: indicateurAxe,
-        titre: 'A - consommation',
-        favori: false,
-        resultats: null,
-        objectifs: [],
-      },
       {
         ...definition,
         id: indicateurFiche,
@@ -181,6 +174,14 @@ describe('Suivi du plan : indicateurs et objectifs', () => {
           { annee: 2030, valeur: 60 },
           { annee: 2050, valeur: 0 },
         ],
+      },
+      {
+        ...definition,
+        id: indicateurAxe,
+        titre: 'A - consommation',
+        favori: false,
+        resultats: null,
+        objectifs: [],
       },
       {
         ...definition,
