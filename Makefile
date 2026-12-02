@@ -77,7 +77,7 @@ env_target = $(if $(app),apps/$(app)/.env,$$(node scripts/pick-env-file.mts))
         infra-up services-scoped-up worktree worktree-env worktree-prune guard-main warn-shared-db \
         up services-up node-base heal-db stop down cache-clean workflow-graph logs ps tui \
         preflight-inotify preflight-env-keys ensure-deps inotify-persist \
-        db-init db-migrate db-seed db-reset db-shell db-import-referentiels db-restore-local-from-prod-backup seeds_rebuild_from_source \
+        db-init db-migrate db-seed db-reset db-shell db-import-referentiels db-restore-local-from-prod-backup preview-db-tunnel seeds_rebuild_from_source \
         cms-pull cms-pull-local gcloud ai-import-eval assistant-eval deploy
 
 help: ## Affiche cette aide
@@ -301,6 +301,19 @@ db-restore-local-from-prod-backup: guard-main preflight-env-keys ## ⚠ Remplace
 	@$(COMPOSE) --profile supabase up -d --wait gotrue storage
 	@TO_DB_URL=postgresql://postgres:postgres@localhost:54322/postgres \
 		$(call decrypt_env,$(ENV_ROOT)) -- ./data_layer/backup/restore.sh "$$RESTORE_BACKUP"
+
+# Le conteneur db d'une preview ne publie aucun port : on passe par SSH (VPN
+# requis, utilisateur tet-ops du serveur preview, IP fixe 10.0.4.10). Port local
+# hors de la plage 5432x de la stack locale ; port= pour plusieurs tunnels.
+PREVIEW_SERVER ?= tet-ops@10.0.4.10
+preview-db-tunnel: ## Tunnel vers la base d'une preview (VPN requis) : make preview-db-tunnel pr=<n> [port=55432]
+	@$(colored); test -n "$(pr)" || { red "✗ usage : make preview-db-tunnel pr=<n> [port=55432]"; exit 1; }; \
+	db=$$(ssh -o ConnectTimeout=5 $(PREVIEW_SERVER) "docker ps --format '{{.Names}}' | grep -E -- '^db-.*-pr-$(pr)\$$'") || \
+		{ red "✗ base de la preview $(pr) introuvable (VPN actif ? preview déployée ?)"; exit 1; }; \
+	ip=$$(ssh $(PREVIEW_SERVER) "docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' $$db" | awk '{print $$1}'); \
+	test -n "$$ip" || { red "✗ adresse du conteneur $$db introuvable"; exit 1; }; \
+	green "✓ postgresql://postgres:postgres@localhost:$(or $(port),55432)/postgres (Ctrl-C pour fermer)"; \
+	ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:$(or $(port),55432):$$ip:5432 $(PREVIEW_SERVER)
 
 # Certains seeds de data_layer/seed/imports/ sont dérivés de sources publiques
 # (data.gouv.fr, BANATIC…) plutôt qu'écrits à la main : un générateur
