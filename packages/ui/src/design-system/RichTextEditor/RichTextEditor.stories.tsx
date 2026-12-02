@@ -1,5 +1,7 @@
 import { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { useState } from 'react';
 import { action } from 'storybook/actions';
+import { expect, waitFor, within } from 'storybook/test';
 import RichTextEditor from './RichTextEditor';
 
 const meta: Meta<typeof RichTextEditor> = {
@@ -133,4 +135,34 @@ export const Default: Story = {
       </section>
     </div>
   ),
+};
+
+export const SuggestionsDuringEditing: Story = {
+  render: function SuggestionsDuringEditing() {
+    const [html, setHtml] = useState('');
+
+    return (
+      <>
+        <RichTextEditor ariaLabel="Commentaire" onChange={setHtml} />
+        <output aria-label="Contenu enregistré">{html}</output>
+      </>
+    );
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const editor = canvas.getByRole('textbox', { name: 'Commentaire' });
+    await userEvent.click(editor);
+    await userEvent.type(editor, '/');
+    await waitFor(() => expect(body.getByRole('listbox')).toBeVisible());
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await userEvent.type(editor, 'Une mesure à suivre');
+    await waitFor(() =>
+      expect(canvas.getByLabelText('Contenu enregistré')).toHaveTextContent(
+        'Une mesure à suivre'
+      )
+    );
+    await waitFor(() =>
+      expect(body.queryByRole('listbox')).not.toBeInTheDocument()
+    );
+  },
 };
