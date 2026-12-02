@@ -302,10 +302,8 @@ run_restore() { # run_restore <étape> <arguments pg_restore…>
   # LC_ALL=C : messages en anglais, comptés ci-dessous.
   LC_ALL=C pg_restore --no-owner --no-acl -d "$PGDATABASE" "$@" "$DUMP" >"$_work/step.log" 2>&1 || true
   cat "$_work/step.log" >>"$_log"
-  # pg_restore ≥ 17 pose transaction_timeout, inconnu de PG 15 : sans effet,
-  # pas compté.
   local _n
-  _n="$(grep '^pg_restore: error:' "$_work/step.log" | grep -vc 'transaction_timeout' || true)"
+  _n="$(grep -c '^pg_restore: error:' "$_work/step.log" || true)"
   if [ "$_n" -gt 0 ]; then
     echo "  ⚠ ${_n} erreur(s), détail dans le journal"
     _errors=1

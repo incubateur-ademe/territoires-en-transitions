@@ -3,7 +3,7 @@
 -- ses politiques RLS y font référence, et pg_dump n'exporte pas les rôles.
 --
 -- Sur Supabase Cloud, ces rôles préexistent et service_role porte BYPASSRLS.
--- Ici, l'admin Scaleway (tet_admin) n'est pas superuser : en PG 15, il peut
+-- Ici, l'admin Scaleway (tet_admin) n'est pas superuser : il peut
 -- créer des rôles (CREATEROLE) mais pas leur donner BYPASSRLS. service_role
 -- est donc un rôle ordinaire ; les politiques qui compensent sont posées sur
 -- le schéma storage par 003-bootstrap-storage.sql.

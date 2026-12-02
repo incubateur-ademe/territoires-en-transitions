@@ -1,5 +1,5 @@
 # Container image that runs your code
-FROM postgres:15
+FROM postgres:17
 
 RUN apt-get update
 RUN apt-get install -y curl build-essential cpanminus perl perl-doc libdbd-pg-perl postgresql-client

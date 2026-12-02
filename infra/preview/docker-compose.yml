@@ -46,15 +46,16 @@ services:
     restart: "no"
     exclude_from_hc: true
     # Marqueur posé après une copie complète : une copie interrompue est
-    # recommencée de zéro.
-    command: ["ash", "-c", "[ -e /volume/.seeded ] || { find /volume -mindepth 1 -delete && cp -a /save/. /volume && touch /volume/.seeded; }"]
+    # recommencée de zéro. Une base d'une autre version majeure (PG_VERSION)
+    # que la base seedée est recopiée aussi : le serveur ne la lirait pas.
+    command: ["ash", "-c", "[ -e /volume/.seeded ] && cmp -s /volume/PG_VERSION /save/PG_VERSION || { find /volume -mindepth 1 -delete && cp -a /save/. /volume && touch /volume/.seeded; }"]
     volumes:
       - db-data:/volume
 
   # Même image que la CLI Supabase de la CI (3.1.0), qui a produit la
   # sauvegarde physique : à faire suivre si la CLI change de version.
   db:
-    image: supabase/postgres:15.19.0.018
+    image: supabase/postgres:17.11.0.018
     restart: unless-stopped
     depends_on:
       db-seed:
