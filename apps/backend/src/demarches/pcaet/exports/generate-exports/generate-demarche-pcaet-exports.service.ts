@@ -1,13 +1,16 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { omit } from 'es-toolkit';
 import { randomUUID } from 'node:crypto';
 import CollectivitesService from '@tet/backend/collectivites/services/collectivites.service';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
+import type { PcaetDiagnosticExport } from '@tet/domain/demarches';
 import { getErrorMessage } from '@tet/domain/utils';
 import type { DemarchePcaetRef } from '../../shared/demarche-pcaet-ref.repository';
 import {
   DEMARCHE_PCAET_EXPORT_TYPES,
   type DemarchePcaetExportTransition,
+  type DemarchePcaetExportType,
 } from '../../shared/models/demarche-pcaet-export.table';
 import { BuildDemarchePcaetWorkbooksService } from '../build-workbooks/build-demarche-pcaet-workbooks.service';
 import { DemarchePcaetExportRepository } from '../demarche-pcaet-export.repository';
@@ -21,10 +24,20 @@ import {
   type DemarchePcaetExportError,
 } from './generate-demarche-pcaet-exports.errors';
 
+/** Un export à figer : un classeur à stocker, ou des données. */
+type FrozenExport = {
+  type: DemarchePcaetExportType;
+  filename: string;
+  storagePath: string | null;
+  data: PcaetDiagnosticExport | null;
+  file: Buffer | null;
+};
+
 /**
- * Fige les classeurs d'un dépôt au moment d'une soumission (transmission pour
+ * Fige les exports d'un dépôt au moment d'une soumission (transmission pour
  * avis, publication) : ils gardent le dossier tel qu'il était, même si le plan
- * est modifié ensuite.
+ * ou le diagnostic sont modifiés ensuite. Le plan est figé en classeur, les
+ * indicateurs en données.
  *
  * Appelé dans la transaction de la transition, et bloquant : pas d'export figé,
  * pas de soumission. Le stockage n'étant pas dans la transaction, l'appelant
@@ -72,49 +85,64 @@ export class GenerateDemarchePcaetExportsService {
 
       // L'étape coûteuse, verrou de ligne tenu, vient après la lecture de la
       // collectivité : un échec de celle-ci ne la gaspille pas.
-      const workbooks = await this.buildWorkbooksService.build(
+      const contents = await this.buildWorkbooksService.build(
         { demarcheId: demarche.id, collectiviteId: demarche.collectiviteId },
         tx
       );
-      if (!workbooks.success) {
-        return workbooks;
+      if (!contents.success) {
+        return contents;
       }
-
       const now = new Date();
       const attemptId = randomUUID();
-      const exports = DEMARCHE_PCAET_EXPORT_TYPES.flatMap((type) => {
-        const content = workbooks.data[type];
-        if (content === null) {
-          return [];
-        }
-        return [
-          {
+      // Le plan est figé en classeur, dans le stockage ; les indicateurs en
+      // données, dans la ligne même : leur classeur est rendu à la demande.
+      const exports = DEMARCHE_PCAET_EXPORT_TYPES.flatMap(
+        (type): FrozenExport[] => {
+          const content = contents.data[type];
+          if (content === null) {
+            return [];
+          }
+          const filename = buildDemarchePcaetExportFilename({
+            collectiviteNom: collectivite.nom,
             type,
-            content,
-            storagePath: buildDemarchePcaetExportPath({
-              demarcheId: demarche.id,
-              transition,
-              attemptId,
-              type,
-            }),
-            filename: buildDemarchePcaetExportFilename({
-              collectiviteNom: collectivite.nom,
-              type,
-              transition,
-              date: now,
-            }),
-          },
-        ];
-      });
+            transition,
+            date: now,
+          });
+          return Buffer.isBuffer(content)
+            ? [
+                {
+                  type,
+                  filename,
+                  data: null,
+                  file: content,
+                  storagePath: buildDemarchePcaetExportPath({
+                    demarcheId: demarche.id,
+                    transition,
+                    attemptId,
+                    type,
+                  }),
+                },
+              ]
+            : [
+                {
+                  type,
+                  filename,
+                  data: content,
+                  file: null,
+                  storagePath: null,
+                },
+              ];
+        }
+      );
+      const files = exports.flatMap(({ storagePath, file }) =>
+        storagePath === null || file === null
+          ? []
+          : [{ path: storagePath, content: file }]
+      );
 
       // Chaque essai écrit dans son propre dossier : un essai annulé ne
       // touche jamais aux classeurs d'un essai validé.
-      const stored = await this.storageService.store(
-        exports.map(({ storagePath, content }) => ({
-          path: storagePath,
-          content,
-        }))
-      );
+      const stored = await this.storageService.store(files);
       if (!stored.success) {
         this.logger.error(
           `Classeurs de la démarche PCAET ${
@@ -128,17 +156,13 @@ export class GenerateDemarchePcaetExportsService {
           stored.cause
         );
       }
-      storedPaths = exports.map(({ storagePath }) => storagePath);
+      storedPaths = files.map(({ path }) => path);
 
       await this.exportRepository.replaceForTransition(
         {
           demarcheId: demarche.id,
           transition,
-          exports: exports.map(({ type, storagePath, filename }) => ({
-            type,
-            storagePath,
-            filename,
-          })),
+          exports: exports.map((row) => omit(row, ['file'])),
           userId,
         },
         tx

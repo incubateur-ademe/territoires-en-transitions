@@ -15,7 +15,7 @@ import {
   DepotPermissionsService,
   type DossierConsultable,
 } from '../../shared/depot-permissions.service';
-import type { DemarchePcaetExportRow } from '../../shared/models/demarche-pcaet-export.table';
+import type { DemarchePcaetExportSummary } from '../../shared/models/demarche-pcaet-export.table';
 import {
   DemarchePcaetExportsError,
   DemarchePcaetExportsErrorEnum,
@@ -36,7 +36,7 @@ export type ResolvedDemarchePcaetExports = {
   lectureSeule: boolean;
   /** Le service au titre duquel on lit, pour un instructeur ; `null` sinon. */
   dossier: DossierConsultable | null;
-  sources: DemarchePcaetExportSources<DemarchePcaetExportRow>;
+  sources: DemarchePcaetExportSources<DemarchePcaetExportSummary>;
 };
 
 /**
@@ -65,7 +65,7 @@ export class ResolveDemarchePcaetExportsService {
   ): Promise<Result<ResolvedDemarchePcaetExports, DemarchePcaetExportsError>> {
     let lecteur: Omit<ResolvedDemarchePcaetExports, 'sources'>;
     let status: DemarchePcaetStatus | null;
-    let rows: DemarchePcaetExportRow[];
+    let rows: DemarchePcaetExportSummary[];
     try {
       const lecteurResult = await this.resolveLecteur(ref, { user, tx });
       if (!lecteurResult.success) {

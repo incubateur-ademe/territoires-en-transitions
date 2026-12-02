@@ -170,6 +170,17 @@ export const adjustColumnWidth = (worksheet: Worksheet) => {
   });
 };
 
+/** En-tête (ligne 1) en gras et figé, colonnes à la largeur de leur contenu. */
+export const formatHeaderRow = (worksheet: Worksheet) => {
+  worksheet.getRow(1).font = BOLD;
+  worksheet.views = [{ state: 'frozen', ySplit: 1 }];
+  adjustColumnWidth(worksheet);
+};
+
+/** exceljs rend un `Buffer` à lui, qui n'est pas celui de Node. */
+export const toBuffer = (content: ArrayBuffer | Uint8Array): Buffer =>
+  Buffer.from(content as ArrayBuffer);
+
 // normalise le nom des feuilles qui ne doivent pas contenir certains caractères
 const RE_WS_FORBIDDEN_CHARS = /[*?:\\/[\]]/g;
 export const normalizeWorksheetName = (name: string) =>

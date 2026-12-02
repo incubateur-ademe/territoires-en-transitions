@@ -2,23 +2,19 @@ import { Injectable } from '@nestjs/common';
 import { createTrpcErrorHandler } from '@tet/backend/utils/trpc/trpc-error-handler';
 import { TrpcService } from '@tet/backend/utils/trpc/trpc.service';
 import { demarchePcaetExportsErrorConfig } from './demarche-pcaet-exports.errors';
-import {
-  getDemarchePcaetExportUrlInputSchema,
-  listDemarchePcaetExportsInputSchema,
-} from './demarche-pcaet-exports.input';
-import { GetDemarchePcaetExportUrlService } from './get-demarche-pcaet-export-url.service';
+import { listDemarchePcaetExportsInputSchema } from './demarche-pcaet-exports.input';
 import { ListDemarchePcaetExportsService } from './list-demarche-pcaet-exports.service';
 
 /**
- * `demarches.pcaet.exports` : les classeurs d'un dépôt, export figé ou export
- * du jour.
+ * `demarches.pcaet.exports` : les classeurs proposés pour un dépôt, export figé
+ * ou export du jour. Le téléchargement passe par
+ * `DownloadDemarchePcaetExportController` : la réponse est un fichier.
  */
 @Injectable()
 export class DemarchePcaetExportsRouter {
   constructor(
     private readonly trpc: TrpcService,
-    private readonly listService: ListDemarchePcaetExportsService,
-    private readonly getUrlService: GetDemarchePcaetExportUrlService
+    private readonly listService: ListDemarchePcaetExportsService
   ) {}
 
   private readonly getResultDataOrThrowError = createTrpcErrorHandler(
@@ -30,15 +26,6 @@ export class DemarchePcaetExportsRouter {
       .input(listDemarchePcaetExportsInputSchema)
       .query(async ({ input, ctx }) => {
         const result = await this.listService.list(input, { user: ctx.user });
-        return this.getResultDataOrThrowError(result);
-      }),
-
-    getDownloadUrl: this.trpc.authedProcedure
-      .input(getDemarchePcaetExportUrlInputSchema)
-      .query(async ({ input, ctx }) => {
-        const result = await this.getUrlService.getDownloadUrl(input, {
-          user: ctx.user,
-        });
         return this.getResultDataOrThrowError(result);
       }),
   });
