@@ -30,7 +30,7 @@ vi.mock('posthog-js/react', () => ({
 vi.mock('./posthog-pageview', () => ({ PostHogPageView: () => null }));
 vi.mock('./posthog-identify-user', () => ({ PostHogIdentifyUser: () => null }));
 
-import posthog from 'posthog-js';
+import posthog, { BeforeSendFn } from 'posthog-js';
 import { PostHogProvider } from './posthog-provider';
 
 /**
@@ -89,5 +89,38 @@ describe('PostHogProvider — ordre init / capture', () => {
     );
 
     expect(calls).not.toContain('init');
+  });
+
+  it('attribue les exceptions au runtime sans dépendre des propriétés persistées et masque encore les jetons', () => {
+    render(
+      <PostHogProvider
+        config={{
+          key: 'phc_context',
+          environment: 'preprod',
+          service: 'app',
+          version: 'test-release',
+        }}
+      >
+        <span />
+      </PostHogProvider>
+    );
+    const beforeSend = vi.mocked(posthog.init).mock.lastCall?.[1]
+      ?.before_send as BeforeSendFn;
+    // Un événement sans super-properties, comme après un reset de l'identité.
+    const event = beforeSend({
+      event: '$exception',
+      properties: {
+        crash_id: 'test-crash',
+        $current_url: 'https://app.test/login?token_hash=secret',
+      },
+    });
+
+    expect(event?.properties).toMatchObject({
+      environment: 'preprod',
+      service: 'app',
+      version: 'test-release',
+      crash_id: 'test-crash',
+    });
+    expect(JSON.stringify(event)).not.toContain('secret');
   });
 });

@@ -25,6 +25,10 @@ export default async function RootProviders({
           config={{
             host: process.env.POSTHOG_HOST,
             key: process.env.POSTHOG_KEY,
+            environment: process.env.ENV_NAME,
+            service: 'app',
+            version:
+              process.env.APPLICATION_VERSION || process.env.GIT_SHORT_HASH,
           }}
         >
           <TrackLoginUserWithOidc />
