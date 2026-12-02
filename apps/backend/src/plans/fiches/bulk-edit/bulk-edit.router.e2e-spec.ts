@@ -673,6 +673,57 @@ describe('BulkEditRouter', () => {
     expect(fiches.map((f) => f.statut)).not.toContain(StatutEnum.EN_RETARD);
   });
 
+  test('bulk editing a readable but non-editable shared fiche rejects the batch', async () => {
+    const owner = await addTestCollectiviteAndUser(db, {
+      user: { role: CollectiviteRole.ADMIN },
+    });
+    const recipient = await addTestCollectiviteAndUser(db, {
+      user: { role: CollectiviteRole.LECTURE },
+    });
+    const ownerCaller = router.createCaller({
+      user: getAuthUserFromUserCredentials(owner.user),
+    });
+    const recipientCaller = router.createCaller({
+      user: getAuthUserFromUserCredentials(recipient.user),
+    });
+    const ficheId = await createFiche({
+      caller: ownerCaller,
+      ficheInput: { collectiviteId: owner.collectivite.id },
+    });
+    await ownerCaller.plans.fiches.update({
+      ficheId,
+      ficheFields: {
+        restreint: true,
+        sharedWithCollectivites: [{ id: recipient.collectivite.id }],
+      },
+      isNotificationEnabled: false,
+    });
+
+    // The recipient can read the fiche, so it reaches the sharing check.
+    const { data: readable } = await recipientCaller.plans.fiches.listFiches({
+      collectiviteId: recipient.collectivite.id,
+      filters: { ficheIds: [ficheId] },
+    });
+    expect(readable.map((f) => f.id)).toEqual([ficheId]);
+
+    await expect(() =>
+      recipientCaller.plans.fiches.bulkEdit({
+        collectiviteId: recipient.collectivite.id,
+        ficheIds: [ficheId],
+        statut: StatutEnum.EN_RETARD,
+        sharedWithCollectivites: {
+          remove: [{ id: recipient.collectivite.id }],
+        },
+      })
+    ).rejects.toThrowError(/droits insuffisants/i);
+
+    const fiche = await ownerCaller.plans.fiches.get({ id: ficheId });
+    expect(fiche.statut).not.toBe(StatutEnum.EN_RETARD);
+    expect(fiche.sharedWithCollectivites?.map((c) => c.id)).toEqual([
+      recipient.collectivite.id,
+    ]);
+  });
+
   test('authenticated, without access to some fiches', async () => {
     const callerTestUser = router.createCaller({ user: testUser });
 

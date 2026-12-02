@@ -1,14 +1,15 @@
-import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import FicheActionPermissionsService from '@tet/backend/plans/fiches/fiche-action-permissions.service';
 import ListFichesService from '@tet/backend/plans/fiches/list-fiches/list-fiches.service';
 import { ShareFicheService } from '@tet/backend/plans/fiches/share-fiches/share-fiche.service';
 import { ficheActionLibreTagTable } from '@tet/backend/plans/fiches/shared/models/fiche-action-libre-tag.table';
 import { ficheActionTable } from '@tet/backend/plans/fiches/shared/models/fiche-action.table';
 import { PermissionService } from '@tet/backend/users/authorizations/permission.service';
-import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
+import { ServiceSecondArg } from '@tet/backend/utils/nest/service-second-arg.utils';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
-import { getDataOrThrow } from '@tet/backend/utils/result.type';
+import { catchDatabaseFailure } from '@tet/backend/utils/database/catch-database-failure';
+import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { applyJaugeStatutChange, Statut } from '@tet/domain/plans';
 import { PermissionOperationEnum, ResourceType } from '@tet/domain/users';
 import { and, eq, inArray, or } from 'drizzle-orm';
@@ -16,7 +17,10 @@ import { NotifyPiloteService } from '../notify-pilote/notify-pilote.service';
 import { ficheActionPiloteTable } from '../shared/models/fiche-action-pilote.table';
 import { ficheActionReferentTable } from '../shared/models/fiche-action-referent.table';
 import { ficheActionServiceTagTable } from '../shared/models/fiche-action-service-tag.table';
+import { BulkEditError, BulkEditErrorEnum } from './bulk-edit.errors';
 import { BulkEditRequest } from './bulk-edit.input';
+
+type BulkEditContext = Pick<ServiceSecondArg, 'user'>;
 
 @Injectable()
 export class BulkEditService {
@@ -33,19 +37,27 @@ export class BulkEditService {
     private readonly notificationsFicheService: NotifyPiloteService
   ) {}
 
-  async bulkEdit(
+  // Pas de `tx` : l'édition groupée ouvre sa propre transaction.
+  bulkEdit(
     request: BulkEditRequest,
-    user: AuthenticatedUser
-  ): Promise<void> {
+    context: BulkEditContext
+  ): Promise<Result<void, BulkEditError>> {
+    return catchDatabaseFailure(() => this.applyBulkEdit(request, context));
+  }
+
+  private async applyBulkEdit(
+    request: BulkEditRequest,
+    { user }: BulkEditContext
+  ): Promise<Result<void, BulkEditError>> {
     if (request.ficheIds !== 'all' && request.ficheIds.length === 0) {
-      return;
+      return success(undefined);
     }
 
     const filters =
       request.ficheIds === 'all'
         ? request.filters
         : { ficheIds: request.ficheIds };
-    const currentFiches = getDataOrThrow(
+    const currentFichesResult =
       await this.listFichesService.getFichesActionResumes(
         {
           collectiviteId: request.collectiviteId,
@@ -53,19 +65,20 @@ export class BulkEditService {
           readsMaskedFields: true,
         },
         { user }
-      )
-    );
+      );
+    if (!currentFichesResult.success) {
+      return currentFichesResult;
+    }
+    const currentFiches = currentFichesResult.data;
     // An explicit selection must be fully readable: no silent partial write.
     if (request.ficheIds !== 'all') {
       const loadedIds = new Set(currentFiches.data.map((fiche) => fiche.id));
       if (request.ficheIds.some((id) => !loadedIds.has(id))) {
-        throw new ForbiddenException(
-          `Droits insuffisants, l'utilisateur ${user.id} n'a pas accès à toutes les fiches sélectionnées`
-        );
+        return failure(BulkEditErrorEnum.UNAUTHORIZED);
       }
     }
     if (currentFiches.data.length === 0) {
-      return;
+      return success(undefined);
     }
 
     const actualFicheIds = currentFiches.data.map((fiche) => fiche.id);
@@ -86,15 +99,19 @@ export class BulkEditService {
       );
       if (!permissionResult.success) {
         // Check sharing for every selected fiche, without another visibility filter.
-        await Promise.all(
+        const accessModes = await Promise.all(
           fiches.map((fiche) =>
             this.fichePermissionsService.isAllowedByFicheSharings(
               fiche,
               operation,
-              user
+              user,
+              true
             )
           )
         );
+        if (accessModes.some((accessMode) => accessMode === null)) {
+          return failure(BulkEditErrorEnum.UNAUTHORIZED);
+        }
       }
     }
 
@@ -300,7 +317,7 @@ export class BulkEditService {
 
     if ((request.isNotificationEnabled ?? true) && request.pilotes) {
       // recharge les fiches mises à jour
-      const updatedFiches = getDataOrThrow(
+      const updatedFichesResult =
         await this.listFichesService.getFichesActionResumes(
           {
             collectiviteId: request.collectiviteId,
@@ -308,8 +325,16 @@ export class BulkEditService {
             readsMaskedFields: true,
           },
           { user }
-        )
-      );
+        );
+      // The edit is committed: a failed reload only skips the notifications.
+      if (!updatedFichesResult.success) {
+        this.logger.error(
+          "Rechargement des fiches impossible, notifications pilote de l'édition groupée non envoyées",
+          updatedFichesResult.cause
+        );
+        return success(undefined);
+      }
+      const updatedFiches = updatedFichesResult.data;
 
       // prépare les paires de fiches (avant/après)
       const fichesPairs = actualFicheIds
@@ -337,6 +362,8 @@ export class BulkEditService {
         }
       }
     }
+
+    return success(undefined);
   }
 
   private async groupFichesByJaugeAfterStatutChange(
