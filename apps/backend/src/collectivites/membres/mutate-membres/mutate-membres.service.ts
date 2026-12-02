@@ -40,6 +40,10 @@ export class MutateMembresService {
     membres: UpdateMembreInput[],
     user: AuthenticatedUser
   ): Promise<Result<void[], MutateMembresError | CommonError>> {
+    if (!this.isApiKeyAllowedToMutate(user)) {
+      return failure(MutateMembresErrorEnum.UNAUTHORIZED);
+    }
+
     const results = await Promise.all(
       membres.map(async ({ collectiviteId, userId, role, ...other }) => {
         const unauthorizedFailure = failure(
@@ -157,7 +161,11 @@ export class MutateMembresService {
   async join(
     input: JoinAsMembreInput,
     user: AuthenticatedUser
-  ): Promise<Result<void, MutateMembresError>> {
+  ): Promise<Result<void, MutateMembresError | CommonError>> {
+    if (!this.isApiKeyAllowedToMutate(user)) {
+      return failure(MutateMembresErrorEnum.UNAUTHORIZED);
+    }
+
     const collectivite = await this.repository.getCollectivite(
       input.collectiviteId
     );
@@ -215,7 +223,11 @@ export class MutateMembresService {
   async remove(
     { collectiviteId, userId }: RemoveMembreInput,
     user: AuthenticatedUser
-  ): Promise<Result<void, MutateMembresError>> {
+  ): Promise<Result<void, MutateMembresError | CommonError>> {
+    if (!this.isApiKeyAllowedToMutate(user)) {
+      return failure(MutateMembresErrorEnum.UNAUTHORIZED);
+    }
+
     if (user.id !== userId) {
       await this.permissionsService.assertAllowed(
         user,
@@ -243,5 +255,17 @@ export class MutateMembresService {
     });
 
     return success(undefined);
+  }
+
+  /**
+   * Les exceptions « soi-même » (modifier sa fiche, se retirer, rejoindre une
+   * collectivité vide) valent pour une session humaine, pas pour une clé API
+   * dont la liste d'opérations exclut la gestion des membres.
+   */
+  private isApiKeyAllowedToMutate(user: AuthenticatedUser): boolean {
+    return this.permissionsService.isApiKeyAllowed(
+      user,
+      'collectivites.membres.mutate'
+    ).success;
   }
 }

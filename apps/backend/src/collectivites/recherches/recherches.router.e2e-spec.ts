@@ -18,6 +18,7 @@ import {
   getTestApp,
   getTestDatabase,
   getTestRouter,
+  restrictToApiKeyPermissions,
 } from '@tet/backend/test';
 import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
 import {
@@ -492,6 +493,23 @@ describe('Test recherches collectivite', () => {
         verified: true,
       });
       expect(await contactsOf(lecteur, collectiviteId, nom)).toHaveLength(1);
+    });
+
+    test("masqués pour une clé d'API sans collectivites.membres.read, même d'un membre vérifié", async () => {
+      const { nom, collectiviteId, lecteur } = await setupCibleEtLecteur({
+        membre: true,
+        verified: true,
+      });
+      expect(
+        await contactsOf(
+          restrictToApiKeyPermissions(lecteur, [
+            'collectivites.read',
+            'indicateurs.indicateurs.read',
+          ]),
+          collectiviteId,
+          nom
+        )
+      ).toEqual([]);
     });
 
     test("masqués pour un utilisateur vérifié membre d'aucune collectivité", async () => {

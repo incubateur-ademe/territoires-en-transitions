@@ -8,6 +8,7 @@ import {
   getAuthUserFromUserCredentials,
   getTestApp,
   getTestDatabase,
+  restrictToApiKeyPermissions,
 } from '@tet/backend/test';
 import {
   addAuditeurPermission,
@@ -766,6 +767,83 @@ describe('CollectiviteMembresRouter mutate', () => {
         userId: adminUser.id,
       });
       // L'opération a réussi si aucune exception n'a été levée
+    });
+
+    test('une clé API sans collectivites.membres.mutate ne peut pas retirer son propriétaire', async () => {
+      const { user: membre, cleanup } = await addTestUser(db, {
+        collectiviteId: collectivite3.id,
+        role: CollectiviteRole.LECTURE,
+      });
+      allCleanup.push(cleanup);
+
+      await expect(
+        router
+          .createCaller({
+            user: restrictToApiKeyPermissions(
+              getAuthUserFromUserCredentials(membre),
+              ['collectivites.membres.read']
+            ),
+          })
+          .collectivites.membres.remove({
+            collectiviteId: collectivite3.id,
+            userId: membre.id,
+          })
+      ).rejects.toThrow();
+
+      const [acces] = await db.db
+        .select()
+        .from(utilisateurCollectiviteAccessTable)
+        .where(
+          and(
+            eq(utilisateurCollectiviteAccessTable.userId, membre.id),
+            eq(
+              utilisateurCollectiviteAccessTable.collectiviteId,
+              collectivite3.id
+            )
+          )
+        );
+      expect(acces.isActive).toBe(true);
+    });
+
+    test('une clé API sans collectivites.membres.mutate ne peut pas modifier la fiche de son propriétaire', async () => {
+      const caller = router.createCaller({
+        user: restrictToApiKeyPermissions(editionUser, [
+          'collectivites.membres.read',
+        ]),
+      });
+
+      await expect(
+        caller.collectivites.membres.update([
+          {
+            collectiviteId: collectivite1.id,
+            userId: editionUser.id,
+            detailsFonction: 'via une clé restreinte',
+          },
+        ])
+      ).rejects.toThrow();
+    });
+
+    test('une clé API sans collectivites.membres.mutate ne peut pas rejoindre une collectivité vide', async () => {
+      const { collectivite, cleanup: collCleanup } = await addTestCollectivite(
+        db
+      );
+      allCleanup.push(collCleanup);
+
+      await expect(
+        router
+          .createCaller({
+            user: restrictToApiKeyPermissions(externalUser, [
+              'collectivites.read',
+            ]),
+          })
+          .collectivites.membres.join({
+            collectiviteId: collectivite.id,
+            fonction: MembreFonctionEnum.TECHNIQUE,
+            detailsFonction: 'via une clé restreinte',
+            champIntervention: ['cae'],
+            estReferent: false,
+          })
+      ).rejects.toThrow();
     });
 
     test('utilisateur sans accès à la collectivité ne peut pas retirer', async () => {

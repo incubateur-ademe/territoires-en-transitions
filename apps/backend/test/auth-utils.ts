@@ -15,7 +15,10 @@ import {
 import { getTestApp } from './app-utils';
 import { YOLO_DODO } from './test-users.samples';
 
-export { getAuthUserFromUserCredentials } from './get-auth-user-from-credentials';
+export {
+  getAuthUserFromUserCredentials,
+  restrictToApiKeyPermissions,
+} from './get-auth-user-from-credentials';
 
 let supabase: SupabaseClient;
 

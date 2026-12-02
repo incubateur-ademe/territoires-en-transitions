@@ -43,11 +43,14 @@ export class ReferentsPcaetPermissionsService {
       return { canRead: true, canMutate: true };
     }
 
-    const canRead = await this.referentsRepository.isMembreActif(
-      user.id,
-      dgecId,
-      tx
-    );
+    // L'appartenance à la DGEC ouvre l'annuaire à une session humaine ; une
+    // clé d'API doit en plus avoir la lecture PCAET dans sa liste.
+    const canRead =
+      this.permissionService.isApiKeyAllowed(
+        user,
+        PermissionOperationEnum['DEMARCHES.PCAET.READ']
+      ).success &&
+      (await this.referentsRepository.isMembreActif(user.id, dgecId, tx));
     return { canRead, canMutate: false };
   }
 }

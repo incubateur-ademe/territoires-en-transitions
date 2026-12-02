@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { BibliothequeFichierRepository } from '@tet/backend/collectivites/documents/bibliotheque-fichier.repository';
 import { calculateDocumentHash } from '@tet/backend/collectivites/documents/store-document/calculate-document-hash.utils';
 import { StoreDocumentService } from '@tet/backend/collectivites/documents/store-document/store-document.service';
+import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { BibliothequeFichier } from '@tet/domain/collectivites';
 import { readFile } from 'node:fs/promises';
@@ -87,7 +88,8 @@ export class DemarchePcaetDemoFichiersService {
    */
   async ensureFichier(
     collectiviteId: number,
-    fichier: DemoFichier
+    fichier: DemoFichier,
+    user: AuthenticatedUser
   ): Promise<Result<BibliothequeFichier, 'DEMO_FICHIER_ERROR'>> {
     let buffer: Buffer;
     try {
@@ -116,7 +118,9 @@ export class DemarchePcaetDemoFichiersService {
         originalname: fichier.filename,
         mimetype: 'application/pdf',
       },
-      false
+      false,
+      // Le droit d'écrire dans la bibliothèque reste vérifié pour l'appelant.
+      user
     );
     if (!stored.success) {
       this.logger.error(

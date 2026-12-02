@@ -10,6 +10,7 @@ import {
   getTestApp,
   getTestDatabase,
   getTestRouter,
+  restrictToApiKeyPermissions,
 } from '@tet/backend/test';
 import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
 import { addTestUser } from '@tet/backend/users/users/users.test-fixture';
@@ -314,6 +315,27 @@ describe('listDossiersInstruction', () => {
       await dreal.cleanup();
       await app.close();
     };
+  });
+
+  describe('clé d’API restreinte', () => {
+    it('refuse une clé sans demarches.pcaet.read, même d’un membre de la DREAL', async () => {
+      await expect(
+        appeler(
+          restrictToApiKeyPermissions(camille, [
+            'indicateurs.indicateurs.read',
+          ]),
+          { statuts: TOUS_STATUTS }
+        )
+      ).rejects.toThrow();
+    });
+
+    it('accepte une clé qui porte demarches.pcaet.read', async () => {
+      const result = await appeler(
+        restrictToApiKeyPermissions(camille, ['demarches.pcaet.read']),
+        { statuts: TOUS_STATUTS }
+      );
+      expect(result.items.length).toBeGreaterThan(0);
+    });
   });
 
   describe('assiette du périmètre', () => {

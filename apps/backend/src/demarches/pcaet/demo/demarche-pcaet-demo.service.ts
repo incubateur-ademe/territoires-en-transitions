@@ -20,7 +20,13 @@ export class DemarchePcaetDemoService {
     user: AuthenticatedUser | null,
     tx?: Transaction
   ): Promise<boolean> {
-    if (!user) {
+    // Le mode démo est réservé à une session humaine de super admin : une clé
+    // d'API n'hérite jamais de ce rôle de son propriétaire.
+    if (
+      !user ||
+      user.jwtPayload?.client_id !== undefined ||
+      user.jwtPayload?.permissions !== undefined
+    ) {
       return false;
     }
     const roles =

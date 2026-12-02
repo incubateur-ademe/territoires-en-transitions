@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { collectiviteTable } from '@tet/backend/collectivites/shared/models/collectivite.table';
 import { demarcheTable } from '@tet/backend/demarches/shared/models/demarche.table';
 import { PermissionService } from '@tet/backend/users/authorizations/permission.service';
+import type { AuthUser } from '@tet/backend/users/models/auth.models';
 import { utilisateurCollectiviteAccessTable } from '@tet/backend/users/authorizations/utilisateur-collectivite-access.table';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
@@ -85,6 +86,18 @@ export class DepotPermissionsService {
     private readonly permissionService: PermissionService
   ) {}
 
+  /**
+   * L'appartenance à un service instructeur ne passe pas par `isAllowed`, qui
+   * vérifierait la liste d'opérations d'une clé d'API restreinte : chaque porte
+   * de lecture la vérifie donc ici. Une session humaine, sans liste, passe.
+   */
+  isApiKeyAllowedToRead(user: AuthUser): boolean {
+    return this.permissionService.isApiKeyAllowed(
+      user,
+      PermissionOperationEnum['DEMARCHES.PCAET.READ']
+    ).success;
+  }
+
   async canListerDemandes(
     instructeurCollectiviteId: number,
     { user, tx }: ServiceSecondArg
@@ -97,6 +110,10 @@ export class DepotPermissionsService {
 
     const collectivite = rows[0];
     if (!collectivite || !isTypeInstructeur(collectivite.type)) {
+      return failure(DepotPermissionsErrorEnum.UNAUTHORIZED);
+    }
+
+    if (!this.isApiKeyAllowedToRead(user)) {
       return failure(DepotPermissionsErrorEnum.UNAUTHORIZED);
     }
 
@@ -154,20 +171,12 @@ export class DepotPermissionsService {
     ref: DossierInstructionRef,
     { user, tx }: ServiceSecondArg
   ): Promise<Result<DossierConsultable, DepotPermissionsError>> {
-    if ('demarcheId' in ref) {
-      return this.canConsulterDemarche(ref.demarcheId, { user, tx });
+    if (!this.isApiKeyAllowedToRead(user)) {
+      return failure(DepotPermissionsErrorEnum.UNAUTHORIZED);
     }
 
-    // La saisine ne passe pas par `isAllowed`, qui vérifierait la liste
-    // d'opérations d'une clé d'API restreinte : on la vérifie ici. Une session
-    // humaine, sans liste, passe.
-    if (
-      !this.permissionService.isApiKeyAllowed(
-        user,
-        PermissionOperationEnum['DEMARCHES.PCAET.READ']
-      ).success
-    ) {
-      return failure(DepotPermissionsErrorEnum.UNAUTHORIZED);
+    if ('demarcheId' in ref) {
+      return this.canConsulterDemarche(ref.demarcheId, { user, tx });
     }
 
     const contexteResult = await this.resolveContexteInstruction(
@@ -205,6 +214,10 @@ export class DepotPermissionsService {
     demarcheId: number,
     { user, tx }: ServiceSecondArg
   ): Promise<Result<DossierConsultable, DepotPermissionsError>> {
+    if (!this.isApiKeyAllowedToRead(user)) {
+      return failure(DepotPermissionsErrorEnum.UNAUTHORIZED);
+    }
+
     const rows = await (tx ?? this.databaseService.db)
       .select({
         collectiviteId: demarcheTable.collectiviteId,
@@ -347,6 +360,10 @@ export class DepotPermissionsService {
     demandeAvisId: number,
     { user, tx }: ServiceSecondArg
   ): Promise<Result<void, DepotPermissionsError>> {
+    if (!this.isApiKeyAllowedToRead(user)) {
+      return failure(DepotPermissionsErrorEnum.UNAUTHORIZED);
+    }
+
     const saisines = await this.listSaisinesDeLaDemarche(
       demandeAvisId,
       user.id,
@@ -515,6 +532,10 @@ export class DepotPermissionsService {
     access: 'read' | 'write',
     { user, tx }: ServiceSecondArg
   ): Promise<Result<ContexteDemandeAvis, DepotPermissionsError>> {
+    if (access === 'read' && !this.isApiKeyAllowedToRead(user)) {
+      return failure(DepotPermissionsErrorEnum.UNAUTHORIZED);
+    }
+
     const contexte = await this.getDemandeContexte(demandeAvisId, tx);
     if (!contexte) {
       return failure(DepotPermissionsErrorEnum.DEMANDE_AVIS_NOT_FOUND);

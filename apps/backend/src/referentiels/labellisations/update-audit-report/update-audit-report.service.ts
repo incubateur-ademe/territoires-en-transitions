@@ -30,6 +30,19 @@ export class UpdateAuditReportService {
     { preuveId, fichierId }: UpdateAuditReportInput,
     user: AuthenticatedUser
   ): Promise<Result<{ preuveId: number }, UpdateAuditReportError>> {
+    // Le repli « auditeur de cet audit » ne doit pas contourner la liste
+    // d'opérations d'une clé d'API.
+    if (
+      !this.labellisationDocumentsPermissionService.isApiKeyAllowedToMutate(
+        user
+      )
+    ) {
+      return {
+        success: false,
+        error: UpdateAuditReportErrorEnum.UPDATE_NOT_ALLOWED,
+      };
+    }
+
     try {
       const [context] = await this.databaseService.db
         .select({
