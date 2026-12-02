@@ -55,12 +55,10 @@ COPY --exclude=data_layer . .
 # (cf. packages/api/src/public-env.ts).
 # https://nextjs.org/docs/app/guides/environment-variables#runtime-environment-variables
 #
-# GIT_SHORT_HASH identifie le commit pour `generateBuildId`. Les variables
-# GITHUB_* donnent aussi au téléversement des source maps PostHog le nom et la
-# version de la release, car le contexte Docker ne contient pas le dépôt Git.
+# Les variables GITHUB_* donnent au téléversement des source maps PostHog le
+# nom et la version de la release, car le contexte Docker ne contient pas le dépôt Git.
 # POSTHOG_PROJECT_ID et POSTHOG_HOST ne sont pas secrets et ne sont disponibles
 # que dans ce stage de build.
-ARG GIT_SHORT_HASH
 ARG GITHUB_ACTIONS
 ARG GITHUB_SHA
 ARG GITHUB_REF_NAME
@@ -125,6 +123,7 @@ RUN mkdir -p apps/app/.next && chown nextjs:nodejs apps/app/.next
 # https://nextjs.org/docs/app/api-reference/config/next-config-js/output
 COPY --from=builder --chown=nextjs:nodejs /workspace/apps/app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /workspace/apps/app/.next/static ./apps/app/.next/static
+COPY --chown=nextjs:nodejs apps/app/runtime-deployment.mjs ./apps/app/runtime-deployment.mjs
 
 USER nextjs
 
@@ -135,4 +134,4 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/version').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
-CMD ["node", "apps/app/server.js"]
+CMD ["node", "--import", "./apps/app/runtime-deployment.mjs", "apps/app/server.js"]

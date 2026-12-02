@@ -1,9 +1,11 @@
 import { withPostHogConfig } from '@posthog/nextjs-config';
 import type { NextConfig } from 'next';
+import { PHASE_DEVELOPMENT_SERVER } from 'next/constants';
 
 const nextConfig: NextConfig = {
   experimental: {
     useTypeScriptCli: false,
+    runtimeServerDeploymentId: true,
 
     optimizePackageImports: [
       '@tet/api',
@@ -50,12 +52,12 @@ const nextConfig: NextConfig = {
   // See https://nextjs.org/docs/app/api-reference/next-config-js/output#automatically-copying-traced-files
   output: 'standalone',
 
-  // Détecte les onglets ouverts sur une version précédente lors d'une navigation.
-  deploymentId:
-    process.env.GITHUB_SHA || process.env.GIT_SHORT_HASH || undefined,
+  // Active le protocole de version de Next. La vraie valeur est lue au
+  // démarrage via NEXT_DEPLOYMENT_ID, jamais injectée dans les bundles.
+  deploymentId: 'runtime',
 
   generateBuildId: async () => {
-    return process.env.GIT_SHORT_HASH || crypto.randomUUID();
+    return crypto.randomUUID();
   },
 
   async redirects() {
@@ -164,14 +166,28 @@ const getDecryptedEnv = (name: string) => {
 const posthogApiKey = getDecryptedEnv('POSTHOG_API_KEY');
 const posthogProjectId = getDecryptedEnv('POSTHOG_PROJECT_ID');
 
-export default posthogApiKey && posthogProjectId
-  ? withPostHogConfig(nextConfig, {
-      personalApiKey: posthogApiKey,
-      projectId: posthogProjectId,
-      host: process.env.POSTHOG_HOST,
-      sourcemaps: {
-        enabled: true,
-        deleteAfterUpload: true,
-      },
-    })
-  : nextConfig;
+export default (phase: string) => {
+  const config =
+    phase === PHASE_DEVELOPMENT_SERVER
+      ? {
+          ...nextConfig,
+          deploymentId: undefined,
+          experimental: {
+            ...nextConfig.experimental,
+            runtimeServerDeploymentId: false,
+          },
+        }
+      : nextConfig;
+
+  return posthogApiKey && posthogProjectId
+    ? withPostHogConfig(config, {
+        personalApiKey: posthogApiKey,
+        projectId: posthogProjectId,
+        host: process.env.POSTHOG_HOST,
+        sourcemaps: {
+          enabled: true,
+          deleteAfterUpload: true,
+        },
+      })
+    : config;
+};

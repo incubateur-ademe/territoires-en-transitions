@@ -72,6 +72,10 @@ runs:
           mkdir -p "$build_dir/public" "$build_dir/.next/static"
           cp -r "$app_dir/public/." "$build_dir/public/"
           cp -r "$app_dir/.next/static/." "$build_dir/.next/static/"
+          node_options=()
+          if [[ "$APP_NAME" == 'app' ]]; then
+            node_options+=(--import "$app_dir/runtime-deployment.mjs")
+          fi
           command=(
             env
             HOSTNAME=0.0.0.0
@@ -79,6 +83,7 @@ runs:
             COOKIE_DOMAIN=localhost
             node
             "--env-file=$app_dir/.env"
+            "${node_options[@]}"
             "$build_dir/server.js"
           )
         else
