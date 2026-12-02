@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { RouterOutput, TRPCUseQueryResult, useTRPC } from '@tet/api';
-import { useCollectiviteId } from '@tet/api/collectivites';
+import { RouterOutput, useTRPC } from '@tet/api';
+import { useCurrentCollectivite } from '@tet/api/collectivites';
 
 const BIBLIOTHEQUE_DISPLAY_LIMIT = 5;
 
@@ -9,16 +9,23 @@ export type BibliothequeDocuments =
 export type BibliothequeFichierListItem =
   BibliothequeDocuments['items'][number];
 
-export const useFichiers = (
-  search: string
-): TRPCUseQueryResult<BibliothequeDocuments> => {
-  const collectiviteId = useCollectiviteId();
+export const useFichiers = (search: string) => {
+  const { collectiviteId, accesRestreint, hasCollectivitePermission } =
+    useCurrentCollectivite();
+  // Même droit que CollectiviteDocumentsAccessService pour atteindre la bibliothèque.
+  const canRead = hasCollectivitePermission(
+    accesRestreint
+      ? 'collectivites.documents.read_confidentiel'
+      : 'collectivites.documents.read'
+  );
   const trpc = useTRPC();
 
-  return useQuery(
+  const query = useQuery(
     trpc.collectivites.documents.listBibliothequeDocuments.queryOptions(
       { collectiviteId, search, limit: BIBLIOTHEQUE_DISPLAY_LIMIT },
-      { placeholderData: keepPreviousData }
+      { placeholderData: keepPreviousData, enabled: canRead }
     )
   );
+
+  return { ...query, canRead, data: canRead ? query.data : undefined };
 };
