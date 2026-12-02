@@ -11,8 +11,8 @@ locals {
   # Ce qui ne dépend pas de l'environnement.
   #
   # health_path vide : pas de check HTTP Coolify, le HEALTHCHECK de l'image
-  # suffit (apps/app et apps/backend en portent un sur /version, apps/site sur
-  # / — leur image n'a pas curl, et le wget de busybox vise localhost, résolu
+  # suffit (apps/app, apps/backend et apps/tools en portent un sur /version,
+  # apps/site sur / — leur image n'a pas curl, et le wget de busybox vise localhost, résolu
   # en ::1 alors que Next n'écoute qu'en IPv4).
   #
   # probe_path : chemin que sonde Alloy sur le premier domaine (services.tf).
@@ -34,6 +34,14 @@ locals {
       port        = 3000
       health_path = ""
       probe_path  = ""
+    }
+    # Workers BullMQ (file webhook-notifications du backend) et tâches
+    # planifiées. Exposée pour le rappel Crisp (/api/crisp/sessions/callback).
+    tools = {
+      image       = "ghcr.io/incubateur-ademe/tet-tools"
+      port        = 3000
+      health_path = ""
+      probe_path  = "/version"
     }
   }
 
@@ -62,6 +70,7 @@ locals {
         app     = ["https://app.preprod.territoiresentransitions.fr"]
         backend = ["https://api.preprod.territoiresentransitions.fr", "https://app.preprod.territoiresentransitions.fr/api"]
         site    = ["https://preprod.territoiresentransitions.fr"]
+        tools   = ["https://tools.preprod.territoiresentransitions.fr"]
       }
     }
     prod = {
@@ -71,6 +80,11 @@ locals {
         backend = ["http://api.territoiresentransitions.fr", "http://app.territoiresentransitions.fr/api"]
         # www d'abord : c'est l'URL canonique du site sur Koyeb (SITE_URL).
         site = ["http://www.territoiresentransitions.fr", "http://territoiresentransitions.fr"]
+        # Nouveau nom, que Koyeb ne sert pas (tools y est sur un *.koyeb.app) :
+        # https:// d'emblée, /queues demande la clé service role en basic auth.
+        # Son enregistrement A doit exister avant le premier déploiement, sinon
+        # Traefik échoue à obtenir le certificat.
+        tools = ["https://tools.territoiresentransitions.fr"]
       }
     }
   }

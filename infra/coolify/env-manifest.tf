@@ -110,6 +110,62 @@ locals {
       COCKPIT_METRICS_PUSH_URL = { secret = "cockpit-metrics-push-url" }
       COCKPIT_LOGS_PUSH_URL    = { secret = "cockpit-logs-push-url" }
     }
+
+    # Repris du service Koyeb <env>-tools-autom-api/tools, sans ce qui n'est
+    # plus lu (SENTRY_DSN, MATTERMOST_*, GITHUB_WEBHOOK_SECRET, NOTION_BUG_*_ID
+    # hors support, CALENDLY_SESSIONS_DEMO). Référence :
+    # apps/tools/src/config/configuration.model.ts.
+    #
+    # ENABLE_CRON_JOBS volontairement absente : z.coerce.boolean lit « false »
+    # comme vrai, l'absence seule coupe les tâches planifiées. Elle n'entre en
+    # prod qu'à l'étape de la bascule qui les coupe sur Koyeb (doc/plans/
+    # 2026-05-15-001-…, « Phase 1 ») : jamais sur les deux hébergements à la fois.
+    tools = {
+      # Clé service role : tools appelle le backend en service.
+      TET_API_TOKEN = { secret = "supabase-service-role-key" }
+
+      # Redis du backend : tools consomme sa file webhook-notifications.
+      QUEUE_REDIS_URL    = { secret = "queue-redis-url" }
+      QUEUE_REDIS_TLS_CA = { secret = "queue-redis-tls-ca", multiline = true }
+
+      CRISP_TOKEN_IDENTIFIER         = { secret = "tools-crisp-token-identifier" }
+      CRISP_TOKEN_KEY                = { secret = "tools-crisp-token-key" }
+      NOTION_TOKEN                   = { secret = "tools-notion-token" }
+      NOTION_BUG_SUPPORT_DATABASE_ID = { secret = "tools-notion-bug-support-database-id" }
+      NOTION_BUG_TEMPLATE_ID         = { secret = "tools-notion-bug-template-id" }
+      NOTION_SUPPORT_TEMPLATE_ID     = { secret = "tools-notion-support-template-id" }
+      # JSON compacté (jq -c .) avant dépôt, comme gcloud-service-account-key.
+      EXTERNAL_SYSTEM_SECRET_MAP = { secret = "tools-external-system-secret-map" }
+
+      # Identifiants Airtable : en secrets sur Koyeb, repris tels quels.
+      AIRTABLE_PERSONAL_ACCESS_TOKEN               = { secret = "tools-airtable-personal-access-token" }
+      AIRTABLE_IMPORT_DATABASE_ID                  = { secret = "tools-airtable-import-database-id" }
+      AIRTABLE_CRM_DATABASE_ID                     = { secret = "tools-airtable-crm-database-id" }
+      AIRTABLE_CRM_DATABASE_COLLECTIVITES_TABLE_ID = { value = "tblGnZF1U12YCheyo" }
+      AIRTABLE_CRM_FEEDBACKS_TABLE_ID              = { secret = "tools-airtable-crm-feedbacks-table-id" }
+      AIRTABLE_CRM_USERS_TABLE_ID                  = { secret = "tools-airtable-crm-users-table-id" }
+      AIRTABLE_CRM_PROSPECTS_TABLE_ID              = { secret = "tools-airtable-crm-prospects-table-id" }
+      AIRTABLE_CRM_COLLECTIVITES_TABLE_ID          = { secret = "tools-airtable-crm-collectivites-table-id" }
+      AIRTABLE_CRM_PERSONNES_TABLE_ID              = { secret = "tools-airtable-crm-personnes-table-id" }
+      AIRTABLE_CRM_DROITS_TABLE_ID                 = { secret = "tools-airtable-crm-droits-table-id" }
+      AIRTABLE_CRM_LABELLISATIONS_TABLE_ID         = { secret = "tools-airtable-crm-labellisations-table-id" }
+      AIRTABLE_CRM_USAGES_TABLE_ID                 = { secret = "tools-airtable-crm-usages-table-id" }
+      AIRTABLE_CRM_INDICATEURS_TABLE_ID            = { secret = "tools-airtable-crm-indicateurs-table-id" }
+      AIRTABLE_CRM_PLANS_TABLE_ID                  = { secret = "tools-airtable-crm-plans-table-id" }
+
+      CALENDLY_ACCESS_TOKEN = { secret = "tools-calendly-access-token" }
+      SIRENE_API_KEY        = { secret = "tools-sirene-api-key" }
+      SIRENE_API_URL        = { secret = "tools-sirene-api-url" }
+      CONNECT_URL           = { secret = "tools-connect-url" }
+      CONNECT_CLIENT_ID     = { secret = "tools-connect-client-id" }
+      CONNECT_CLIENT_SECRET = { secret = "tools-connect-client-secret" }
+
+      POSTHOG_HOST = { value = local.coolify_env_posthog_host }
+      POSTHOG_KEY  = { secret = "posthog-key" }
+
+      OTEL_EXPORTER_OTLP_ENDPOINT = { value = "https://eu.i.posthog.com/i" }
+      OTEL_SERVICE_NAME           = { value = "tools" }
+    }
   }
 
   # URL publique d'une application Git, toujours en https : même tant que le
@@ -275,6 +331,18 @@ locals {
         BASE_URL = { value = local.git_application_urls["preprod/aldo"] }
       })
 
+      # Mêmes base (supabase-database-url) et Redis que le backend. Tâches
+      # planifiées coupées : elles synchronisent Airtable, Calendly, Connect et
+      # PostHog, comptes de prod compris.
+      tools = merge(local.coolify_env_common.tools, {
+        ENV_NAME                        = { value = local.coolify_env_settings.preprod.env_name }
+        APP_URL                         = { value = local.coolify_env_settings.preprod.app_url }
+        TET_API_URL                     = { value = local.coolify_env_settings.preprod.backend_url }
+        SUPABASE_DATABASE_URL           = { secret = "supabase-database-url" }
+        SUPABASE_DATABASE_SSL_ROOT_CERT = { secret = "postgres-tls-ca", multiline = true }
+        OTEL_RESOURCE_ATTRIBUTES        = { value = "deployment.environment.name=preprod" }
+      })
+
       # SMTP sans mot de passe, comme en preview : GoTrue ne peut pas
       # s'authentifier sans TLS, et le port n'est joignable que du réseau
       # privé. Seule l'interface web est protégée : mailpit-auth vaut
@@ -418,6 +486,20 @@ locals {
 
       aldo = merge(local.coolify_env_common.aldo, {
         BASE_URL = { value = local.git_application_urls["prod/aldo"] }
+      })
+
+      # Même base Supabase Cloud que le backend (supabase-cloud-database-url),
+      # rebranchée avec lui en phase 2. TET_API_URL : api.… pointe vers Koyeb
+      # tant que son DNS n'est pas basculé. L'appellent les tâches planifiées
+      # (coupées) et le rappel Crisp (tRPC) : l'URL de rappel Crisp ne passe
+      # sur ce tools qu'avec la bascule DNS du backend, sinon tools appelle un
+      # backend Koyeb d'une autre version.
+      tools = merge(local.coolify_env_common.tools, {
+        ENV_NAME                 = { value = local.coolify_env_settings.prod.env_name }
+        APP_URL                  = { value = local.coolify_env_settings.prod.app_url }
+        TET_API_URL              = { value = local.coolify_env_settings.prod.backend_url }
+        SUPABASE_DATABASE_URL    = { secret = "supabase-cloud-database-url" }
+        OTEL_RESOURCE_ATTRIBUTES = { value = "deployment.environment.name=prod" }
       })
 
       # Application Git (git-applications.tf). Base et fichiers sur tet-prod
