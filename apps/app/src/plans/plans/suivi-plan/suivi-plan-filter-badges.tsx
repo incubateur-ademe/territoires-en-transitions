@@ -126,14 +126,18 @@ export const SuiviPlanFilterBadges = ({
     <BadgeFilters<string>
       filterCategories={filterCategories}
       onDeleteFilterValue={({ categoryKey, valueToDelete }) =>
-        toKeys(categoryKey).forEach((key) =>
+        toKeys(categoryKey).forEach((key) => {
+          // le badge ne transmet que son libellé : deux options de même
+          // libellé (indicateurs homonymes) ne doivent pas partir ensemble
+          const options = optionsOf(key);
+          const index = options.findIndex(
+            (option) => option.label === valueToDelete
+          );
           setValues(
             key,
-            optionsOf(key)
-              .filter((option) => option.label !== valueToDelete)
-              .map((option) => option.value)
-          )
-        )
+            options.filter((_, i) => i !== index).map((option) => option.value)
+          );
+        })
       }
       onDeleteFilterCategory={(categoryKey) =>
         toKeys(categoryKey).forEach((key) => setValues(key, []))

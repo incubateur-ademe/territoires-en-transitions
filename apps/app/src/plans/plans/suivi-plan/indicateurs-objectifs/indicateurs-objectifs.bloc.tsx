@@ -78,7 +78,11 @@ export const IndicateursObjectifsBloc = ({
   axes: PlanNode[];
 }) => {
   const filters = useSuiviPlanBlocFilters('indicateursObjectifsFiltres');
-  const { data: indicateurs, isError } = useGetIndicateursObjectifs({
+  const {
+    data: indicateurs,
+    isError,
+    isPlaceholderData,
+  } = useGetIndicateursObjectifs({
     planId,
     ...filters.queryInput,
   });
@@ -177,8 +181,11 @@ export const IndicateursObjectifsBloc = ({
       title: appLabels.indicateursObjectifsRechercheGroupe,
       options: selectionIds.map((id) => ({
         value: String(id),
+        // un filtre peut exclure la carte choisie : son titre se lit sans filtre
         label:
-          indicateurs?.find((indicateur) => indicateur.id === id)?.titre ?? '',
+          (indicateursSansFiltre ?? indicateurs)?.find(
+            (indicateur) => indicateur.id === id
+          )?.titre ?? '',
       })),
       onChange: (values) => setSelectionIds(values.map(Number)),
     },
@@ -191,9 +198,11 @@ export const IndicateursObjectifsBloc = ({
   // on ne réordonne que la liste entière : un filtre, une recherche ou une
   // source partielle n'en montrerait qu'un sous-ensemble
   // un réordonnancement à la fois : le suivant part de l'ordre enregistré
+  // pendant un rechargement, la liste affichée est encore l'ancienne (filtrée)
   const canReorder =
     hasCollectivitePermission('plans.mutate') &&
     !isOrdreEnregistrement &&
+    !isPlaceholderData &&
     filters.filtersCount === 0 &&
     recherche === '' &&
     selectionIds.length === 0 &&
