@@ -20,7 +20,8 @@ de là) avec [`scripts/restore-db.sh`](scripts/restore-db.sh) :
 - `auth` est restauré en `supabase_auth_admin` (GoTrue reste propriétaire de son schéma), le
   reste en `tet_admin`, dans l'ordre qu'imposent les FK vers `auth.users` ;
 - `extensions` est ajouté au `search_path` des rôles, comme sur Supabase ;
-- en preprod : `clean_data.sql`, plus la purge des sessions, refresh tokens et facteurs MFA.
+- en preprod : `clean_data.sql`, plus la purge des sessions, refresh tokens et facteurs MFA, et
+  de la configuration des webhooks (`webhooks.webhook_configuration`, URL des partenaires de prod).
 
 La cible est lue dans les outputs de `infra/nonprod` (`restore-preprod-db`) ou de `infra/prod`
 (`restore-prod-db`).
@@ -33,8 +34,10 @@ Prérequis : VPN des opérateurs monté (`wg-quick up tet`, la base n'a pas d'en
 ```sh
 source infra/scripts/tf-env.sh && source infra/scripts/coolify-env.sh
 
-# 1. Arrêter supabase-api et backend preprod dans Coolify : le script refuse de
-#    tourner tant que GoTrue ou Storage sont connectés.
+# 1. Arrêter supabase-api, backend et tools preprod dans Coolify : le script
+#    refuse de tourner tant que GoTrue ou Storage sont connectés. tools ne le
+#    bloque pas, mais pendant pg_restore il lirait la configuration des webhooks
+#    de la prod (vidée seulement après) et posterait chez les partenaires.
 
 # 2. Télécharger le dernier backup de prod (données personnelles : hors du repo,
 #    à supprimer après usage).
@@ -80,7 +83,8 @@ chaque passage repart de zéro.
    done < objects.tsv | xargs -0 -n2 -P16 rclone copyto
    ```
 
-7. **Redéployer le backend**, puis vérifier : `/auth/v1/health`, `/storage/v1/status`, login
+7. **Redéployer le backend et tools** (la configuration des webhooks est vide : tools ne
+   poste plus rien), puis vérifier : `/auth/v1/health`, `/storage/v1/status`, login
    avec le mot de passe de `RESTORE_ENCRYPTED_PASSWORD`, téléchargement d'une preuve,
    export d'un indicateur, chaîne JWT (étape 8 du plan
    `doc/plans/2026-09-25-001-…`). Noter la durée totale : c'est le RTO de la bascule.

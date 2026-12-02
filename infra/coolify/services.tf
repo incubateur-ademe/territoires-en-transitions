@@ -113,7 +113,9 @@ locals {
   # Sondes HTTPS : une par ressource déclarée, sur son premier domaine. Elles
   # suivent donc les catalogues (une application ajoutée est sondée). Le nom
   # porte l'environnement : blackbox veut des noms uniques, et un serveur peut
-  # héberger plusieurs environnements.
+  # héberger plusieurs environnements. Alloy ne relit PROBE_TARGETS qu'au
+  # démarrage : le redéployer après le premier déploiement d'une application
+  # ajoutée (avant, sa sonde échoue et EndpointDown se déclenche).
   alloy_probes = concat(
     # Comme pour les applications Git (plus bas) : pas de sonde tant que le
     # domaine est en http://.

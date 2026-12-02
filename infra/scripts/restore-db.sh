@@ -414,6 +414,11 @@ run_restore "reste : définitions et données (${_jobs} jobs)" -L "$_work/main.t
 if [ "$_anonymize" -eq 1 ]; then
   echo "→ Anonymisation (clean_data.sql)…"
   "${PSQL[@]}" -v pwd="$RESTORE_ENCRYPTED_PASSWORD" -f "$_backup_sql/clean_data.sql" >>"$_log"
+  # Webhooks de la prod (URL des partenaires) : sans configuration, le backend
+  # n'alimente plus la file webhook-notifications et tools n'envoie rien. Pas
+  # dans clean_data.sql : restore.sh ne copie pas ces tables, la cible y garde
+  # sa propre configuration.
+  "${PSQL[@]}" -c 'TRUNCATE webhooks.webhook_configuration CASCADE' >>"$_log"
   _raw=0
 fi
 

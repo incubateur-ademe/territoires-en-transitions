@@ -457,14 +457,14 @@ printf '%s|%s' '<partie-1>' '<partie-2>' | scw secret version create "$_id" data
 Via le provider [`coolify-terraform/coolify`](https://registry.terraform.io/providers/coolify-terraform/coolify)
 et, là où il ne convient pas, des scripts d'API dans `scripts/` :
 
-| Quoi                                       | Comment                                                                           |
-| ------------------------------------------ | --------------------------------------------------------------------------------- |
-| Clés SSH, serveurs, projet, environnements | ressources natives (`plan` détecte le drift de l'UI)                              |
-| Applications `app`, `backend`, `site`      | `coolify_application_docker_image` ([`applications.tf`](coolify/applications.tf)) |
-| Outils internes (`mailpit`)                | idem, sans CD : à redéployer à la main (cf. ci-dessous)                           |
-| Services `supabase-api` et Alloy           | `coolify_service` ([`services.tf`](coolify/services.tf))                          |
-| Variables d'environnement                  | script `coolify-push-env.sh`                                                      |
-| Login GHCR sur les serveurs                | script `coolify-ghcr-docker-login.sh`                                             |
+| Quoi                                           | Comment                                                                           |
+| ---------------------------------------------- | --------------------------------------------------------------------------------- |
+| Clés SSH, serveurs, projet, environnements     | ressources natives (`plan` détecte le drift de l'UI)                              |
+| Applications `app`, `backend`, `site`, `tools` | `coolify_application_docker_image` ([`applications.tf`](coolify/applications.tf)) |
+| Outils internes (`mailpit`)                    | idem, sans CD : à redéployer à la main (cf. ci-dessous)                           |
+| Services `supabase-api` et Alloy               | `coolify_service` ([`services.tf`](coolify/services.tf))                          |
+| Variables d'environnement                      | script `coolify-push-env.sh`                                                      |
+| Login GHCR sur les serveurs                    | script `coolify-ghcr-docker-login.sh`                                             |
 
 Env vars et GHCR restent en scripts par choix : le provider stocke tout secret qu'il
 gère dans le state (aucun attribut write-only), et son API « bulk » d'env vars ignore
@@ -933,9 +933,9 @@ Coolify, reconfigure le proxy : revérifier ensuite les flags ci-dessus.
 
 ## CI/CD
 
-- **Applications** : `cd-preprod` construit et déploie app, backend et site sur la preprod
-  Scaleway à chaque commit de `main` dont la Main CI passe (`coolify-deploy.sh`). Les
-  workflows `cd-app`, `cd-backend` et `cd-site` ne servent plus que Koyeb.
+- **Applications** : `cd-preprod` construit et déploie app, backend, site et tools sur la
+  preprod Scaleway à chaque commit de `main` dont la Main CI passe (`coolify-deploy.sh`). Les
+  workflows `cd-app`, `cd-backend`, `cd-site` et `cd-tools` ne servent plus que Koyeb.
   Le token Coolify de la CD vit dans les environnements GitHub `preprod-scaleway` et
   `prod-scaleway`, tous deux restreints à `main` ; `prod-scaleway` exige en plus
   l'approbation de l'équipe TeT Admin. Ne pas le remettre en secret du repo : n'importe

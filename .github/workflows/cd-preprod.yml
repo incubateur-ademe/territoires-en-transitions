@@ -1,5 +1,5 @@
 # Déploiement continu de la preprod Scaleway (Coolify) : chaque commit de main
-# dont la Main CI passe est construit puis déployé (app, backend, site).
+# dont la Main CI passe est construit puis déployé (app, backend, site, tools).
 #
 # Les images sont celles des workflows cd-* : une par commit
 # (ghcr.io/incubateur-ademe/tet-<app>:<sha court>), configuration injectée au
@@ -100,6 +100,9 @@ jobs:
           - app: site
             secrets: |
               bryntum_token=BRYNTUM_ACCESS_TOKEN
+          - app: tools
+            secrets: |
+              bryntum_token=BRYNTUM_ACCESS_TOKEN
 
     steps:
       # Sans ref : github.sha, la tête de main, que le job check a comparée à
@@ -145,9 +148,9 @@ jobs:
             APPLICATION_VERSION=${{ steps.meta.outputs.application-version }}
             ${{ matrix.extra-build-args }}
 
-  # Après les trois builds, le backend d'abord : son conteneur applique les
-  # migrations Sqitch au démarrage (apps/backend/docker-entrypoint.sh). App et
-  # site ne partent que sur un schéma et une API à jour.
+  # Après les builds, le backend d'abord : son conteneur applique les
+  # migrations Sqitch au démarrage (apps/backend/docker-entrypoint.sh). App,
+  # site et tools ne partent que sur un schéma et une API à jour.
   #
   # Pas de cancel-in-progress : annuler le job n'arrête pas Coolify, qui
   # finirait le déploiement (et ses migrations) sans que personne n'en lise
@@ -223,5 +226,7 @@ jobs:
             url: https://app.preprod.territoiresentransitions.fr
           - app: site
             url: https://preprod.territoiresentransitions.fr
+          - app: tools
+            url: https://tools.preprod.territoiresentransitions.fr/version
 
     steps: *deploy-steps
