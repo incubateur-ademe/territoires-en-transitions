@@ -272,11 +272,24 @@ describe('sortIndicateursObjectifs', () => {
     {
       sources = ['plan'],
       identifiantReferentiel = null,
+      avecResultats = true,
     }: {
       sources?: ('plan' | 'reglementaire')[];
       identifiantReferentiel?: string | null;
+      avecResultats?: boolean;
     } = {}
-  ) => ({ id, titre, sources, identifiantReferentiel });
+  ) => ({
+    id,
+    titre,
+    sources,
+    identifiantReferentiel,
+    resultats: avecResultats
+      ? {
+          source: { type: 'collectivite' as const },
+          points: [{ dateValeur: '2024-01-01', valeur: 1 }],
+        }
+      : null,
+  });
 
   it('suit l’ordre choisi par la collectivité, puis trie le reste par titre', () => {
     expect(
@@ -313,6 +326,40 @@ describe('sortIndicateursObjectifs', () => {
         ['cae_1.a', 'cae_3.a', 'cae_3.b']
       ).map(({ titre }) => titre)
     ).toEqual(['Émissions GES', 'Production ENR', 'Ratio ENR', 'Bornes']);
+  });
+
+  it('range les indicateurs sans résultat après ceux qui en ont, réglementaires compris', () => {
+    expect(
+      sortIndicateursObjectifs(
+        [
+          indicateur(1, 'Bornes'),
+          indicateur(2, 'Production ENR', {
+            sources: ['reglementaire'],
+            identifiantReferentiel: 'cae_3.a',
+            avecResultats: false,
+          }),
+          indicateur(3, 'Émissions GES', {
+            sources: ['reglementaire'],
+            identifiantReferentiel: 'cae_1.a',
+          }),
+          indicateur(4, 'Agriculture bio', { avecResultats: false }),
+        ],
+        [],
+        ['cae_1.a', 'cae_3.a']
+      ).map(({ titre }) => titre)
+    ).toEqual(['Émissions GES', 'Bornes', 'Production ENR', 'Agriculture bio']);
+  });
+
+  it('garde à sa place choisie un indicateur sans résultat', () => {
+    expect(
+      sortIndicateursObjectifs(
+        [
+          indicateur(1, 'Bornes'),
+          indicateur(2, 'Agriculture bio', { avecResultats: false }),
+        ],
+        [2]
+      ).map(({ titre }) => titre)
+    ).toEqual(['Agriculture bio', 'Bornes']);
   });
 
   it('ne retient pas les favoris en tête', () => {
