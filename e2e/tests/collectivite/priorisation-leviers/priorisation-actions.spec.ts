@@ -48,12 +48,19 @@ test.describe('Priorisation : matrice et volet', () => {
     });
     await addMobilisationAvecFiche(collectivite.data.id);
     const pom = new PriorisationLeviersPom(page);
+    const levierRequests: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('indicateurs.trajectoires.leviers.getData')) {
+        levierRequests.push(request.url());
+      }
+    });
 
     await pom.gotoWithoutTrajectoire(collectivite.data.id);
 
     await expect(pom.trajectoireNonDisponibleMessage).toBeVisible();
     await expect(pom.missingMobilisationMessage).toHaveCount(0);
     await expect(pom.computeTrajectoireLink).toHaveCount(0);
+    expect(levierRequests).toEqual([]);
   });
 
   test('un syndicat ou un PETR voit que la vue est réservée aux EPCI, comme une commune', async ({
