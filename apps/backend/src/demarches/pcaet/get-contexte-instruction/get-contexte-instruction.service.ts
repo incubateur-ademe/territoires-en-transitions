@@ -49,6 +49,12 @@ export class GetContexteInstructionService {
     input: GetContexteInstructionInput,
     { user, tx }: ServiceSecondArg
   ): Promise<Result<ContexteInstruction | null, GetContexteInstructionError>> {
+    // Les deux recherches s'appuient sur l'appartenance au service : une clé
+    // d'API sans lecture PCAET n'a pas de contexte d'instruction.
+    if (!this.depotPermissionsService.isApiKeyAllowedToRead(user)) {
+      return success(null);
+    }
+
     const saisine = await this.findSaisine(input, { user, tx });
     if (saisine) {
       return success(saisine);

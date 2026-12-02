@@ -21,4 +21,15 @@ export class LabellisationDocumentsPermissionService {
 
     return permissionResult.success;
   }
+
+  /**
+   * L'opération figure-t-elle dans la liste d'une clé d'API ? À vérifier avant
+   * tout repli qui ne passe pas par `isAllowed` (assignation d'auditeur).
+   */
+  isApiKeyAllowedToMutate(user: ServiceSecondArg['user']): boolean {
+    return this.permissionService.isApiKeyAllowed(
+      user,
+      PermissionOperationEnum['REFERENTIELS.LABELLISATIONS.MUTATE_DOCUMENTS']
+    ).success;
+  }
 }

@@ -6,6 +6,7 @@ import {
   getTestApp,
   getTestDatabase,
   getTestRouter,
+  restrictToApiKeyPermissions,
 } from '@tet/backend/test';
 import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
 import { addUserRoleSupport } from '@tet/backend/users/users/users.test-fixture';
@@ -175,6 +176,15 @@ describe('getContexteInstruction', () => {
       // au titre du siège de la déposante, et se prononce donc sur ce dossier.
       perimetre: 'principal',
     });
+  });
+
+  test("ne rend rien à une clé d'API de l'agent sans demarches.pcaet.read", async () => {
+    await expect(
+      appeler(
+        restrictToApiKeyPermissions(camille, ['indicateurs.indicateurs.read']),
+        { collectiviteId: deposanteId }
+      )
+    ).resolves.toBeNull();
   });
 
   test("ne rend rien à un membre de la collectivité elle-même — il n'y est pas en instructeur", async () => {

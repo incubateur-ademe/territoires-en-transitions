@@ -648,6 +648,31 @@ describe('EnqueueImportService', () => {
     expect(add).not.toHaveBeenCalled();
   });
 
+  it("refuse une clé d'API restreinte sans aucun effet de bord, même autorisée", async () => {
+    const { service, createWithinQuotas, storeDocument, add } = buildService();
+
+    const result = await service.enqueue({
+      collectiviteId: 10,
+      user: {
+        ...user,
+        jwtPayload: {
+          ...user.jwtPayload,
+          permissions: ['plans.fiches.import', 'plans.fiches.create'],
+        },
+      },
+      file: toCsvFile(),
+      options,
+    });
+
+    expect(result).toEqual({
+      success: false,
+      error: AiPlanImportErrorEnum.UNAUTHORIZED,
+    });
+    expect(createWithinQuotas).not.toHaveBeenCalled();
+    expect(storeDocument).not.toHaveBeenCalled();
+    expect(add).not.toHaveBeenCalled();
+  });
+
   it('refuse un binaire déclaré csv sans aucun effet de bord', async () => {
     const { service, createWithinQuotas, storeDocument, add } = buildService();
 
