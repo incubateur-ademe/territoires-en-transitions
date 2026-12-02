@@ -448,13 +448,17 @@ export const IndicateurObjectifSparkline = ({
         className="sr-only"
         data-test="plans.suivi.indicateurs-objectifs.resultats-texte"
       >
-        {serie.map((point) => (
-          <li key={point.x}>
-            {`${Math.floor(point.x)} : ${libelleSerie} ${formatValeur(
-              point.valeur
-            )}`}
-          </li>
-        ))}
+        {SERIES.flatMap((kind) =>
+          pointsParSerie[kind].map((point) => ({ kind, point }))
+        )
+          .sort((a, b) => a.point.x - b.point.x)
+          .map(({ kind, point }) => (
+            <li key={`${kind}-${point.x}`}>
+              {`${Math.floor(point.x)} : ${libellesSerie[kind]} ${formatValeur(
+                point.valeur
+              )}`}
+            </li>
+          ))}
       </ul>
     </div>
   );
