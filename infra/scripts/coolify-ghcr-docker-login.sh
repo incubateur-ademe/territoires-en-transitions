@@ -33,6 +33,11 @@
 #   SERVER_KEY_SECRET_PROJECT_ID  (optionnel) projet de la clé du serveur, si
 #                           différent (prod), défaut SECRET_PROJECT_ID
 #   GHCR_PULL_TEST_IMAGE    (optionnel) image:tag à tester dans le helper
+#   SCW_REGISTRY            (optionnel, avec le suivant) registre Scaleway à
+#                           ajouter, ex. rg.fr-par.scw.cloud/tet-preview-db
+#   SCW_REGISTRY_PULL_SECRET_NAME  secret SM (même projet que le secret GHCR)
+#                           portant la clé secrète d'une clé API en lecture
+#                           seule sur ce registre (login nologin)
 set -euo pipefail
 
 : "${TARGET_HOST:?TARGET_HOST non défini}"
@@ -86,6 +91,26 @@ fi
 # auth = base64(username:token), portable macOS/Linux (pas de -w0).
 _auth="$(printf '%s:%s' "${_ghcr_user}" "${_ghcr_token}" | base64 | tr -d '\n')"
 
+# Registre Scaleway en plus (serveur preview : bases issues de la prod).
+_scw_entry=""
+if [ -n "${SCW_REGISTRY:-}" ]; then
+  : "${SCW_REGISTRY_PULL_SECRET_NAME:?SCW_REGISTRY_PULL_SECRET_NAME requis avec SCW_REGISTRY}"
+  echo "→ Lecture de la clé du registre ${SCW_REGISTRY} (${SCW_REGISTRY_PULL_SECRET_NAME})…"
+  _scw_key="$(scw secret version access-by-path \
+    secret-name="${SCW_REGISTRY_PULL_SECRET_NAME}" secret-path=/ revision=latest \
+    project-id="${SECRET_PROJECT_ID}" \
+    --output=json | jq -r '.data // empty' | base64 --decode)"
+  [ -n "${_scw_key}" ] || {
+    echo "✗ Secret ${SCW_REGISTRY_PULL_SECRET_NAME} vide." >&2
+    exit 1
+  }
+  _scw_auth="$(printf 'nologin:%s' "${_scw_key}" | base64 | tr -d '\n')"
+  _scw_entry=",
+    \"${SCW_REGISTRY%%/*}\": {
+      \"auth\": \"${_scw_auth}\"
+    }"
+fi
+
 # Clés d'hôte épinglées, vérifiées en mode strict : ce script pousse une clé
 # root et le PAT GHCR, il ne doit parler qu'aux machines attendues. Les clés
 # viennent de Terraform (tls_private_key.sshd_host), installées au premier boot.
@@ -114,7 +139,7 @@ cat > /root/.docker/config.json <<'CONFIG'
   "auths": {
     "ghcr.io": {
       "auth": "${_auth}"
-    }
+    }${_scw_entry}
   }
 }
 CONFIG

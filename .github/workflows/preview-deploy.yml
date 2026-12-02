@@ -6,6 +6,13 @@
 # main) et son token Coolify. Il n'exécute aucun code de la PR : il lit le
 # numéro de PR et le SHA, puis appelle l'API Coolify.
 #
+# Base de départ : la base seedée de la CI (label `preview-db-seed`), ou la
+# copie anonymisée de la prod (label `preview-db-prod-anon`, qui l'emporte si
+# les deux sont posés ; preview-db-prod.yml). Elle
+# est copiée dans le registre Scaleway sous le SHA déployé, que lit le compose.
+# Changer de base supprime la preview avant de la redéployer : ses données
+# repartent de zéro.
+#
 # Fermer la PR supprime sa preview : c'est le webhook de la GitHub App de
 # Coolify qui s'en charge, même previews désactivées
 # (infra/coolify/preview-application.tf).
@@ -19,6 +26,11 @@ on:
     types: [completed]
 
 permissions: {}
+
+env:
+  # Namespace du registre Scaleway des bases (output db_registry de
+  # infra/preview), le même que dans docker-compose.yml.
+  REGISTRY: rg.fr-par.scw.cloud/tet-preview-db
 
 jobs:
   deploy:
@@ -40,10 +52,12 @@ jobs:
       group: preview-deploy-${{ github.event.workflow_run.pull_requests[0].number }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     permissions:
       actions: read
       contents: read
+      # Base seedée de la CI, sur GHCR.
+      packages: read
       pull-requests: read
 
     steps:
@@ -72,13 +86,74 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_ID" >pr.json
           jq -e --arg sha "$COMMIT" --arg repo "$GITHUB_REPOSITORY" '.state == "open"
             and .draft == false and .head.sha == $sha and .head.repo.full_name == $repo
-            and any(.labels[]; .name == "preview")' pr.json >/dev/null || {
-            echo "::error::PR #$PR_ID : fermée, brouillon, de fork, sans label preview, ou $COMMIT n'est plus sa tête."
+            and any(.labels[]; .name == "preview-db-seed" or .name == "preview-db-prod-anon")' pr.json >/dev/null || {
+            echo "::error::PR #$PR_ID : fermée, brouillon, de fork, sans label de preview, ou $COMMIT n'est plus sa tête."
             exit 1
           }
           echo "deploy=true" >>"$GITHUB_OUTPUT"
+          if jq -e 'any(.labels[]; .name == "preview-db-prod-anon")' pr.json >/dev/null; then
+            echo "db=prod" >>"$GITHUB_OUTPUT"
+          else
+            echo "db=seed" >>"$GITHUB_OUTPUT"
+          fi
+
+      - uses: ./.github/actions/docker/login
+        if: steps.check.outputs.deploy == 'true'
+        with:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: ./.github/actions/docker/login
+        if: steps.check.outputs.deploy == 'true'
+        with:
+          registry: rg.fr-par.scw.cloud
+          username: nologin
+          password: ${{ secrets.SCW_REGISTRY_SECRET_KEY }}
+
+      # Copie (manifeste seulement quand les couches sont déjà dans le
+      # registre) de la base voulue sous le SHA déployé. L'étiquette
+      # fr.territoiresentransitions.preview-db de l'image dit sa source ; celle
+      # du tag pr-<n> (« Retient la base en place ») dit la base en place (sans
+      # tag : preview d'avant les sources, donc seed).
+      - name: Prépare la base
+        id: db
+        if: steps.check.outputs.deploy == 'true'
+        env:
+          SEED_TAG: ${{ vars.PREVIEW_DB_SEED_TAG }}
+          DB: ${{ steps.check.outputs.db }}
+          PR_ID: ${{ github.event.workflow_run.pull_requests[0].number }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          # Tag absent : « absente ». Toute autre erreur du registre arrête
+          # le job, plutôt que de prendre la base en place pour le seed.
+          source_of() { # prod | seed | absente
+            local img
+            if ! img="$(docker buildx imagetools inspect "$1" --format '{{json .Image}}' 2>"$RUNNER_TEMP/inspect.err")"; then
+              grep -q ': not found' "$RUNNER_TEMP/inspect.err" && { echo absente; return; }
+              cat "$RUNNER_TEMP/inspect.err" >&2
+              return 1
+            fi
+            jq -r '.config.Labels["fr.territoiresentransitions.preview-db"] // "seed"' <<<"$img"
+          }
+          if [ "$DB" = prod ]; then
+            src="$REGISTRY/db:prod"
+            kind="$(source_of "$src")"
+            [ "$kind" = prod ] || {
+              echo "::error::$src introuvable : lancer le workflow « Base de preview issue de la prod »."
+              exit 1
+            }
+          else
+            : "${SEED_TAG:?variable PREVIEW_DB_SEED_TAG non définie}"
+            src="ghcr.io/incubateur-ademe/supabase_db_tet:$SEED_TAG"
+          fi
+          current="$(source_of "$REGISTRY/db:pr-$PR_ID")"
+          [ "$current" = absente ] && current=seed
+          echo "Base voulue : $DB ; en place : $current."
+          docker buildx imagetools create -t "$REGISTRY/db:$COMMIT" "$src"
+          [ "$current" = "$DB" ] || echo "reset=true" >>"$GITHUB_OUTPUT"
 
       - name: Déploie sur Coolify
+        id: deploy
         if: steps.check.outputs.deploy == 'true'
         env:
           COOLIFY_ENDPOINT: ${{ vars.COOLIFY_ENDPOINT }}
@@ -87,4 +162,28 @@ jobs:
           PR_ID: ${{ github.event.workflow_run.pull_requests[0].number }}
           COMMIT: ${{ github.event.workflow_run.head_sha }}
           ENV_NAME: preview
+          RESET_PREVIEW: ${{ steps.db.outputs.reset }}
+          # Pull et copie de la base de la prod (plusieurs Go) au premier
+          # déploiement.
+          DEPLOY_TIMEOUT: ${{ steps.check.outputs.db == 'prod' && '1800' || '900' }}
         run: infra/scripts/coolify-deploy.sh
+
+      # Aussi quand le déploiement échoue après la suppression de la preview
+      # (sortie reset de coolify-deploy.sh) : son volume est déjà parti, il ne
+      # recevra plus que la nouvelle base. Sans quoi le tag garderait
+      # l'ancienne, et chaque push supprimerait la preview à nouveau.
+      # Trois essais : un tag manqué après un changement de base laisserait la
+      # preview bloquée au changement suivant (db-seed refuse sans reset).
+      - name: Retient la base en place
+        if: >
+          !cancelled() && steps.check.outputs.deploy == 'true' &&
+          (steps.deploy.outcome == 'success' || steps.deploy.outputs.reset == 'done')
+        env:
+          PR_ID: ${{ github.event.workflow_run.pull_requests[0].number }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          for _ in 1 2 3; do
+            docker buildx imagetools create -t "$REGISTRY/db:pr-$PR_ID" "$REGISTRY/db:$COMMIT" && exit 0
+            sleep 10
+          done
+          exit 1

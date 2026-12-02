@@ -1,0 +1,146 @@
+# Construit la base de départ des previews labellisées `preview-db-prod-anon` : le
+# dernier backup de la prod, anonymisé, dans le schéma de la base seedée de la
+# CI. Même chemin que la restauration de staging (data_layer/backup/restore.sh,
+# clean_data.sql compris), mais vers la stack Supabase locale du runner, dont
+# le volume est ensuite sauvegardé en image, comme supabase_db_tet.
+#
+# L'image contient des données de production : elle va dans le registre
+# Scaleway privé du tier preview (infra/preview), jamais sur GHCR.
+#
+# Les previews déjà sur cette base la gardent : pour la rafraîchir, retirer
+# puis remettre le label `preview-db-prod-anon` (deux redéploiements).
+name: Base de preview issue de la prod
+
+on:
+  # Après le backup quotidien de 22 h (backup-database.yml).
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  # Namespace du registre Scaleway des bases (output db_registry de
+  # infra/preview), le même que dans infra/preview/docker-compose.yml.
+  REGISTRY: rg.fr-par.scw.cloud/tet-preview-db
+
+jobs:
+  build:
+    name: Construit tet-preview-db/db:prod
+    # Secrets des backups de la prod et hash du mot de passe d'anonymisation.
+    environment: prod
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    concurrency:
+      group: preview-db-prod
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      # Base seedée de la CI, sur GHCR : le schéma où restaurer.
+      packages: read
+
+    steps:
+      # restore.sh exige des migrations Sqitch identiques entre le backup et la
+      # cible : on part de la base seedée de la version en prod (dernière
+      # release, cf. cd-prod.yml), pas de main. Le backend de la preview
+      # applique ensuite les migrations de la PR. Release avec migration
+      # publiée après le dernier backup : restore.sh refuse (échec attendu),
+      # le run suivant passe.
+      - name: Trouve la version en prod
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Sans tag, le checkout prendrait main en silence.
+        run: |
+          tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          [ -n "$tag" ] || { echo "::error::Dernière release introuvable."; exit 1; }
+          echo "tag=$tag" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.release.outputs.tag }}
+          persist-credentials: false
+
+      # Base (~7 Go) présente trois fois au pire : volume, copie dans le
+      # conteneur, image. Le runner n'a pas la place sans ce ménage.
+      - name: Libère de la place sur le disque
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: ./.github/actions/docker/login
+        with:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Démarre Supabase sur la base seedée
+        id: supabase
+        uses: ./.github/actions/database/supabase/start
+        with:
+          network: ${{ vars.SUPABASE_NETWORK }}
+          pull: true
+
+      # Sans l'image seedée, Supabase démarre sur une base vide : restore.sh
+      # s'arrêterait de lui-même (tables manquantes), autant le dire ici.
+      # L'image est celle de la release (hash de ses fichiers) : la CI de main
+      # ne la reconstruit plus dès que data_layer a changé depuis.
+      - name: Vérifie la base seedée
+        if: steps.supabase.outputs.restored != 'success'
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          echo "::error::Image supabase_db_tet de la release $TAG introuvable sur GHCR : relancer le run de CI du commit de cette release (pas celui de la tête de main), puis ce workflow."
+          exit 1
+
+      - name: Installe le client PostgreSQL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Installe yq
+        run: |
+          sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.53.2/yq_linux_amd64
+          sudo chmod +x /usr/local/bin/yq
+
+      - uses: ./.github/actions/providers/aws/cli
+
+      # Sans RESTORE_ENCRYPTED_PASSWORD, clean_data.sql laisse les vrais hash
+      # de mots de passe : on refuse.
+      - name: Restaure le dernier backup, anonymisé
+        env:
+          TO_DB_URL: postgresql://postgres:postgres@localhost:54322/postgres
+          RESTORE_ENCRYPTED_PASSWORD: ${{ secrets.RESTORE_ENCRYPTED_PASSWORD }}
+          BACKUP_AWS_ACCESS_KEY_ID: ${{ vars.BACKUP_AWS_ACCESS_KEY_ID }}
+          BACKUP_AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_AWS_SECRET_ACCESS_KEY }}
+          BACKUP_BUCKET: ${{ vars.BACKUP_BUCKET }}
+          BACKUP_REGION: ${{ vars.BACKUP_REGION }}
+          BACKUP_ENDPOINT_URL: ${{ vars.BACKUP_ENDPOINT_URL }}
+        run: |
+          : "${RESTORE_ENCRYPTED_PASSWORD:?RESTORE_ENCRYPTED_PASSWORD requis : pas de base de prod sans anonymisation}"
+          bash data_layer/backup/restore.sh latest
+          rm -rf /tmp/backups
+          df -h /
+
+      # Copie à froid, comme save-volume. Le fichier .preview-db-source et
+      # l'étiquette disent la source au compose (db-seed) et à
+      # preview-deploy.yml.
+      - name: Sauvegarde le volume en image
+        run: |
+          docker stop --signal SIGINT --timeout 120 supabase_db_tet
+          docker run --name preview-db-save -v supabase_db_tet:/volume alpine \
+            ash -c "mkdir /save && cp -a /volume/. /save && echo prod > /save/.preview-db-source"
+          docker commit --change 'LABEL fr.territoiresentransitions.preview-db=prod' \
+            preview-db-save "$REGISTRY/db:prod"
+          docker rm preview-db-save
+
+      - uses: ./.github/actions/docker/login
+        with:
+          registry: rg.fr-par.scw.cloud
+          username: nologin
+          password: ${{ secrets.SCW_REGISTRY_SECRET_KEY }}
+
+      # ponytail: un seul tag `prod`, écrasé chaque semaine ; les tags <sha> et
+      # pr-<n> des previews retiennent les anciennes couches. Nettoyer le
+      # registre si son stockage se met à coûter.
+      - name: Pousse l'image
+        run: docker push "$REGISTRY/db:prod"
