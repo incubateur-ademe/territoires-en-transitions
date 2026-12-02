@@ -57,6 +57,8 @@ test("l'erreur affichée transmet son contexte et son identifiant à PostHog", a
     });
   });
   // Utiliser la page de test existante avec une réponse tRPC contrôlée.
+  // `errorKey` est injecté : ce test vérifie sa transmission côté client,
+  // pas sa production par le backend (le vrai `throwError` n'en fournit pas).
   await page.route('**/trpc/throwError*', (route) =>
     route.fulfill({
       status: 500,

@@ -23,6 +23,8 @@ function getClient(): PostHog | null {
  * immédiat, pour ne pas perdre l'erreur si le process s'arrête juste après.
  * Un échec de l'envoi est seulement journalisé : il ne doit ni remplacer
  * l'erreur d'origine, ni devenir un rejet non géré pour les appels en `void`.
+ * `environment`, `service` et `version` décrivent le runtime et remplacent
+ * toujours les valeurs éventuellement fournies dans `properties`.
  */
 export async function captureServerException(
   error: unknown,
