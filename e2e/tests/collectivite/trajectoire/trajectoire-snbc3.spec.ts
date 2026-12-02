@@ -27,7 +27,7 @@ test.describe('Trajectoire SNBC 3', () => {
   }, testInfo) => {
     const tinyLevier = 'Levier dont la surface est inférieure à un pixel';
     const { collectivite } = await collectivites.addCollectiviteAndUser({
-      collectiviteArgs: { type: 'epci', natureInsee: 'CA' },
+      collectiviteArgs: { type: 'epci', natureInsee: 'CA', regionCode: '84' },
       userArgs: { autoLogin: true },
     });
     await trajectoiresSnbc3.addValeurs(
