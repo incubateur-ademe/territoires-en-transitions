@@ -41,6 +41,7 @@ export const Pagination = ({
 
   const isCompact = small ?? containerIsNarrow;
   const nbOfPages = Math.ceil(nbOfElements / maxElementsPerPage);
+  const isPaginationVisible = nbOfElements > maxElementsPerPage;
 
   const pageButtons = calculatePaginationArray({
     isCompact,
@@ -61,7 +62,9 @@ export const Pagination = ({
   useEffect(() => {
     if (small !== undefined) return;
 
-    const container = containerRef.current;
+    // Mesurer l'espace disponible, pas la largeur des boutons qui dépend
+    // elle-même du mode compact et empêche le retour au mode large.
+    const container = containerRef.current?.parentElement;
     if (!container) return;
 
     const observer = new ResizeObserver((entries) => {
@@ -71,9 +74,9 @@ export const Pagination = ({
 
     observer.observe(container);
     return () => observer.disconnect();
-  }, [small]);
+  }, [small, isPaginationVisible]);
 
-  return nbOfElements > maxElementsPerPage ? (
+  return isPaginationVisible ? (
     <nav
       ref={containerRef}
       className={classNames('flex w-fit gap-6', className)}
