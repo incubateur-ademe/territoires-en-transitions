@@ -1,17 +1,29 @@
 # Promotion en prod (Coolify) des images qui tournent en preprod, sans rebuild.
 #
-# Pour chaque application : lit le tag déployé sur preprod/<app> dans Coolify,
-# vérifie que l'image a été construite par cd-preprod depuis main à ce commit
-# (attestation de provenance), puis déploie prod/<app> par digest. Un tag GHCR
-# est mutable, un digest non : la prod reçoit l'image testée en preprod, octet
-# pour octet.
+# En deux temps, pour ne jamais laisser la prod à moitié promue :
+#   1. resolve : pour chaque application, lit le tag déployé sur preprod/<app>
+#      dans Coolify et vérifie que l'image a été construite par cd-preprod
+#      depuis main à ce commit (attestation de provenance). Rien n'est déployé.
+#   2. deploy : seulement si les quatre sont valides et au même commit, déploie
+#      prod/<app> par digest. Un tag GHCR est mutable, un digest non : la prod
+#      reçoit l'image testée en preprod, octet pour octet.
+# Un déploiement en échec se reprend par « Re-run failed jobs » : resolve garde
+# ses sorties, la relance redéploie les digests validés, sauf si une promotion
+# plus récente a démarré entre-temps (deploy refuse alors tout).
+#
+# Une seule promotion à la fois (concurrency du workflow) : deux promotions ne
+# peuvent pas entrelacer leurs déploiements. Une promotion lancée pendant une
+# autre attend qu'elle finisse ; si une troisième arrive, GitHub annule celle
+# qui attendait, la plus récente l'emporte.
 #
 # Prérequis : les applications prod existent dans Coolify
-# (application_environments de infra/coolify contient "prod"), et
-# l'environnement GitHub `prod-scaleway` porte COOLIFY_TOKEN (token « read » +
-# « write » + « deploy » de notre Team). Cet environnement est restreint à main
-# et exige l'approbation de l'équipe TeT Admin (réglages GitHub) : ce sont eux
-# qui protègent le token, pas ce fichier, qu'une branche peut modifier.
+# (application_environments de infra/coolify contient "prod"). resolve lit
+# Coolify avec le COOLIFY_TOKEN de `preprod-scaleway` (même Team, sans
+# approbation) ; deploy avec celui de `prod-scaleway` (token « read » +
+# « write » + « deploy » de notre Team). Les deux environnements sont
+# restreints à main, et `prod-scaleway` exige l'approbation de l'équipe TeT
+# Admin (réglages GitHub) : ce sont eux qui protègent les tokens, pas ce
+# fichier, qu'une branche peut modifier.
 # L'environnement `prod` reste sans approbation : les sauvegardes nocturnes
 # s'en servent.
 name: Promotion de la preprod en prod
@@ -21,42 +33,39 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: cd-prod
+  cancel-in-progress: false
+
 jobs:
-  promote:
-    name: Promeut ${{ matrix.app }}
+  resolve:
+    name: Vérifie ${{ matrix.app }}
     # Échec rapide : l'environnement refuse de toute façon une autre branche.
     if: github.ref == 'refs/heads/main'
-    environment:
-      name: prod-scaleway
-      url: ${{ matrix.url }}
-    concurrency:
-      group: cd-prod-${{ matrix.app }}
-      cancel-in-progress: false
+    # Pour son seul COOLIFY_TOKEN, qui lit la preprod : pas d'approbation ici.
+    environment: preprod-scaleway
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     permissions:
       contents: read
       packages: read
       attestations: read
-    # Un nom par application : chaque job de la matrice ne renseigne que le sien.
+    # Un nom par application : chaque job de la matrice ne renseigne que les siens.
     outputs:
       sha-app: ${{ steps.image.outputs.sha-app }}
       sha-backend: ${{ steps.image.outputs.sha-backend }}
       sha-site: ${{ steps.image.outputs.sha-site }}
       sha-tools: ${{ steps.image.outputs.sha-tools }}
+      tag-app: ${{ steps.image.outputs.tag-app }}
+      tag-backend: ${{ steps.image.outputs.tag-backend }}
+      tag-site: ${{ steps.image.outputs.tag-site }}
+      tag-tools: ${{ steps.image.outputs.tag-tools }}
 
     strategy:
+      # Toutes vérifiées, même après un premier échec : le rapport est complet.
       fail-fast: false
       matrix:
-        include:
-          - app: app
-            url: https://app.territoiresentransitions.fr
-          - app: backend
-            url: https://api.territoiresentransitions.fr
-          - app: site
-            url: https://territoiresentransitions.fr
-          - app: tools
-            url: https://tools.territoiresentransitions.fr/version
+        app: [app, backend, site, tools]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -128,27 +137,100 @@ jobs:
 
           echo "Promotion de $image@$digest (commit $sha)."
           # Coolify lit un tag « sha256-<hex> » comme un digest (image@sha256:<hex>).
-          echo "coolify-tag=sha256-${digest#sha256:}" >> "$GITHUB_OUTPUT"
+          echo "tag-$APP=sha256-${digest#sha256:}" >> "$GITHUB_OUTPUT"
           echo "sha-$APP=$sha" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Promeut ${{ matrix.app }}
+    needs: resolve
+    environment:
+      name: prod-scaleway
+      url: ${{ matrix.url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: app
+            url: https://app.territoiresentransitions.fr
+          - app: backend
+            url: https://api.territoiresentransitions.fr
+          - app: site
+            url: https://territoiresentransitions.fr
+          - app: tools
+            url: https://tools.territoiresentransitions.fr/version
+
+    steps:
+      # Même verdict dans les quatre jobs : soit tous déploient, soit aucun.
+      # Des commits différents en preprod (un déploiement en retard sur les
+      # autres) mettraient la prod dans un état jamais testé ensemble.
+      - name: Vérifie que les applications sont au même commit
+        env:
+          SHAS: ${{ needs.resolve.outputs.sha-app }} ${{ needs.resolve.outputs.sha-backend }} ${{ needs.resolve.outputs.sha-site }} ${{ needs.resolve.outputs.sha-tools }}
+        run: |
+          read -ra shas <<<"$SHAS"
+          if [ "${#shas[@]}" -ne 4 ] || [ "$(printf '%s\n' "${shas[@]}" | sort -u | wc -l)" -ne 1 ]; then
+            echo "::error::Preprod pas au même commit ($SHAS) : rien n'est promu. Laisser cd-preprod finir, puis relancer."
+            exit 1
+          fi
+
+      # Les digests viennent de resolve, figés à la première tentative. Si une
+      # promotion plus récente a démarré depuis, même en échec, les redéployer
+      # (reprise) mélangerait deux versions en prod. Ne comptent pas : une
+      # promotion qui attend son tour (concurrency), qui ne démarrera qu'après
+      # celle-ci, ni une promotion annulée pendant cette attente (remplacée
+      # par une plus récente) : aucun de ses jobs n'a exécuté d'étape.
+      - name: Vérifie qu'aucune promotion plus récente n'a démarré
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # Affectations à part : un échec de l'API arrête l'étape (set -e)
+          # au lieu de laisser une liste vide autoriser le déploiement.
+          # Tout l'historique (--paginate), et toutes les tentatives de chaque
+          # run (filter=all) : une tentative annulée ne masque pas une
+          # tentative antérieure qui a déployé.
+          ids="$(gh api --paginate "repos/$GH_REPO/actions/workflows/cd-prod.yml/runs?per_page=100" \
+            --jq ".workflow_runs[] | select(.id > $RUN_ID) | .id")"
+          newer=""
+          for id in $ids; do
+            started="$(gh api --paginate "repos/$GH_REPO/actions/runs/$id/jobs?filter=all&per_page=100" \
+              --jq '.jobs[] | select((.steps // []) | length > 0) | .id' | wc -l)"
+            if [ "$started" -gt 0 ]; then newer="$newer $id"; fi
+          done
+          if [ -n "$newer" ]; then
+            echo "::error::Promotion dépassée par le(s) run(s)$newer : rien n'est promu. Lancer une nouvelle promotion plutôt que reprendre celle-ci."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Déploie ${{ matrix.app }} en prod
         env:
           COOLIFY_ENDPOINT: ${{ vars.COOLIFY_ENDPOINT }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           APP_ID: prod/${{ matrix.app }}
-          IMAGE_TAG: ${{ steps.image.outputs.coolify-tag }}
+          IMAGE_TAG: ${{ needs.resolve.outputs[format('tag-{0}', matrix.app)] }}
         run: infra/scripts/coolify-deploy.sh
 
   # Une release GitHub par mise en production, une fois les applications
   # promues. Job à part : il peut écrire dans le dépôt (tag et release) mais
-  # n'a pas le token Coolify. Le ruleset qui protège les tags v* doit laisser
-  # passer GitHub Actions.
+  # n'a pas le token Coolify. Les rulesets des tags v* interdisent de les
+  # déplacer ou supprimer, pas de les créer : une règle « creation » bloque
+  # GITHUB_TOKEN (« Cannot create ref due to creations being restricted »),
+  # et GitHub refuse l'app GitHub Actions comme bypass d'un ruleset de dépôt.
   release:
     name: Publie la release
-    needs: promote
-    concurrency:
-      group: cd-prod-release
-      cancel-in-progress: false
+    needs: [resolve, deploy]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -162,8 +244,8 @@ jobs:
       - name: Tague le commit promu et publie le changelog
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA_APP: ${{ needs.promote.outputs.sha-app }}
-          SHA_BACKEND: ${{ needs.promote.outputs.sha-backend }}
-          SHA_SITE: ${{ needs.promote.outputs.sha-site }}
-          SHA_TOOLS: ${{ needs.promote.outputs.sha-tools }}
+          SHA_APP: ${{ needs.resolve.outputs.sha-app }}
+          SHA_BACKEND: ${{ needs.resolve.outputs.sha-backend }}
+          SHA_SITE: ${{ needs.resolve.outputs.sha-site }}
+          SHA_TOOLS: ${{ needs.resolve.outputs.sha-tools }}
         run: .github/scripts/publish-release.sh "$SHA_APP" "$SHA_BACKEND" "$SHA_SITE" "$SHA_TOOLS"
