@@ -25,7 +25,7 @@ export const DeleteIndicateurModal = ({
       titre={indicateur.titre}
       enfantsCount={indicateur.enfants.length}
       openState={openState}
-      onConfirm={() => deleteIndicateur()}
+      onConfirm={deleteIndicateur}
     />
   );
 };
