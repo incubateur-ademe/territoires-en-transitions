@@ -16,6 +16,8 @@ describe('POST /planet/solutions', () => {
   let app: INestApplication;
   let token: string;
 
+  const haiesRequest = { id: 'haies', parameters: {} };
+
   const solve = (body: object) =>
     request(app.getHttpServer())
       .post('/planet/solutions')
@@ -54,24 +56,34 @@ describe('POST /planet/solutions', () => {
     await request(app.getHttpServer())
       .post('/planet/solutions')
       .send({
-        id: 'haies',
-        solveFor: 'hedgeKmCreatedPerYear',
+        request: haiesRequest,
+        solveFor: 'kilometresHaiesCreesParAn',
         targetReductionTco2e: '117',
       })
       .expect(401);
   });
 
   it('refuse un corps sans paramètre cherché', async () => {
-    await solve({ id: 'haies', targetReductionTco2e: '117' }).expect(400);
+    await solve({
+      request: haiesRequest,
+      targetReductionTco2e: '117',
+    }).expect(400);
   });
 
   it('refuse un corps sans réduction cible', async () => {
-    await solve({ id: 'haies', solveFor: 'hedgeKmCreatedPerYear' }).expect(400);
+    await solve({
+      request: haiesRequest,
+      solveFor: 'kilometresHaiesCreesParAn',
+    }).expect(400);
+  });
+
+  it('refuse un corps qui n’est pas un objet', async () => {
+    await solve([]).expect(400);
   });
 
   it('renvoie 400 quand le paquet juge la requête invalide', async () => {
     const response = await solve({
-      id: 'haies',
+      request: haiesRequest,
       solveFor: 'parametre-inexistant',
       targetReductionTco2e: '117',
     });
@@ -83,14 +95,16 @@ describe('POST /planet/solutions', () => {
 
   it('renvoie 422 quand la cible est hors d’atteinte', async () => {
     const response = await solve({
-      id: 'batiments_machines_agricoles',
-      territory: { level: 'region', code: '84' },
-      parameters: {
-        naturalGasReductionFraction: '0.1',
-        petroleumProductsReductionFraction: '0.1',
-        heatReductionFraction: '0.1',
+      request: {
+        id: 'batiments_machines_agricoles',
+        territory: { level: 'region', code: '84' },
+        parameters: {
+          fractionReductionGazNaturel: '0.1',
+          fractionReductionProduitsPetroliers: '0.1',
+          fractionReductionChaleur: '0.1',
+        },
       },
-      solveFor: 'electricityReductionFraction',
+      solveFor: 'fractionReductionElectricite',
       targetReductionTco2e: '999999999',
     });
 
@@ -101,15 +115,15 @@ describe('POST /planet/solutions', () => {
 
   it('renvoie le paramètre trouvé et l’estimation correspondante', async () => {
     const response = await solve({
-      id: 'haies',
-      solveFor: 'hedgeKmCreatedPerYear',
+      request: haiesRequest,
+      solveFor: 'kilometresHaiesCreesParAn',
       targetReductionTco2e: '117',
     });
 
     expect({ status: response.status, body: response.body }).toEqual({
       status: 200,
       body: {
-        solveFor: 'hedgeKmCreatedPerYear',
+        solveFor: 'kilometresHaiesCreesParAn',
         value: expect.any(String),
         estimate: {
           reduction: expect.any(String),

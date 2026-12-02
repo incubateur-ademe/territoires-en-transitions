@@ -17,6 +17,10 @@ export const levierGesErrorConfig: TrpcErrorHandlerConfig<LevierGesError> = {
       code: 'UNPROCESSABLE_CONTENT',
       messageFromCause: true,
     },
+    territory_out_of_scope: {
+      code: 'UNPROCESSABLE_CONTENT',
+      messageFromCause: true,
+    },
     missing_data: { code: 'UNPROCESSABLE_CONTENT', messageFromCause: true },
     unreachable_target: {
       code: 'UNPROCESSABLE_CONTENT',

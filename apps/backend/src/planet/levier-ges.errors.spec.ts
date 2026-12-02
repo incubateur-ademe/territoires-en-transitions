@@ -21,14 +21,15 @@ describe('toLevierGesFailure', () => {
     },
     { kind: 'unknown_territory', level: 'epci', code: '1' },
     { kind: 'level_not_computed', lever: 'haies', level: 'epci' },
+    { kind: 'territory_out_of_scope', level: 'region', code: '94' },
     { kind: 'missing_data', dataset: 'd', key: 'k' },
     {
       kind: 'unreachable_target',
-      solveFor: 'hedgeKmCreatedPerYear',
+      solveFor: 'kilometresHaiesCreesParAn',
       minReduction: '0',
       maxReduction: '100',
     },
-    { kind: 'non_monotonic_parameter', solveFor: 'hedgeKmCreatedPerYear' },
+    { kind: 'non_monotonic_parameter', solveFor: 'kilometresHaiesCreesParAn' },
   ];
 
   test.each(readableErrors)(

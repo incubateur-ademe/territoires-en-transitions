@@ -1,15 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { success, Result } from '@tet/backend/utils/result.type';
-import type { EstimateUntrustedRequest } from 'ademe-planet';
-import type { EstimateLevierGesRequest } from './estimate-levier-ges.request';
-import type { EstimateLevierGesResponse } from './estimate-levier-ges.response';
+import type { Estimate, EstimateUntrustedRequest } from 'ademe-planet';
 import {
   LevierGesError,
   logInvalidDataset,
   toLevierGesFailure,
 } from './levier-ges.errors';
 import { LEVIERS_GES_ESTIMATOR } from './leviers-ges-estimator.provider';
-import { toEstimateLevierGesResponse } from './to-estimate-levier-ges-response';
 
 @Injectable()
 export class EstimateLevierGesService {
@@ -20,13 +17,9 @@ export class EstimateLevierGesService {
     private readonly estimator: EstimateUntrustedRequest
   ) {}
 
-  estimate(
-    request: EstimateLevierGesRequest
-  ): Result<EstimateLevierGesResponse, LevierGesError> {
-    return this.estimator(request).match<
-      Result<EstimateLevierGesResponse, LevierGesError>
-    >(
-      (estimate) => success(toEstimateLevierGesResponse(estimate)),
+  estimate(request: unknown): Result<Estimate, LevierGesError> {
+    return this.estimator(request).match<Result<Estimate, LevierGesError>>(
+      (estimate) => success(estimate),
       (error) => {
         logInvalidDataset(this.logger, error);
         return toLevierGesFailure(error);

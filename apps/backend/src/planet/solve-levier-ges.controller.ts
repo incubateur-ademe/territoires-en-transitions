@@ -2,6 +2,7 @@ import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiBody,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -11,19 +12,15 @@ import {
 import { ApiUsageEnum } from '@tet/backend/utils/api/api-usage-type.enum';
 import { ApiUsage } from '@tet/backend/utils/api/api-usage.decorator';
 import { createControllerErrorHandler } from '@tet/backend/utils/nest/controller-error-handler';
-import { createZodDto } from 'nestjs-zod';
+import {
+  SOLUTION_JSON_SCHEMA,
+  SOLVE_REQUEST_JSON_SCHEMA,
+  type Solution,
+  type SolveInput,
+} from 'ademe-planet';
 import { levierGesErrorConfig } from './levier-ges.errors';
-import { solveLevierGesRequestSchema } from './solve-levier-ges.request';
-import { solveLevierGesResponseSchema } from './solve-levier-ges.response';
 import { SolveLevierGesService } from './solve-levier-ges.service';
-
-class SolveLevierGesRequestClass extends createZodDto(
-  solveLevierGesRequestSchema
-) {}
-
-class SolveLevierGesResponseClass extends createZodDto(
-  solveLevierGesResponseSchema
-) {}
+import { toOpenApiSchema } from './to-open-api-schema';
 
 @ApiTags('PlanET')
 @ApiBearerAuth()
@@ -43,19 +40,18 @@ export class SolveLevierGesController {
     description:
       "Calcul inverse de l'estimation : les autres paramètres de la requête restent fixés. Chaque appel relance l'estimation plusieurs centaines de fois au plus, à réserver à une recherche ponctuelle.",
   })
-  @ApiOkResponse({ type: SolveLevierGesResponseClass })
+  @ApiBody({ schema: toOpenApiSchema(SOLVE_REQUEST_JSON_SCHEMA) })
+  @ApiOkResponse({ schema: toOpenApiSchema(SOLUTION_JSON_SCHEMA) })
   @ApiBadRequestResponse({
     description:
-      "Corps de requête invalide (format de validation commun à l'API), ou levier, paramètre cherché ou cible invalides (détail dans `message`)",
+      'Requête invalide : levier, paramètre cherché ou cible invalides (détail dans `message`)',
   })
   @ApiNotFoundResponse({ description: 'Territoire inconnu' })
   @ApiUnprocessableEntityResponse({
     description:
       "Cible hors d'atteinte, paramètre dont la réduction n'est pas monotone, levier non calculé à ce niveau, ou territoire sans donnée",
   })
-  solve(
-    @Body() request: SolveLevierGesRequestClass
-  ): SolveLevierGesResponseClass {
-    return this.getResultDataOrThrow(this.solveLevierGesService.solve(request));
+  solve(@Body() input: SolveInput): Solution {
+    return this.getResultDataOrThrow(this.solveLevierGesService.solve(input));
   }
 }

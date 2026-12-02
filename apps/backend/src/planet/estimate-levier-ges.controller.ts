@@ -2,6 +2,7 @@ import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiBody,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -11,19 +12,14 @@ import {
 import { ApiUsageEnum } from '@tet/backend/utils/api/api-usage-type.enum';
 import { ApiUsage } from '@tet/backend/utils/api/api-usage.decorator';
 import { createControllerErrorHandler } from '@tet/backend/utils/nest/controller-error-handler';
-import { createZodDto } from 'nestjs-zod';
-import { estimateLevierGesRequestSchema } from './estimate-levier-ges.request';
-import { estimateLevierGesResponseSchema } from './estimate-levier-ges.response';
+import {
+  ESTIMATE_REQUEST_JSON_SCHEMA,
+  ESTIMATE_RESPONSE_JSON_SCHEMA,
+  type Estimate,
+} from 'ademe-planet';
 import { EstimateLevierGesService } from './estimate-levier-ges.service';
 import { levierGesErrorConfig } from './levier-ges.errors';
-
-class EstimateLevierGesRequestClass extends createZodDto(
-  estimateLevierGesRequestSchema
-) {}
-
-class EstimateLevierGesResponseClass extends createZodDto(
-  estimateLevierGesResponseSchema
-) {}
+import { toOpenApiSchema } from './to-open-api-schema';
 
 @ApiTags('PlanET')
 @ApiBearerAuth()
@@ -45,19 +41,18 @@ export class EstimateLevierGesController {
     description:
       "Méthodes de calcul du tableur ADEME PlanET V1. Il s'agit d'estimations : restituer systématiquement les `limits` et `appliedAssumptions` renvoyées avec le résultat.",
   })
-  @ApiOkResponse({ type: EstimateLevierGesResponseClass })
+  @ApiBody({ schema: toOpenApiSchema(ESTIMATE_REQUEST_JSON_SCHEMA) })
+  @ApiOkResponse({ schema: toOpenApiSchema(ESTIMATE_RESPONSE_JSON_SCHEMA) })
   @ApiBadRequestResponse({
     description:
-      "Corps de requête invalide (format de validation commun à l'API), ou levier inconnu / paramètres du levier invalides (paramètres fautifs listés dans `message`)",
+      'Requête invalide : levier inconnu ou paramètres du levier invalides (paramètres fautifs listés dans `message`)',
   })
   @ApiNotFoundResponse({ description: 'Territoire inconnu' })
   @ApiUnprocessableEntityResponse({
     description:
       "Levier non calculé à ce niveau, ou territoire sans donnée (par exemple l'outre-mer)",
   })
-  estimate(
-    @Body() request: EstimateLevierGesRequestClass
-  ): EstimateLevierGesResponseClass {
+  estimate(@Body() request: unknown): Estimate {
     return this.getResultDataOrThrow(
       this.estimateLevierGesService.estimate(request)
     );

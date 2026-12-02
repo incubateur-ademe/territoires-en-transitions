@@ -88,7 +88,10 @@ describe('POST /planet/estimations', () => {
     const response = await estimate({
       id: 'transport_marchandises_report_modal',
       territory: { level: 'departement', code: '35' },
-      parameters: { roadToRailFraction: '0.1', roadToWaterwayFraction: '0.05' },
+      parameters: {
+        fractionRouteVersFerroviaire: '0.1',
+        fractionRouteVersFluvial: '0.05',
+      },
     });
 
     expect({ status: response.status, body: response.body }).toEqual(
@@ -100,7 +103,10 @@ describe('POST /planet/estimations', () => {
     const response = await estimate({
       id: 'transport_marchandises_report_modal',
       territory: { level: 'region', code: '99' },
-      parameters: { roadToRailFraction: '0.1', roadToWaterwayFraction: '0.05' },
+      parameters: {
+        fractionRouteVersFerroviaire: '0.1',
+        fractionRouteVersFluvial: '0.05',
+      },
     });
 
     expect({ status: response.status, body: response.body }).toEqual(
@@ -113,10 +119,10 @@ describe('POST /planet/estimations', () => {
       id: 'batiments_machines_agricoles',
       territory: { level: 'region', code: '99' },
       parameters: {
-        electricityReductionFraction: '0.1',
-        naturalGasReductionFraction: '0.1',
-        petroleumProductsReductionFraction: '0.1',
-        heatReductionFraction: '0.1',
+        fractionReductionElectricite: '0.1',
+        fractionReductionGazNaturel: '0.1',
+        fractionReductionProduitsPetroliers: '0.1',
+        fractionReductionChaleur: '0.1',
       },
     });
 
@@ -128,7 +134,7 @@ describe('POST /planet/estimations', () => {
   it('renvoie les cinq champs de l’estimation pour un levier sans territoire', async () => {
     const response = await estimate({
       id: 'haies',
-      parameters: { hedgeKmCreatedPerYear: '10' },
+      parameters: { kilometresHaiesCreesParAn: '10' },
     });
 
     expect({ status: response.status, body: response.body }).toEqual({
