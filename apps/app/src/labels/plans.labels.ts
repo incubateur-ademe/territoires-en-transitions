@@ -835,6 +835,8 @@ export const plansLabels = {
   indicateursObjectifsDeplacer: "Déplacer l'indicateur",
   indicateursObjectifsResultatsCollectivite: 'Résultats de la collectivité',
   indicateursObjectifsResultatsDepot: 'Dépôt PCAET',
+  indicateursObjectifsSurvolReference: 'Année de référence',
+  indicateursObjectifsSurvolObjectif: 'Objectif',
   indicateursObjectifsDepotPcaet:
     'Résultat saisi dans le dépôt PCAET. Aucun résultat saisi par la collectivité depuis.',
   indicateursObjectifsOrdreErreur:

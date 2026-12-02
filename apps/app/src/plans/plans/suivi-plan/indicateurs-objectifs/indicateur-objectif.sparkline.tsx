@@ -1,3 +1,4 @@
+import { appLabels } from '@/app/labels/catalog';
 import {
   IndicateurObjectifHorizon,
   IndicateurResultat,
@@ -11,8 +12,6 @@ const HEIGHT = 120;
 // la marge gauche loge la pastille de la valeur survolée
 const PADDING = { left: 30, right: 28, top: 16, bottom: 22 };
 const MIN_TICK_GAP = 32;
-// Une année au bord gauche s'y aligne au lieu d'être centrée et rognée.
-const EDGE_LABEL_ZONE = 12;
 
 type Point = { x: number; valeur: number };
 
@@ -20,9 +19,13 @@ type TickKind = 'cible' | 'depart' | 'resultat';
 
 const TICK_CLASSNAMES: Record<TickKind, string> = {
   cible: 'fill-primary-9 font-bold',
-  depart: 'fill-new-1 font-bold',
+  depart: 'fill-primary-9 font-bold',
   resultat: 'fill-grey-8',
 };
+
+// les séries dans l'ordre de l'infobulle ; le premier présent guide le survol
+const SERIES = ['resultat', 'depart', 'objectif'] as const;
+type Serie = (typeof SERIES)[number];
 
 // Une date de valeur en année décimale : les périodicités infra-annuelles se
 // placent entre deux années.
@@ -39,10 +42,11 @@ const toPath = (points: { x: number; y: number }[]) =>
     .join(' ');
 
 /**
- * La mini-courbe d'une carte : les résultats en trait plein, puis les objectifs
- * jusqu'à l'horizon en pointillés depuis le dernier résultat. La couleur suit
- * celle du texte : primaire, ou info pour une donnée open data. Le point de
- * départ du chemin parcouru ressort dans une autre couleur, avec son année.
+ * La mini-courbe d'une carte, aux couleurs des graphes de la page indicateur :
+ * les résultats en trait plein, dans la couleur du texte (primaire, ou info pour
+ * une donnée open data) ; les objectifs en orange, en trait plein jusqu'à
+ * l'année en cours puis en pointillés ; l'année de référence en point blanc
+ * cerclé. Le survol désigne une année et liste chaque série qui y a un point.
  */
 export const IndicateurObjectifSparkline = ({
   resultats,
@@ -52,6 +56,7 @@ export const IndicateurObjectifSparkline = ({
   isOpenData,
   formatValeur,
   libelleSerie,
+  anneeCourante = new Date().getFullYear(),
 }: {
   resultats: IndicateurResultat[];
   objectifs: IndicateurObjectifHorizon[];
@@ -59,20 +64,21 @@ export const IndicateurObjectifSparkline = ({
   depart?: IndicateurValeurAnnee | null;
   isOpenData: boolean;
   formatValeur: (valeur: number) => string;
-  /** Le nom de la série dans l'infobulle du survol */
+  /** Le nom de la série des résultats dans l'infobulle du survol */
   libelleSerie: string;
+  /** Les objectifs jusqu'à cette année sont reliés en trait plein */
+  anneeCourante?: number;
 }) => {
   const svgRef = useRef<SVGSVGElement>(null);
-  const [survolIndex, setSurvolIndex] = useState<number | null>(null);
+  const [survolX, setSurvolX] = useState<number | null>(null);
 
   const serie: Point[] = resultats.map(({ dateValeur, valeur }) => ({
     x: toAnnee(dateValeur),
     valeur,
   }));
-  const projection: Point[] = objectifs.map(({ annee, valeur }) => ({
-    x: annee,
-    valeur,
-  }));
+  const projection: Point[] = objectifs
+    .map(({ annee, valeur }) => ({ x: annee, valeur }))
+    .toSorted((a, b) => a.x - b.x);
   // Le départ est un point de la série, ou celui du dépôt PCAET s'il n'en est
   // pas un (année de référence absente des résultats de la collectivité).
   const departPoint: Point | null = depart
@@ -116,18 +122,23 @@ export const IndicateurObjectifSparkline = ({
           1
         )},${baseline} L${scaleX(serie[0].x).toFixed(1)},${baseline} Z`
       : '';
-  // Les pointillés partent du dernier résultat vers les objectifs à venir : un
-  // objectif d'une année déjà mesurée garde son point, sans ramener la ligne en
-  // arrière.
-  const objectifsAVenir = projection.filter(({ x }) => x > dernier.x);
-  const ligneProjection = objectifsAVenir.length
-    ? toPath([dernier, ...objectifsAVenir].map(toXY))
+
+  // Les objectifs ont leur propre ligne : pleine entre ceux déjà échus,
+  // pointillée vers ceux à venir. Sans objectif échu, les pointillés partent
+  // du dernier résultat : la carte garde sa trajectoire vers la cible.
+  const objectifsPasses = projection.filter(({ x }) => x <= anneeCourante);
+  const objectifsAVenir = projection.filter(({ x }) => x > anneeCourante);
+  const ligneObjectifsPasses =
+    objectifsPasses.length > 1 ? toPath(objectifsPasses.map(toXY)) : '';
+  const departProjection = objectifsPasses.at(-1) ?? dernier;
+  const ligneObjectifsAVenir = objectifsAVenir.length
+    ? toPath([departProjection, ...objectifsAVenir].map(toXY))
     : '';
 
   // Les années de l'axe : l'objectif retenu d'abord, puis le départ, le premier
-  // et le dernier résultat s'il reste de la place. Un repère se place sur son point
-  // et seul son libellé est arrondi à l'année : un résultat d'octobre placé au
-  // 1er janvier sortirait du dessin.
+  // et le dernier résultat s'il reste de la place. Un repère se place sous son
+  // point et seul son libellé est arrondi à l'année : un résultat d'octobre placé
+  // au 1er janvier sortirait du dessin.
   const ticks: { x: number; annee: number; kind: TickKind }[] = [];
   const addTick = (position: number, kind: TickKind) => {
     const x = scaleX(position);
@@ -147,33 +158,68 @@ export const IndicateurObjectifSparkline = ({
   const cibleXY = cible ? toXY({ x: cible.annee, valeur: cible.valeur }) : null;
   const departXY = departPoint ? toXY(departPoint) : null;
 
-  // le point de la série le plus proche du curseur, en coordonnées du dessin
+  // un résultat qui est aussi l'année de référence se survole comme référence
+  const pointsParSerie: Record<Serie, Point[]> = {
+    resultat: serie.filter((point) => point !== departPoint),
+    depart: departPoint ? [departPoint] : [],
+    objectif: projection,
+  };
+
+  // le point le plus proche du curseur, toutes séries confondues, en
+  // coordonnées du dessin
   const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
     const rect = svgRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0) {
       return;
     }
     const x = ((event.clientX - rect.left) / rect.width) * WIDTH;
-    let plusProche = 0;
-    serie.forEach((point, index) => {
-      if (
-        Math.abs(scaleX(point.x) - x) <
-        Math.abs(scaleX(serie[plusProche].x) - x)
-      ) {
-        plusProche = index;
-      }
-    });
-    setSurvolIndex(plusProche);
+    const plusProche = tous.reduce((meilleur, point) =>
+      Math.abs(scaleX(point.x) - x) < Math.abs(scaleX(meilleur.x) - x)
+        ? point
+        : meilleur
+    );
+    setSurvolX(plusProche.x);
   };
 
-  const survol = survolIndex !== null ? serie[survolIndex] : null;
-  const survolXY = survol ? toXY(survol) : null;
-  const survolAnnee = survol ? Math.floor(survol.x) : null;
-  const survolValeur = survol ? formatValeur(survol.valeur) : null;
+  // L'année survolée regroupe, par série, son point le plus proche
+  const survolAnnee = survolX !== null ? Math.floor(survolX) : null;
+  const survols =
+    survolX === null || survolAnnee === null
+      ? []
+      : SERIES.flatMap((kind) => {
+          const candidats = pointsParSerie[kind].filter(
+            ({ x }) => Math.floor(x) === survolAnnee
+          );
+          if (!candidats.length) {
+            return [];
+          }
+          const point = candidats.reduce((meilleur, candidat) =>
+            Math.abs(candidat.x - survolX) < Math.abs(meilleur.x - survolX)
+              ? candidat
+              : meilleur
+          );
+          return [{ kind, point, xy: toXY(point) }];
+        });
+  const principal = survols[0] ?? null;
+  const survolValeur = principal ? formatValeur(principal.point.valeur) : null;
   const premierXY = toXY(serie[0]);
   // la valeur du premier point passe sous lui si elle sortirait du dessin
   const premierValeurY =
     premierXY.y - 7 > 8 ? premierXY.y - 7 : premierXY.y + 14;
+
+  const libellesSerie: Record<Serie, string> = {
+    resultat: libelleSerie,
+    depart: appLabels.indicateursObjectifsSurvolReference,
+    objectif: appLabels.indicateursObjectifsSurvolObjectif,
+  };
+  const pastillesSerie: Record<Serie, string> = {
+    resultat: isOpenData ? 'bg-info-1' : 'bg-primary-9',
+    depart: cn(
+      'bg-white border-2',
+      isOpenData ? 'border-info-1' : 'border-primary-9'
+    ),
+    objectif: 'bg-orange-1',
+  };
 
   return (
     <div className="relative w-full">
@@ -186,8 +232,20 @@ export const IndicateurObjectifSparkline = ({
         )}
         aria-hidden
         onPointerMove={onPointerMove}
-        onPointerLeave={() => setSurvolIndex(null)}
+        onPointerLeave={() => setSurvolX(null)}
       >
+        {[PADDING.top, (PADDING.top + baseline) / 2, baseline].map((y) => (
+          <line
+            key={y}
+            x1={PADDING.left}
+            x2={WIDTH - PADDING.right}
+            y1={y}
+            y2={y}
+            className="stroke-grey-3"
+            strokeWidth={1}
+            data-test="plans.suivi.indicateurs-objectifs.grille"
+          />
+        ))}
         {aire && <path d={aire} fill="currentColor" fillOpacity={0.08} />}
         {ligneResultats && (
           <path
@@ -197,13 +255,23 @@ export const IndicateurObjectifSparkline = ({
             strokeWidth={2}
           />
         )}
-        {ligneProjection && (
+        {ligneObjectifsPasses && (
           <path
-            d={ligneProjection}
+            d={ligneObjectifsPasses}
             fill="none"
-            stroke="currentColor"
+            className="stroke-orange-1"
+            strokeWidth={1.5}
+            data-test="plans.suivi.indicateurs-objectifs.objectifs-passes"
+          />
+        )}
+        {ligneObjectifsAVenir && (
+          <path
+            d={ligneObjectifsAVenir}
+            fill="none"
+            className="stroke-orange-1"
             strokeWidth={1.5}
             strokeDasharray="4 4"
+            data-test="plans.suivi.indicateurs-objectifs.objectifs-a-venir"
           />
         )}
         {serie.map((point, index) => {
@@ -226,9 +294,9 @@ export const IndicateurObjectifSparkline = ({
               cx={x}
               cy={y}
               r={3.5}
-              className="fill-white"
-              stroke="currentColor"
+              className="fill-white stroke-orange-1"
               strokeWidth={1.5}
+              data-test="plans.suivi.indicateurs-objectifs.objectif"
             />
           );
         })}
@@ -237,7 +305,8 @@ export const IndicateurObjectifSparkline = ({
             cx={departXY.x}
             cy={departXY.y}
             r={4}
-            className="fill-new-1 stroke-white"
+            className="fill-white"
+            stroke="currentColor"
             strokeWidth={1.5}
             data-test="plans.suivi.indicateurs-objectifs.depart"
           />
@@ -266,44 +335,52 @@ export const IndicateurObjectifSparkline = ({
             key={x}
             x={x}
             y={HEIGHT - 6}
-            textAnchor={x < PADDING.left + EDGE_LABEL_ZONE ? 'start' : 'middle'}
-            dx={x < PADDING.left + EDGE_LABEL_ZONE ? -PADDING.left : 0}
+            textAnchor="middle"
             className={cn('text-[10px]', TICK_CLASSNAMES[kind])}
           >
             {annee}
           </text>
         ))}
-        {survolXY && survolAnnee !== null && survolValeur !== null && (
+        {principal && survolAnnee !== null && survolValeur !== null && (
           <g data-test="plans.suivi.indicateurs-objectifs.survol">
             <line
-              x1={survolXY.x}
-              x2={survolXY.x}
+              x1={principal.xy.x}
+              x2={principal.xy.x}
               y1={PADDING.top}
-              y2={HEIGHT - PADDING.bottom}
+              y2={baseline}
               stroke="currentColor"
               strokeOpacity={0.5}
               strokeDasharray="3 3"
             />
             <line
               x1={PADDING.left}
-              x2={survolXY.x}
-              y1={survolXY.y}
-              y2={survolXY.y}
+              x2={principal.xy.x}
+              y1={principal.xy.y}
+              y2={principal.xy.y}
               stroke="currentColor"
               strokeOpacity={0.5}
               strokeDasharray="3 3"
             />
-            <circle
-              cx={survolXY.x}
-              cy={survolXY.y}
-              r={4.5}
-              className="fill-white"
-              stroke="currentColor"
-              strokeWidth={2}
-            />
+            {survols.map(({ kind, xy }) => (
+              <circle
+                key={kind}
+                cx={xy.x}
+                cy={xy.y}
+                r={kind === 'resultat' ? 4.5 : 5}
+                className={cn(
+                  kind === 'resultat' && 'stroke-white',
+                  kind === 'depart' && 'fill-white',
+                  kind === 'objectif' && 'fill-white stroke-orange-1'
+                )}
+                fill={kind === 'resultat' ? 'currentColor' : undefined}
+                stroke={kind === 'depart' ? 'currentColor' : undefined}
+                strokeWidth={2}
+                data-test={`plans.suivi.indicateurs-objectifs.survol-${kind}`}
+              />
+            ))}
             <rect
               x={Math.max(0, PADDING.left - 4 - (survolValeur.length * 6 + 8))}
-              y={survolXY.y - 7}
+              y={principal.xy.y - 7}
               width={survolValeur.length * 6 + 8}
               height={14}
               rx={3}
@@ -314,14 +391,14 @@ export const IndicateurObjectifSparkline = ({
                 Math.max(0, PADDING.left - 4 - (survolValeur.length * 6 + 8)) +
                 (survolValeur.length * 6 + 8) / 2
               }
-              y={survolXY.y + 3}
+              y={principal.xy.y + 3}
               textAnchor="middle"
               className="fill-white text-[10px] font-bold"
             >
               {survolValeur}
             </text>
             <rect
-              x={survolXY.x - 17}
+              x={principal.xy.x - 17}
               y={HEIGHT - 19}
               width={34}
               height={15}
@@ -329,7 +406,7 @@ export const IndicateurObjectifSparkline = ({
               className="fill-grey-8"
             />
             <text
-              x={survolXY.x}
+              x={principal.xy.x}
               y={HEIGHT - 8}
               textAnchor="middle"
               className="fill-white text-[10px] font-bold"
@@ -339,26 +416,32 @@ export const IndicateurObjectifSparkline = ({
           </g>
         )}
       </svg>
-      {survolXY && survolAnnee !== null && survolValeur !== null && (
+      {principal && survolAnnee !== null && (
         <div
           className="pointer-events-none absolute top-0 flex flex-col gap-0.5 rounded border border-grey-3 bg-white px-2 py-1.5 text-xs shadow-md whitespace-nowrap"
           style={{
-            left: `${(survolXY.x / WIDTH) * 100}%`,
+            left: `${(principal.xy.x / WIDTH) * 100}%`,
             transform:
-              survolXY.x / WIDTH > 0.55
+              principal.xy.x / WIDTH > 0.55
                 ? 'translateX(calc(-100% - 10px))'
                 : 'translateX(10px)',
           }}
+          data-test="plans.suivi.indicateurs-objectifs.infobulle"
         >
           <span className="font-bold text-primary-9">{survolAnnee}</span>
-          <span className="flex items-center gap-1.5 text-grey-8">
-            <span
-              className="inline-block size-2 rounded-full bg-current"
-              aria-hidden
-            />
-            {libelleSerie}
-            <b className="text-primary-9">{survolValeur}</b>
-          </span>
+          {survols.map(({ kind, point }) => (
+            <span key={kind} className="flex items-center gap-1.5 text-grey-8">
+              <span
+                className={cn(
+                  'inline-block size-2 rounded-full',
+                  pastillesSerie[kind]
+                )}
+                aria-hidden
+              />
+              {libellesSerie[kind]}
+              <b className="text-primary-9">{formatValeur(point.valeur)}</b>
+            </span>
+          ))}
         </div>
       )}
       <ul
