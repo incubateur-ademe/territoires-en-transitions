@@ -6,7 +6,7 @@ import { downloadElementAsImage } from '@/app/utils/download-element-as-image';
 import { ButtonMenu } from '@tet/ui';
 import { RefObject } from 'react';
 
-/** Le menu « trois points » d'une carte : son Excel et son graphique en PNG */
+/** Le bouton de téléchargement d'une carte : son Excel et son graphique en PNG */
 export const IndicateurObjectifMenu = ({
   indicateurId,
   titre,
@@ -23,10 +23,10 @@ export const IndicateurObjectifMenu = ({
 
   return (
     <ButtonMenu
-      icon="more-line"
+      icon="download-line"
       variant="grey"
       size="xs"
-      title={appLabels.indicateurOptions}
+      title={appLabels.telecharger}
       dataTest="plans.suivi.indicateurs-objectifs.carte.menu"
       menu={{
         placement: 'bottom-end',
