@@ -731,6 +731,13 @@ backend et site au commit de tête (images taguées du SHA complet), puis
 Coolify lit le compose sur `main`, pas sur la branche de la PR : une modification de
 `preview/docker-compose.yml` ne vaut pour les previews qu'une fois mergée.
 
+**Accès à la base d'une preview** (opérateurs, VPN actif) : `make preview-db-tunnel pr=<n>`
+ouvre un tunnel SSH (`tet-ops`) vers son conteneur `db`, qui ne publie aucun port, sur
+`postgresql://postgres:postgres@localhost:55432/postgres`. Le port évite ceux de la stack
+locale (`5432x`), qui peut tourner en même temps ; `port=<p>` pour ouvrir plusieurs tunnels.
+Pour inspecter ou corriger : la base issue de la prod passe par le label `preview-db-prod-anon`, qui
+garantit la pseudonymisation, pas par un `restore.sh` à travers ce tunnel.
+
 Mise en service :
 
 1. `terraform apply -var preview_github_app_uuid=<uuid> -var preview_git_branch=<branche>`
