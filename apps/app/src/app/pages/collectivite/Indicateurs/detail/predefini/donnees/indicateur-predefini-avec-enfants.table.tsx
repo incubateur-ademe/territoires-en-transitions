@@ -144,6 +144,7 @@ const ReadyTable = ({
     const children = toSousIndicateurTable({
       data,
       hasTotalRow: false,
+      detailWarning: isCollectivite ? 'without-revert' : 'none',
       visibleRows: visibleRows.filter(
         ({ rowKey }) =>
           rowKey !== groupRowKey &&

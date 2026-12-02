@@ -331,10 +331,7 @@ const toCellsByDateOfNode = ({
   context: SousIndicateursSource;
   visitedIds?: ReadonlySet<number>;
 }): CellsByDate => {
-  if (
-    node.enfantIds.length === 0 ||
-    !context.totalsByIndicateurId.has(node.id)
-  ) {
+  if (node.enfantIds.length === 0) {
     return toCellsByDateFromValeurs(
       context.valeursByIndicateurId.get(node.id) ?? []
     );

@@ -13,6 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   hasValeursOnPeriode,
   toSousIndicateurTable,
+  type DetailWarning,
 } from './to-sous-indicateur-table-rows';
 
 const EMPTY = { status: 'empty' } as const;
@@ -116,6 +117,7 @@ describe('toSousIndicateurTable', () => {
     const { rows } = toSousIndicateurTable({
       data,
       hasTotalRow: false,
+      detailWarning: 'with-revert',
       visibleRows: data.rows,
       periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
       collectiviteId: 1,
@@ -168,14 +170,17 @@ describe('toSousIndicateurTable : valeurs d’une ligne qui a des enfants', () =
     data,
     hasTotalRow = false,
     saveValeur = vi.fn().mockResolvedValue(true),
+    detailWarning = 'with-revert',
   }: {
     data: SousIndicateursTableData;
     hasTotalRow?: boolean;
     saveValeur?: SaveSousIndicateurValeur;
+    detailWarning?: DetailWarning;
   }) =>
     toSousIndicateurTable({
       data,
       hasTotalRow,
+      detailWarning,
       visibleRows: data.rows,
       periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
       collectiviteId: 1,
@@ -261,6 +266,41 @@ describe('toSousIndicateurTable : valeurs d’une ligne qui a des enfants', () =
     expect(row.cellOf(periode)).toMatchObject({ warnings: {} });
   });
 
+  it("signale l'incohérence sans proposer de revenir à la somme quand aucun total calculé ne peut la remplacer", () => {
+    const [row] = toTable({
+      data: toParentData({
+        resultat: { status: 'entered', valeur: 80, incoherentDetail: 90 },
+      }),
+      detailWarning: 'without-revert',
+    });
+
+    expect(row.cellOf(periode)).toMatchObject({
+      warnings: {
+        resultat: {
+          message: 'La somme des sous-indicateurs contredit ce total',
+          sumLabel: appLabels.indicateurTotalSaisiSomme({ detailSum: 90 }),
+        },
+      },
+    });
+    expect(
+      (row.cellOf(periode) as { warnings: Record<string, object> }).warnings
+        .resultat
+    ).not.toHaveProperty('revertLabel');
+  });
+
+  it("ne signale rien pour les valeurs d'une source qui n'est pas saisie par la collectivité", () => {
+    const [row] = toTable({
+      data: toParentData({
+        resultat: { status: 'entered', valeur: 80, incoherentDetail: 90 },
+      }),
+      detailWarning: 'none',
+    });
+
+    expect(
+      (row.cellOf(periode) as { warnings: Record<string, object> }).warnings
+    ).toEqual({});
+  });
+
   it("permet de saisir la ligne de total de l'indicateur", async () => {
     const saveValeur = vi.fn().mockResolvedValue(true);
     const [totalRow] = toTable({
@@ -293,6 +333,7 @@ describe('toSousIndicateurTable : case sans valeur', () => {
     toSousIndicateurTable({
       data,
       hasTotalRow: false,
+      detailWarning: 'with-revert',
       visibleRows: data.rows,
       periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
       collectiviteId: 1,

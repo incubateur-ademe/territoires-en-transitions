@@ -93,13 +93,23 @@ const toIncompleteLabels = (
     })
   );
 
-const toWarnings = (
-  cells: SousIndicateurPeriodCells
-): IndicateurValeurWarnings =>
+export type DetailWarning = 'none' | 'with-revert' | 'without-revert';
+
+const toWarnings = ({
+  cells,
+  detailWarning,
+}: {
+  cells: SousIndicateurPeriodCells;
+  detailWarning: DetailWarning;
+}): IndicateurValeurWarnings =>
   Object.fromEntries(
     INDICATEUR_VALEUR_FIELDS.flatMap((field) => {
       const cell = cells[field];
-      if (cell.status !== 'entered' || cell.incoherentDetail === null) {
+      if (
+        detailWarning === 'none' ||
+        cell.status !== 'entered' ||
+        cell.incoherentDetail === null
+      ) {
         return [];
       }
       return [
@@ -107,7 +117,7 @@ const toWarnings = (
           field,
           toIncoherentDetailWarning({
             detailSum: cell.incoherentDetail,
-            canRevert: true,
+            canRevert: detailWarning === 'with-revert',
           }),
         ],
       ];
@@ -167,11 +177,13 @@ const toLeafCell = ({
   cells,
   indicateurId,
   isReadonly,
+  detailWarning,
   emptyLabel = appLabels.indicateurValeurAbsente,
 }: {
   cells: SousIndicateurPeriodCells;
   indicateurId: number;
   isReadonly: boolean;
+  detailWarning: DetailWarning;
   emptyLabel?: string;
 }): PeriodeTableCell | null => {
   const resultat = toValeurOrUndefined(cells.resultat);
@@ -186,7 +198,7 @@ const toLeafCell = ({
     isReadonly,
     emptyLabel,
     dataSource: String(indicateurId),
-    warnings: toWarnings(cells),
+    warnings: toWarnings({ cells, detailWarning }),
     incompleteLabels: toIncompleteLabels(cells),
   };
 };
@@ -207,11 +219,13 @@ const toTotalRow = ({
   data,
   periodicite,
   isReadonly,
+  detailWarning,
   saveValeur,
 }: {
   data: SousIndicateursTableData;
   periodicite: IndicateurPeriodicite;
   isReadonly: boolean;
+  detailWarning: DetailWarning;
   saveValeur: SaveSousIndicateurValeur;
 }): PeriodeTableRow => ({
   key: TOTAL_ROW_KEY,
@@ -230,8 +244,12 @@ const toTotalRow = ({
       periodicite,
     });
     return (
-      toLeafCell({ cells, indicateurId: data.rootId, isReadonly }) ??
-      toContentCell({ cells, isBold: true })
+      toLeafCell({
+        cells,
+        indicateurId: data.rootId,
+        isReadonly,
+        detailWarning,
+      }) ?? toContentCell({ cells, isBold: true })
     );
   },
   onSave: (periode, field, value) =>
@@ -254,6 +272,7 @@ const toSousIndicateurRow = ({
   periodicite,
   collectiviteId,
   isReadonly,
+  detailWarning,
   saveValeur,
   onRequestDetach,
   renameSousIndicateur,
@@ -267,6 +286,7 @@ const toSousIndicateurRow = ({
   periodicite: IndicateurPeriodicite;
   collectiviteId: number;
   isReadonly: boolean;
+  detailWarning: DetailWarning;
   saveValeur: SaveSousIndicateurValeur;
   onRequestDetach: ((target: DetachTarget) => void) | undefined;
   renameSousIndicateur: RenameSousIndicateur | undefined;
@@ -352,6 +372,7 @@ const toSousIndicateurRow = ({
             cells,
             indicateurId: row.indicateurId,
             isReadonly,
+            detailWarning,
             emptyLabel,
           });
       return leafCell ?? toContentCell({ cells, isBold: false });
@@ -377,6 +398,7 @@ const toSousIndicateurRow = ({
 export const toSousIndicateurTable = ({
   data,
   hasTotalRow,
+  detailWarning,
   visibleRows,
   periodicite,
   collectiviteId,
@@ -392,6 +414,7 @@ export const toSousIndicateurTable = ({
 }: {
   data: SousIndicateursTableData;
   hasTotalRow: boolean;
+  detailWarning: DetailWarning;
   visibleRows: readonly SousIndicateurTableRow[];
   periodicite: IndicateurPeriodicite;
   collectiviteId: number;
@@ -413,7 +436,15 @@ export const toSousIndicateurTable = ({
   ),
   rows: [
     ...(hasTotalRow
-      ? [toTotalRow({ data, periodicite, isReadonly, saveValeur })]
+      ? [
+          toTotalRow({
+            data,
+            periodicite,
+            isReadonly,
+            detailWarning,
+            saveValeur,
+          }),
+        ]
       : []),
     ...visibleRows.map((row) =>
       toSousIndicateurRow({
@@ -421,6 +452,7 @@ export const toSousIndicateurTable = ({
         periodicite,
         collectiviteId,
         isReadonly,
+        detailWarning,
         saveValeur,
         onRequestDetach: requestDetachSousIndicateur,
         renameSousIndicateur,

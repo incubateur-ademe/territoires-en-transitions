@@ -96,6 +96,7 @@ const ReadyTable = ({
   const { periodes, rows } = toSousIndicateurTable({
     data,
     hasTotalRow: capabilities.canTotaliser,
+    detailWarning: 'with-revert',
     visibleRows,
     periodicite,
     collectiviteId,

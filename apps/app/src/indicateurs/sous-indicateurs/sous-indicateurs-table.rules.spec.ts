@@ -296,6 +296,21 @@ describe('buildSousIndicateursTableData', () => {
       });
     });
 
+    it('signale un total saisi incohérent même quand aucun total calculé n’est fourni pour ce parent', () => {
+      const data = toTableData({
+        valeursByIndicateurId: new Map([
+          ...toLeafValeurs({ ordures: 90, recyclables: null }),
+          [2, [{ dateValeur: DATE, resultat: 80, objectif: null }]],
+        ]),
+      });
+
+      expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toEqual({
+        status: 'entered',
+        valeur: 80,
+        incoherentDetail: 90,
+      });
+    });
+
     it("s'applique à la ligne de total de l'indicateur racine", () => {
       const data = toTableData({
         valeursByIndicateurId: new Map([
@@ -907,7 +922,11 @@ describe('buildSousIndicateursTableData : parent sans total', () => {
     });
 
     expect(toCellsOfRow(data, 'Ménagers')).toEqual([
-      { dateValeur: '2020-01-01', resultat: toValue(20), objectif: EMPTY },
+      {
+        dateValeur: '2020-01-01',
+        resultat: { status: 'entered', valeur: 20, incoherentDetail: null },
+        objectif: EMPTY,
+      },
     ]);
   });
 
