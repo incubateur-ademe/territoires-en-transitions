@@ -382,7 +382,8 @@ describe('Publication d’une démarche PCAET', () => {
         .from(DEMARCHE_PCAET_EXPORTS_BUCKET)
         .download(path);
     const paths = saveInStorageSpy.mock.calls.map(([{ path }]) => path);
-    expect(paths).toHaveLength(2);
+    // Seul le plan est stocké : les indicateurs sont figés en données.
+    expect(paths).toHaveLength(1);
     for (const path of paths) {
       expect((await download(path)).data).toBeNull();
     }
@@ -390,17 +391,19 @@ describe('Publication d’une démarche PCAET', () => {
     expect(await listTestDemarchePcaetExports(db, created.id)).toEqual(
       exportsTransmis
     );
-    for (const { storagePath } of exportsTransmis) {
-      expect((await download(storagePath)).data).not.toBeNull();
+    const pathsTransmis = exportsTransmis.flatMap(({ storagePath }) =>
+      storagePath === null ? [] : [storagePath]
+    );
+    expect(pathsTransmis).toHaveLength(1);
+    for (const path of pathsTransmis) {
+      expect((await download(path)).data).not.toBeNull();
     }
 
     // COMMIT ambigu : la base a pu valider des lignes que le service croit
     // annulées. Un chemin encore désigné n'est jamais retiré.
-    await app
-      .get(GenerateDemarchePcaetExportsService)
-      .discard(exportsTransmis.map(({ storagePath }) => storagePath));
-    for (const { storagePath } of exportsTransmis) {
-      expect((await download(storagePath)).data).not.toBeNull();
+    await app.get(GenerateDemarchePcaetExportsService).discard(pathsTransmis);
+    for (const path of pathsTransmis) {
+      expect((await download(path)).data).not.toBeNull();
     }
   });
 

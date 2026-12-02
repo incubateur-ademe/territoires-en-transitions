@@ -7,8 +7,7 @@ const specificErrors = [
   'DEMANDE_AVIS_NOT_FOUND',
   'DEMARCHE_PCAET_NOT_FOUND',
   'EXPORT_NOT_FOUND',
-  'ON_DEMAND_EXPORT_NOT_AVAILABLE',
-  'EXPORT_URL_ERROR',
+  'EXPORT_READ_ERROR',
   'BUILD_EXPORT_ERROR',
 ] as const;
 type SpecificError = (typeof specificErrors)[number];
@@ -35,14 +34,9 @@ export const demarchePcaetExportsErrorConfig: TrpcErrorHandlerConfig<SpecificErr
         code: 'NOT_FOUND',
         message: "Ce dépôt n'a pas de données à exporter pour ce classeur.",
       },
-      ON_DEMAND_EXPORT_NOT_AVAILABLE: {
-        code: 'PRECONDITION_FAILED',
-        message:
-          "L'export à ce jour n'est proposé que pour un dépôt soumis sans version figée.",
-      },
-      EXPORT_URL_ERROR: {
+      EXPORT_READ_ERROR: {
         code: 'INTERNAL_SERVER_ERROR',
-        message: "Le lien de téléchargement n'a pas pu être généré",
+        message: "Le classeur n'a pas pu être lu, réessayez.",
       },
       BUILD_EXPORT_ERROR: {
         code: 'INTERNAL_SERVER_ERROR',

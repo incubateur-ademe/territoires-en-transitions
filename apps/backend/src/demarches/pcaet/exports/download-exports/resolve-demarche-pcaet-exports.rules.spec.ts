@@ -7,11 +7,13 @@ import {
   type DemarchePcaetExportSnapshotRow,
 } from './resolve-demarche-pcaet-exports.rules';
 
+let nextId = 1;
 const row = (
   transition: DemarchePcaetExportTransition,
   type: DemarchePcaetExportType,
   createdAt: string
 ): DemarchePcaetExportSnapshotRow => ({
+  id: nextId++,
   transition,
   type,
   createdAt,
