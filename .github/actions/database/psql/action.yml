@@ -33,7 +33,7 @@ runs:
         docker run
         --rm
         --network ${{ inputs.network }}
-        postgres:15
+        postgres:17
         psql "${{ inputs.db_url }}" -c "${{ inputs.command }}" ${{ inputs.options }}
         )" >> "$GITHUB_OUTPUT"
 

@@ -33,12 +33,13 @@ x-dev-values:
 
 services:
   # ——————————————————————————— Base de données ———————————————————————————
-  # Postgres 15 (parité prod/CI, cf. supabase/config.toml major_version) —
+  # Postgres 17 (parité prod/CI, cf. supabase/config.toml major_version) —
   # l'image Supabase embarque extensions (pg_cron, http…), rôles et
-  # schémas auth/storage requis par les migrations sqitch.
+  # schémas auth/storage requis par les migrations sqitch. Volume d'une
+  # version majeure antérieure : le serveur refuse de démarrer, make db-reset.
   db:
     profiles: [supabase]
-    image: supabase/postgres:15.14.1.159
+    image: supabase/postgres:17.11.0.018
     ports:
       - '54322:5432'
     command:
@@ -333,7 +334,7 @@ services:
   # Données de test : exécute data_layer/seed/*.sh (psql fourni par l'image db)
   seeder:
     profiles: [dbtools]
-    image: supabase/postgres:15.14.1.151
+    image: supabase/postgres:17.11.0.018
     entrypoint: [sh]
     working_dir: /data_layer
     environment:

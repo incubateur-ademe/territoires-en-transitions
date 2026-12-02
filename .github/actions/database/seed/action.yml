@@ -25,5 +25,5 @@ runs:
         --volume ./data_layer:/data_layer
         --workdir /data_layer
         --env PG_URL=${{ inputs.db_url }}
-        postgres:15
+        postgres:17
         sh ${{ inputs.script }}
