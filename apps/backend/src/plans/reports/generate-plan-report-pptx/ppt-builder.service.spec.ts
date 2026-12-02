@@ -333,6 +333,41 @@ describe('PptBuilderService', () => {
   });
 
   describe('échec de lecture du graphique d’indicateur', () => {
+    it('borne les lectures simultanées et libère les places après un échec', async () => {
+      let active = 0;
+      let peak = 0;
+      pptBuilderService[
+        'indicateurChartService'
+      ].getIndicateurValeursAndChartData = vi.fn(async () => {
+        active += 1;
+        peak = Math.max(peak, active);
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        active -= 1;
+        return failure('DATABASE_ERROR', new Error('connexion perdue'));
+      });
+
+      const results = await Promise.allSettled(
+        [1, 2, 3, 4].map((indicateurId) =>
+          pptBuilderService['writeIndicateurChartImageFileAndLoadMedia']({
+            indicateurId,
+            collectivite: { id: 42 },
+            personnalisationReponses: {},
+            chartSize: { width: 100, height: 100 },
+          } as never)
+        )
+      );
+
+      expect(peak).toBe(2);
+      expect(active).toBe(0);
+      expect(results).toHaveLength(4);
+      for (const result of results) {
+        expect(result).toMatchObject({
+          status: 'rejected',
+          reason: expect.any(InternalServerErrorException),
+        });
+      }
+    });
+
     it('relance un refus de lecture en ForbiddenException dans les données territoriales', async () => {
       const service = pptBuilderService as any;
       service.trajectoireSnbc3FeatureFlag.isTrajectoireSnbc3EnabledForUserId =
@@ -380,7 +415,7 @@ describe('PptBuilderService', () => {
       );
     });
 
-    it('remonte PPT_BUILDER_ERROR avec l’exception relancée quand le graphique échoue pendant la génération', async () => {
+    it('attend les écritures en cours avant de renvoyer PPT_BUILDER_ERROR avec la cause du graphique', async () => {
       const service = pptBuilderService as any;
       const mediaDir = mkdtempSync(path.join(tmpdir(), 'plan-report-'));
       const outputDir = mkdtempSync(path.join(tmpdir(), 'plan-report-out-'));
@@ -390,10 +425,10 @@ describe('PptBuilderService', () => {
       });
       vi.spyOn(service, 'getPlanData').mockResolvedValue(
         success({
-          plan: { id: 1, type: { type: service.PCAET_TYPE } },
+          plan: { id: 1 },
           axes: [],
           sousAxesByAxe: {},
-          fiches: [],
+          fiches: [{ id: 1, indicateurs: [{ id: 10 }, { id: 11 }] }],
           planGeneralInfo: {},
           collectivite: { id: 42 },
           personnalisationReponses: {},
@@ -405,13 +440,22 @@ describe('PptBuilderService', () => {
       vi.spyOn(service, 'addSlide').mockImplementation(() => undefined);
       vi.spyOn(service, 'addPlanSummarySlide').mockResolvedValue(undefined);
       vi.spyOn(service, 'addPlanProgressSlide').mockResolvedValue([]);
-      service.trajectoireSnbc3FeatureFlag.isTrajectoireSnbc3EnabledForUserId =
-        vi.fn().mockResolvedValue(false);
-      service.indicateurChartService.getIndicateurValeursAndChartData = vi
-        .fn()
-        .mockResolvedValue(
-          failure('UNAUTHORIZED', new Error('Droits insuffisants'))
-        );
+      vi.spyOn(service, 'getIndicateurChartSize').mockResolvedValue({
+        width: 100,
+        height: 100,
+      });
+      let pendingWriteCompleted = false;
+      vi.spyOn(service, 'writeIndicateurChartImageFileAndLoadMedia')
+        .mockRejectedValueOnce(new ForbiddenException('Droits insuffisants'))
+        .mockImplementationOnce(async () => {
+          await new Promise<void>((resolve) => setImmediate(resolve));
+          pendingWriteCompleted = true;
+          return {
+            indicateurId: 11,
+            imageFile: 'chart.png',
+            totalFilledValeursCount: 1,
+          };
+        });
 
       const result = await pptBuilderService.buildPresentation({
         mediaDir,
@@ -421,10 +465,11 @@ describe('PptBuilderService', () => {
           templatePath: 'template_bilan.pptx',
           key: 'bilan',
         } as never,
-        request: { planId: 1 } as never,
+        request: { planId: 1, includeFicheIndicateursSlides: true } as never,
         userId: 'user-id',
       });
 
+      expect(pendingWriteCompleted).toBe(true);
       expect(result).toEqual({
         success: false,
         error: 'PPT_BUILDER_ERROR',
