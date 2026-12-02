@@ -26,5 +26,3 @@ export const listDemarchePcaetExportsOutputSchema = z.object({
 export type ListDemarchePcaetExportsOutput = z.infer<
   typeof listDemarchePcaetExportsOutputSchema
 >;
-
-export type DemarchePcaetExportUrl = { url: string; filename: string };

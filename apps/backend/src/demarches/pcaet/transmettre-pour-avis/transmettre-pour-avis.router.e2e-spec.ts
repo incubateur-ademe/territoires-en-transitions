@@ -589,14 +589,17 @@ describe('Cycle de vie de la démarche PCAET (transitions)', () => {
       });
 
       const exports = await listTestDemarchePcaetExports(db, created.id);
+      // Le plan et sa variante sont figés en classeur ; les indicateurs en
+      // données, dont le classeur est rendu à la demande.
       expect(
-        exports.map(({ transition, type, storagePath }) => ({
+        exports.map(({ transition, type, storagePath, data }) => ({
           transition,
           type,
           storagePath,
+          hasData: data !== null,
         }))
-      ).toEqual(
-        ['plan', 'plan_expurge', 'indicateurs'].map((type) => ({
+      ).toEqual([
+        ...['plan', 'plan_expurge'].map((type) => ({
           transition: 'transmettre_pour_avis',
           type,
           storagePath: expect.stringMatching(
@@ -604,8 +607,15 @@ describe('Cycle de vie de la démarche PCAET (transitions)', () => {
               `^${created.id}/transmettre_pour_avis/[0-9a-f-]{36}/${type}\\.xlsx$`
             )
           ),
-        }))
-      );
+          hasData: false,
+        })),
+        {
+          transition: 'transmettre_pour_avis',
+          type: 'indicateurs',
+          storagePath: null,
+          hasData: true,
+        },
+      ]);
       const byType = Object.fromEntries(exports.map((row) => [row.type, row]));
       expect(byType.plan.filename).toMatch(
         /^PCAET_.+_Plan_transmis-pour-avis_\d{4}-\d{2}-\d{2}\.xlsx$/
@@ -823,7 +833,8 @@ describe('Cycle de vie de la démarche PCAET (transitions)', () => {
 
       await expect(transmettre()).rejects.toThrow();
 
-      expect(writtenPaths()).toHaveLength(2);
+      // Seul le plan est stocké : les indicateurs sont figés en données.
+      expect(writtenPaths()).toHaveLength(1);
       for (const path of writtenPaths()) {
         expect(await isStored(path)).toBe(false);
       }
@@ -840,7 +851,8 @@ describe('Cycle de vie de la démarche PCAET (transitions)', () => {
 
       await expect(transmettre()).rejects.toThrow('EXPORT_GENERATION_ERROR');
 
-      expect(writtenPaths()).toHaveLength(2);
+      // Seul le plan est stocké : les indicateurs sont figés en données.
+      expect(writtenPaths()).toHaveLength(1);
       // Retrait en arrière-plan : la transaction ne l'attend pas.
       await vi.waitFor(async () => {
         for (const path of writtenPaths()) {

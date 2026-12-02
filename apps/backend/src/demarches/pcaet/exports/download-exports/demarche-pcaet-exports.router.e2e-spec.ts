@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { addTestCollectiviteAndUser } from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
 import { demarchePcaetCollectiviteCouverteTable } from '@tet/backend/demarches/shared/models/demarche-pcaet-collectivite-couverte.table';
 import { demarcheTable } from '@tet/backend/demarches/shared/models/demarche.table';
+import { indicateurValeurTable } from '@tet/backend/indicateurs/valeurs/indicateur-valeur.table';
 import { ficheActionTable } from '@tet/backend/plans/fiches/shared/models/fiche-action.table';
 import {
   getAuthToken,
@@ -17,9 +18,11 @@ import {
 } from '@tet/backend/users/models/auth.models';
 import ConfigurationService from '@tet/backend/utils/config/configuration.service';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
+import { DocumentStorageService } from '@tet/backend/utils/supabase/document-storage.service';
 import type { TrpcRouter } from '@tet/backend/utils/trpc/trpc.router';
+import type { PcaetDiagnosticExport } from '@tet/domain/demarches';
 import { CollectiviteRole } from '@tet/domain/users';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { Workbook } from 'exceljs';
 import request from 'supertest';
 import {
@@ -31,9 +34,12 @@ import {
   pickFreeRegionCode,
   publierTestDemarchePcaet,
 } from '../../demarches-pcaet.test-fixture';
+import { demarchePcaetExportTable } from '../../shared/models/demarche-pcaet-export.table';
+import { exportDiagnosticXLSX } from '../build-workbooks/export-diagnostic.xlsx';
+import { DEMARCHE_PCAET_EXPORTS_BUCKET } from '../demarche-pcaet-exports-storage.service';
 import { pcaetDemandeAvisTable } from '../../shared/models/pcaet-demande-avis.table';
-import { BuildOnDemandPcaetExportService } from './build-on-demand-pcaet-export.service';
 import type { DemarchePcaetExportRef } from './demarche-pcaet-exports.input';
+import { DownloadDemarchePcaetExportService } from './download-demarche-pcaet-export.service';
 
 const PLAN_NOM = 'Plan climat';
 const FICHE_VISIBLE = 'Rénover les écoles';
@@ -127,7 +133,28 @@ describe('Classeurs du dépôt PCAET (demarches.pcaet.exports)', () => {
         })
       : null;
 
-    return { user, caller, collectiviteId, demarcheId, plan, restreinteId };
+    return {
+      user,
+      credentials: fixture.user,
+      caller,
+      collectiviteId,
+      demarcheId,
+      plan,
+      restreinteId,
+    };
+  };
+
+  /** Les résultats du dépôt, modifiés après sa soumission. */
+  const setResultatsApresSoumission = async (collectiviteId: number) => {
+    await db.db
+      .update(indicateurValeurTable)
+      .set({ resultat: 424242 })
+      .where(
+        and(
+          eq(indicateurValeurTable.collectiviteId, collectiviteId),
+          isNotNull(indicateurValeurTable.resultat)
+        )
+      );
   };
 
   const transmettre = async ({
@@ -173,34 +200,38 @@ describe('Classeurs du dépôt PCAET (demarches.pcaet.exports)', () => {
     return { user, caller: router.createCaller({ user }), epci };
   };
 
-  /** Télécharge le classeur figé par le lien signé, tel que le front le fera. */
-  const downloadSnapshot = async (
-    caller: ReturnType<TrpcRouter['createCaller']>,
-    input: DemarchePcaetExportRef & { type: 'plan' | 'indicateurs' }
-  ) => {
-    const { url, filename } =
-      await caller.demarches.pcaet.exports.getDownloadUrl(input);
-    const response = await fetch(url);
-    expect(response.status).toBe(200);
-    const workbook = new Workbook();
-    await workbook.xlsx.load(await response.arrayBuffer());
-    return { workbook, filename };
-  };
-
-  const buildOnDemand = async (
+  /** Le classeur tel que le contrôleur l'enverra, ou l'échec du service. */
+  const download = async (
     user: AuthenticatedUser,
     ref: DemarchePcaetExportRef,
     type: 'plan' | 'indicateurs'
   ) => {
     const result = await app
-      .get(BuildOnDemandPcaetExportService)
-      .build({ ref, type }, { user });
+      .get(DownloadDemarchePcaetExportService)
+      .download({ ref, type }, { user });
     if (!result.success) {
       return result;
     }
+    const { content, filename } = result.data;
+    const buffer = Buffer.isBuffer(content)
+      ? content
+      : Buffer.concat(await content.toArray());
     const workbook = new Workbook();
-    await workbook.xlsx.load(result.data.buffer as unknown as ArrayBuffer);
-    return { ...result, workbook };
+    await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+    return { success: true as const, filename, workbook };
+  };
+
+  /** Comme `download`, mais un échec fait échouer le test. */
+  const downloadOk = async (
+    user: AuthenticatedUser,
+    ref: DemarchePcaetExportRef,
+    type: 'plan' | 'indicateurs'
+  ) => {
+    const result = await download(user, ref, type);
+    if (!result.success) {
+      throw new Error(`Téléchargement refusé : ${result.error}`);
+    }
+    return result;
   };
 
   /**
@@ -233,10 +264,11 @@ describe('Classeurs du dépôt PCAET (demarches.pcaet.exports)', () => {
           createdAt: expect.any(String),
         },
       });
-      const { workbook, filename } = await downloadSnapshot(drealCaller, {
-        demandeAvisId,
-        type: 'plan',
-      });
+      const { workbook, filename } = await downloadOk(
+        drealUser,
+        { demandeAvisId },
+        'plan'
+      );
       expect(filename).toMatch(/_Plan_transmis-pour-avis_/);
       expect(listTestWorksheetTexts(workbook, PLAN_NOM)).toContain(
         FICHE_RESTREINTE
@@ -246,12 +278,9 @@ describe('Classeurs du dépôt PCAET (demarches.pcaet.exports)', () => {
       await expect(
         autreCaller.demarches.pcaet.exports.list({ demandeAvisId })
       ).rejects.toThrow(/permissions/);
-      await expect(
-        autreCaller.demarches.pcaet.exports.getDownloadUrl({
-          demandeAvisId,
-          type: 'plan',
-        })
-      ).rejects.toThrow(/permissions/);
+      expect(
+        await download(autreDrealUser, { demandeAvisId }, 'plan')
+      ).toMatchObject({ success: false, error: 'UNAUTHORIZED' });
     });
 
     test('refuse un utilisateur sans lien avec la collectivité déposante', async () => {
@@ -278,28 +307,19 @@ describe('Classeurs du dépôt PCAET (demarches.pcaet.exports)', () => {
         collectiviteId: depot.collectiviteId,
       };
 
-      const { workbook } = await downloadSnapshot(membre.caller, {
-        ...ref,
-        type: 'plan',
-      });
+      const { workbook } = await downloadOk(membre.user, ref, 'plan');
       const textes = listTestWorksheetTexts(workbook, PLAN_NOM);
       expect(textes).toContain(FICHE_VISIBLE);
       expect(textes).not.toContain(FICHE_RESTREINTE);
 
-      const indicateurs = await downloadSnapshot(membre.caller, {
-        ...ref,
-        type: 'indicateurs',
-      });
+      const indicateurs = await downloadOk(membre.user, ref, 'indicateurs');
       expect(indicateurs.workbook.worksheets.map(({ name }) => name)).toEqual([
         'Indicateurs',
         'Vulnérabilité',
       ]);
 
       // La déposante, elle, reçoit le plan complet.
-      const complet = await downloadSnapshot(depot.caller, {
-        ...ref,
-        type: 'plan',
-      });
+      const complet = await downloadOk(depot.user, ref, 'plan');
       expect(listTestWorksheetTexts(complet.workbook, PLAN_NOM)).toContain(
         FICHE_RESTREINTE
       );
@@ -310,11 +330,11 @@ describe('Classeurs du dépôt PCAET (demarches.pcaet.exports)', () => {
       await transmettre(depot);
       const membre = await addMembreCouvert(depot.demarcheId);
 
-      const { workbook } = await downloadSnapshot(membre.caller, {
-        demarcheId: depot.demarcheId,
-        collectiviteId: depot.collectiviteId,
-        type: 'plan',
-      });
+      const { workbook } = await downloadOk(
+        membre.user,
+        { demarcheId: depot.demarcheId, collectiviteId: depot.collectiviteId },
+        'plan'
+      );
       expect(listTestWorksheetTexts(workbook, PLAN_NOM)).toContain(
         FICHE_VISIBLE
       );
@@ -348,10 +368,7 @@ describe('Classeurs du dépôt PCAET (demarches.pcaet.exports)', () => {
           createdAt: expect.any(String),
         },
       });
-      const { workbook, filename } = await downloadSnapshot(membre.caller, {
-        ...ref,
-        type: 'plan',
-      });
+      const { workbook, filename } = await downloadOk(membre.user, ref, 'plan');
       expect(filename).toMatch(/_Plan_publie_/);
       expect(listTestWorksheetTexts(workbook, PLAN_NOM)).toContain(
         FICHE_RESTREINTE
@@ -378,29 +395,151 @@ describe('Classeurs du dépôt PCAET (demarches.pcaet.exports)', () => {
       });
     });
 
-    test("refuse l'export du jour dès qu'un export figé existe", async () => {
+    test('sert les données figées, pas celles du jour', async () => {
       const depot = await createDepot({ withFicheRestreinte: false });
       await transmettre(depot);
+      const ref = {
+        demarcheId: depot.demarcheId,
+        collectiviteId: depot.collectiviteId,
+      };
 
-      const result = await app.get(BuildOnDemandPcaetExportService).build(
-        {
-          ref: {
+      // Une valeur modifiée après la transmission n'entre pas dans l'export
+      // figé : il garde le diagnostic transmis.
+      await setResultatsApresSoumission(depot.collectiviteId);
+      const fige = await downloadOk(depot.user, ref, 'indicateurs');
+      expect(fige.filename).toMatch(
+        /^PCAET_Agglo test exports_Indicateurs_transmis-pour-avis_\d{4}-\d{2}-\d{2}\.xlsx$/
+      );
+      expect(
+        listTestWorksheetTexts(fige.workbook, 'Indicateurs')
+      ).not.toContain('424242');
+    });
+
+    test("données figées d'une forme inconnue : erreur franche, pas de classeur", async () => {
+      const depot = await createDepot({ withFicheRestreinte: false });
+      await transmettre(depot);
+      await db.db
+        .update(demarchePcaetExportTable)
+        .set({
+          data: { version: 99 } as unknown as PcaetDiagnosticExport,
+        })
+        .where(
+          and(
+            eq(demarchePcaetExportTable.demarcheId, depot.demarcheId),
+            eq(demarchePcaetExportTable.type, 'indicateurs')
+          )
+        );
+
+      expect(
+        await download(
+          depot.user,
+          {
             demarcheId: depot.demarcheId,
             collectiviteId: depot.collectiviteId,
           },
-          type: 'plan',
-        },
-        { user: depot.user }
+          'indicateurs'
+        )
+      ).toMatchObject({ success: false, error: 'EXPORT_READ_ERROR' });
+    });
+
+    test('figés avant les données : sert le classeur stocké', async () => {
+      const depot = await createDepot({ withFicheRestreinte: false });
+      await transmettre(depot);
+      const ref = {
+        demarcheId: depot.demarcheId,
+        collectiviteId: depot.collectiviteId,
+      };
+      const ligneIndicateurs = and(
+        eq(demarchePcaetExportTable.demarcheId, depot.demarcheId),
+        eq(demarchePcaetExportTable.type, 'indicateurs')
       );
-      expect(result).toMatchObject({
-        success: false,
-        error: 'ON_DEMAND_EXPORT_NOT_AVAILABLE',
+      const [ligne] = await db.db
+        .select()
+        .from(demarchePcaetExportTable)
+        .where(ligneIndicateurs);
+      const transmis = ligne.data;
+      if (transmis === null) {
+        throw new Error('La transmission aurait dû figer les données');
+      }
+
+      // Une ligne d'avant les données : le classeur stocké, rendu à la
+      // soumission, et pas de données.
+      const storage = app.get(DocumentStorageService);
+      const storagePath = `${depot.demarcheId}/transmettre_pour_avis/reprise/indicateurs.xlsx`;
+      const stored = await storage.storeDocument({
+        bucketId: DEMARCHE_PCAET_EXPORTS_BUCKET,
+        key: storagePath,
+        contentType:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        content: await exportDiagnosticXLSX(transmis),
       });
+      expect(stored.success).toBe(true);
+      onTestFinished(async () => {
+        await storage.removeDocument({
+          bucketId: DEMARCHE_PCAET_EXPORTS_BUCKET,
+          key: storagePath,
+        });
+      });
+      await db.db
+        .update(demarchePcaetExportTable)
+        .set({ data: null, storagePath })
+        .where(ligneIndicateurs);
+
+      // La base a bougé depuis : le classeur stocké est servi, pas elle.
+      await setResultatsApresSoumission(depot.collectiviteId);
+      const servi = await downloadOk(depot.user, ref, 'indicateurs');
+      expect(servi.filename).toBe(ligne.filename);
+      expect(
+        listTestWorksheetTexts(servi.workbook, 'Indicateurs')
+      ).not.toContain('424242');
+    });
+
+    test('le contrôleur envoie le plan figé depuis le stockage, et les indicateurs rendus', async () => {
+      const depot = await createDepot({ withFicheRestreinte: false });
+      await transmettre(depot);
+      const token = await getAuthToken({
+        email: depot.credentials.email ?? '',
+        password: depot.credentials.password,
+      });
+      const get = (type: 'plan' | 'indicateurs') =>
+        request(app.getHttpServer())
+          .get('/demarches/pcaet/exports/download')
+          .query({
+            demarcheId: depot.demarcheId,
+            collectiviteId: depot.collectiviteId,
+            type,
+          })
+          .set('Authorization', `Bearer ${token}`)
+          .responseType('blob')
+          .expect(200);
+      const filenameOf = (response: request.Response) =>
+        decodeURIComponent(
+          response.headers['content-disposition'].split("filename*=UTF-8''")[1]
+        );
+
+      const plan = await get('plan');
+      expect(filenameOf(plan)).toMatch(/_Plan_transmis-pour-avis_/);
+      const planWorkbook = new Workbook();
+      await planWorkbook.xlsx.load(plan.body as ArrayBuffer);
+      expect(listTestWorksheetTexts(planWorkbook, PLAN_NOM)).toContain(
+        FICHE_VISIBLE
+      );
+
+      const indicateurs = await get('indicateurs');
+      expect(filenameOf(indicateurs)).toMatch(
+        /_Indicateurs_transmis-pour-avis_/
+      );
+      const indicateursWorkbook = new Workbook();
+      await indicateursWorkbook.xlsx.load(indicateurs.body as ArrayBuffer);
+      expect(indicateursWorkbook.worksheets.map(({ name }) => name)).toEqual([
+        'Indicateurs',
+        'Vulnérabilité',
+      ]);
     });
   });
 
   describe('dépôt en élaboration', () => {
-    test("ne propose aucun classeur et refuse l'export du jour", async () => {
+    test('ne propose aucun classeur et n’en sert aucun', async () => {
       const depot = await createDepot({ withFicheRestreinte: false });
       const ref = {
         demarcheId: depot.demarcheId,
@@ -411,15 +550,9 @@ describe('Classeurs du dépôt PCAET (demarches.pcaet.exports)', () => {
         plan: null,
         indicateurs: null,
       });
-      await expect(
-        depot.caller.demarches.pcaet.exports.getDownloadUrl({
-          ...ref,
-          type: 'plan',
-        })
-      ).rejects.toThrow(/pas de données à exporter/);
-      expect(await buildOnDemand(depot.user, ref, 'plan')).toMatchObject({
+      expect(await download(depot.user, ref, 'plan')).toMatchObject({
         success: false,
-        error: 'ON_DEMAND_EXPORT_NOT_AVAILABLE',
+        error: 'EXPORT_NOT_FOUND',
       });
     });
   });
@@ -437,14 +570,6 @@ describe('Classeurs du dépôt PCAET (demarches.pcaet.exports)', () => {
         plan: { source: 'on_demand' },
         indicateurs: { source: 'on_demand' },
       });
-      // Pas de lien signé : il n'y a pas de fichier figé.
-      await expect(
-        depot.caller.demarches.pcaet.exports.getDownloadUrl({
-          ...ref,
-          type: 'plan',
-        })
-      ).rejects.toThrow(/pas de données à exporter/);
-
       // Une modification faite après la publication se retrouve dans l'export.
       await db.db
         .update(ficheActionTable)
@@ -456,31 +581,22 @@ describe('Classeurs du dépôt PCAET (demarches.pcaet.exports)', () => {
           )
         );
       const editor = depot.user;
-      const onDemand = await buildOnDemand(editor, ref, 'plan');
-      if (!('workbook' in onDemand)) {
-        throw new Error(`Export du jour refusé : ${onDemand.error}`);
-      }
-      expect(onDemand.data.filename).toMatch(
+      const onDemand = await downloadOk(editor, ref, 'plan');
+      expect(onDemand.filename).toMatch(
         /^PCAET_Agglo test exports_Plan_\d{4}-\d{2}-\d{2}\.xlsx$/
       );
       const textes = listTestWorksheetTexts(onDemand.workbook, PLAN_NOM);
       expect(textes).toContain('Rénover les écoles et les gymnases');
       expect(textes).toContain(FICHE_RESTREINTE);
 
-      const indicateurs = await buildOnDemand(editor, ref, 'indicateurs');
-      if (!('workbook' in indicateurs)) {
-        throw new Error(`Export du jour refusé : ${indicateurs.error}`);
-      }
-      expect(indicateurs.data.filename).toMatch(
+      const indicateurs = await downloadOk(editor, ref, 'indicateurs');
+      expect(indicateurs.filename).toMatch(
         /_Indicateurs_\d{4}-\d{2}-\d{2}\.xlsx$/
       );
 
       // Le membre d'un EPCI couvert ne reçoit pas la fiche restreinte.
       const membre = await addMembreCouvert(depot.demarcheId);
-      const onDemandMembre = await buildOnDemand(membre.user, ref, 'plan');
-      if (!('workbook' in onDemandMembre)) {
-        throw new Error(`Export du jour refusé : ${onDemandMembre.error}`);
-      }
+      const onDemandMembre = await downloadOk(membre.user, ref, 'plan');
       const textesMembre = listTestWorksheetTexts(
         onDemandMembre.workbook,
         PLAN_NOM
@@ -513,7 +629,7 @@ describe('Classeurs du dépôt PCAET (demarches.pcaet.exports)', () => {
       });
 
       const response = await request(app.getHttpServer())
-        .get('/demarches/pcaet/exports/on-demand')
+        .get('/demarches/pcaet/exports/download')
         .query({ demarcheId, collectiviteId, type: 'plan' })
         .set('Authorization', `Bearer ${token}`)
         .responseType('blob')
@@ -524,7 +640,7 @@ describe('Classeurs du dépôt PCAET (demarches.pcaet.exports)', () => {
         app.get(ConfigurationService).get('SUPABASE_JWT_SECRET')
       );
       await request(app.getHttpServer())
-        .get('/demarches/pcaet/exports/on-demand')
+        .get('/demarches/pcaet/exports/download')
         .query({ demarcheId, collectiviteId, type: 'plan' })
         .set('Authorization', `Bearer ${serviceRoleToken}`)
         .expect(401);
@@ -543,14 +659,14 @@ describe('Classeurs du dépôt PCAET (demarches.pcaet.exports)', () => {
 
       // Diagnostic vide : rien à exporter.
       await request(app.getHttpServer())
-        .get('/demarches/pcaet/exports/on-demand')
+        .get('/demarches/pcaet/exports/download')
         .query({ demarcheId, collectiviteId, type: 'indicateurs' })
         .set('Authorization', `Bearer ${token}`)
         .expect(404);
 
       // Une clé incomplète est refusée avant toute lecture.
       await request(app.getHttpServer())
-        .get('/demarches/pcaet/exports/on-demand')
+        .get('/demarches/pcaet/exports/download')
         .query({ demarcheId, type: 'plan' })
         .set('Authorization', `Bearer ${token}`)
         .expect(400);
@@ -583,7 +699,7 @@ describe('Classeurs du dépôt PCAET (demarches.pcaet.exports)', () => {
         })
       ).toEqual({ plan: null, indicateurs: null });
       expect(
-        await buildOnDemand(
+        await download(
           getAuthUserFromUserCredentials(fixture.user),
           { demarcheId, collectiviteId },
           'plan'

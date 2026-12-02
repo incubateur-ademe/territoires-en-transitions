@@ -1,7 +1,8 @@
-import type {
-  DemarchePcaetVulnerabiliteThematique,
-  PcaetDiagnostic,
-  PcaetDiagnosticIndicateurParentConfig,
+import {
+  toPcaetDiagnosticExport,
+  type DemarchePcaetVulnerabiliteThematique,
+  type PcaetDiagnostic,
+  type PcaetDiagnosticIndicateurParentConfig,
 } from '@tet/domain/demarches';
 import { Workbook } from 'exceljs';
 import { describe, expect, it } from 'vitest';
@@ -92,7 +93,11 @@ const diagnostic = {
 
 const loadWorkbook = async () => {
   const workbook = new Workbook();
-  await workbook.xlsx.load(await exportDiagnosticXLSX(diagnostic));
+  await workbook.xlsx.load(
+    (await exportDiagnosticXLSX(
+      toPcaetDiagnosticExport(diagnostic)
+    )) as unknown as ArrayBuffer
+  );
   return workbook;
 };
 

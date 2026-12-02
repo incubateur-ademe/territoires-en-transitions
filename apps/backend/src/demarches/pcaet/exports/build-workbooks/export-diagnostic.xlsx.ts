@@ -1,21 +1,25 @@
-import { buildConsolidatedSheet } from '@tet/backend/indicateurs/indicateurs/export-indicateurs/export-indicateurs.builder';
 import {
-  adjustColumnWidth,
   ALIGN_LEFT_WRAP,
-  BOLD,
   capitalize,
+  formatHeaderRow,
+  toBuffer,
 } from '@tet/backend/utils/excel/export-excel.utils';
 import {
   DEMARCHE_PCAET_VULNERABILITE_NIVEAU_LABELS,
   type DemarchePcaetVulnerabiliteNiveau,
-  type DemarchePcaetVulnerabiliteThematique,
-  type PcaetDiagnostic,
-  type PcaetDiagnosticVulnerabilite,
+  type PcaetDiagnosticExport,
+  type PcaetDiagnosticExportIndicateur,
 } from '@tet/domain/demarches';
 import { Workbook } from 'exceljs';
-import { toExportIndicateurs } from './to-export-indicateurs.adapter';
 
-const VULNERABILITE_HEADERS = [
+export const INDICATEURS_HEADERS = [
+  'Identifiant',
+  "Nom de l'indicateur",
+  'Catégorie',
+  'Unité',
+];
+
+export const VULNERABILITE_HEADERS = [
   'Thématique',
   'Sous-thématique',
   'Vulnérabilité actuelle',
@@ -25,57 +29,115 @@ const VULNERABILITE_HEADERS = [
   'Objectifs 2100',
 ];
 
+const CATEGORIE_SEPARATOR = ' – ';
+
+/** Marque, dans son libellé, un indicateur déclaré non applicable. */
+export const NON_APPLICABLE_SUFFIX = ' (non applicable)';
+
 /** Largeur des colonnes d'objectifs : du texte libre, renvoyé à la ligne. */
 const OBJECTIFS_COLUMN_WIDTH = 60;
 
 /**
- * Classeur des données de l'étape Diagnostic & Objectifs d'une démarche :
- * onglet « Indicateurs » (sans les colonnes de métadonnées, propres à la
- * fiche indicateur ; la colonne « Catégorie » reprend les titres de l'écran) et onglet « Vulnérabilité ».
+ * Classeur des données de l'étape Diagnostic & Objectifs d'un dépôt, rendu
+ * depuis ses données (figées ou du jour) : onglet « Indicateurs », une ligne
+ * par ligne saisissable de l'écran (la colonne « Catégorie » reprend ses
+ * titres), et onglet « Vulnérabilité ».
  */
-export const exportDiagnosticXLSX = async (diagnostic: PcaetDiagnostic) => {
+export const exportDiagnosticXLSX = async (
+  data: PcaetDiagnosticExport
+): Promise<Buffer> => {
   const workbook = new Workbook();
-
-  const { parents, valeurs } = toExportIndicateurs(diagnostic);
-  buildConsolidatedSheet(workbook, parents, valeurs, new Map(), {
-    withMetaColumns: false,
-    parentColumnHeader: 'Catégorie',
-  });
-
-  addVulnerabiliteWorksheet(workbook, diagnostic.vulnerabilite);
-
-  return workbook.xlsx.writeBuffer();
+  addIndicateursWorksheet(workbook, data.indicateurs);
+  addVulnerabiliteWorksheet(workbook, data.vulnerabilite);
+  return toBuffer(await workbook.xlsx.writeBuffer());
 };
+
+/**
+ * Une colonne `<année> Résultat` par année où au moins un résultat est
+ * renseigné, puis une colonne `<année> Objectif` de même : pas de colonne vide.
+ */
+const addIndicateursWorksheet = (
+  workbook: Workbook,
+  indicateurs: PcaetDiagnosticExportIndicateur[]
+) => {
+  const worksheet = workbook.addWorksheet('Indicateurs');
+  const valeurs = indicateurs.flatMap((indicateur) => indicateur.valeurs);
+  const anneesResultat = listAnnees(valeurs, 'resultat');
+  const anneesObjectif = listAnnees(valeurs, 'objectif');
+
+  worksheet.addRow([
+    ...INDICATEURS_HEADERS,
+    ...anneesResultat.map((annee) => `${annee} Résultat`),
+    ...anneesObjectif.map((annee) => `${annee} Objectif`),
+  ]);
+
+  for (const indicateur of indicateurs) {
+    const byAnnee = new Map(
+      indicateur.valeurs.map((valeur) => [valeur.annee, valeur])
+    );
+    worksheet.addRow([
+      indicateur.identifiant,
+      // Sa ligne vide ne se confond pas avec une saisie manquante.
+      indicateur.applicable
+        ? indicateur.label
+        : `${indicateur.label}${NON_APPLICABLE_SUFFIX}`,
+      toCategorie(indicateur),
+      indicateur.unite,
+      ...anneesResultat.map((annee) => byAnnee.get(annee)?.resultat ?? null),
+      ...anneesObjectif.map((annee) => byAnnee.get(annee)?.objectif ?? null),
+    ]);
+  }
+
+  formatHeaderRow(worksheet);
+};
+
+const listAnnees = (
+  valeurs: PcaetDiagnosticExportIndicateur['valeurs'],
+  type: 'resultat' | 'objectif'
+): number[] =>
+  [
+    ...new Set(
+      valeurs
+        .filter((valeur) => valeur[type] !== null)
+        .map((valeur) => valeur.annee)
+    ),
+  ].sort((a, b) => a - b);
+
+/** Titres de l'écran au-dessus d'une table : volet, section, table. */
+export const toCategorie = ({
+  volet,
+  section,
+  table,
+}: Pick<
+  PcaetDiagnosticExportIndicateur,
+  'volet' | 'section' | 'table'
+>): string =>
+  [volet, section, table]
+    .filter((titre) => titre !== null)
+    // Un volet à table unique donne son nom à sa table : pas de doublon.
+    .filter((titre, index, titres) => titre !== titres[index - 1])
+    .join(CATEGORIE_SEPARATOR);
 
 const addVulnerabiliteWorksheet = (
   workbook: Workbook,
-  vulnerabilite: PcaetDiagnosticVulnerabilite
+  vulnerabilite: PcaetDiagnosticExport['vulnerabilite']
 ) => {
   const worksheet = workbook.addWorksheet('Vulnérabilité');
   worksheet.addRow(VULNERABILITE_HEADERS);
 
-  const lignesParThematique = new Map(
-    vulnerabilite.lignes.map((ligne) => [ligne.thematiqueId, ligne])
-  );
-
-  for (const { thematique, parent } of orderThematiques(
-    vulnerabilite.thematiques
-  )) {
-    const ligne = lignesParThematique.get(thematique.id);
+  for (const ligne of vulnerabilite) {
     worksheet.addRow([
-      parent?.label ?? thematique.label,
-      parent ? thematique.label : '',
-      formatNiveau(ligne?.niveauMaintenant),
-      formatNiveau(ligne?.niveau2050),
-      formatNiveau(ligne?.niveau2100),
-      ligne?.objectifs2050 ?? '',
-      ligne?.objectifs2100 ?? '',
+      ligne.thematique,
+      ligne.sousThematique ?? '',
+      formatNiveau(ligne.niveauActuel),
+      formatNiveau(ligne.niveau2050),
+      formatNiveau(ligne.niveau2100),
+      ligne.objectifs2050 ?? '',
+      ligne.objectifs2100 ?? '',
     ]);
   }
 
-  worksheet.getRow(1).font = BOLD;
-  worksheet.views = [{ state: 'frozen', ySplit: 1 }];
-  adjustColumnWidth(worksheet);
+  formatHeaderRow(worksheet);
   for (const colNumber of [6, 7]) {
     const column = worksheet.getColumn(colNumber);
     column.width = OBJECTIFS_COLUMN_WIDTH;
@@ -83,32 +145,5 @@ const addVulnerabiliteWorksheet = (
   }
 };
 
-/**
- * Même ordre qu'à l'écran : celui des thématiques, chaque sous-thématique
- * ramenée derrière sa parente. Une sous-thématique dont la parente n'est pas
- * servie remonte à la racine plutôt que de disparaître.
- */
-const orderThematiques = (
-  thematiques: DemarchePcaetVulnerabiliteThematique[]
-): {
-  thematique: DemarchePcaetVulnerabiliteThematique;
-  parent: DemarchePcaetVulnerabiliteThematique | null;
-}[] => {
-  const parId = new Map(thematiques.map((t) => [t.id, t]));
-  const isRattachee = (t: DemarchePcaetVulnerabiliteThematique) =>
-    t.parentId !== null && parId.has(t.parentId);
-
-  return thematiques
-    .filter((t) => !isRattachee(t))
-    .flatMap((racine) => [
-      { thematique: racine, parent: null },
-      ...thematiques
-        .filter((t) => t.parentId === racine.id)
-        .map((enfant) => ({ thematique: enfant, parent: racine })),
-    ]);
-};
-
-const formatNiveau = (
-  niveau: DemarchePcaetVulnerabiliteNiveau | null | undefined
-) =>
+const formatNiveau = (niveau: DemarchePcaetVulnerabiliteNiveau | null) =>
   niveau ? capitalize(DEMARCHE_PCAET_VULNERABILITE_NIVEAU_LABELS[niveau]) : '';
