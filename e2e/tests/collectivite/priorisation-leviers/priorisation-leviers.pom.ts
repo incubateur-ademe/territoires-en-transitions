@@ -61,6 +61,18 @@ export class PriorisationLeviersPom {
   private async stubTrajectoireLeviers(
     leviers: { nom: Levier; objectifReduction: number }[]
   ): Promise<void> {
+    await this.page.route(
+      /\/trpc\/indicateurs\.trajectoires\.snbc3\.checkStatus/,
+      (route) =>
+        route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({
+            result: {
+              data: { status: 'disponible', leviersDisponibles: true },
+            },
+          }),
+        })
+    );
     await this.page.route(TRAJECTOIRE_LEVIERS_URL_PATTERN, (route) =>
       route.fulfill({
         contentType: 'application/json',

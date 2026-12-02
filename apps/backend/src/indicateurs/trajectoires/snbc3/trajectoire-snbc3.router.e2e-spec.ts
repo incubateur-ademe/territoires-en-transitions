@@ -75,7 +75,11 @@ describe('Lecture de la trajectoire SNBC 3 (indicateurs.trajectoires.snbc3)', ()
     cleanups.push(testUserNonVerifie.cleanup);
     userNonVerifie = getAuthUserFromUserCredentials(testUserNonVerifie.user);
 
-    epci = await addCollectivite({ type: 'epci', natureInsee: 'CA' });
+    epci = await addCollectivite({
+      type: 'epci',
+      natureInsee: 'CA',
+      regionCode: '84',
+    });
     epciAbsent = await addCollectivite({ type: 'epci', natureInsee: 'CC' });
     epciParent = await addCollectivite({ type: 'epci', natureInsee: 'CA' });
     commune = await addCollectivite({ type: 'commune' });

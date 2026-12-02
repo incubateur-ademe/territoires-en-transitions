@@ -4,6 +4,11 @@ import { JSX, ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useLeviersPriorisation } from './use-leviers-priorisation';
 
+vi.mock(
+  '@/app/app/pages/collectivite/Trajectoire/trajectoire-snbc3/data/use-is-trajectoire-snbc3-enabled',
+  () => ({ useIsTrajectoireSnbc3Enabled: () => true })
+);
+
 const fakeApi = vi.hoisted(() => ({
   isCommune: false,
   getTrajectoire: vi.fn(() => ({ secteurs: [] })),
@@ -38,6 +43,18 @@ vi.mock('@tet/api', () => ({
     },
     indicateurs: {
       trajectoires: {
+        snbc3: {
+          checkStatus: {
+            queryOptions: (_input: unknown, options: object) => ({
+              ...options,
+              queryKey: ['statut-snbc3'],
+              queryFn: () => ({
+                status: 'disponible',
+                leviersDisponibles: true,
+              }),
+            }),
+          },
+        },
         leviers: {
           getData: {
             queryOptions: (_input: unknown, options: object) => ({
