@@ -1,5 +1,8 @@
 import { expect } from '@playwright/test';
+import { authUsersTable } from '@tet/backend/users/models/auth-users.table';
+import { eq } from 'drizzle-orm';
 import { testWithCollectivites } from 'tests/collectivite/collectivites.fixture';
+import { databaseService } from 'tests/shared/database.service';
 import { SigninUserPom } from './signin-user.pom';
 
 const EXISTING_USER_EMAIL = 'YoLO@dodo.com';
@@ -122,6 +125,45 @@ test.describe('Login avec mot de passe', () => {
 });
 
 test.describe('Redirection après connexion', () => {
+  test('revient à la connexion avec le deep-link si le backend refuse une session vérifiée par Supabase', async ({
+    page,
+    request,
+    users,
+  }) => {
+    const user = await users.addUser();
+    // Supabase reconnaît toujours cet utilisateur, mais le backend refuse
+    // son rôle anonyme. Cela produit le 401 après la vérification de session,
+    // sans dépendre du délai d'expiration d'un JWT.
+    await databaseService.db
+      .update(authUsersTable)
+      .set({ role: 'anon' })
+      .where(eq(authUsersTable.id, user.data.id));
+    const { accessToken, cookie } = await user.supabaseClient.authenticateUser(
+      user.data.email,
+      user.data.password
+    );
+    const authResponse = await request.get(
+      `${user.supabaseClient.getSupabaseUrl()}/auth/v1/user`,
+      {
+        headers: {
+          apikey: user.supabaseClient.getSupabaseAnonKey(),
+          Authorization: `Bearer ${accessToken}`,
+        },
+      }
+    );
+    expect(authResponse.ok()).toBe(true);
+    expect(await authResponse.json()).toMatchObject({ id: user.data.id });
+    await user.supabaseClient.addAuthCookie(page.context(), cookie);
+    const deepLink = '/profil?from=session-expiree';
+
+    await page.goto(deepLink, { waitUntil: 'domcontentloaded' });
+
+    await expect(page).toHaveURL(
+      `/login?redirect_to=${encodeURIComponent(deepLink)}`
+    );
+    await expect(page.getByTestId('SignInPage')).toBeVisible();
+  });
+
   test('renvoie vers la page protégée demandée (deep-link) après connexion', async ({
     page,
     collectivites,
