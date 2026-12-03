@@ -30,6 +30,14 @@ name: Promotion de la preprod en prod
 
 on:
   workflow_dispatch:
+    inputs:
+      publish-release:
+        description: Publier la release GitHub (tag vAAAA.M.N et changelog)
+        type: boolean
+        # Décoché par défaut tant que Koyeb sert la prod : un déploiement de
+        # test sur Coolify n'est pas une mise en production. À passer à true
+        # une fois les applications basculées (phase 1, étape 3).
+        default: false
 
 permissions: {}
 
@@ -161,7 +169,7 @@ jobs:
           - app: backend
             url: https://api.territoiresentransitions.fr
           - app: site
-            url: https://territoiresentransitions.fr
+            url: https://www.territoiresentransitions.fr
           - app: tools
             url: https://tools.territoiresentransitions.fr/version
 
@@ -231,6 +239,7 @@ jobs:
   release:
     name: Publie la release
     needs: [resolve, deploy]
+    if: inputs.publish-release
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

@@ -69,6 +69,12 @@ variable "supabase_api_environments" {
   description = "Environnements dont le service supabase-api (GoTrue + Storage API) est déclaré dans Coolify (cf. services.tf). La prod n'y entre qu'en phase 2 de la bascule : en phase 1, ses applications utilisent Supabase Cloud. Un environnement absent de application_environments est ignoré."
   type        = set(string)
   default     = ["preprod"]
+  # Une faute de frappe retirerait preprod de la liste, donc planifierait la
+  # destruction de son service.
+  validation {
+    condition     = alltrue([for e in var.supabase_api_environments : contains(["preprod", "prod"], e)])
+    error_message = "supabase_api_environments n'accepte que preprod et prod."
+  }
 }
 
 variable "application_initial_image_tag" {
