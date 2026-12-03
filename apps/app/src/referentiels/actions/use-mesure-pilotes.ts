@@ -15,14 +15,15 @@ export const useListMesurePilotes = (
 };
 
 /** Modifie la liste des pilotes d'une mesure */
-export const useUpsertMesurePilotes = () => {
+export const useUpsertMesurePilotes = (scope?: { id: string }) => {
   const trpc = useTRPC();
 
   const queryClient = useQueryClient();
   return useMutation(
     trpc.referentiels.actions.upsertPilotes.mutationOptions({
+      scope,
       onSuccess: (_, variables) => {
-        queryClient.invalidateQueries({
+        return queryClient.invalidateQueries({
           queryKey: trpc.referentiels.actions.listActionsGroupedById.queryKey({
             collectiviteId: variables.collectiviteId,
             referentielId: getReferentielIdFromActionId(variables.mesureId),
@@ -34,14 +35,15 @@ export const useUpsertMesurePilotes = () => {
 };
 
 /** Supprime les pilotes d'une mesure */
-export const useDeleteMesurePilotes = () => {
+export const useDeleteMesurePilotes = (scope?: { id: string }) => {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
 
   return useMutation(
     trpc.referentiels.actions.deletePilotes.mutationOptions({
+      scope,
       onSuccess: (data, variables) => {
-        queryClient.invalidateQueries({
+        return queryClient.invalidateQueries({
           queryKey: trpc.referentiels.actions.listActionsGroupedById.queryKey({
             collectiviteId: variables.collectiviteId,
             referentielId: getReferentielIdFromActionId(variables.mesureId),

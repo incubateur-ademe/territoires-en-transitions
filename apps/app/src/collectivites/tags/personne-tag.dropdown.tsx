@@ -147,7 +147,7 @@ const PersonneTagDropdown = ({
       dataTest={dataTest ?? 'personnes'}
       values={values}
       isSearcheable={isSearcheable}
-      isLoading={isLoading}
+      isLoading={isLoading || props.isLoading}
       options={options}
       placeholder={
         placeholder ??
