@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { createTrpcErrorHandler } from '@tet/backend/utils/trpc/trpc-error-handler';
 import { TrpcService } from '@tet/backend/utils/trpc/trpc.service';
 import { z } from 'zod';
+import { listCategoriesErrorConfig } from './list-categories.errors';
 import ListCategoriesService from './list-categories.service';
 
 const inputSchema = z.object({
@@ -15,16 +17,21 @@ export class ListCategoriesRouter {
     private readonly service: ListCategoriesService
   ) {}
 
+  private readonly getResultDataOrThrowError = createTrpcErrorHandler(
+    listCategoriesErrorConfig
+  );
+
   router = this.trpc.router({
     list: this.trpc.authedProcedure
       .input(inputSchema)
-      .query(({ ctx, input }) => {
+      .query(async ({ ctx, input }) => {
         const { collectiviteId, withPredefinedTags } = input;
-        return this.service.listCategories(
+        const result = await this.service.listCategories(
           collectiviteId,
           withPredefinedTags,
           ctx.user
         );
+        return this.getResultDataOrThrowError(result);
       }),
   });
 }

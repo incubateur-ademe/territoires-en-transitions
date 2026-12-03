@@ -1,14 +1,17 @@
-import { getDataOrThrow } from '@tet/backend/utils/result.type';
 import { Injectable, Logger } from '@nestjs/common';
 import CollectivitesService from '@tet/backend/collectivites/services/collectivites.service';
 import { PermissionService } from '@tet/backend/users/authorizations/permission.service';
 import { TagWithCollectiviteId } from '@tet/domain/collectivites';
 import { ResourceType } from '@tet/domain/users';
+import { getErrorMessage } from '@tet/domain/utils';
 import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import { AuthUser } from '../../users/models/auth.models';
 import { DatabaseService } from '../../utils/database/database.service';
+import { failure, Result, success } from '../../utils/result.type';
+import { CommonErrorEnum } from '../../utils/trpc/common-errors';
 import { groupementCollectiviteTable } from '../shared/models/groupement-collectivite.table';
 import { categorieTagTable } from '../tags/categorie-tag.table';
+import { ListCategoriesError } from './list-categories.errors';
 
 @Injectable()
 export default class ListCategoriesService {
@@ -30,55 +33,72 @@ export default class ListCategoriesService {
     collectiviteId: number,
     withPredefinedTags: boolean,
     tokenInfo: AuthUser
-  ): Promise<TagWithCollectiviteId[]> {
-    // Vérifie les droits
-    const collectivitePrivate = getDataOrThrow(
-      await this.collectiviteService.isPrivate(collectiviteId)
-    );
-    await this.permissionService.assertAllowed(
-      tokenInfo,
-      collectivitePrivate
+  ): Promise<Result<TagWithCollectiviteId[], ListCategoriesError>> {
+    try {
+      const collectivitePrivateResult =
+        await this.collectiviteService.isPrivate(collectiviteId);
+      if (!collectivitePrivateResult.success) {
+        return collectivitePrivateResult;
+      }
+
+      const permissionOperation = collectivitePrivateResult.data
         ? 'collectivites.read_confidentiel'
-        : 'collectivites.read',
-      ResourceType.COLLECTIVITE,
-      { collectiviteId }
-    );
+        : 'collectivites.read';
+      const permissionResult = await this.permissionService.isAllowed(
+        tokenInfo,
+        permissionOperation,
+        ResourceType.COLLECTIVITE,
+        { collectiviteId }
+      );
+      if (!permissionResult.success) {
+        return failure(
+          CommonErrorEnum.UNAUTHORIZED,
+          permissionResult.cause ??
+            new Error(`Droits insuffisants (${permissionOperation}).`)
+        );
+      }
 
-    // Sous-requête pour récupérer les groupements auquel appartient la collectivité
-    const groupements = this.databaseService.db
-      .selectDistinct({
-        groupementId: groupementCollectiviteTable.groupementId,
-      })
-      .from(groupementCollectiviteTable)
-      .where(eq(groupementCollectiviteTable.collectiviteId, collectiviteId));
+      const groupements = this.databaseService.db
+        .selectDistinct({
+          groupementId: groupementCollectiviteTable.groupementId,
+        })
+        .from(groupementCollectiviteTable)
+        .where(eq(groupementCollectiviteTable.collectiviteId, collectiviteId));
 
-    // Requête
-    return this.databaseService.db
-      .select({
-        id: categorieTagTable.id,
-        nom: categorieTagTable.nom,
-        collectiviteId: categorieTagTable.collectiviteId,
-      })
-      .from(categorieTagTable)
-      .where(
-        withPredefinedTags
-          ? // Récupère les catégories
-            // - propres à la collectivité
-            // - propres aux groupements de la collectivité
-            // - prédéfinies visibles par TeT
-            and(
-              or(
-                and(
-                  isNull(categorieTagTable.collectiviteId),
-                  isNull(categorieTagTable.groupementId)
+      const categories = await this.databaseService.db
+        .select({
+          id: categorieTagTable.id,
+          nom: categorieTagTable.nom,
+          collectiviteId: categorieTagTable.collectiviteId,
+        })
+        .from(categorieTagTable)
+        .where(
+          withPredefinedTags
+            ? and(
+                or(
+                  and(
+                    isNull(categorieTagTable.collectiviteId),
+                    isNull(categorieTagTable.groupementId)
+                  ),
+                  eq(categorieTagTable.collectiviteId, collectiviteId),
+                  inArray(categorieTagTable.groupementId, groupements)
                 ),
-                eq(categorieTagTable.collectiviteId, collectiviteId),
-                inArray(categorieTagTable.groupementId, groupements)
-              ),
-              eq(categorieTagTable.visible, true)
-            )
-          : // Récupère seulement les catégories propres à la collectivité
-            eq(categorieTagTable.collectiviteId, collectiviteId)
-      ) as Promise<TagWithCollectiviteId[]>; // We know that the collectiviteId is not null in this case
+                eq(categorieTagTable.visible, true)
+              )
+            : eq(categorieTagTable.collectiviteId, collectiviteId)
+        );
+
+      return success(categories as TagWithCollectiviteId[]);
+    } catch (error) {
+      this.logger.error(
+        `Erreur lors de la lecture des catégories de la collectivité ${collectiviteId}: ${getErrorMessage(
+          error
+        )}`
+      );
+      return failure(
+        CommonErrorEnum.DATABASE_ERROR,
+        error instanceof Error ? error : new Error(String(error))
+      );
+    }
   }
 }
