@@ -19,9 +19,10 @@ permissions: {}
 
 jobs:
   # Le commit déployé doit être la tête actuelle de main. Job à part, sans
-  # groupe de concurrence : un run obsolète (relance d'un vieux run) échoue ici
-  # avant que les jobs suivants n'annulent le build ou le déploiement du commit
-  # courant.
+  # groupe de concurrence : un run obsolète (relance d'un vieux run) s'arrête
+  # ici avant que les jobs suivants n'annulent le build ou le déploiement du
+  # commit courant. Pas une erreur : le commit plus récent déploiera, le build
+  # et les déploiements sont simplement sautés.
   check:
     name: Vérifie le commit
     # - CI verte d'un push sur main, pas d'un lancement manuel sur une branche.
@@ -42,15 +43,19 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+    outputs:
+      current: ${{ steps.head.outputs.current }}
     steps:
       - name: Compare à la tête de main
+        id: head
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           main="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
-          if [ "$main" != "$GITHUB_SHA" ]; then
-            echo "::error::main est passée à $main : $GITHUB_SHA n'est plus à déployer."
-            exit 1
+          if [ "$main" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::main est passée à $main : $GITHUB_SHA n'est plus à déployer."
           fi
 
   # Build et déploiement sont deux jobs : celui qui exécute le build (et le
@@ -59,6 +64,7 @@ jobs:
   build:
     name: Build ${{ matrix.app }}
     needs: check
+    if: needs.check.outputs.current == 'true'
     # Au niveau du job, pas du workflow : un run sauté (CI rouge) n'annule
     # pas le build en cours. Un commit plus récent, si.
     concurrency:
@@ -185,18 +191,22 @@ jobs:
           persist-credentials: false
 
       # Encore, juste avant de toucher Coolify : main a pu avancer pendant le
-      # build, ou ce job est relancé seul.
+      # build, ou ce job est relancé seul. Le déploiement est alors sauté, pas
+      # en échec : le commit plus récent déploiera.
       - name: Compare à la tête de main
+        id: head
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           main="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
-          if [ "$main" != "$GITHUB_SHA" ]; then
-            echo "::error::main est passée à $main : $GITHUB_SHA n'est plus à déployer."
-            exit 1
+          if [ "$main" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::main est passée à $main : $GITHUB_SHA n'est plus à déployer."
           fi
 
       - name: Déploie ${{ matrix.app }} sur Coolify
+        if: steps.head.outputs.current == 'true'
         env:
           COOLIFY_ENDPOINT: ${{ vars.COOLIFY_ENDPOINT }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
