@@ -3,10 +3,9 @@ import type {
   IndicateurTotalAtDate,
 } from '@tet/domain/indicateurs';
 import { uniq } from 'es-toolkit';
-import { toSousIndicateurColorOf } from './sous-indicateurs-colors';
+import { toRootChildColorOf } from './sous-indicateurs-colors';
 import {
   listChildNodes,
-  listSousIndicateurIdsInTableOrder,
   type SousIndicateurDatedValeur,
   type SousIndicateurNode,
   type SousIndicateursSource,
@@ -250,15 +249,11 @@ const listRootTotals = ({
 }): readonly IndicateurTotalAtDate[] =>
   source.totalsByIndicateurId.get(rootId) ?? [];
 
-const buildStackedData = ({
+export const buildSousIndicateursChartData = ({
   rootId,
-  source,
-  colorOf,
-}: {
-  rootId: number;
-  source: SousIndicateursSource;
-  colorOf: (indicateurId: number) => string;
-}): SousIndicateursChartData | null => {
+  ...source
+}: SousIndicateursSource &
+  Readonly<{ rootId: number }>): SousIndicateursChartData | null => {
   const rootChildNodes = listRootChildNodes({ rootId, source });
   if (rootChildNodes === null) {
     return null;
@@ -296,21 +291,10 @@ const buildStackedData = ({
     children: toSeries({
       entries: childEntries,
       dates,
-      colorOf,
+      colorOf: toRootChildColorOf(rootChildNodes.map(({ id }) => id)),
       labelOf: toLabelOf(rootChildNodes),
     }),
     resultatTotal: alignOnDatesOrNull({ dates, valeurByDate: resultatTotal }),
     objectifTotal: alignOnDatesOrNull({ dates, valeurByDate: objectifTotal }),
   };
-};
-
-export const buildSousIndicateursChartData = ({
-  rootId,
-  ...source
-}: SousIndicateursSource &
-  Readonly<{ rootId: number }>): SousIndicateursChartData | null => {
-  const colorOf = toSousIndicateurColorOf(
-    listSousIndicateurIdsInTableOrder({ rootId, nodesById: source.nodesById })
-  );
-  return buildStackedData({ rootId, source, colorOf });
 };
