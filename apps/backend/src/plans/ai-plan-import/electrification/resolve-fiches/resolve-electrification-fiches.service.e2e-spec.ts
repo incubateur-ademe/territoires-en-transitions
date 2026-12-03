@@ -1519,6 +1519,304 @@ describe('Résolution des fiches actions Électrification', () => {
       expect(generate).toHaveBeenCalledTimes(expectedInterpretationCalls);
     });
 
+    test.each(['-', '/', 'NC', 'n/a', 'néant', 'À définir après étude'])(
+      'lit les marqueurs d’absence sans avertissement : %s',
+      async (value) => {
+        const rows = actionRows();
+        rows.splice(
+          23,
+          1,
+          [
+            { text: '' },
+            { text: 'Nombre de ménages', columnSpan: 2 },
+            { text: value },
+            { text: value },
+          ],
+          [
+            { text: '' },
+            { text: 'Étude réalisée (oui/non)', columnSpan: 2 },
+            { text: value },
+            { text: value },
+          ],
+          [
+            { text: '' },
+            { text: '', columnSpan: 2 },
+            { text: value },
+            { text: value },
+          ]
+        );
+        await useForm({ fiches: [rows] });
+        const result = await prepared();
+        expect(result.checkpoint.response.fiches[0].indicateurs).toHaveLength(
+          2
+        );
+        expect(result.checkpoint.warnings).toEqual([]);
+        expect(
+          result.checkpoint.response.fiches[0].indicateurs[0]
+        ).toMatchObject({
+          resultat: { valeur: null },
+          objectif: { valeur: null },
+        });
+      }
+    );
+
+    test('lit les périodes, les libellés simples et les axes libres sans assistance IA', async () => {
+      const rows = actionRows({
+        Axe: '5.',
+        'Sous-axe (facultatif)': '1-2-2 Informer les habitants',
+        'Date de début prévisionnelle': '20 novembre 2026',
+        'Date de fin prévisionnelle': 'T1 2027',
+        'Structure pilote (facultatif)': 'Commune',
+      });
+      const pilotRow = rows.find(
+        (row) => row[0].text === 'Structure pilote (facultatif)'
+      );
+      assert(pilotRow);
+      pilotRow[0].text = 'Structure pilote';
+      rows[17][0].text = 'ous-actions (facultatif)';
+      rows[19][0].text = 'Étude';
+      rows[19][1].text = 'S1 2027';
+      await useForm({ fiches: [rows] });
+      const result = await prepared();
+      expect(result.checkpoint.response.fiches[0]).toMatchObject({
+        champs: {
+          dateDebut: '2026-11-20',
+          dateFin: '2027-03-31',
+          structures: ['Commune'],
+        },
+        sousActions: [{ champs: { dateFin: '2027-06-30' } }],
+      });
+      expect(result.prepared.axes).toContainEqual(
+        expect.objectContaining({ numero: '5' })
+      );
+      expect(result.prepared.axes).toContainEqual(
+        expect.objectContaining({
+          numero: null,
+          titre: '1-2-2 Informer les habitants',
+        })
+      );
+      expect(result.checkpoint.warnings).toHaveLength(2);
+      const resumed = await prepareService.prepare(
+        {
+          catalogueVersion: config.version,
+          collectiviteId: context.collectiviteId,
+          resumeFrom: result.checkpoint,
+        },
+        { user: context.user }
+      );
+      expect(resumed).toEqual(success(result));
+    });
+
+    test.each([
+      {
+        date: 'Déjà commencé',
+        explicit: '',
+        expected: StatutEnum.EN_COURS,
+        code: 'INTERPRETED_ELECTRIFICATION_STATUS',
+      },
+      {
+        date: 'Atteint',
+        explicit: '',
+        expected: StatutEnum.REALISE,
+        code: 'INTERPRETED_ELECTRIFICATION_STATUS',
+      },
+      {
+        date: 'Déjà commencé',
+        explicit: 'En pause',
+        expected: StatutEnum.EN_PAUSE,
+        code: 'CONFLICTING_ELECTRIFICATION_STATUS',
+      },
+    ])(
+      'reprend l’avancement sans inventer de date : $date / $explicit',
+      async ({ date, explicit, expected, code }) => {
+        await useForm({
+          fiches: [
+            actionRows({
+              'Date de début prévisionnelle': date,
+              "État d'avancement au moment de la signature": explicit,
+            }),
+          ],
+        });
+        const result = await prepared();
+        expect(result.checkpoint.response.fiches[0].champs).toMatchObject({
+          statut: expected,
+          dateDebut: null,
+        });
+        expect(result.prepared.report.issues).toContainEqual(
+          expect.objectContaining({ code })
+        );
+      }
+    );
+
+    test('conserve le texte de l’engagement qualitatif sans fabriquer de cible', async () => {
+      const engagements = structuredClone(template.sections[0].rows);
+      engagements[8][2].text = 'Oui';
+      engagements[8][3].text = 'Site identifié';
+      await useForm({ engagements, fiches: [] });
+      const result = await prepared();
+      expect(result.prepared.fichesEngagements).toEqual([
+        expect.objectContaining({
+          description: 'Site identifié',
+          statut: StatutEnum.A_VENIR,
+        }),
+      ]);
+      expect(result.prepared.cibles).toEqual([]);
+      expect(result.prepared.report.issues).toContainEqual(
+        expect.objectContaining({ code: 'QUALITATIVE_ELECTRIFICATION_TARGET' })
+      );
+    });
+
+    test('importe un engagement non chiffré sans objectif et conserve le warning à la reprise', async () => {
+      const engagement = config.engagements[0];
+      await configureEngagementTargets([engagement.code]);
+      await useEngagement(engagement.code, 'Non chiffré', engagement.axeNumero);
+      const result = await prepared();
+      expect(result.prepared.cibles[0].objectif).toBeNull();
+      expect(result.prepared.report.issues).toContainEqual(
+        expect.objectContaining({ code: 'OMITTED_ELECTRIFICATION_TARGET' })
+      );
+      expect(
+        await prepareService.prepare(
+          {
+            catalogueVersion: config.version,
+            collectiviteId: context.collectiviteId,
+            resumeFrom: result.checkpoint,
+          },
+          { user: context.user }
+        )
+      ).toEqual(success(result));
+    });
+
+    test('écarte uniquement la fiche exemple intacte lorsque le titre C a disparu', async () => {
+      await useForm({ extra: [table(template.sections[2].rows)] });
+      const result = await prepared();
+      expect(result.prepared.fiches).toHaveLength(1);
+      expect(result.prepared.report.issues).toContainEqual(
+        expect.objectContaining({ code: 'EXCLUDED_ELECTRIFICATION_EXAMPLE' })
+      );
+      const modified = structuredClone(template.sections[2].rows);
+      field(modified, "Description de l'action").text =
+        'Une vraie action préparée par la collectivité';
+      await useForm({ extra: [table(modified)] });
+      await expectExtractionIssue('UNKNOWN_SUB_AXIS');
+    });
+
+    test('rapproche un champ puis sa date et reprend sans nouvel appel IA', async () => {
+      const rows = actionRows({
+        'Date de fin prévisionnelle': 'Achèvement prévu le 20 novembre 2027',
+      });
+      const endRow = rows.find(
+        (row) => row[0].text === 'Date de fin prévisionnelle'
+      );
+      assert(endRow);
+      endRow[0].text = 'Échéance des travaux';
+      expectedInterpretationCalls = 2;
+      generate
+        .mockResolvedValueOnce(
+          success({
+            data: { value: 'Date de fin prévisionnelle' },
+            tokens: emptyTokenUsage(),
+          })
+        )
+        .mockResolvedValueOnce(
+          success({
+            data: { value: '20 novembre 2027' },
+            tokens: emptyTokenUsage(),
+          })
+        );
+      await useForm({ fiches: [rows] });
+      const result = await prepared();
+      expect(result.checkpoint.response.fiches[0].champs.dateFin).toBe(
+        '2027-11-20'
+      );
+      expect(result.checkpoint.warnings.map(({ code }) => code)).toEqual(
+        expect.arrayContaining([
+          'INTERPRETED_ELECTRIFICATION_LABEL',
+          'INTERPRETED_ELECTRIFICATION_DATE',
+        ])
+      );
+      expect(
+        await prepareService.prepare(
+          {
+            catalogueVersion: config.version,
+            collectiviteId: context.collectiviteId,
+            resumeFrom: result.checkpoint,
+          },
+          { user: context.user }
+        )
+      ).toEqual(success(result));
+    });
+
+    test('reconnaît deux colonnes modifiées sans déplacer les valeurs', async () => {
+      const rows = actionRows();
+      const expected = [rows[22][1].text, rows[22][2].text];
+      rows[22][1].text = 'Indicateur suivi';
+      rows[22][2].text = 'Résultat mesuré et année';
+      rows[23] = [
+        { text: '' },
+        { text: 'Nombre de ménages', columnSpan: 2 },
+        { text: '0 (2026)' },
+        { text: '10' },
+      ];
+      expectedInterpretationCalls = 2;
+      for (const value of expected)
+        generate.mockResolvedValueOnce(
+          success({ data: { value }, tokens: emptyTokenUsage() })
+        );
+      await useForm({ fiches: [rows] });
+      const result = await prepared();
+      expect(result.checkpoint.response.fiches[0].indicateurs[0]).toMatchObject(
+        {
+          resultat: { valeur: 0, periode: '2026' },
+          objectif: { valeur: 10, periode: '2030' },
+        }
+      );
+      expect(result.checkpoint.warnings).toHaveLength(2);
+    });
+
+    test('refuse une date inventée par l’assistance et conserve la cellule dans le warning', async () => {
+      expectedInterpretationCalls = 1;
+      generate.mockResolvedValue(
+        success({
+          data: { value: '20 novembre 2027' },
+          tokens: emptyTokenUsage(),
+        })
+      );
+      await useForm({
+        fiches: [
+          actionRows({
+            'Date de fin prévisionnelle': 'Fin des travaux après 2027',
+          }),
+        ],
+      });
+      const result = await prepared();
+      expect(result.checkpoint.response.fiches[0].champs.dateFin).toBeNull();
+      expect(result.prepared.report.issues).toContainEqual(
+        expect.objectContaining({
+          code: 'OMITTED_ELECTRIFICATION_DATE',
+          message: expect.stringContaining('Fin des travaux après 2027'),
+        })
+      );
+    });
+
+    test('distingue les erreurs de deux fiches homonymes par leur axe et affiche la valeur', async () => {
+      await useForm({
+        fiches: [1, 5].map((axe) =>
+          actionRows({
+            Axe: String(axe),
+            'Date de début prévisionnelle': '31/02/2026',
+          })
+        ),
+      });
+      const issues = (await prepared()).prepared.report.issues;
+      expect(issues).toHaveLength(2);
+      expect(issues[0].location).toContain('Axe "1"');
+      expect(issues[1].location).toContain('Axe "5"');
+      expect(
+        issues.every(({ message }) => message.includes('31/02/2026'))
+      ).toBe(true);
+    });
+
     test('prépare les engagements A sans cibles numériques depuis le vrai canevas', async () => {
       const engagements = structuredClone(template.sections[0].rows);
       engagements[5][2].text = 'Oui';
@@ -1660,14 +1958,18 @@ describe('Résolution des fiches actions Électrification', () => {
     });
 
     test.each(['provider', 'response'] as const)(
-      'conserve les erreurs de date si le rapprochement échoue : %s',
+      'conserve les erreurs de statut si le rapprochement échoue : %s',
       async (failureKind) => {
         const engagements = structuredClone(template.sections[0].rows);
         engagements[5][1].text = 'Engagement à rapprocher';
         engagements[5][2].text = 'Oui';
         await useForm({
           engagements,
-          fiches: [actionRows({ 'Date de début prévisionnelle': '2026' })],
+          fiches: [
+            actionRows({
+              "État d'avancement au moment de la signature": 'Statut inconnu',
+            }),
+          ],
         });
         expectedInterpretationCalls = 1;
         generate.mockResolvedValueOnce(
@@ -1684,7 +1986,7 @@ describe('Résolution des fiches actions Électrification', () => {
               })
         );
         const issues = await expectExtractionIssue(
-          'INVALID_ELECTRIFICATION_DATE'
+          'INVALID_ELECTRIFICATION_STATUS'
         );
         expect(issues).toContainEqual(
           expect.objectContaining({
@@ -1709,7 +2011,7 @@ describe('Résolution des fiches actions Électrification', () => {
         'MISSING_ELECTRIFICATION_SOUS_ACTION_TITLE'
       );
       expect(issues[0].location).toContain(
-        'Action "Action du document" > Sous-action > n°1'
+        'Action "Action du document" > Axe "1" > Sous-action > n°1'
       );
     });
 
@@ -1889,16 +2191,27 @@ describe('Résolution des fiches actions Électrification', () => {
       ]);
     });
 
-    test.each(['31/02/2026', '13/2026', '2026'])(
-      'refuse une date invalide ou incomplète : %s',
+    test.each([
+      '31/02/2026',
+      '13/2026',
+      '01/01/2027 T1 2027 A partir T2 2027 S1 2027',
+    ])(
+      'importe sans date et signale la valeur illisible : %s',
       async (date) => {
         await useForm({
           fiches: [actionRows({ 'Date de début prévisionnelle': date })],
         });
-        const issues = await expectExtractionIssue(
-          'INVALID_ELECTRIFICATION_DATE'
+        const result = await prepared();
+        expect(
+          result.checkpoint.response.fiches[0].champs.dateDebut
+        ).toBeNull();
+        expect(result.prepared.report.issues).toContainEqual(
+          expect.objectContaining({
+            code: 'OMITTED_ELECTRIFICATION_DATE',
+            kind: 'warning',
+            message: expect.stringContaining(date),
+          })
         );
-        expect(issues[0].location).toBeTruthy();
       }
     );
 
@@ -1906,8 +2219,12 @@ describe('Résolution des fiches actions Électrification', () => {
       ['11/2026', '2026-11-01'],
       ['novembre 2026', '2026-11-01'],
       ['février 2028', '2028-02-01'],
+      ['2026', '2026-01-01'],
+      ['01/01/27', '2027-01-01'],
+      ['20 oct. 26', '2026-10-20'],
+      ['T1 2027', '2027-01-01'],
     ])(
-      'utilise le premier jour pour un mois renseigné : %s',
+      'lit une date de début ou le début de la période renseignée : %s',
       async (date, expected) => {
         await useForm({
           fiches: [actionRows({ 'Date de début prévisionnelle': date })],
@@ -1940,8 +2257,6 @@ describe('Résolution des fiches actions Électrification', () => {
       'duplicate-field',
       'unknown-table',
       'nested-table',
-      'unknown-sous-actions-heading',
-      'unknown-indicator-heading',
       'unknown-sous-actions-header',
       'unknown-indicator-header',
       'merged-indicator-reference',
@@ -1962,10 +2277,6 @@ describe('Résolution des fiches actions Électrification', () => {
           ]);
         if (kind === 'unknown-indicator-header')
           rows[22][2].text = 'Valeur modifiée sans année';
-        if (kind === 'unknown-sous-actions-heading')
-          rows[17][0].text = 'ous-actions (facultatif)';
-        if (kind === 'unknown-indicator-heading')
-          rows[21][0].text = 'Indicateurs modifiés';
         if (kind === 'unknown-sous-actions-header') {
           rows[18][0].text = 'Sous-action modifiée';
           rows[19][0].text = 'Travaux';
@@ -1997,25 +2308,25 @@ describe('Résolution des fiches actions Électrification', () => {
               ],
             }),
           ];
+        if (
+          [
+            'unknown-field',
+            'unknown-table',
+            'unknown-sous-actions-header',
+            'unknown-indicator-header',
+          ].includes(kind)
+        ) {
+          expectedInterpretationCalls = 1;
+          generate.mockResolvedValue(
+            success({ data: { value: null }, tokens: emptyTokenUsage() })
+          );
+        }
         await useForm({ fiches: [rows], extra });
         const issues = await expectExtractionIssue(
           kind === 'duplicate-field'
             ? 'DUPLICATE_ELECTRIFICATION_FIELD'
             : 'UNSUPPORTED_ELECTRIFICATION_STRUCTURE'
         );
-        if (kind === 'unknown-sous-actions-heading') {
-          expect(issues).toHaveLength(1);
-          expect(issues[0]).toMatchObject({
-            location: 'Action "Action du document" > Sous-actions (facultatif)',
-            message: expect.stringContaining('"Sous-actions (facultatif)"'),
-          });
-          expect(issues[0].message).toContain('"ous-actions (facultatif)"');
-        }
-        if (kind === 'unknown-indicator-heading') {
-          expect(issues).toHaveLength(1);
-          expect(issues[0].message).toContain('"Indicateurs de suivi"');
-          expect(issues[0].message).toContain('"Indicateurs modifiés"');
-        }
         if (kind === 'unknown-sous-actions-header') {
           expect(issues).toHaveLength(1);
           expect(issues[0].message).toContain('"Intitulé de la sous-action"');
@@ -2077,11 +2388,17 @@ describe('Résolution des fiches actions Électrification', () => {
       }
     );
 
-    test('refuse un numéro de sous-axe comportant un niveau supplémentaire', async () => {
+    test('conserve un sous-axe non reconnu comme sous-axe libre', async () => {
       await useForm({
         fiches: [actionRows({ 'Sous-axe (facultatif)': '1.1.2' })],
       });
-      await expectExtractionIssue('INVALID_ELECTRIFICATION_SUB_AXIS');
+      const result = await prepared();
+      expect(result.prepared.axes).toContainEqual(
+        expect.objectContaining({ numero: null, titre: '1.1.2' })
+      );
+      expect(result.prepared.report.issues).toContainEqual(
+        expect.objectContaining({ code: 'FREE_ELECTRIFICATION_SUB_AXIS' })
+      );
     });
 
     test.each(['hyperlink', 'codes'] as const)(
@@ -2115,7 +2432,6 @@ describe('Résolution des fiches actions Électrification', () => {
     );
 
     test.each([
-      ['Date de début prévisionnelle', '2026', 'INVALID_ELECTRIFICATION_DATE'],
       [
         "État d'avancement au moment de la signature",
         'Statut inconnu',
@@ -2393,10 +2709,7 @@ describe('Résolution des fiches actions Électrification', () => {
         fiches: [],
       });
 
-    test.each([
-      { value: 'trente pour cent', unit: '%', year: 2035 },
-      { value: '25 MWh (2027)', unit: 'MWh', year: 2040 },
-    ])(
+    test.each([{ value: '25 MWh (2027)', unit: 'MWh', year: 2040 }])(
       'rappelle la valeur refusée et la cible publiée : $value',
       async ({ value, unit, year }) => {
         const engagement = config.engagements.find(
@@ -3301,32 +3614,36 @@ describe('Résolution des fiches actions Électrification', () => {
           code: 'APPROXIMATE_ELECTRIFICATION_VALUE',
         },
       ] as const)(
-        "signale le motif du refus d'une cible : $reason",
-        async ({ text, reason, code }) => {
+        'signale une cible non importée : $reason',
+        async ({ text, reason }) => {
           const engagements = structuredClone(template.sections[0].rows);
           engagements[1][2].text = 'Oui';
           engagements[1][3].text = text;
           await useForm({ engagements, fiches: [] });
 
+          await configureEngagementTargets([config.engagements[0].code]);
           respondWith([], { reason, quote: text });
-          await expectExtractionIssue(code);
+          const result = await prepared();
+          expect(result.prepared.cibles[0].objectif).toBeNull();
+          expect(result.prepared.report.issues).toContainEqual(
+            expect.objectContaining({
+              code: 'OMITTED_ELECTRIFICATION_TARGET',
+              message: expect.stringContaining(text),
+            })
+          );
         }
       );
 
-      test('valide la date avant une observation à interpréter dans la même fiche', async () => {
+      test('refuse des dates inversées avant une observation à interpréter', async () => {
         await useObservation(observationText, {
           'Date de début prévisionnelle': '2026',
+          'Date de fin prévisionnelle': '2025',
         });
 
-        await expectExtractionIssue('INVALID_ELECTRIFICATION_DATE');
+        await expectExtractionIssue('INVALID_ELECTRIFICATION_DATES');
       });
 
       test.each([
-        [
-          'Date de début prévisionnelle',
-          '2026',
-          'INVALID_ELECTRIFICATION_DATE',
-        ],
         [
           "État d'avancement au moment de la signature",
           'Statut inconnu',
@@ -3791,7 +4108,7 @@ describe('Résolution des fiches actions Électrification', () => {
     );
 
     test.each(['100;20', '100 bornes publiques dont 20 rapides ≥150 kW'])(
-      'refuse une cible E07 ambiguë : %s',
+      'importe E07 sans cible ambiguë : %s',
       async (value) => {
         const engagements = structuredClone(template.sections[0].rows);
         engagements[7][2].text = 'Oui';
@@ -3808,7 +4125,17 @@ describe('Résolution des fiches actions Électrification', () => {
             tokens: emptyTokenUsage(),
           })
         );
-        await expectExtractionIssue('UNRESOLVED_ELECTRIFICATION_VALUE');
+        await configureEngagementTargets(['E07']);
+        const result = await prepared();
+        expect(
+          result.prepared.cibles.every(({ objectif }) => objectif === null)
+        ).toBe(true);
+        expect(result.prepared.report.issues).toContainEqual(
+          expect.objectContaining({
+            code: 'OMITTED_ELECTRIFICATION_TARGET',
+            message: expect.stringContaining(value),
+          })
+        );
       }
     );
 

@@ -1,3 +1,5 @@
+import { ElectrificationDocumentLabels as Labels } from './electrification-document-labels.rules';
+import { ElectrificationDocumentDates as Dates } from './electrification-document-dates.rules';
 import { ElectrificationIndicateursTableAdapter } from './electrification-indicateurs-table.adapter';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { ElectrificationConfig } from '@tet/domain/plans';
@@ -53,17 +55,22 @@ export class ElectrificationFicheFormRules {
         cells.some((cell) => cell.text.trim() || cell.links.length)
       );
     const format = rows
-      .map((row) => ElectrificationIndicateursTableAdapter.fromHeader(row))
+      .map((row) =>
+        ElectrificationIndicateursTableAdapter.fromHeader(row, {
+          fieldInterpretations: valueContext?.fieldInterpretations,
+        })
+      )
       .find((adapter) => adapter !== null)?.documentFormat;
     const placeholders: Partial<Record<ElectrificationFicheFieldName, string>> =
       format?.fieldPlaceholders ?? {};
     const titleDefinition = fields.titre;
     const titleCell = formRows.find(
       ({ cells }) =>
-        Values.normalize(cells[0]?.text ?? '') ===
-        Values.normalize(titleDefinition.label)
+        Labels.read(cells[0], [titleDefinition.label], {
+          fieldInterpretations: valueContext?.fieldInterpretations,
+        }) === titleDefinition.label
     )?.cells[1];
-    const actionLocation = Locations.entity(
+    const entityLocation = Locations.entity(
       'Action',
       titleCell
         ? Values.text(titleCell, [
@@ -73,6 +80,20 @@ export class ElectrificationFicheFormRules {
         : null,
       rows[0]?.[0]?.location
     );
+    const axeCell = formRows.find(
+      ({ cells }) =>
+        Labels.read(cells[0], [fields.axe.label], {
+          fieldInterpretations: valueContext?.fieldInterpretations,
+        }) === fields.axe.label
+    )?.cells[1];
+    const actionLocation =
+      axeCell &&
+      Values.text(axeCell, [
+        placeholders.axe ?? fields.axe.placeholder,
+        fields.axe.placeholder,
+      ])
+        ? Locations.field(entityLocation, Locations.entity('Axe', axeCell.text))
+        : entityLocation;
     const form: FicheForm = {
       fields: new Map(),
       sousActions: [],
@@ -98,7 +119,8 @@ export class ElectrificationFicheFormRules {
             );
       const childSection = this.getChildSection(
         cells,
-        formRows[index + 1]?.cells ?? []
+        formRows[index + 1]?.cells ?? [],
+        valueContext
       );
       if (childSection) {
         const heading =
@@ -106,13 +128,13 @@ export class ElectrificationFicheFormRules {
             ? sousActions.heading
             : indicateurs.heading;
         if (Values.normalize(cells[0].text) !== Values.normalize(heading)) {
-          issues.push(
-            Errors.unexpectedLabel(
+          valueContext?.onWarning?.(
+            Errors.interpretedLabel(
               {
                 ...cells[0],
                 location: Locations.field(actionLocation, heading),
               },
-              [heading]
+              heading
             )
           );
         }
@@ -123,19 +145,27 @@ export class ElectrificationFicheFormRules {
         continue;
       }
       if (section === 'fields') {
-        const field = this.readField(cells, form.fields, placeholders);
+        const field = this.readField(
+          cells,
+          form.fields,
+          placeholders,
+          valueContext
+        );
         if (!field.success) issues.push(...field.error);
         continue;
       }
       if (childrenHeaderValid === null) {
         indicateursAdapter =
           section === 'indicateurs'
-            ? ElectrificationIndicateursTableAdapter.fromHeader(row)
+            ? ElectrificationIndicateursTableAdapter.fromHeader(
+                row,
+                valueContext
+              )
             : null;
         childrenHeaderValid =
           section === 'indicateurs'
             ? indicateursAdapter !== null
-            : this.isSousActionsHeader(cells);
+            : this.isSousActionsHeader(cells, valueContext);
         if (!childrenHeaderValid)
           issues.push(
             Errors.invalidTableHeader(
@@ -160,7 +190,7 @@ export class ElectrificationFicheFormRules {
       if (!childrenHeaderValid) continue;
       childIndex += 1;
       if (section === 'sousActions') {
-        const child = this.parseSousAction(cells);
+        const child = this.parseSousAction(cells, valueContext);
         if (!child.success) issues.push(...child.error);
         else if (child.data) form.sousActions.push(child.data);
       } else {
@@ -237,20 +267,40 @@ export class ElectrificationFicheFormRules {
 
   private static getChildSection(
     cells: Source[],
-    nextRow: Source[]
+    nextRow: Source[],
+    context?: ElectrificationValueContext
   ): ChildSection | null {
     if (cells.length !== 1) return null;
-    switch (Values.normalize(cells[0].text)) {
+    const label = Labels.read(
+      cells[0],
+      [
+        sousActions.heading,
+        indicateurs.heading,
+        ...electrificationFichesDocument.headings,
+      ],
+      { fieldInterpretations: context?.fieldInterpretations }
+    );
+    switch (Values.normalize(label ?? cells[0].text)) {
       case Values.normalize(sousActions.heading):
         return 'sousActions';
       case Values.normalize(indicateurs.heading):
         return 'indicateurs';
       default:
-        // L'en-tête exact permet de localiser une section mal nommée, sans l'accepter.
-        if (headings.includes(Values.normalize(cells[0].text))) return null;
+        // L'en-tête exact désigne la section même si son titre a été modifié.
+        if (headings.includes(Values.normalize(label ?? cells[0].text)))
+          return null;
         if (this.isSousActionsHeader(nextRow)) return 'sousActions';
         if (ElectrificationIndicateursTableAdapter.fromHeader(nextRow))
           return 'indicateurs';
+        Labels.read(
+          cells[0],
+          [
+            sousActions.heading,
+            indicateurs.heading,
+            ...electrificationFichesDocument.headings,
+          ],
+          context
+        );
         return null;
     }
   }
@@ -258,15 +308,25 @@ export class ElectrificationFicheFormRules {
   private static readField(
     cells: Source[],
     fields: ElectrificationFicheFields,
-    placeholders: Partial<Record<ElectrificationFicheFieldName, string>>
+    placeholders: Partial<Record<ElectrificationFicheFieldName, string>>,
+    context?: ElectrificationValueContext
   ): Result<void, ElectrificationIssue[]> {
-    const label = Values.normalize(cells[0]?.text ?? '');
-    if (cells.length === 1 && headings.includes(label))
-      return success(undefined);
-    if (label === Values.normalize(electrificationFichesDocument.budgetLabel))
+    const expected =
+      cells.length === 1
+        ? electrificationFichesDocument.headings
+        : [
+            ...fieldDefinitions.map(({ label }) => label),
+            electrificationFichesDocument.budgetLabel,
+          ];
+    const label = Labels.read(cells[0], expected, context);
+    if (
+      label &&
+      (cells.length === 1 ||
+        label === electrificationFichesDocument.budgetLabel)
+    )
       return success(undefined);
     const field = fieldDefinitions.find(
-      ({ label: expected }) => Values.normalize(expected) === label
+      ({ label: expected }) => expected === label
     );
     if (!field) {
       return failure([
@@ -302,19 +362,25 @@ export class ElectrificationFicheFormRules {
     return success(undefined);
   }
 
-  private static isSousActionsHeader(row: Source[]): boolean {
+  private static isSousActionsHeader(
+    row: Source[],
+    context?: ElectrificationValueContext
+  ): boolean {
     const expected = sousActions.columns;
     return (
       row.length === expected.length &&
-      row.every(
-        (cell, index) =>
-          Values.normalize(cell.text) === Values.normalize(expected[index])
-      )
+      row
+        .map(
+          (cell, index) =>
+            Labels.read(cell, [expected[index]], context) === expected[index]
+        )
+        .every(Boolean)
     );
   }
 
   private static parseSousAction(
-    row: Source[]
+    row: Source[],
+    context?: ElectrificationValueContext
   ): Result<Fiche['sousActions'][number] | null, ElectrificationIssue[]> {
     if (row.length !== 2)
       return failure([
@@ -330,11 +396,7 @@ export class ElectrificationFicheFormRules {
           row[0].location
         ),
       ]);
-    const dateFin = date === null ? null : Values.date(date);
-    if (date !== null && dateFin === null)
-      return failure([
-        Errors.issue('INVALID_ELECTRIFICATION_DATE', row[1].location),
-      ]);
+    const dateFin = date === null ? null : Dates.read(row[1], 'end', context);
     return success({
       source: row[0].id,
       reference: noReference,

@@ -95,6 +95,8 @@ const electrificationCheckpoint: ElectrificationExtractionCheckpoint = {
     },
   ],
   interpretations: [],
+  fieldInterpretations: [],
+  warnings: [],
   engagementInterpretations: [],
   tokens: emptyTokenUsage(),
 };

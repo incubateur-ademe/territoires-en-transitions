@@ -1,9 +1,7 @@
+import { mapTabularStatut } from '../../pipeline/analyze-workbook/map-tabular-statut';
+import { ElectrificationDocumentDates as Dates } from './electrification-document-dates.rules';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
-import {
-  ElectrificationConfig,
-  FicheImportRules,
-  StatutEnum,
-} from '@tet/domain/plans';
+import { ElectrificationConfig, FicheImportRules } from '@tet/domain/plans';
 import { ElectrificationIssue } from '../electrification-issue';
 import { ElectrificationDocumentValues as Values } from './electrification-document-values.rules';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
@@ -31,10 +29,15 @@ export class ElectrificationFichesDocumentRules {
     if (!form.issues.length && FormRules.isEmpty(form)) return success(null);
 
     const axe = this.parseAxe(form.fields, rows[0]?.[0]);
-    const champs = this.parseFields(form.fields);
+    const champs = this.parseFields(form.fields, valueContext);
     const issues = [
       ...form.issues,
-      ...(!axe.success ? axe.error : []),
+      ...(!axe.success &&
+      !form.issues.some(
+        ({ code }) => code === 'UNSUPPORTED_ELECTRIFICATION_STRUCTURE'
+      )
+        ? axe.error
+        : []),
       ...(!champs.success ? champs.error : []),
     ];
     if (!axe.success || !champs.success || issues.length)
@@ -73,7 +76,7 @@ export class ElectrificationFichesDocumentRules {
       ]);
     }
     const match = axe.value.match(
-      /^(?:axe\s+)?(\d+)(?:(?:[.:–—-]\s+|\s+)(.+))?$/i
+      /^(?:axe\s+)?(\d+)(?:[.)–—-]\s*|(?:(?:[.:–—-]\s+|\s+)(.+)))?$/i
     );
     if (/^(?:axe\s*)?\d/i.test(axe.value) && !match) {
       return failure([
@@ -98,11 +101,6 @@ export class ElectrificationFichesDocumentRules {
     const match = field.value.match(
       /^(?:sous[- ]axe\s+)?(\d+\.\d+)(?:(?:[.:–—-]\s+|\s+)(.+))?$/i
     );
-    if (/^(?:sous[- ]axe\s*)?\d/i.test(field.value) && !match) {
-      return failure([
-        Errors.valueIssue('INVALID_ELECTRIFICATION_SUB_AXIS', field.source),
-      ]);
-    }
     return success({
       source: field.source.id,
       numero: match?.[1] ?? null,
@@ -111,7 +109,8 @@ export class ElectrificationFichesDocumentRules {
   }
 
   private static parseFields(
-    fields: ElectrificationFicheFields
+    fields: ElectrificationFicheFields,
+    context?: ElectrificationValueContext
   ): Result<Fiche['champs'], ElectrificationIssue[]> {
     const get = (key: ElectrificationFicheFieldName) =>
       fields.get(key)?.value ?? null;
@@ -124,15 +123,36 @@ export class ElectrificationFichesDocumentRules {
       partenaires: Values.names(get('partenaires')),
     };
     const issues: ElectrificationIssue[] = [];
+    const explicitStatut = get('statut');
+    champs.statut =
+      explicitStatut === null ? null : mapTabularStatut(explicitStatut);
+    if (explicitStatut !== null && champs.statut === null)
+      issues.push(
+        Errors.valueIssue('INVALID_ELECTRIFICATION_STATUS', {
+          text: explicitStatut,
+          location: fields.get('statut')?.source.location,
+        })
+      );
     for (const key of ['dateDebut', 'dateFin'] as const) {
-      const value = get(key);
-      champs[key] = value === null ? null : Values.date(value);
-      if (value !== null && champs[key] === null) {
-        issues.push(
-          Errors.issue(
-            'INVALID_ELECTRIFICATION_DATE',
-            fields.get(key)?.source.location
+      const field = fields.get(key);
+      if (!field?.value) continue;
+      const statut = mapTabularStatut(field.value);
+      if (statut) {
+        const conflict = explicitStatut !== null && champs.statut !== statut;
+        if (explicitStatut === null) champs.statut = statut;
+        context?.onWarning?.(
+          Errors.valueIssue(
+            conflict
+              ? 'CONFLICTING_ELECTRIFICATION_STATUS'
+              : 'INTERPRETED_ELECTRIFICATION_STATUS',
+            field.source
           )
+        );
+      } else {
+        champs[key] = Dates.read(
+          field.source,
+          key === 'dateDebut' ? 'start' : 'end',
+          context
         );
       }
     }
@@ -145,21 +165,6 @@ export class ElectrificationFichesDocumentRules {
           location: fields.get('dateFin')?.source.location,
         })
       );
-    }
-    const statut = get('statut');
-    if (statut !== null) {
-      champs.statut =
-        Object.values(StatutEnum).find(
-          (value) => Values.normalize(value) === Values.normalize(statut)
-        ) ?? null;
-      if (champs.statut === null) {
-        issues.push(
-          Errors.valueIssue('INVALID_ELECTRIFICATION_STATUS', {
-            text: statut,
-            location: fields.get('statut')?.source.location,
-          })
-        );
-      }
     }
     return issues.length ? failure(issues) : success(champs);
   }

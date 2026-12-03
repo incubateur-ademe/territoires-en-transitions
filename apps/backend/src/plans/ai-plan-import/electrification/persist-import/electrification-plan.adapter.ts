@@ -96,7 +96,11 @@ export class ElectrificationPlanAdapter {
       ...prepared.fichesEngagements.map((fiche) => ({
         sourceKey: fiche.key,
         axeSourceKey: fiche.axeKey,
-        champs: { titre: fiche.titre, statut: fiche.statut },
+        champs: {
+          titre: fiche.titre,
+          description: fiche.description,
+          statut: fiche.statut,
+        },
         reference: this.reference(
           FicheReferenceKindEnum.ENGAGEMENT,
           fiche.engagementCode

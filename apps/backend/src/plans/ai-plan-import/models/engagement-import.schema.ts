@@ -11,6 +11,7 @@ export const engagementCibleImportSchema = z.strictObject({
 export const engagementImportSchema = z.strictObject({
   ...engagementSchema.shape,
   source: importSourceSchema,
+  description: z.string().optional(),
   cibles: z.array(engagementCibleImportSchema),
 });
 

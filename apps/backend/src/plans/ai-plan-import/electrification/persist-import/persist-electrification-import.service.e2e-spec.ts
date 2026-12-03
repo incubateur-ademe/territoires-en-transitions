@@ -247,6 +247,8 @@ describe('Persistance atomique du plan Électrification', () => {
       documentKind: 'docx',
       sources,
       interpretations: [],
+      fieldInterpretations: [],
+      warnings: [],
       engagementInterpretations: [],
       tokens: emptyTokenUsage(),
       response: {

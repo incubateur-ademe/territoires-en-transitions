@@ -54,6 +54,7 @@ export type ResolvedElectrificationEngagements = {
     axeKey: string;
     engagementCode: string;
     titre: string;
+    description?: string;
     statut: typeof StatutEnum.A_VENIR;
     source: ImportSource;
   }[];

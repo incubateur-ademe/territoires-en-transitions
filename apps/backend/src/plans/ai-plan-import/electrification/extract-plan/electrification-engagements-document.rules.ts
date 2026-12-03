@@ -188,6 +188,11 @@ export class ElectrificationEngagementsDocumentRules {
         code: definition.code,
         source: engagement.id,
         cibles: targets.data,
+        ...(!definition.cibles.length &&
+        cible.text.trim() &&
+        Values.normalize(cible.text) !== 'sans objet'
+          ? { description: cible.text.trim() }
+          : {}),
       });
     }
     return issues.length ? failure(issues) : success(engagements);
@@ -224,12 +229,13 @@ export class ElectrificationEngagementsDocumentRules {
     label: string,
     context?: ElectrificationValueContext
   ): Result<Engagement['cibles'], ElectrificationIssue[]> {
-    if (!definition.cibles.length)
-      return source.text.trim()
-        ? failure([
-            Errors.valueIssue('UNEXPECTED_ELECTRIFICATION_TARGET', source),
-          ])
-        : success([]);
+    if (!definition.cibles.length) {
+      if (source.text.trim() && Values.normalize(source.text) !== 'sans objet')
+        context?.onWarning?.(
+          Errors.valueIssue('QUALITATIVE_ELECTRIFICATION_TARGET', source)
+        );
+      return success([]);
+    }
     const targets: Extract<
       ElectrificationValueRequest,
       { kind: 'target' }
@@ -258,13 +264,36 @@ export class ElectrificationEngagementsDocumentRules {
         : null,
       keys: targets.map(({ key }) => key),
     };
-    const values = Interpretation.read(request, context);
-    if (values === null)
+    let pending = false;
+    const values = Values.isAbsent(source.text)
+      ? []
+      : Interpretation.read(request, {
+          ...context,
+          onUnparsedValue: context?.onUnparsedValue
+            ? (request) => {
+                pending = true;
+                context.onUnparsedValue?.(request);
+              }
+            : undefined,
+        });
+    if (
+      pending ||
+      (values === null &&
+        Interpretation.numbers(source.text).length > 0 &&
+        !context?.interpretations?.some(
+          (item) => item.sourceId === source.id && item.status === 'unresolved'
+        ))
+    )
       return failure([Errors.invalidTarget(source, definition.cibles)]);
+    if (values === null || (Values.isAbsent(source.text) && source.text.trim()))
+      context?.onWarning?.(
+        Errors.valueIssue('OMITTED_ELECTRIFICATION_TARGET', source)
+      );
     return success(
       targets.map(({ key, unit, year }) => ({
         key,
-        valeur: values.find((value) => value.key === key)?.value ?? null,
+        valeur:
+          (values ?? []).find((value) => value.key === key)?.value ?? null,
         unite: unit,
         annee: year,
         source: source.id,

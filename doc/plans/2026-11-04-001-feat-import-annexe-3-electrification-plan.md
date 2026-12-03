@@ -7,7 +7,29 @@ date: 2026-11-04
 
 # Import du plan Électrification
 
-Dernière mise à jour : 2026-11-25.
+Dernière mise à jour : 2026-12-03.
+
+## Recette du 3 décembre : une seule PR
+
+Décision : [ADR 0026](../adr/0026-tolerances-lecture-import-electrification.md).
+Cette section remplace les anciennes règles de lecture du plan ; les preuves
+plus anciennes restent datées.
+
+- [x] Tolérer les marqueurs d'absence des valeurs sans perdre zéro et Non.
+- [x] Lire les dates courantes et les bornes des périodes ; signaler les dates omises ou anciennes.
+- [x] Partager le mapping des statuts et préserver un statut explicite contradictoire.
+- [x] Accepter les variantes de libellés, les axes ponctués et les sous-axes libres.
+- [x] Conserver les engagements non chiffrés et les textes des engagements qualitatifs.
+- [x] Écarter l'exemple intact sans supprimer une fiche modifiée.
+- [x] Conserver les avertissements et décisions de lecture dans le checkpoint et le compte rendu.
+- [x] Qualifier les suites automatisées existantes avec LLM simulé : 401 tests ciblés passent (extraction, résolution, persistance, parcours complet, historique et statuts). TypeScript et lint passent également.
+- [ ] Déployer et reprendre la recette du document réel du 3 décembre avec lancement humain.
+
+Ne pas prendre automatiquement le maximum d'une fourchette. Les références
+inconnues, dates inversées et observations ambiguës restent bloquantes.
+Les anciens checkpoints ne sont pas repris ; relancer l'import du document.
+
+## Historique du découpage initial
 
 Ce plan applique l'[ADR 0022](../adr/0022-initialiser-plan-electrification-depuis-annexe-3.md)
 et l'[ADR 0024](../adr/0024-publier-donnees-electrification-sans-deploiement.md)
@@ -20,7 +42,7 @@ sources et preuves des anciens lots restent dans
 [l'historique de l'ADR](../adr/0022-initialiser-plan-electrification-depuis-annexe-3.md#historique-des-décisions-et-des-prs).
 Les PRs A et B suivent le périmètre élargi : A reprend aussi les refactorings
 actifs sans changement de comportement ; B garde les évolutions fonctionnelles.
-L'import Électrification n'est pas activé en production. La
+Au moment de ce découpage, l'import Électrification n'était pas activé en production. La
 [décision du 19 novembre](../adr/0024-publier-donnees-electrification-sans-deploiement.md#contrat-unique-avant-activation-en-production---19-novembre-2026)
 retire la rétrocompatibilité : seuls les formats courants du catalogue et du
 checkpoint sont pris en charge.

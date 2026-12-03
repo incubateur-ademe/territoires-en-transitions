@@ -29,7 +29,12 @@ export class ExtractElectrificationPlan {
     valueContext?: ElectrificationValueContext;
   }): Result<ElectrificationExtractionCheckpoint, ElectrificationIssue[]> {
     signal?.throwIfAborted();
-    const selected = ElectrificationDocumentRules.read(document);
+    const warnings: ElectrificationIssue[] = [];
+    valueContext = {
+      ...valueContext,
+      onWarning: (issue) => warnings.push(issue),
+    };
+    const selected = ElectrificationDocumentRules.read(document, valueContext);
     if (!selected.success) return selected;
     const response: ElectrificationExtractionResponse = {
       engagements: [],
@@ -76,6 +81,12 @@ export class ExtractElectrificationPlan {
       response,
       sources: selected.data.sources,
       interpretations: valueContext?.interpretations ?? [],
+      fieldInterpretations: valueContext?.fieldInterpretations ?? [],
+      warnings: [
+        ...new Map(
+          warnings.map((issue) => [JSON.stringify(issue), issue])
+        ).values(),
+      ],
       tokens: emptyTokenUsage(),
     });
   }

@@ -1,3 +1,5 @@
+import { ElectrificationDocumentLabels as Labels } from './electrification-document-labels.rules';
+import { ElectrificationValueContext } from './electrification-value-interpretation.schema';
 import {
   electrificationDocumentFormats,
   ElectrificationDocumentFormat,
@@ -17,7 +19,8 @@ export class ElectrificationIndicateursTableAdapter {
   ) {}
 
   static fromHeader(
-    row: Source[]
+    row: Source[],
+    context?: ElectrificationValueContext
   ): ElectrificationIndicateursTableAdapter | null {
     const cells = row.flatMap((cell, index) =>
       row.findIndex((item) => item.id === cell.id) === index
@@ -27,11 +30,13 @@ export class ElectrificationIndicateursTableAdapter {
     const matches = Object.values(electrificationDocumentFormats).filter(
       ({ indicateurs }) =>
         indicateurs.columns.length === cells.length &&
-        cells.every(
-          ({ cell }, index) =>
-            Values.normalize(cell.text) ===
-            Values.normalize(indicateurs.columns[index].label)
-        )
+        cells
+          .map(
+            ({ cell }, index) =>
+              Labels.read(cell, [indicateurs.columns[index].label], context) ===
+              indicateurs.columns[index].label
+          )
+          .every(Boolean)
     );
     // Ne pas choisir arbitrairement un format inconnu ou ambigu.
     if (matches.length !== 1) return null;
