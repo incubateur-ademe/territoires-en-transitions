@@ -12,7 +12,10 @@ import {
 } from '@tet/domain/referentiels';
 import { getErrorMessage } from '@tet/domain/utils';
 import { BuildSwitchToTeContextService } from '../build-switch-to-te-context.service';
-import { mergeCommentaires } from '../merge-commentaires/merge-commentaires.rules';
+import {
+  addNonConcerneMentions,
+  mergeCommentaires,
+} from '../merge-commentaires/merge-commentaires.rules';
 import { mergeFicheActionLinks } from '../merge-fiche-action-links/merge-fiche-action-links.rules';
 import { mergePilotes } from '../merge-pilotes/merge-pilotes.rules';
 import { mergeServices } from '../merge-services/merge-services.rules';
@@ -68,9 +71,14 @@ export class MigrateCollectiviteDataService {
     }
 
     const ctx = ctxResult.data;
-    const statutRows = this.toStatutInsertRows(mergeStatuts(ctx), user.id);
+    const statuts = mergeStatuts(ctx);
+    const statutRows = this.toStatutInsertRows(statuts, user.id);
     const commentaireRows = this.toCommentaireInsertRows(
-      mergeCommentaires(ctx),
+      addNonConcerneMentions(
+        mergeCommentaires(ctx),
+        statuts,
+        ctx.cibles.sousActionsEtTaches
+      ),
       user.id
     );
     const piloteRows = mergePilotes(ctx);

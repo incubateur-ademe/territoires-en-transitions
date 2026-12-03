@@ -30,7 +30,10 @@ import {
 import { CollectiviteRole } from '@tet/domain/users';
 import { and, eq, like } from 'drizzle-orm';
 import { CreatePreSwitchSnapshotsService } from '../create-pre-switch-snapshots.service';
-import { MERGE_COMMENTAIRES_PREFIX } from '../merge-commentaires/merge-commentaires.rules';
+import {
+  MERGE_COMMENTAIRES_PREFIX,
+  NON_CONCERNE_MENTION_TEXT,
+} from '../merge-commentaires/merge-commentaires.rules';
 import { MigrateCollectiviteDataRepository } from './migrate-collectivite-data.repository';
 import { MigrateCollectiviteDataService } from './migrate-collectivite-data.service';
 import { SWITCH_TE_CORRESPONDANCES_FIXTURE } from '../shared/switch-to-te-correspondances.fixture';
@@ -303,6 +306,17 @@ describe('MigrateCollectiviteDataService', () => {
         avancement: StatutAvancementEnum.NON_RENSEIGNE,
         concerne: false,
       })
+    );
+
+    // cible visible, sans commentaire fusionné : mention explicative
+    const teCommentaire = (await listTeCommentaires()).find(
+      (row) => row.actionId === teActionId
+    )?.commentaire;
+    expect(teCommentaire).toContain(NON_CONCERNE_MENTION_TEXT);
+    expect(teCommentaire).toContain(caeOrigineActionId);
+    expect(teCommentaire).toContain(eciOrigineActionId);
+    expect(teCommentaire?.indexOf(caeOrigineActionId)).toBeLessThan(
+      teCommentaire?.indexOf(eciOrigineActionId) ?? -1
     );
   });
 

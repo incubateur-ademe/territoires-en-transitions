@@ -575,6 +575,7 @@ Format par bloc : `{origine_action_id} - {titre} - {score} {explication}`
 - Un bloc par source concernée, ordre CAE puis ECI ; sources `non concerne` ignorées.
 - 1→1 sans texte source : pas de ligne TE.
 - Préfixe explicatif + blocs concaténés.
+- Action TE passée en « non concerné » par `mergeStatuts` sans commentaire fusionné : préfixe explicatif, puis une phrase indiquant que le statut vient de la bascule (sous-mesures ou tâches correspondantes non concernées, désactivées par la personnalisation ou non reprises), puis la liste des anciennes sous-mesures ou tâches (`{origine_action_id} - {titre}`, CAE puis ECI). Ne s'applique qu'aux bascules faites après son introduction ; le rattrapage `repairSwitchToTeStatuts` n'ajoute pas de mention.
 
 Exemple :
 
