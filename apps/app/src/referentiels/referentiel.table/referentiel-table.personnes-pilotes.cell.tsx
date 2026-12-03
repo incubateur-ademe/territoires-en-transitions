@@ -2,10 +2,20 @@ import PersonneTagDropdown from '@/app/collectivites/tags/personne-tag.dropdown'
 import { getPersonneStringId } from '@/app/collectivites/tags/personnes.utils';
 import { appLabels } from '@/app/labels/catalog';
 import ListWithTooltip from '@/app/ui/lists/ListWithTooltip';
+import {
+  MutationFilters,
+  useIsMutating,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { CellContext } from '@tanstack/react-table';
 import { ActionTypeEnum } from '@tet/domain/referentiels';
 import { TableCell } from '@tet/ui';
+import { OpenState } from '@tet/ui/utils/types';
 import { ActionListItem } from '../actions/use-list-actions';
+import {
+  useDeleteMesurePilotes,
+  useUpsertMesurePilotes,
+} from '../actions/use-mesure-pilotes';
 import { EmptyCell } from './empty-cell';
 import { getTableMeta, ReferentielTableFeatures } from './utils';
 
@@ -23,7 +33,6 @@ export const ReferentielTablePersonnesPilotesCell = ({ info }: Props) => {
   const {
     collectiviteId,
     permissions: { canMutateReferentiel },
-    updateActionPilotes,
   } = getTableMeta(info.table);
 
   if (actionType !== ActionTypeEnum.ACTION) {
@@ -38,18 +47,11 @@ export const ReferentielTablePersonnesPilotesCell = ({ info }: Props) => {
       placeholder={appLabels.personnePiloteAjouter}
       edit={{
         renderOnEdit: ({ openState }) => (
-          <PersonneTagDropdown
-            inlineEdit={true}
-            // buttonClassName="border-none outline-none"
+          <PersonnesPilotesEditor
+            collectiviteId={collectiviteId}
+            actionId={actionId}
+            pilotes={pilotes}
             openState={openState}
-            values={pilotes.map((p) => getPersonneStringId(p))}
-            onChange={({ personnes }) =>
-              updateActionPilotes({
-                collectiviteId,
-                mesureId: actionId,
-                pilotes: personnes,
-              })
-            }
           />
         ),
       }}
@@ -67,3 +69,43 @@ export const ReferentielTablePersonnesPilotesCell = ({ info }: Props) => {
     </TableCell>
   );
 };
+
+function PersonnesPilotesEditor({
+  collectiviteId,
+  actionId,
+  pilotes,
+  openState,
+}: {
+  collectiviteId: number;
+  actionId: string;
+  pilotes: ActionListItem['pilotes'];
+  openState: OpenState;
+}) {
+  const scope = { id: `referentiel-pilotes:${collectiviteId}:${actionId}` };
+  const { mutate: upsert } = useUpsertMesurePilotes(scope);
+  const { mutate: remove } = useDeleteMesurePilotes(scope);
+  const queryClient = useQueryClient();
+  // Retrouve aussi une mutation lancée avant la fermeture du sélecteur.
+  const pendingMutations: MutationFilters = {
+    predicate: (mutation) => mutation.options.scope?.id === scope.id,
+  };
+  const isPending = useIsMutating(pendingMutations) > 0;
+
+  return (
+    <PersonneTagDropdown
+      inlineEdit
+      openState={openState}
+      values={pilotes.map(getPersonneStringId)}
+      isLoading={isPending}
+      disableEdition={isPending}
+      onChange={({ personnes }) => {
+        if (queryClient.isMutating(pendingMutations)) return;
+        if (personnes.length === 0) {
+          remove({ collectiviteId, mesureId: actionId });
+        } else {
+          upsert({ collectiviteId, mesureId: actionId, pilotes: personnes });
+        }
+      }}
+    />
+  );
+}

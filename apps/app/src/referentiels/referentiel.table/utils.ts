@@ -21,8 +21,6 @@ import {
 import { useUpdateActionStatut } from '../actions/action-statut/use-update-action-statut';
 import { DiscussionListItem } from '../actions/comments/hooks/use-list-discussions';
 import { ActionListItem } from '../actions/use-list-actions';
-import { useUpsertMesurePilotes } from '../actions/use-mesure-pilotes';
-import { useUpsertMesureServicesPilotes } from '../actions/use-mesure-services-pilotes';
 import { useUpdateActionExplication } from '../actions/use-update-action-explication';
 import { MesureAuditStatutRow } from '../audits/use-list-mesure-audit-statuts-grouped-by-id';
 import { useUpdateMesureAuditStatut } from '../audits/use-update-mesure-audit-statut';
@@ -43,10 +41,6 @@ export type ReferentielTableMeta = {
     typeof useUpdateMesureAuditStatut
   >['mutate'];
   updateActionStatut: ReturnType<typeof useUpdateActionStatut>['mutate'];
-  updateActionPilotes: ReturnType<typeof useUpsertMesurePilotes>['mutate'];
-  updateActionServices: ReturnType<
-    typeof useUpsertMesureServicesPilotes
-  >['mutate'];
   updateActionExplication: ReturnType<
     typeof useUpdateActionExplication
   >['mutate'];

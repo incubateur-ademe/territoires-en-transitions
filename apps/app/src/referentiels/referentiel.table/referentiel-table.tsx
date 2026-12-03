@@ -29,8 +29,6 @@ import { useUpdateActionStatut } from '../actions/action-statut/use-update-actio
 import { useListCommentsGroupedByActionId } from '../actions/comments/hooks/use-list-comments-grouped-by-action-id';
 import { ActionListItem } from '../actions/use-list-actions';
 import { useListActionsGroupedById } from '../actions/use-list-actions-grouped-by-id';
-import { useUpsertMesurePilotes } from '../actions/use-mesure-pilotes';
-import { useUpsertMesureServicesPilotes } from '../actions/use-mesure-services-pilotes';
 import { useUpdateActionExplication } from '../actions/use-update-action-explication';
 import { useListMesureAuditStatutsGroupedById } from '../audits/use-list-mesure-audit-statuts-grouped-by-id';
 import { useUpdateMesureAuditStatut } from '../audits/use-update-mesure-audit-statut';
@@ -121,8 +119,6 @@ function ReferentielTable({
 }) {
   const { collectiviteId, hasReferentielPermission } = useCurrentCollectivite();
   const { mutate: updateActionStatut } = useUpdateActionStatut();
-  const { mutate: updateActionPilotes } = useUpsertMesurePilotes();
-  const { mutate: updateActionServices } = useUpsertMesureServicesPilotes();
   const { mutate: updateActionExplication } = useUpdateActionExplication();
   const { mutate: updateMesureAuditStatut } = useUpdateMesureAuditStatut();
 
@@ -293,8 +289,6 @@ function ReferentielTable({
       canUpdateAudit,
       updateMesureAuditStatut,
       updateActionStatut,
-      updateActionPilotes,
-      updateActionServices,
       updateActionExplication,
       isPendingDetailleALaTache,
       setPendingDetailleALaTache,
@@ -308,8 +302,6 @@ function ReferentielTable({
       canUpdateAudit,
       updateMesureAuditStatut,
       updateActionStatut,
-      updateActionPilotes,
-      updateActionServices,
       updateActionExplication,
       hasReferentielPermission,
       isPendingDetailleALaTache,
