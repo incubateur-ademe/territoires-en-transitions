@@ -2,6 +2,7 @@ import { appLabels } from '@/app/labels/catalog';
 import {
   IndicateurObjectifHorizon,
   IndicateurResultat,
+  IndicateurResultatsSource,
   IndicateurValeurAnnee,
 } from '@tet/domain/plans';
 import { cn } from '@tet/ui/utils/cn';
@@ -13,7 +14,24 @@ const HEIGHT = 120;
 const PADDING = { left: 30, right: 28, top: 16, bottom: 22 };
 const MIN_TICK_GAP = 32;
 
-type Point = { x: number; valeur: number };
+type Point = {
+  x: number;
+  valeur: number;
+  /** La source d'un résultat ; absente pour un objectif ou un départ de dépôt */
+  source?: IndicateurResultatsSource;
+};
+
+/** Le nom d'un résultat dans l'infobulle, selon sa source */
+export const getLibelleSourceResultat = (
+  source: IndicateurResultatsSource
+): string =>
+  source.type === 'open-data'
+    ? source.libelle
+    : source.type === 'depot-pcaet'
+    ? appLabels.indicateursObjectifsResultatsDepot
+    : appLabels.indicateursObjectifsResultatsCollectivite;
+
+const isOpenData = (point: Point) => point.source?.type === 'open-data';
 
 type TickKind = 'cible' | 'depart' | 'resultat';
 
@@ -43,8 +61,8 @@ const toPath = (points: { x: number; y: number }[]) =>
 
 /**
  * La mini-courbe d'une carte, aux couleurs des graphes de la page indicateur :
- * les résultats en trait plein, dans la couleur du texte (primaire, ou info pour
- * une donnée open data) ; les objectifs en orange, en trait plein jusqu'à
+ * les résultats en trait plein primaire, chaque point dans la couleur de sa
+ * source (info pour une donnée open data) ; les objectifs en orange, en trait plein jusqu'à
  * l'année en cours puis en pointillés ; l'année de référence en point blanc
  * cerclé. Le survol désigne une année et liste chaque série qui y a un point.
  */
@@ -53,28 +71,24 @@ export const IndicateurObjectifSparkline = ({
   objectifs,
   cible,
   depart = null,
-  isOpenData,
   formatValeur,
-  libelleSerie,
   anneeCourante = new Date().getFullYear(),
 }: {
   resultats: IndicateurResultat[];
   objectifs: IndicateurObjectifHorizon[];
   cible: IndicateurObjectifHorizon | null;
   depart?: IndicateurValeurAnnee | null;
-  isOpenData: boolean;
   formatValeur: (valeur: number) => string;
-  /** Le nom de la série des résultats dans l'infobulle du survol */
-  libelleSerie: string;
   /** Les objectifs jusqu'à cette année sont reliés en trait plein */
   anneeCourante?: number;
 }) => {
   const svgRef = useRef<SVGSVGElement>(null);
   const [survolX, setSurvolX] = useState<number | null>(null);
 
-  const serie: Point[] = resultats.map(({ dateValeur, valeur }) => ({
+  const serie: Point[] = resultats.map(({ dateValeur, valeur, source }) => ({
     x: toAnnee(dateValeur),
     valeur,
+    source,
   }));
   const projection: Point[] = objectifs
     .map(({ annee, valeur }) => ({ x: annee, valeur }))
@@ -207,29 +221,30 @@ export const IndicateurObjectifSparkline = ({
   const premierValeurY =
     premierXY.y - 7 > 8 ? premierXY.y - 7 : premierXY.y + 14;
 
-  const libellesSerie: Record<Serie, string> = {
-    resultat: libelleSerie,
-    depart: appLabels.indicateursObjectifsSurvolReference,
-    objectif: appLabels.indicateursObjectifsSurvolObjectif,
-  };
-  const pastillesSerie: Record<Serie, string> = {
-    resultat: isOpenData ? 'bg-info-1' : 'bg-primary-9',
-    depart: cn(
-      'bg-white border-2',
-      isOpenData ? 'border-info-1' : 'border-primary-9'
-    ),
-    objectif: 'bg-orange-1',
-  };
+  const getLibelle = (kind: Serie, point: Point) =>
+    kind === 'resultat' && point.source
+      ? getLibelleSourceResultat(point.source)
+      : kind === 'objectif'
+      ? appLabels.indicateursObjectifsSurvolObjectif
+      : appLabels.indicateursObjectifsSurvolReference;
+  const getPastille = (kind: Serie, point: Point) =>
+    kind === 'objectif'
+      ? 'bg-orange-1'
+      : kind === 'depart'
+      ? cn(
+          'bg-white border-2',
+          isOpenData(point) ? 'border-info-1' : 'border-primary-9'
+        )
+      : isOpenData(point)
+      ? 'bg-info-1'
+      : 'bg-primary-9';
 
   return (
     <div className="relative w-full">
       <svg
         ref={svgRef}
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        className={cn(
-          'w-full h-auto',
-          isOpenData ? 'text-info-1' : 'text-primary-9'
-        )}
+        className="w-full h-auto text-primary-9"
         aria-hidden
         onPointerMove={onPointerMove}
         onPointerLeave={() => setSurvolX(null)}
@@ -282,7 +297,10 @@ export const IndicateurObjectifSparkline = ({
               cx={x}
               cy={y}
               r={3}
-              fill="currentColor"
+              className={isOpenData(point) ? 'fill-info-1' : 'fill-current'}
+              data-test={`plans.suivi.indicateurs-objectifs.resultat-${
+                point.source?.type ?? 'collectivite'
+              }`}
             />
           );
         })}
@@ -361,7 +379,7 @@ export const IndicateurObjectifSparkline = ({
               strokeOpacity={0.5}
               strokeDasharray="3 3"
             />
-            {survols.map(({ kind, xy }) => (
+            {survols.map(({ kind, point, xy }) => (
               <circle
                 key={kind}
                 cx={xy.x}
@@ -369,10 +387,11 @@ export const IndicateurObjectifSparkline = ({
                 r={kind === 'resultat' ? 4.5 : 5}
                 className={cn(
                   kind === 'resultat' && 'stroke-white',
+                  kind === 'resultat' &&
+                    (isOpenData(point) ? 'fill-info-1' : 'fill-current'),
                   kind === 'depart' && 'fill-white',
                   kind === 'objectif' && 'fill-white stroke-orange-1'
                 )}
-                fill={kind === 'resultat' ? 'currentColor' : undefined}
                 stroke={kind === 'depart' ? 'currentColor' : undefined}
                 strokeWidth={2}
                 data-test={`plans.suivi.indicateurs-objectifs.survol-${kind}`}
@@ -434,11 +453,11 @@ export const IndicateurObjectifSparkline = ({
               <span
                 className={cn(
                   'inline-block size-2 rounded-full',
-                  pastillesSerie[kind]
+                  getPastille(kind, point)
                 )}
                 aria-hidden
               />
-              {libellesSerie[kind]}
+              {getLibelle(kind, point)}
               <b className="text-primary-9">{formatValeur(point.valeur)}</b>
             </span>
           ))}
@@ -454,7 +473,7 @@ export const IndicateurObjectifSparkline = ({
           .sort((a, b) => a.point.x - b.point.x)
           .map(({ kind, point }) => (
             <li key={`${kind}-${point.x}`}>
-              {`${Math.floor(point.x)} : ${libellesSerie[kind]} ${formatValeur(
+              {`${Math.floor(point.x)} : ${getLibelle(kind, point)} ${formatValeur(
                 point.valeur
               )}`}
             </li>

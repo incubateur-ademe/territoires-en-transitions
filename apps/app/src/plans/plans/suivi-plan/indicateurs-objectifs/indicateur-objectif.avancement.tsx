@@ -1,10 +1,11 @@
 import { appLabels } from '@/app/labels/catalog';
 import { toLocaleFixed } from '@/app/utils/to-locale-fixed';
-import { AvancementObjectif, AvancementObjectifEtat } from '@tet/domain/plans';
-import { InfoTooltip } from '@tet/ui';
+import { ColorVariant } from '@tet/design-tokens';
+import { AvancementObjectif, computeEcartRythme } from '@tet/domain/plans';
+import { Badge, Tooltip } from '@tet/ui';
 import { cn } from '@tet/ui/utils/cn';
 
-const NBSP = ' ';
+const NBSP = ' ';
 
 export const formatPourcentage = (ratio: number) =>
   `${toLocaleFixed(Math.round(ratio * 100), 0)}${NBSP}%`;
@@ -18,54 +19,129 @@ export const formatEvolution = (ratio: number) => {
 const formatEcart = (ecart: number, formatValeur: (valeur: number) => string) =>
   `${ecart > 0 ? '+' : '−'}${formatValeur(Math.abs(ecart))}`;
 
-const FILL_CLASSNAMES: Partial<Record<AvancementObjectifEtat, string>> = {
-  'a-l-heure': 'bg-success-1',
-  atteint: 'bg-success-1',
-  'en-retard': 'bg-warning-1',
-};
+// sous ce temps écoulé (ou au-delà de son complément), le libellé
+// « aujourd'hui » recouvrirait l'année de départ (ou celle de l'objectif)
+const MARGE_LIBELLES = 0.2;
 
-const getLibelle = (
-  {
-    etat,
-    chemin,
-    tempsEcoule,
-    depart,
-    dernier,
-    cible,
-    evolutionDepuisDepart,
-  }: AvancementObjectif,
+const formatEvolutionDepuisDepart = (
+  { evolutionDepuisDepart, dernier, depart }: AvancementObjectif,
   formatValeur: (valeur: number) => string
-): string => {
+) =>
+  evolutionDepuisDepart === null
+    ? formatEcart(dernier.valeur - depart.valeur, formatValeur)
+    : formatEvolution(evolutionDepuisDepart);
+
+const getBadge = (
+  avancement: AvancementObjectif,
+  formatValeur: (valeur: number) => string
+): { variant: ColorVariant; libelle: string } => {
+  const { etat, cible, dernier, depart } = avancement;
   switch (etat) {
     case 'atteint':
-      return appLabels.indicateursObjectifsAtteint;
+      return {
+        variant: 'success',
+        libelle: appLabels.indicateursObjectifsAtteint,
+      };
     case 'echeance-atteinte':
-      return appLabels.indicateursObjectifsEcheanceAtteinte(cible.annee);
+      return {
+        variant: 'success',
+        libelle: appLabels.indicateursObjectifsEcheanceAtteinte(cible.annee),
+      };
     case 'echeance-manquee':
-      return appLabels.indicateursObjectifsEcheanceManquee(
-        cible.annee,
-        formatValeur(dernier.valeur),
-        formatValeur(cible.valeur)
-      );
+      return {
+        variant: 'error',
+        libelle: appLabels.indicateursObjectifsEcheanceManquee(
+          cible.annee,
+          formatValeur(dernier.valeur),
+          formatValeur(cible.valeur)
+        ),
+      };
     case 'en-recul':
-      return appLabels.indicateursObjectifsEnRecul(
-        evolutionDepuisDepart === null
-          ? formatEcart(dernier.valeur - depart.valeur, formatValeur)
-          : formatEvolution(evolutionDepuisDepart),
-        depart.annee
-      );
-    default:
-      return appLabels.indicateursObjectifsCheminTempsEcoule(
-        formatPourcentage(chemin),
-        formatPourcentage(tempsEcoule),
-        depart.annee
-      );
+      return {
+        variant: 'error',
+        libelle: appLabels.indicateursObjectifsEnRecul(
+          formatEvolutionDepuisDepart(avancement, formatValeur),
+          depart.annee
+        ),
+      };
+    default: {
+      const ecart = computeEcartRythme(avancement);
+      if (Math.round(ecart * 100) === 0) {
+        return {
+          variant: 'success',
+          libelle: appLabels.indicateursObjectifsRythmeDans,
+        };
+      }
+      return ecart > 0
+        ? {
+            variant: 'success',
+            libelle: appLabels.indicateursObjectifsRythmeAuDessus(
+              formatPourcentage(ecart)
+            ),
+          }
+        : {
+            variant: 'warning',
+            libelle: appLabels.indicateursObjectifsRythmeSous(
+              formatPourcentage(-ecart)
+            ),
+          };
+    }
   }
 };
 
+type LigneInfobulle = { libelle: string; pastille: string; texte?: string };
+
+const getLignesInfobulle = (
+  avancement: AvancementObjectif,
+  formatValeur: (valeur: number) => string
+): LigneInfobulle[] => {
+  const { etat, chemin, tempsEcoule, depart, dernier } = avancement;
+  const parcouru = Math.min(1, Math.max(0, chemin));
+  const attendu: LigneInfobulle = {
+    libelle: appLabels.indicateursObjectifsInfobulleAttendu(
+      dernier.annee,
+      formatPourcentage(tempsEcoule)
+    ),
+    pastille: 'bg-grey-8',
+  };
+  const lignes: LigneInfobulle[] = [
+    {
+      libelle: appLabels.indicateursObjectifsInfobulleChemin(
+        formatPourcentage(parcouru)
+      ),
+      pastille: 'bg-primary-9',
+    },
+    attendu,
+  ];
+  if (etat === 'en-recul') {
+    return [
+      {
+        libelle: appLabels.indicateursObjectifsInfobulleEvolution(
+          depart.annee,
+          formatEvolutionDepuisDepart(avancement, formatValeur)
+        ),
+        pastille: 'bg-error-1',
+        texte: 'text-error-1 font-bold',
+      },
+      ...lignes,
+    ];
+  }
+  return [
+    ...lignes,
+    {
+      libelle: appLabels.indicateursObjectifsInfobulleReste(
+        formatPourcentage(1 - parcouru)
+      ),
+      pastille: 'bg-primary-3',
+    },
+  ];
+};
+
 /**
- * Le chemin parcouru vers l'objectif : une barre colorée selon le rythme, avec
- * un repère au temps écoulé. Après l'échéance, seul le verdict reste.
+ * Le chemin parcouru vers l'objectif : une barre de l'année de départ à celle
+ * de l'objectif, un repère « aujourd'hui » au temps écoulé, et un badge qui dit
+ * l'écart au rythme linéaire. Le détail se lit au survol de la barre. Après
+ * l'échéance, seul le verdict reste.
  */
 export const IndicateurObjectifAvancement = ({
   avancement,
@@ -74,56 +150,96 @@ export const IndicateurObjectifAvancement = ({
   avancement: AvancementObjectif;
   formatValeur: (valeur: number) => string;
 }) => {
-  const { etat, chemin, tempsEcoule } = avancement;
+  const { etat, chemin, tempsEcoule, depart, cible } = avancement;
   const isEcheancePassee =
     etat === 'echeance-atteinte' || etat === 'echeance-manquee';
-  const libelle = getLibelle(avancement, formatValeur);
+  const badge = getBadge(avancement, formatValeur);
+  const lignes = getLignesInfobulle(avancement, formatValeur);
   const largeur = Math.min(1, Math.max(0, chemin)) * 100;
+  const repere = `${tempsEcoule * 100}%`;
 
   return (
     <div
-      className="flex flex-col gap-1.5"
+      className="flex flex-col gap-2"
       data-test="plans.suivi.indicateurs-objectifs.avancement"
     >
       {!isEcheancePassee && (
-        <div
-          role="progressbar"
-          aria-label={appLabels.indicateursObjectifsAvancement}
-          aria-valuenow={Math.round(largeur)}
-          aria-valuetext={libelle}
-          className="relative h-2 w-full rounded-full bg-grey-3"
-        >
-          <div
-            className={cn('h-full rounded-full', FILL_CLASSNAMES[etat])}
-            style={{ width: `${largeur}%` }}
-          />
-          <div
-            className="absolute -top-1 h-4 w-0.5 -translate-x-1/2 rounded-full bg-primary-9"
-            style={{ left: `${tempsEcoule * 100}%` }}
-          />
+        <div className="flex flex-col gap-1">
+          <Tooltip
+            openingDelay={0}
+            label={
+              <div
+                className="flex flex-col gap-1 text-xs"
+                data-test="plans.suivi.indicateurs-objectifs.avancement-infobulle"
+              >
+                {lignes.map(({ libelle, pastille, texte }) => (
+                  <span
+                    key={libelle}
+                    className={cn(
+                      'flex items-center gap-2 text-primary-9',
+                      texte
+                    )}
+                  >
+                    <span
+                      className={cn('size-2.5 shrink-0 rounded-sm', pastille)}
+                      aria-hidden
+                    />
+                    {libelle}
+                  </span>
+                ))}
+                <span className="max-w-64 pt-1 text-grey-8 whitespace-normal">
+                  {appLabels.indicateursObjectifsFormule}
+                </span>
+              </div>
+            }
+          >
+            <div
+              role="progressbar"
+              tabIndex={0}
+              aria-label={appLabels.indicateursObjectifsAvancement}
+              aria-valuenow={Math.round(largeur)}
+              aria-valuetext={lignes.map(({ libelle }) => libelle).join(', ')}
+              className="relative h-3.5 cursor-help rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-7"
+            >
+              <div className="absolute inset-x-0 top-0.5 h-2.5 rounded-full bg-primary-2" />
+              <div
+                className="absolute left-0 top-0.5 h-2.5 rounded-full bg-primary-9"
+                style={{ width: `${largeur}%` }}
+              />
+              <div
+                className="absolute -top-0.5 h-[18px] -ml-px border-l-2 border-dashed border-grey-8"
+                style={{ left: repere }}
+                data-test="plans.suivi.indicateurs-objectifs.avancement-repere"
+              />
+            </div>
+          </Tooltip>
+          <div className="relative h-4 text-[11px] leading-[14px] text-grey-8">
+            {tempsEcoule >= MARGE_LIBELLES && (
+              <span className="absolute left-0">{depart.annee}</span>
+            )}
+            <span
+              className="absolute -translate-x-1/2 whitespace-nowrap font-bold text-grey-9"
+              style={{ left: repere }}
+            >
+              {appLabels.indicateursObjectifsAujourdhui}
+            </span>
+            {tempsEcoule <= 1 - MARGE_LIBELLES && (
+              <span className="absolute right-0">
+                {appLabels.indicateursObjectifsObjectifCourt(cible.annee)}
+              </span>
+            )}
+          </div>
         </div>
       )}
-      <div className="flex items-center gap-1">
-        <span
-          className={cn(
-            'text-xs',
-            etat === 'en-recul' || etat === 'echeance-manquee'
-              ? 'text-error-1 font-bold'
-              : etat === 'atteint' || etat === 'echeance-atteinte'
-              ? 'text-success-1 font-bold'
-              : 'text-grey-8'
-          )}
-        >
-          {libelle}
-        </span>
-        {!isEcheancePassee && (
-          <InfoTooltip
-            label={appLabels.indicateursObjectifsFormule}
-            ariaLabel={appLabels.indicateursObjectifsFormule}
-            size="xs"
-          />
-        )}
-      </div>
+      <Badge
+        title={badge.libelle}
+        variant={badge.variant}
+        type="solid"
+        size="sm"
+        uppercase={false}
+        trim={false}
+        dataTest="plans.suivi.indicateurs-objectifs.avancement-rythme"
+      />
     </div>
   );
 };

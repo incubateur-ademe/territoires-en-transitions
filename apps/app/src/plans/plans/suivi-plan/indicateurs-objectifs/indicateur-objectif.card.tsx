@@ -10,6 +10,7 @@ import {
   pickDepart,
   pickDernier,
   pickObjectifAHorizon,
+  trimResultatsAvantDepart,
 } from '@tet/domain/plans';
 import { Badge, Icon, InfoTooltip } from '@tet/ui';
 import { cn } from '@tet/ui/utils/cn';
@@ -25,11 +26,19 @@ import { IndicateurObjectifSparkline } from './indicateur-objectif.sparkline';
 export type IndicateurObjectif =
   RouterOutput['plans']['suivi']['getIndicateursObjectifs'][number];
 
-const SaisirLink = ({ href, children }: { href: string; children: string }) => (
+const SaisirLink = ({
+  href,
+  children,
+  dataTest = 'plans.suivi.indicateurs-objectifs.saisir',
+}: {
+  href: string;
+  children: string;
+  dataTest?: string;
+}) => (
   <Link
     href={href}
     className="text-sm text-primary-9 underline bg-none hover:text-primary-8"
-    data-test="plans.suivi.indicateurs-objectifs.saisir"
+    data-test={dataTest}
   >
     {children}
   </Link>
@@ -62,6 +71,7 @@ export const IndicateurObjectifCard = ({
     objectifs,
     sources,
     departDepot,
+    hasTrajectoireSnbc,
   } = indicateur;
   const href = makeCollectiviteIndicateursUrl({
     collectiviteId,
@@ -77,7 +87,8 @@ export const IndicateurObjectifCard = ({
 
   const points = resultats?.points ?? [];
   const dernier = points.at(-1);
-  const isOpenData = resultats?.source.type === 'open-data';
+  const sourceDernier = dernier?.source;
+  const isOpenData = sourceDernier?.type === 'open-data';
   const objectifsAHorizon = objectifs.filter(({ annee }) => annee <= horizon);
   const cible = pickObjectifAHorizon(objectifs, horizon);
   const depart = pickDepart(points, departDepot);
@@ -167,19 +178,19 @@ export const IndicateurObjectifCard = ({
               )
             )}
           </span>
-          {resultats?.source.type === 'depot-pcaet' && (
+          {sourceDernier?.type === 'depot-pcaet' && (
             <InfoTooltip
               label={appLabels.indicateursObjectifsDepotPcaet}
               ariaLabel={appLabels.indicateursObjectifsDepotPcaet}
             />
           )}
-          {resultats?.source.type === 'open-data' && (
+          {sourceDernier?.type === 'open-data' && (
             <InfoTooltip
               label={appLabels.indicateursObjectifsOpenData(
-                resultats.source.libelle
+                sourceDernier.libelle
               )}
               ariaLabel={appLabels.indicateursObjectifsOpenData(
-                resultats.source.libelle
+                sourceDernier.libelle
               )}
               iconClassName="text-info-1"
             />
@@ -189,19 +200,11 @@ export const IndicateurObjectifCard = ({
 
       {points.length ? (
         <IndicateurObjectifSparkline
-          resultats={points}
+          resultats={trimResultatsAvantDepart(points, depart)}
           objectifs={objectifsAHorizon}
           cible={cible}
           depart={avancement || evolutionObjectif !== null ? depart : null}
-          isOpenData={isOpenData}
           formatValeur={formatNombre}
-          libelleSerie={
-            resultats?.source.type === 'open-data'
-              ? resultats.source.libelle
-              : resultats?.source.type === 'depot-pcaet'
-              ? appLabels.indicateursObjectifsResultatsDepot
-              : appLabels.indicateursObjectifsResultatsCollectivite
-          }
         />
       ) : (
         <div className="flex flex-col items-center justify-center gap-2 py-6 text-sm text-grey-8 bg-grey-2 rounded">
@@ -237,14 +240,26 @@ export const IndicateurObjectifCard = ({
                 />
               )}
             </>
-          ) : canMutateValeurs ? (
-            <SaisirLink href={href}>
-              {appLabels.indicateursObjectifsSaisirObjectif}
-            </SaisirLink>
           ) : (
-            <span className="text-grey-8">
-              {appLabels.indicateursObjectifsSansObjectif(horizon)}
-            </span>
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              {canMutateValeurs ? (
+                <SaisirLink href={href}>
+                  {appLabels.indicateursObjectifsSaisirObjectif}
+                </SaisirLink>
+              ) : (
+                <span className="text-grey-8">
+                  {appLabels.indicateursObjectifsSansObjectif(horizon)}
+                </span>
+              )}
+              {hasTrajectoireSnbc && (
+                <SaisirLink
+                  href={href}
+                  dataTest="plans.suivi.indicateurs-objectifs.comparer-snbc"
+                >
+                  {appLabels.indicateursObjectifsComparerSnbc}
+                </SaisirLink>
+              )}
+            </div>
           )}
         </div>
       )}

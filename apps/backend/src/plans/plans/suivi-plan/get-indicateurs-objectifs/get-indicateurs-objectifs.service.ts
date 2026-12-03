@@ -8,10 +8,11 @@ import {
 } from '@tet/domain/demarches';
 import {
   buildDepot,
+  hasTrajectoireSnbc,
   IndicateurObjectif,
   IndicateurObjectifSource,
   LigneValeurDepot,
-  listObjectifs,
+  pickObjectifs,
   pickResultats,
   sortIndicateursObjectifs,
 } from '@tet/domain/plans';
@@ -182,17 +183,18 @@ export class GetIndicateursObjectifsService {
                 ? (['plan'] as const)
                 : []),
             ];
+            const lignesDepot = lignesDepotParIndicateur[definition.id] ?? [];
             return {
               ...definition,
               resultats: pickResultats(valeurs, definition.periodicite, {
                 maskDernierResultatCollectivite:
                   confidentiel && !canReadConfidentiel,
-                depot: lignesDepotParIndicateur[definition.id] ?? [],
+                depot: lignesDepot,
               }),
-              // les objectifs du dépôt priment sur ceux saisis hors dépôt
-              objectifs: depotIndicateur?.objectifs ?? listObjectifs(valeurs),
+              objectifs: pickObjectifs(valeurs, lignesDepot),
               sources,
               departDepot: depotIndicateur?.departDepot ?? null,
+              hasTrajectoireSnbc: hasTrajectoireSnbc(valeurs),
             };
           }),
         ordrePlanResult.data

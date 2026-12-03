@@ -4,12 +4,15 @@ import {
   buildDepot,
   sortIndicateursObjectifs,
   computeAvancementObjectif,
+  computeEcartRythme,
   computeEvolutionObjectif,
+  trimResultatsAvantDepart,
   pickDepart,
   pickDernier,
   getHorizonParDefaut,
   LigneValeurIndicateurObjectif,
-  listObjectifs,
+  pickObjectifs,
+  hasTrajectoireSnbc,
   pickObjectifAHorizon,
   pickResultats,
 } from './indicateurs-objectifs.rules';
@@ -45,48 +48,66 @@ const openData = (
 
 const ANNUELLE = IndicateurPeriodiciteEnum.ANNUELLE;
 
+const COLLECTIVITE = { type: 'collectivite' } as const;
+const DEPOT = { type: 'depot-pcaet' } as const;
+const openDataSource = (sourceId: string) =>
+  ({ type: 'open-data', libelle: `Libellé ${sourceId}` } as const);
+
 describe('pickResultats', () => {
-  it('retient tous les résultats de la collectivité, dans l’ordre, même si l’open data existe', () => {
+  it('retient les résultats de la collectivité, dans l’ordre, avant l’open data de la même année', () => {
     expect(
       pickResultats(
         [
           ligne({ dateValeur: '2023-01-01', resultat: 12 }),
           ligne({ dateValeur: '2021-01-01', resultat: 10 }),
           ligne({ dateValeur: '2030-01-01', objectif: 5 }),
-          openData('rare', 1, { dateValeur: '2024-01-01', resultat: 99 }),
+          openData('rare', 1, { dateValeur: '2023-01-01', resultat: 99 }),
         ],
         ANNUELLE
       )
     ).toEqual({
-      source: { type: 'collectivite' },
       points: [
-        { dateValeur: '2021-01-01', valeur: 10 },
-        { dateValeur: '2023-01-01', valeur: 12 },
+        { dateValeur: '2021-01-01', valeur: 10, source: COLLECTIVITE },
+        { dateValeur: '2023-01-01', valeur: 12, source: COLLECTIVITE },
       ],
     });
   });
 
-  it('se replie sur la seule source open data au plus petit ordre d’affichage', () => {
+  it('complète les années sans saisie par l’open data, même plus récent', () => {
     expect(
       pickResultats(
         [
-          openData('citepa', 2, { dateValeur: '2023-01-01', resultat: 7 }),
+          ligne({ dateValeur: '2021-01-01', resultat: 10 }),
+          openData('rare', 1, { dateValeur: '2022-01-01', resultat: 11 }),
+          openData('rare', 1, { dateValeur: '2024-01-01', resultat: 13 }),
+        ],
+        ANNUELLE
+      )?.points
+    ).toEqual([
+      { dateValeur: '2021-01-01', valeur: 10, source: COLLECTIVITE },
+      { dateValeur: '2022-01-01', valeur: 11, source: openDataSource('rare') },
+      { dateValeur: '2024-01-01', valeur: 13, source: openDataSource('rare') },
+    ]);
+  });
+
+  it('prend, année par année, la source open data au plus petit ordre d’affichage', () => {
+    expect(
+      pickResultats(
+        [
+          openData('citepa', 2, { dateValeur: '2021-01-01', resultat: 7 }),
+          openData('citepa', 2, { dateValeur: '2023-01-01', resultat: 8 }),
           openData('rare', 1, { dateValeur: '2021-01-01', resultat: 3 }),
-          openData('rare', 1, { dateValeur: '2022-01-01', resultat: 4 }),
           openData('sans-ordre', null, {
-            dateValeur: '2024-01-01',
+            dateValeur: '2023-01-01',
             resultat: 1,
           }),
         ],
         ANNUELLE
-      )
-    ).toEqual({
-      source: { type: 'open-data', libelle: 'Libellé rare' },
-      points: [
-        { dateValeur: '2021-01-01', valeur: 3 },
-        { dateValeur: '2022-01-01', valeur: 4 },
-      ],
-    });
+      )?.points
+    ).toEqual([
+      { dateValeur: '2021-01-01', valeur: 3, source: openDataSource('rare') },
+      { dateValeur: '2023-01-01', valeur: 8, source: openDataSource('citepa') },
+    ]);
   });
 
   it('garde la version la plus récente d’une même date open data', () => {
@@ -108,7 +129,21 @@ describe('pickResultats', () => {
         ],
         ANNUELLE
       )?.points
-    ).toEqual([{ dateValeur: '2022-01-01', valeur: 6 }]);
+    ).toEqual([
+      { dateValeur: '2022-01-01', valeur: 6, source: openDataSource('rare') },
+    ]);
+  });
+
+  it('écarte les trajectoires SNBC, qui ne sont pas des résultats observés', () => {
+    expect(
+      pickResultats(
+        [
+          openData('snbc3', 0, { dateValeur: '2022-01-01', resultat: 5 }),
+          openData('snbc', 0, { dateValeur: '2023-01-01', resultat: 4 }),
+        ],
+        ANNUELLE
+      )
+    ).toBeNull();
   });
 
   it('ignore les valeurs d’une autre périodicité que celle de l’indicateur', () => {
@@ -124,7 +159,9 @@ describe('pickResultats', () => {
         ],
         ANNUELLE
       )?.points
-    ).toEqual([{ dateValeur: '2023-01-01', valeur: 12 }]);
+    ).toEqual([
+      { dateValeur: '2023-01-01', valeur: 12, source: COLLECTIVITE },
+    ]);
   });
 
   it('masque le dernier résultat de la collectivité à la périodicité de l’indicateur, sans égard aux autres', () => {
@@ -142,20 +179,25 @@ describe('pickResultats', () => {
         ANNUELLE,
         { maskDernierResultatCollectivite: true }
       )?.points
-    ).toEqual([{ dateValeur: '2022-01-01', valeur: 10 }]);
+    ).toEqual([
+      { dateValeur: '2022-01-01', valeur: 10, source: COLLECTIVITE },
+    ]);
   });
 
-  it('ne bascule pas sur l’open data quand le seul résultat de la collectivité est masqué', () => {
+  it('laisse vide l’année du résultat masqué au lieu de la remplir par l’open data', () => {
     expect(
       pickResultats(
         [
           ligne({ dateValeur: '2023-01-01', resultat: 21 }),
           openData('rare', 1, { dateValeur: '2022-01-01', resultat: 7 }),
+          openData('rare', 1, { dateValeur: '2023-01-01', resultat: 8 }),
         ],
         ANNUELLE,
         { maskDernierResultatCollectivite: true }
-      )
-    ).toBeNull();
+      )?.points
+    ).toEqual([
+      { dateValeur: '2022-01-01', valeur: 7, source: openDataSource('rare') },
+    ]);
   });
 
   describe('avec le dépôt PCAET du plan', () => {
@@ -165,40 +207,46 @@ describe('pickResultats', () => {
       { dateValeur: '2030-01-01', resultat: null, objectif: 243.5 },
     ];
 
-    it('prend les résultats du dépôt quand la collectivité n’en a pas saisi, avant l’open data', () => {
+    it('prend les résultats du dépôt avant l’open data', () => {
       expect(
         pickResultats(
-          [openData('rare', 1, { dateValeur: '2022-01-01', resultat: 7 })],
+          [openData('rare', 1, { dateValeur: '2015-01-01', resultat: 7 })],
           ANNUELLE,
           { depot }
         )
       ).toEqual({
-        source: { type: 'depot-pcaet' },
         points: [
-          { dateValeur: '2015-01-01', valeur: 200 },
-          { dateValeur: '2026-01-01', valeur: 348 },
+          { dateValeur: '2015-01-01', valeur: 200, source: DEPOT },
+          { dateValeur: '2026-01-01', valeur: 348, source: DEPOT },
         ],
       });
     });
 
-    it('laisse la priorité aux résultats saisis par la collectivité', () => {
+    it('prend le dépôt avant la saisie de la collectivité pour la même année, et la saisie pour les autres', () => {
       expect(
         pickResultats(
-          [ligne({ dateValeur: '2027-01-01', resultat: 300 })],
+          [
+            ligne({ dateValeur: '2026-01-01', resultat: 350 }),
+            ligne({ dateValeur: '2027-01-01', resultat: 300 }),
+          ],
           ANNUELLE,
           { depot }
-        )?.source
-      ).toEqual({ type: 'collectivite' });
+        )?.points
+      ).toEqual([
+        { dateValeur: '2015-01-01', valeur: 200, source: DEPOT },
+        { dateValeur: '2026-01-01', valeur: 348, source: DEPOT },
+        { dateValeur: '2027-01-01', valeur: 300, source: COLLECTIVITE },
+      ]);
     });
 
-    it('ne bascule pas sur le dépôt quand le seul résultat de la collectivité est masqué', () => {
+    it('garde les années du dépôt quand le dernier résultat de la collectivité est masqué', () => {
       expect(
         pickResultats(
           [ligne({ dateValeur: '2027-01-01', resultat: 300 })],
           ANNUELLE,
           { depot, maskDernierResultatCollectivite: true }
-        )
-      ).toBeNull();
+        )?.points.map(({ dateValeur }) => dateValeur)
+      ).toEqual(['2015-01-01', '2026-01-01']);
     });
 
     it('ignore le dépôt, annuel, pour un indicateur d’une autre périodicité', () => {
@@ -213,19 +261,70 @@ describe('pickResultats', () => {
   });
 });
 
-describe('listObjectifs', () => {
+describe('pickObjectifs', () => {
   it('liste les objectifs de la collectivité par année, sans trajectoire open data', () => {
     expect(
-      listObjectifs([
+      pickObjectifs([
         ligne({ dateValeur: '2050-01-01', objectif: 0 }),
         ligne({ dateValeur: '2030-12-01', objectif: 45 }),
         ligne({ dateValeur: '2030-01-01', objectif: 50 }),
         openData('snbc', 1, { dateValeur: '2036-01-01', objectif: 40 }),
+        openData('snbc3', 1, { dateValeur: '2040-01-01', objectif: 30 }),
       ])
     ).toEqual([
       { annee: 2030, valeur: 45 },
       { annee: 2050, valeur: 0 },
     ]);
+  });
+
+  it('ne retient aucune trajectoire SNBC, même sans objectif de la collectivité', () => {
+    expect(
+      pickObjectifs([
+        openData('snbc3', 1, { dateValeur: '2030-01-01', objectif: 40 }),
+      ])
+    ).toEqual([]);
+  });
+
+  it('prend l’objectif du dépôt avant celui de la collectivité pour la même année, et complète par les autres', () => {
+    expect(
+      pickObjectifs(
+        [
+          ligne({ dateValeur: '2030-01-01', objectif: 50 }),
+          ligne({ dateValeur: '2040-01-01', objectif: 20 }),
+        ],
+        [
+          { dateValeur: '2015-01-01', resultat: 200, objectif: null },
+          { dateValeur: '2030-01-01', resultat: null, objectif: 45 },
+          { dateValeur: '2050-01-01', resultat: null, objectif: 0 },
+        ]
+      )
+    ).toEqual([
+      { annee: 2030, valeur: 45 },
+      { annee: 2040, valeur: 20 },
+      { annee: 2050, valeur: 0 },
+    ]);
+  });
+});
+
+describe('hasTrajectoireSnbc', () => {
+  it('repère un objectif SNBC 2 ou 3, et rien d’autre', () => {
+    expect(
+      hasTrajectoireSnbc([
+        openData('snbc3', 1, { dateValeur: '2030-01-01', objectif: 40 }),
+      ])
+    ).toBe(true);
+    expect(
+      hasTrajectoireSnbc([
+        openData('snbc', 1, { dateValeur: '2030-01-01', objectif: 40 }),
+      ])
+    ).toBe(true);
+    expect(
+      hasTrajectoireSnbc([
+        ligne({ dateValeur: '2030-01-01', objectif: 40 }),
+        openData('rare', 1, { dateValeur: '2030-01-01', objectif: 40 }),
+        openData('snbc3', 1, { dateValeur: '2022-01-01', resultat: 40 }),
+      ])
+    ).toBe(false);
   });
 });
 
@@ -285,8 +384,9 @@ describe('sortIndicateursObjectifs', () => {
     identifiantReferentiel,
     resultats: avecResultats
       ? {
-          source: { type: 'collectivite' as const },
-          points: [{ dateValeur: '2024-01-01', valeur: 1 }],
+          points: [
+            { dateValeur: '2024-01-01', valeur: 1, source: COLLECTIVITE },
+          ],
         }
       : null,
   });
@@ -374,9 +474,9 @@ describe('sortIndicateursObjectifs', () => {
 
 describe('pickDepart / pickDernier', () => {
   const points = [
-    { dateValeur: '2015-01-01', valeur: 152 },
-    { dateValeur: '2019-07-01', valeur: 140 },
-    { dateValeur: '2024-01-01', valeur: 124 },
+    { dateValeur: '2015-01-01', valeur: 152, source: COLLECTIVITE },
+    { dateValeur: '2019-07-01', valeur: 140, source: COLLECTIVITE },
+    { dateValeur: '2024-01-01', valeur: 124, source: COLLECTIVITE },
   ];
 
   it('part du premier résultat et finit au dernier, à l’année', () => {
@@ -599,5 +699,53 @@ describe('computeEvolutionObjectif', () => {
         { annee: 2030, valeur: 1 }
       )
     ).toBeNull();
+  });
+});
+
+describe('computeEcartRythme', () => {
+  it('soustrait le temps écoulé du chemin parcouru', () => {
+    expect(computeEcartRythme({ chemin: 0.6, tempsEcoule: 0.5 })).toBeCloseTo(
+      0.1
+    );
+    expect(computeEcartRythme({ chemin: 0.3, tempsEcoule: 0.5 })).toBeCloseTo(
+      -0.2
+    );
+  });
+});
+
+describe('trimResultatsAvantDepart', () => {
+  const serie = (annees: number[]) =>
+    annees.map((annee) => ({
+      dateValeur: `${annee}-01-01`,
+      valeur: annee,
+      source: COLLECTIVITE,
+    }));
+  const annees = (points: { dateValeur: string }[]) =>
+    points.map(({ dateValeur }) => Number(dateValeur.slice(0, 4)));
+
+  it('ne garde que les 3 derniers résultats avant l’année de départ', () => {
+    const historique = serie([1990, 2005, 2010, 2015, 2016, 2017, 2018, 2022]);
+    expect(
+      annees(trimResultatsAvantDepart(historique, { annee: 2018, valeur: 1 }))
+    ).toEqual([2015, 2016, 2017, 2018, 2022]);
+  });
+
+  it('garde tout ce qui précède quand il y a moins de 3 résultats', () => {
+    expect(
+      annees(
+        trimResultatsAvantDepart(serie([2016, 2019, 2024]), {
+          annee: 2018,
+          valeur: 1,
+        })
+      )
+    ).toEqual([2016, 2019, 2024]);
+  });
+
+  it('ne coupe rien quand le départ est le premier résultat, ou sans départ', () => {
+    const points = serie([2015, 2019, 2024]);
+    expect(
+      trimResultatsAvantDepart(points, { annee: 2015, valeur: 1 })
+    ).toEqual(points);
+    expect(trimResultatsAvantDepart(points, null)).toEqual(points);
   });
 });
