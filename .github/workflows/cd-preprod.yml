@@ -171,7 +171,7 @@ jobs:
       name: preprod-scaleway
       url: ${{ matrix.url }}
     concurrency:
-      group: cd-preprod-${{ matrix.app }}
+      group: cd-preprod-deploy-${{ matrix.app }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -221,7 +221,7 @@ jobs:
       name: preprod-scaleway
       url: ${{ matrix.url }}
     concurrency:
-      group: cd-preprod-${{ matrix.app }}
+      group: cd-preprod-deploy-${{ matrix.app }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
