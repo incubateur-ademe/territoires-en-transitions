@@ -8,7 +8,8 @@ export class ElectrificationDocumentLabels {
   static read(
     source: Source,
     labels: readonly string[],
-    context?: ElectrificationValueContext
+    context?: ElectrificationValueContext,
+    role: 'section' | 'field' = 'field'
   ): string | null {
     const exact = labels.find(
       (label) => Values.normalize(label) === Values.normalize(source.text)
@@ -32,7 +33,7 @@ export class ElectrificationDocumentLabels {
       source.text.length <= 500 &&
       !source.links.length
     )
-      context?.onUnparsedField?.({ kind: 'label', source, labels });
+      context?.onUnparsedField?.({ kind: 'label', role, source, labels });
     return null;
   }
 }

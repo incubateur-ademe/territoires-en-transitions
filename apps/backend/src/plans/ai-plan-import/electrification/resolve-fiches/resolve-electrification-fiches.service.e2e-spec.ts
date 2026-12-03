@@ -1752,6 +1752,75 @@ describe('Résolution des fiches actions Électrification', () => {
       expect(resumed).toEqual(success(result));
     });
 
+    test.each([true, false])(
+      'lit les colonnes après un titre de section rapproché par IA : colonnes reconnues=%s',
+      async (recognized) => {
+        const rows = actionRows();
+        rows[17][0].text = 'Sous-actions prévues';
+        rows[18][0].text = 'Libellé de la sous-action';
+        rows[18][1].text = 'Échéance prévue';
+        rows[19][0].text = 'Étude';
+        rows[19][1].text = 'Fin des travaux prévue en novembre 2027';
+        expectedInterpretationCalls = recognized ? 4 : 3;
+        for (const value of [
+          'Sous-actions (facultatif)',
+          recognized ? 'Intitulé de la sous-action' : null,
+          'Date de fin',
+        ])
+          generate.mockResolvedValueOnce(
+            success({ data: { value }, tokens: emptyTokenUsage() })
+          );
+        if (recognized)
+          generate.mockResolvedValueOnce(
+            success({
+              data: { status: 'extracted', value: 'novembre 2027' },
+              tokens: emptyTokenUsage(),
+            })
+          );
+        await useForm({ fiches: [rows] });
+        if (!recognized) {
+          await expectExtractionIssue('UNSUPPORTED_ELECTRIFICATION_STRUCTURE');
+          return;
+        }
+        const result = await prepared();
+        expect(result.checkpoint.response.fiches[0].sousActions).toEqual([
+          expect.objectContaining({
+            champs: expect.objectContaining({
+              titre: 'Étude',
+              dateFin: '2027-11-30',
+            }),
+          }),
+        ]);
+        expect(
+          await prepareService.prepare(
+            {
+              catalogueVersion: config.version,
+              collectiviteId: context.collectiviteId,
+              resumeFrom: result.checkpoint,
+            },
+            { user: context.user }
+          )
+        ).toEqual(success(result));
+      }
+    );
+
+    test("reconnaît le numéro d'axe avec ponctuation et titre facultatif", async () => {
+      const axes = ['1', '1.', '1. Logements privés', '1) Logements privés'];
+      await useForm({
+        fiches: axes.map((axe, index) =>
+          actionRows({
+            Axe: axe,
+            "Intitulé de l'action": `Action ${index + 1}`,
+          })
+        ),
+      });
+      const result = await prepared();
+      expect(result.prepared.fiches).toHaveLength(axes.length);
+      expect(result.prepared.fiches.map(({ axeKey }) => axeKey)).toEqual(
+        axes.map(() => 'axe:1')
+      );
+    });
+
     test.each([
       {
         date: 'Déjà commencé',

@@ -34,7 +34,7 @@ La reconnaissance de l'exemple couvre le contenu du canevas connu, avec normalis
 
 ## Architecture et reprise
 
-Le lecteur conserve les cellules originales. Les correspondances de libellés et les citations de dates complètent les interprétations numériques existantes. L'orchestrateur utilise le même service LLM ; aucun fournisseur, flag ou modèle métier supplémentaire n'est ajouté.
+Le lecteur conserve les cellules originales. Les correspondances de libellés et les citations de dates complètent les interprétations numériques existantes. Les titres de section sont reconnus avant leurs champs et colonnes, puis les dates : une colonne de sous-action ne doit pas être interprétée comme un champ de fiche avant de connaître sa section. L'orchestrateur utilise le même service LLM ; aucun fournisseur, flag ou modèle métier supplémentaire n'est ajouté.
 
 Une absence déclarée conserve la citation complète de sa cellule. Le code refuse une citation différente, un nombre ou un booléen explicite que cette décision ferait disparaître. La lecture Oui/Non est partagée avec les sélections et observations du formulaire ; la qualification sémantique reste celle du modèle. Les avertissements et les interprétations sont inclus dans le checkpoint documentaire puis ajoutés au compte rendu. La reprise utilise ces décisions sans nouvel appel au modèle et revérifie les références TeT. Le contrat de checkpoint passe à la version 2 : un ancien checkpoint doit être relancé avec le document. Aucun schéma de base ni plan existant n'est migré.
 
