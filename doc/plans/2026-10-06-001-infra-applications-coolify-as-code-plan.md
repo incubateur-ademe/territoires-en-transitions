@@ -191,12 +191,14 @@ previews (simple, mais les migrations d'une PR cassent les autres), soit une bas
 (isolée, mais il faut l'amorcer avec `prepare-test-db`). Proposition : base partagée
 d'abord, réinitialisée chaque nuit.
 
-## Étape 8 — Production, à la bascule
+## Étape 8 — Production, en phase 1 de la bascule
 
-`application_environments` reçoit `prod` **le jour de la bascule** seulement, après le
-passage des noms de prod chez le registrar vers `tet-prod-apps`. Avant, Traefik tenterait
-des certificats sur des noms qui pointent vers Koyeb. Le reste suit la procédure de bascule
-du brainstorm (`2026-05-15-001`).
+`application_environments` reçoit `prod` **avant** la bascule DNS : les applications sont
+déployées par `cd-prod` et testées avec `curl --resolve` pendant que Koyeb sert encore la
+prod. Leurs domaines sont déclarés en `http://` tant que le nom pointe vers Koyeb, pour que
+Traefik ne tente pas de certificat, puis passés en `https://` hôte par hôte juste après
+chaque bascule DNS. `supabase_api_environments` ne reçoit `prod` qu'en phase 2. Le reste
+suit la procédure de bascule du brainstorm (`2026-05-15-001`, « Phase 1 »).
 
 ## Ce qui reste hors Terraform, volontairement
 
