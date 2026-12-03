@@ -13,6 +13,7 @@ import { CollectiviteRole } from '@tet/domain/users';
 import { eq } from 'drizzle-orm';
 import { describe, expect, onTestFinished, test } from 'vitest';
 import { indicateurDefinitionTable } from '../../indicateur/indicateur-definition.table';
+import { indicateurGroupeTable } from '../../shared/models/indicateur-groupe.table';
 
 type Caller = ReturnType<TrpcRouter['createCaller']>;
 
@@ -469,6 +470,54 @@ describe('Totaux des sous-indicateurs', () => {
           dateValeur: '2022-01-01',
           resultat: hidden,
           objectif: incompleteOfThree(0),
+        },
+      ]);
+    });
+  });
+
+  describe('indicateur prédéfini', () => {
+    const getIdOfIndicateur = async (
+      identifiantReferentiel: string
+    ): Promise<number> => {
+      const [indicateur] = await databaseService.db
+        .select({ id: indicateurDefinitionTable.id })
+        .from(indicateurDefinitionTable)
+        .where(
+          eq(
+            indicateurDefinitionTable.identifiantReferentiel,
+            identifiantReferentiel
+          )
+        );
+      return indicateur.id;
+    };
+
+    test('indique le nombre de sous-indicateurs renseignés par la collectivité', async () => {
+      const parentId = await getIdOfIndicateur('cae_1.a');
+      const dechetsId = await getIdOfIndicateur('cae_1.h');
+      const sousIndicateurs = await databaseService.db
+        .select({ id: indicateurGroupeTable.enfant })
+        .from(indicateurGroupeTable)
+        .where(eq(indicateurGroupeTable.parent, parentId));
+      const caller = router.createCaller({ user: authenticatedUser });
+      await saveValeurs({
+        caller,
+        indicateurId: dechetsId,
+        valeurs: { '2022-01-01': { resultat: 10 } },
+      });
+
+      await expect(getTotals(caller, parentId)).resolves.toEqual([
+        {
+          dateValeur: '2022-01-01',
+          resultat: {
+            status: 'incomplete',
+            filledCount: 1,
+            expectedCount: sousIndicateurs.length,
+          },
+          objectif: {
+            status: 'incomplete',
+            filledCount: 0,
+            expectedCount: sousIndicateurs.length,
+          },
         },
       ]);
     });
