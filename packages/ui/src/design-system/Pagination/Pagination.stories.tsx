@@ -23,7 +23,7 @@ export const ManyPages: Story = {
 };
 
 export const ResponsiveAfterLoading: Story = {
-  render: (args) => {
+  render: function Render(args) {
     const [loaded, setLoaded] = useState(false);
     const [wide, setWide] = useState(true);
     return (
