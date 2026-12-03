@@ -166,28 +166,28 @@ const getDecryptedEnv = (name: string) => {
 const posthogApiKey = getDecryptedEnv('POSTHOG_API_KEY');
 const posthogProjectId = getDecryptedEnv('POSTHOG_PROJECT_ID');
 
-export default (phase: string) => {
-  const config =
-    phase === PHASE_DEVELOPMENT_SERVER
-      ? {
-          ...nextConfig,
-          deploymentId: undefined,
-          experimental: {
-            ...nextConfig.experimental,
-            runtimeServerDeploymentId: false,
-          },
-        }
-      : nextConfig;
-
-  return posthogApiKey && posthogProjectId
-    ? withPostHogConfig(config, {
-        personalApiKey: posthogApiKey,
-        projectId: posthogProjectId,
-        host: process.env.POSTHOG_HOST,
-        sourcemaps: {
-          enabled: true,
-          deleteAfterUpload: true,
+const getNextConfig = (phase: string): NextConfig =>
+  phase === PHASE_DEVELOPMENT_SERVER
+    ? {
+        ...nextConfig,
+        deploymentId: undefined,
+        experimental: {
+          ...nextConfig.experimental,
+          runtimeServerDeploymentId: false,
         },
-      })
-    : config;
-};
+      }
+    : nextConfig;
+
+// PostHog retourne lui-même une fonction de configuration : il doit envelopper
+// getNextConfig, pas être appelé depuis la fonction que Next évalue.
+export default posthogApiKey && posthogProjectId
+  ? withPostHogConfig(getNextConfig, {
+      personalApiKey: posthogApiKey,
+      projectId: posthogProjectId,
+      host: process.env.POSTHOG_HOST,
+      sourcemaps: {
+        enabled: true,
+        deleteAfterUpload: true,
+      },
+    })
+  : getNextConfig;
