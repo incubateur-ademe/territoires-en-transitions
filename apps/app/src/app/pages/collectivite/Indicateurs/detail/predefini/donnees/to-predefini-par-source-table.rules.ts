@@ -2,6 +2,7 @@ import type { SousIndicateurOpenData } from '@/app/indicateurs/sous-indicateurs/
 import {
   hasValeur,
   toIncoherentDetailSum,
+  type IncoherentDetail,
   type SousIndicateurCell,
   type SousIndicateurRowCell,
   type SousIndicateurTableRow,
@@ -13,6 +14,7 @@ import {
   type IndicateurPeriode,
   type IndicateurPeriodicite,
 } from '@tet/domain/indicateurs';
+import { sumRoundedTo } from '@tet/domain/utils';
 import { uniqBy } from 'es-toolkit';
 
 const MOYENNE_SOURCE_ID = 'moyenne';
@@ -256,19 +258,83 @@ export const listIncoherentDetailSums = ({
   childRows: readonly SousIndicateurTableRow[];
   periode: IndicateurPeriode;
   periodicite: IndicateurPeriodicite;
-}): Partial<Record<IndicateurValeurField, number>> =>
+}): Partial<Record<IndicateurValeurField, IncoherentDetail>> =>
   Object.fromEntries(
     FIELDS.flatMap((field) => {
       const valeur = parentValeurs[field];
       if (valeur === null) {
         return [];
       }
-      const detailSum = toIncoherentDetailSum({
-        valeur,
-        childrenValeurs: childRows.map((row) =>
-          toValeurOnPeriode({ row, field, periode, periodicite })
-        ),
-      });
-      return detailSum === null ? [] : [[field, detailSum] as const];
+      const childrenValeurs = childRows.map((row) =>
+        toValeurOnPeriode({ row, field, periode, periodicite })
+      );
+      const detailSum = toIncoherentDetailSum({ valeur, childrenValeurs });
+      return detailSum === null
+        ? []
+        : [
+            [
+              field,
+              {
+                sum: detailSum,
+                isComplete: childrenValeurs.every(
+                  (childValeur) => childValeur !== null
+                ),
+              },
+            ] as const,
+          ];
     })
   );
+
+const toGroupTotalCell = ({
+  childRows,
+  field,
+  periode,
+  periodicite,
+}: {
+  childRows: readonly SousIndicateurTableRow[];
+  field: IndicateurValeurField;
+  periode: IndicateurPeriode;
+  periodicite: IndicateurPeriodicite;
+}): SousIndicateurCell => {
+  const valeurs = childRows.map((row) =>
+    toValeurOnPeriode({ row, field, periode, periodicite })
+  );
+  const filledValeurs = valeurs.filter((valeur) => valeur !== null);
+  if (filledValeurs.length === 0) {
+    return EMPTY_CELL;
+  }
+  if (filledValeurs.length === valeurs.length) {
+    return { status: 'value', valeur: sumRoundedTo(filledValeurs) };
+  }
+  return {
+    status: 'incomplete',
+    filledCount: filledValeurs.length,
+    expectedCount: valeurs.length,
+    missingLabels: childRows
+      .filter((_, index) => valeurs[index] === null)
+      .map(({ label }) => label),
+  };
+};
+
+export const toGroupTotalCells = ({
+  childRows,
+  periode,
+  periodicite,
+}: {
+  childRows: readonly SousIndicateurTableRow[];
+  periode: IndicateurPeriode;
+  periodicite: IndicateurPeriodicite;
+}): Record<IndicateurValeurField, SousIndicateurCell> => ({
+  resultat: toGroupTotalCell({
+    childRows,
+    field: 'resultat',
+    periode,
+    periodicite,
+  }),
+  objectif: toGroupTotalCell({
+    childRows,
+    field: 'objectif',
+    periode,
+    periodicite,
+  }),
+});
