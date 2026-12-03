@@ -38,9 +38,10 @@ export type DemarchePcaetExportFile = {
  *
  * - **Export figé** (`snapshot`) : le plan est lu dans le stockage ; les
  *   indicateurs sont rendus depuis leurs données figées. Des indicateurs figés
- *   avant que les données le soient servent leur classeur stocké : jamais la
- *   base, qui a pu bouger depuis la soumission. Le nom est celui de la ligne
- *   de suivi, daté de la soumission.
+ *   avant que les données le soient, tant que la reprise
+ *   (`BackfillIndicateursDataService`) ne les a pas traités, servent leur
+ *   classeur stocké : jamais la base, qui a pu bouger depuis la soumission. Le
+ *   nom est celui de la ligne de suivi, daté de la soumission.
  * - **Export du jour** (`on_demand`) : dépôt soumis sans export figé, le
  *   classeur est construit sur l'état lu à l'instant.
  * - Dépôt en élaboration : rien à télécharger.
@@ -158,7 +159,7 @@ export class DownloadDemarchePcaetExportService {
     Result<Readable, DemarchePcaetExportsError>
   > {
     // Un plan figé a toujours son fichier, la contrainte de la table le
-    // garantit ; des indicateurs sans données aussi, figés en classeur.
+    // garantit ; des indicateurs sans données aussi, la reprise le vérifie.
     if (storagePath === null) {
       return failure(DemarchePcaetExportsErrorEnum.EXPORT_READ_ERROR);
     }
@@ -173,7 +174,8 @@ export class DownloadDemarchePcaetExportService {
 
   /**
    * Le classeur des indicateurs figés, rendu depuis leurs données. Sans
-   * données (figés avant qu'elles le soient) : le classeur stocké.
+   * données (figés avant qu'elles le soient, pas encore repris) : le classeur
+   * stocké.
    */
   private async renderFrozenIndicateurs(
     { demarcheId }: { demarcheId: number },
