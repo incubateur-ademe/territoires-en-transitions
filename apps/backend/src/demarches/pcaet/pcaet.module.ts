@@ -132,6 +132,7 @@ import { SetVulnerabiliteLigneService } from './set-vulnerabilite-ligne/set-vuln
 import { CollectiviteContactsRepository } from './shared/collectivite-contacts.repository';
 import { DemarchePcaetAccessService } from './shared/demarche-pcaet-access.service';
 import { DemarchePcaetDiagnosticService } from './shared/demarche-pcaet-diagnostic.service';
+import { BackfillIndicateursDataService } from './exports/backfill-indicateurs-data/backfill-indicateurs-data.service';
 import { BuildDemarchePcaetWorkbooksService } from './exports/build-workbooks/build-demarche-pcaet-workbooks.service';
 import { DemarchePcaetExportRepository } from './exports/demarche-pcaet-export.repository';
 import { DemarchePcaetExportsStorageService } from './exports/demarche-pcaet-exports-storage.service';
@@ -247,6 +248,7 @@ import { TrackSnapshotService } from './track-snapshot/track-snapshot.service';
     ResolveDemarchePcaetExportsService,
     ListDemarchePcaetExportsService,
     DownloadDemarchePcaetExportService,
+    BackfillIndicateursDataService,
     DemarchePcaetExportsRouter,
     GetDiagnosticService,
     GetDiagnosticRouter,

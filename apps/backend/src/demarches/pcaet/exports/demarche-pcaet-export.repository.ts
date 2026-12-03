@@ -2,7 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
 import type { PcaetDiagnosticExport } from '@tet/domain/demarches';
-import { and, eq, getTableColumns, inArray } from 'drizzle-orm';
+import { demarcheTable } from '@tet/backend/demarches/shared/models/demarche.table';
+import {
+  and,
+  eq,
+  getTableColumns,
+  inArray,
+  isNotNull,
+  isNull,
+} from 'drizzle-orm';
 import { omit } from 'es-toolkit';
 import {
   demarchePcaetExportTable,
@@ -63,6 +71,63 @@ export class DemarchePcaetExportRepository {
       .where(eq(demarchePcaetExportTable.id, id))
       .limit(1);
     return row?.data ?? null;
+  }
+
+  /**
+   * Les indicateurs figés en classeur, avant que les données le soient :
+   * ceux qu'il reste à reprendre. À retirer avec la reprise.
+   */
+  async listIndicateursWithoutData(): Promise<
+    {
+      id: number;
+      demarcheId: number;
+      collectiviteId: number;
+      transition: DemarchePcaetExportTransition;
+      storagePath: string;
+    }[]
+  > {
+    const rows = await this.databaseService.db
+      .select({
+        id: demarchePcaetExportTable.id,
+        demarcheId: demarchePcaetExportTable.demarcheId,
+        collectiviteId: demarcheTable.collectiviteId,
+        transition: demarchePcaetExportTable.transition,
+        storagePath: demarchePcaetExportTable.storagePath,
+      })
+      .from(demarchePcaetExportTable)
+      .innerJoin(
+        demarcheTable,
+        eq(demarcheTable.id, demarchePcaetExportTable.demarcheId)
+      )
+      .where(
+        and(
+          eq(demarchePcaetExportTable.type, 'indicateurs'),
+          isNull(demarchePcaetExportTable.data),
+          isNotNull(demarchePcaetExportTable.storagePath)
+        )
+      )
+      .orderBy(demarchePcaetExportTable.id);
+    return rows.flatMap(({ storagePath, ...row }) =>
+      storagePath === null ? [] : [{ ...row, storagePath }]
+    );
+  }
+
+  /**
+   * Renseigne les données d'une ligne qui n'en a pas encore : rejouer la
+   * reprise ne réécrit rien. `false` si la ligne en avait déjà.
+   */
+  async fillData(id: number, data: PcaetDiagnosticExport): Promise<boolean> {
+    const updated = await this.databaseService.db
+      .update(demarchePcaetExportTable)
+      .set({ data })
+      .where(
+        and(
+          eq(demarchePcaetExportTable.id, id),
+          isNull(demarchePcaetExportTable.data)
+        )
+      )
+      .returning({ id: demarchePcaetExportTable.id });
+    return updated.length > 0;
   }
 
   /**

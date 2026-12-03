@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { createTrpcErrorHandler } from '@tet/backend/utils/trpc/trpc-error-handler';
 import { TrpcService } from '@tet/backend/utils/trpc/trpc.service';
+import { z } from 'zod';
+import { BackfillIndicateursDataService } from '../backfill-indicateurs-data/backfill-indicateurs-data.service';
 import { demarchePcaetExportsErrorConfig } from './demarche-pcaet-exports.errors';
 import { listDemarchePcaetExportsInputSchema } from './demarche-pcaet-exports.input';
 import { ListDemarchePcaetExportsService } from './list-demarche-pcaet-exports.service';
@@ -14,7 +16,8 @@ import { ListDemarchePcaetExportsService } from './list-demarche-pcaet-exports.s
 export class DemarchePcaetExportsRouter {
   constructor(
     private readonly trpc: TrpcService,
-    private readonly listService: ListDemarchePcaetExportsService
+    private readonly listService: ListDemarchePcaetExportsService,
+    private readonly backfillIndicateursDataService: BackfillIndicateursDataService
   ) {}
 
   private readonly getResultDataOrThrowError = createTrpcErrorHandler(
@@ -26,6 +29,18 @@ export class DemarchePcaetExportsRouter {
       .input(listDemarchePcaetExportsInputSchema)
       .query(async ({ input, ctx }) => {
         const result = await this.listService.list(input, { user: ctx.user });
+        return this.getResultDataOrThrowError(result);
+      }),
+
+    // Reprise ponctuelle des indicateurs figés en classeur avant que les
+    // données le soient : à retirer une fois exécutée en production. Dry-run
+    // par défaut.
+    backfillIndicateursData: this.trpc.serviceRoleProcedure
+      .input(z.object({ dryRun: z.boolean().default(true) }))
+      .mutation(async ({ input: { dryRun } }) => {
+        const result = await this.backfillIndicateursDataService.backfill({
+          dryRun,
+        });
         return this.getResultDataOrThrowError(result);
       }),
   });

@@ -9,6 +9,7 @@ import {
   getAuthUserFromUserCredentials,
   getTestApp,
   getTestDatabase,
+  getServiceRoleUser,
   getTestRouter,
   signTestAuthToken,
 } from '@tet/backend/test';
@@ -415,6 +416,132 @@ describe('Classeurs du dépôt PCAET (demarches.pcaet.exports)', () => {
       ).not.toContain('424242');
     });
 
+    /**
+     * Ramène la ligne `indicateurs` d'un dépôt transmis à l'état d'avant les
+     * données : un classeur stocké (`content`, rendu des données transmises par
+     * défaut ; `null` pour un fichier absent du stockage) et pas de données.
+     */
+    const freezeAsLegacy = async (
+      depot: Awaited<ReturnType<typeof createDepot>>,
+      { missingFile = false }: { missingFile?: boolean } = {}
+    ) => {
+      const ligneIndicateurs = and(
+        eq(demarchePcaetExportTable.demarcheId, depot.demarcheId),
+        eq(demarchePcaetExportTable.type, 'indicateurs')
+      );
+      const [ligne] = await db.db
+        .select()
+        .from(demarchePcaetExportTable)
+        .where(ligneIndicateurs);
+      const transmis = ligne.data;
+      if (transmis === null) {
+        throw new Error('La transmission aurait dû figer les données');
+      }
+
+      const storagePath = `${depot.demarcheId}/transmettre_pour_avis/reprise/indicateurs.xlsx`;
+      if (!missingFile) {
+        const storage = app.get(DocumentStorageService);
+        const stored = await storage.storeDocument({
+          bucketId: DEMARCHE_PCAET_EXPORTS_BUCKET,
+          key: storagePath,
+          contentType:
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          content: await exportDiagnosticXLSX(transmis),
+        });
+        expect(stored.success).toBe(true);
+        onTestFinished(async () => {
+          await storage.removeDocument({
+            bucketId: DEMARCHE_PCAET_EXPORTS_BUCKET,
+            key: storagePath,
+          });
+        });
+      }
+      await db.db
+        .update(demarchePcaetExportTable)
+        .set({ data: null, storagePath })
+        .where(ligneIndicateurs);
+
+      const readData = async () => {
+        const [row] = await db.db
+          .select({ data: demarchePcaetExportTable.data })
+          .from(demarchePcaetExportTable)
+          .where(ligneIndicateurs);
+        return row.data;
+      };
+      return { ligne, transmis, readData };
+    };
+
+    const backfill = (dryRun: boolean) =>
+      router
+        .createCaller({ user: getServiceRoleUser() })
+        .demarches.pcaet.exports.backfillIndicateursData({ dryRun });
+    const rowOf = (
+      report: Awaited<ReturnType<typeof backfill>>,
+      exportId: number
+    ) => report.rows.find((row) => row.exportId === exportId);
+
+    test('figés avant les données : sert le classeur stocké, que la reprise relit en données', async () => {
+      const depot = await createDepot({ withFicheRestreinte: false });
+      await transmettre(depot);
+      const ref = {
+        demarcheId: depot.demarcheId,
+        collectiviteId: depot.collectiviteId,
+      };
+      const { ligne, transmis, readData } = await freezeAsLegacy(depot);
+
+      // La base a bougé depuis : le classeur stocké est servi, pas elle.
+      await setResultatsApresSoumission(depot.collectiviteId);
+      const servi = await downloadOk(depot.user, ref, 'indicateurs');
+      expect(servi.filename).toBe(ligne.filename);
+      expect(
+        listTestWorksheetTexts(servi.workbook, 'Indicateurs')
+      ).not.toContain('424242');
+
+      // Dry-run : rien n'est écrit, l'écart à la base est signalé.
+      expect(rowOf(await backfill(true), ligne.id)).toMatchObject({
+        status: 'would_fill',
+        matchesLiveData: false,
+      });
+      expect(await readData()).toBeNull();
+
+      // La reprise retrouve les données transmises, pas celles du jour.
+      expect(rowOf(await backfill(false), ligne.id)).toMatchObject({
+        status: 'filled',
+      });
+      expect(await readData()).toEqual(transmis);
+
+      // Rejouée, elle n'a plus rien à reprendre.
+      expect(rowOf(await backfill(false), ligne.id)).toBeUndefined();
+    });
+
+    test("reprise : une ligne en échec n'empêche pas les autres et reste sans données", async () => {
+      const [depotOk, depotKo] = await Promise.all([
+        createDepot({ withFicheRestreinte: false }),
+        createDepot({ withFicheRestreinte: false }),
+      ]);
+      await transmettre(depotOk);
+      await transmettre(depotKo);
+      const ok = await freezeAsLegacy(depotOk);
+      const ko = await freezeAsLegacy(depotKo, { missingFile: true });
+
+      const report = await backfill(false);
+
+      expect(rowOf(report, ko.ligne.id)).toMatchObject({ status: 'error' });
+      expect(await ko.readData()).toBeNull();
+      expect(rowOf(report, ok.ligne.id)).toMatchObject({ status: 'filled' });
+      expect(await ok.readData()).toEqual(ok.transmis);
+    });
+
+    test('reprise : réservée au service role', async () => {
+      const depot = await createDepot({ withFicheRestreinte: false });
+
+      await expect(
+        router
+          .createCaller({ user: depot.user })
+          .demarches.pcaet.exports.backfillIndicateursData({ dryRun: true })
+      ).rejects.toThrow();
+    });
+
     test("données figées d'une forme inconnue : erreur franche, pas de classeur", async () => {
       const depot = await createDepot({ withFicheRestreinte: false });
       await transmettre(depot);
@@ -440,58 +567,6 @@ describe('Classeurs du dépôt PCAET (demarches.pcaet.exports)', () => {
           'indicateurs'
         )
       ).toMatchObject({ success: false, error: 'EXPORT_READ_ERROR' });
-    });
-
-    test('figés avant les données : sert le classeur stocké', async () => {
-      const depot = await createDepot({ withFicheRestreinte: false });
-      await transmettre(depot);
-      const ref = {
-        demarcheId: depot.demarcheId,
-        collectiviteId: depot.collectiviteId,
-      };
-      const ligneIndicateurs = and(
-        eq(demarchePcaetExportTable.demarcheId, depot.demarcheId),
-        eq(demarchePcaetExportTable.type, 'indicateurs')
-      );
-      const [ligne] = await db.db
-        .select()
-        .from(demarchePcaetExportTable)
-        .where(ligneIndicateurs);
-      const transmis = ligne.data;
-      if (transmis === null) {
-        throw new Error('La transmission aurait dû figer les données');
-      }
-
-      // Une ligne d'avant les données : le classeur stocké, rendu à la
-      // soumission, et pas de données.
-      const storage = app.get(DocumentStorageService);
-      const storagePath = `${depot.demarcheId}/transmettre_pour_avis/reprise/indicateurs.xlsx`;
-      const stored = await storage.storeDocument({
-        bucketId: DEMARCHE_PCAET_EXPORTS_BUCKET,
-        key: storagePath,
-        contentType:
-          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        content: await exportDiagnosticXLSX(transmis),
-      });
-      expect(stored.success).toBe(true);
-      onTestFinished(async () => {
-        await storage.removeDocument({
-          bucketId: DEMARCHE_PCAET_EXPORTS_BUCKET,
-          key: storagePath,
-        });
-      });
-      await db.db
-        .update(demarchePcaetExportTable)
-        .set({ data: null, storagePath })
-        .where(ligneIndicateurs);
-
-      // La base a bougé depuis : le classeur stocké est servi, pas elle.
-      await setResultatsApresSoumission(depot.collectiviteId);
-      const servi = await downloadOk(depot.user, ref, 'indicateurs');
-      expect(servi.filename).toBe(ligne.filename);
-      expect(
-        listTestWorksheetTexts(servi.workbook, 'Indicateurs')
-      ).not.toContain('424242');
     });
 
     test('le contrôleur envoie le plan figé depuis le stockage, et les indicateurs rendus', async () => {
