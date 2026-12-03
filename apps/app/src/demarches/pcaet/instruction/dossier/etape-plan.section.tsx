@@ -2,6 +2,7 @@
 
 import { DemarcheSection } from '@/app/demarches/components/section';
 import { PlansContenu } from '@/app/demarches/pcaet/components/plans-contenu';
+import { DownloadDemarcheExportButton } from '@/app/demarches/pcaet/exports/download-demarche-export.button';
 import { appLabels } from '@/app/labels/catalog';
 import type { RouterOutput } from '@tet/api';
 import type { DossierInstructionRef } from '../dossier-instruction-ref';
@@ -15,6 +16,7 @@ type Dossier = RouterOutput['demarches']['pcaet']['getDossierInstruction'];
  * instruit : c'est elle qui porte les plans, et donc leur adresse.
  */
 export const EtapePlanSection = ({
+  dossierRef,
   plans,
   collectiviteId,
 }: {
@@ -25,6 +27,12 @@ export const EtapePlanSection = ({
   <DemarcheSection
     title={appLabels.instructionDossierEtapePlan}
     description={appLabels.instructionDossierEtapePlanDescription}
+    action={
+      // Sans saisine, le dépôt n'a pas été transmis : rien à télécharger.
+      'demandeAvisId' in dossierRef ? (
+        <DownloadDemarcheExportButton dossierRef={dossierRef} type="plan" />
+      ) : null
+    }
   >
     <PlansContenu
       plans={plans}

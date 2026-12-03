@@ -106,8 +106,7 @@ const gotoEtapeDossier = async (
   await exportsList;
 };
 
-// Boutons masqués tant que la fonctionnalité n'est pas ouverte (réaffichés sur TT-124).
-test.describe.skip('Démarche PCAET - téléchargement des classeurs', () => {
+test.describe('Démarche PCAET - téléchargement des classeurs', () => {
   test('en élaboration, aucune étape ne propose de classeur', async ({
     collectivites,
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
