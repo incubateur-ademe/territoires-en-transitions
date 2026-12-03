@@ -1,4 +1,4 @@
-import IndicateurDetailChart from '@/app/app/pages/collectivite/Indicateurs/Indicateur/detail/IndicateurDetailChart';
+import IndicateurDetailChart from '@/app/app/pages/collectivite/Indicateurs/Indicateur/detail/indicateur-detail.chart';
 import { useIndicateurChartInfo } from '@/app/app/pages/collectivite/Indicateurs/data/use-indicateur-chart';
 import { EditValeursModal } from '@/app/app/pages/collectivite/Indicateurs/table/edit-valeurs-modal';
 import {
