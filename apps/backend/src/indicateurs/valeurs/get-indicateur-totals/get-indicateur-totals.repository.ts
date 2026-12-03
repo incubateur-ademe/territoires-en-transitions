@@ -5,7 +5,7 @@ import { indicateurGroupeTable } from '@tet/backend/indicateurs/shared/models/in
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import type { Transaction } from '@tet/backend/utils/database/transaction.utils';
 import type { SousIndicateurRattache } from '@tet/domain/indicateurs';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, or, sql } from 'drizzle-orm';
 
 type ParentKey = Readonly<{ parentId: number; collectiviteId: number }>;
 
@@ -41,12 +41,53 @@ export class GetIndicateurTotalsRepository {
       .where(
         and(
           eq(indicateurDefinitionTable.id, parentId),
-          eq(indicateurDefinitionTable.collectiviteId, collectiviteId)
+          or(
+            eq(indicateurDefinitionTable.collectiviteId, collectiviteId),
+            isNull(indicateurDefinitionTable.collectiviteId)
+          )
         )
       )
       .limit(1);
 
-    return parent ?? null;
+    if (parent === undefined) {
+      return null;
+    }
+    const hasConfidentialAncestor = await this.hasConfidentialAncestor(
+      { parentId, collectiviteId },
+      tx
+    );
+    return {
+      ...parent,
+      confidentiel: parent.confidentiel || hasConfidentialAncestor,
+    };
+  }
+
+  private async hasConfidentialAncestor(
+    { parentId, collectiviteId }: ParentKey,
+    tx?: Transaction
+  ): Promise<boolean> {
+    const queryResult = await (tx ?? this.databaseService.db).execute<{
+      confidentiel: boolean;
+    }>(sql`
+      WITH RECURSIVE ancestors AS (
+        SELECT ${indicateurGroupeTable.parent} AS id
+        FROM ${indicateurGroupeTable}
+        WHERE ${indicateurGroupeTable.enfant} = ${parentId}
+        UNION
+        SELECT ${indicateurGroupeTable.parent}
+        FROM ${indicateurGroupeTable}
+        INNER JOIN ancestors ON ${indicateurGroupeTable.enfant} = ancestors.id
+      )
+      SELECT EXISTS (
+        SELECT 1
+        FROM ancestors
+        INNER JOIN ${indicateurCollectiviteTable}
+          ON ${indicateurCollectiviteTable.indicateurId} = ancestors.id
+          AND ${indicateurCollectiviteTable.collectiviteId} = ${collectiviteId}
+        WHERE ${indicateurCollectiviteTable.confidentiel}
+      ) AS confidentiel
+    `);
+    return queryResult.rows[0]?.confidentiel === true;
   }
 
   async listSousIndicateursRattaches(
@@ -64,7 +105,8 @@ export class GetIndicateurTotalsRepository {
         FROM ${indicateurGroupeTable}
         INNER JOIN ${indicateurDefinitionTable}
           ON ${indicateurDefinitionTable.id} = ${indicateurGroupeTable.enfant}
-          AND ${indicateurDefinitionTable.collectiviteId} = ${collectiviteId}
+          AND (${indicateurDefinitionTable.collectiviteId} = ${collectiviteId}
+            OR ${indicateurDefinitionTable.collectiviteId} IS NULL)
         WHERE ${indicateurGroupeTable.parent} = ${parentId}
         UNION
         SELECT ${indicateurGroupeTable.enfant},
@@ -73,7 +115,8 @@ export class GetIndicateurTotalsRepository {
         INNER JOIN descendants ON ${indicateurGroupeTable.parent} = descendants.id
         INNER JOIN ${indicateurDefinitionTable}
           ON ${indicateurDefinitionTable.id} = ${indicateurGroupeTable.enfant}
-          AND ${indicateurDefinitionTable.collectiviteId} = ${collectiviteId}
+          AND (${indicateurDefinitionTable.collectiviteId} = ${collectiviteId}
+            OR ${indicateurDefinitionTable.collectiviteId} IS NULL)
       )
       SELECT descendants.id,
              descendants.parent_id,
