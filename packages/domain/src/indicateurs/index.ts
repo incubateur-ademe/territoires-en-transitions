@@ -31,6 +31,7 @@ export * from './valeurs/indicateur-periode.errors';
 export * from './valeurs/indicateur-periode.schema';
 export * from './valeurs/indicateur-period-presentation';
 export * from './valeurs/indicateur-reference-objectif.rules';
+export * from './valeurs/indicateur-segmentation.rules';
 export * from './valeurs/indicateur-total.rules';
 export * from './valeurs/sous-indicateur-series.rules';
 export * from './valeurs/indicateur-source-series.rules';

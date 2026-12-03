@@ -84,6 +84,7 @@ const toData = ({
   ordureCells?: PeriodCells;
 }): SousIndicateursTableData => ({
   rootId: 1,
+  segmentation: undefined,
   columns: [{ dateValeur: FIRST_DATE }, { dateValeur: SECOND_DATE }],
   rows: [
     toRow({
@@ -804,6 +805,7 @@ describe('IndicateurSousIndicateursTable', () => {
     renderReadyTable(
       {
         rootId: 1,
+        segmentation: undefined,
         columns: [],
         rows: [
           {
@@ -1382,6 +1384,7 @@ describe('IndicateurSousIndicateursTable', () => {
   it("indique qu'il n'y a aucune donnée quand l'indicateur n'a aucune ligne", () => {
     renderReadyTable({
       rootId: 1,
+      segmentation: undefined,
       columns: [],
       rows: [],
       totalCells: [],

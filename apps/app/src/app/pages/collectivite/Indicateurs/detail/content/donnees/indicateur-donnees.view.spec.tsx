@@ -62,6 +62,7 @@ const readyState: SousIndicateursTableState = {
   collectiviteId: 1,
   data: {
     rootId: 10,
+    segmentation: undefined,
     columns: [{ dateValeur: '2022-01-01' }],
     rows: [
       {
