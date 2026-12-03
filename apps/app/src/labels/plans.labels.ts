@@ -1,10 +1,10 @@
 import {
-  StatutFigeantJauge,
-  OrigineSecteurs,
-  SECTEUR_REGLEMENTAIRE_LABELS,
+  AI_PLAN_IMPORT_PROFILE_LABELS,
   AiPlanImportProfile,
   AiPlanImportProfileEnum,
-  AI_PLAN_IMPORT_PROFILE_LABELS,
+  OrigineSecteurs,
+  SECTEUR_REGLEMENTAIRE_LABELS,
+  StatutFigeantJauge,
 } from '@tet/domain/plans';
 import { plural } from '@tet/ui/labels/plural';
 
@@ -59,6 +59,12 @@ type PlanBudgetCalculArgs = {
   totalFiches: number | undefined;
 };
 
+const sousActionsCorrespondent = plural({
+  one: 'sous-action correspond',
+  other: 'sous-actions correspondent',
+});
+const actionsCountLabel = plural({ one: 'action', other: 'actions' });
+
 const planBudgetCalculInfo = ({
   nbFiches,
   totalFiches,
@@ -111,6 +117,29 @@ export const plansLabels = {
   sousAction: plural({ one: 'sous-action', other: 'sous-actions' }),
   sousActionSupprimer: 'Supprimer la sous-action',
   sousActionAjouter: 'Ajouter une sous-action',
+
+  /** Filtres : périmètre « Actions et sous-actions » */
+  filtresPerimetreInfo:
+    "S'applique au titre, à la description, au statut, aux pilotes et à la date de fin.",
+  filtresSousActionsIncluses: 'Sous-actions incluses',
+  filtresSousActionsCorrespondantes: plural({
+    one: 'sous-action correspondante',
+    other: 'sous-actions correspondantes',
+  }),
+  filtresSousActionsCorrespondent: ({
+    actionsCount,
+    sousActionsCount,
+  }: {
+    actionsCount: number;
+    sousActionsCount: number;
+  }): string =>
+    `${sousActionsCorrespondent({
+      count: sousActionsCount,
+    })} à ces filtres, dans ${actionsCount} ${actionsCountLabel({
+      count: actionsCount,
+      withoutCount: true,
+    })}.`,
+  filtresInclureSousActions: 'Inclure les sous-actions',
 
   ficheStatut: 'Statut',
   ficheJauge: 'Progression',

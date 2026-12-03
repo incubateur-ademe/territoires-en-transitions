@@ -12,6 +12,10 @@ import { Pagination, useEventTracker } from '@tet/ui';
 import classNames from 'classnames';
 import { isEqual } from 'es-toolkit';
 import { useState } from 'react';
+import {
+  countActiveFicheFilters,
+  removeIdleSousActionsScope,
+} from '../filters/count-active-fiche-filters';
 import { fromFormFiltersToFilters } from '../filters/filter-converter';
 import { FormFilters } from '../filters/types';
 import {
@@ -20,11 +24,14 @@ import {
 } from '../hooks/use-select-fiche-view';
 
 import { useUser } from '@tet/api/users';
+import { useCountSousActionsMatches } from '../data/use-count-sous-actions-matches';
 import { useCountFiches } from '../hooks/use-count-fiches';
 import { useManageFichesPagination } from '../hooks/use-manage-fiches-pagination';
 import { useSearchFiches } from '../hooks/use-search-fiches';
 import { useSelectFiches } from '../hooks/use-select-fiches';
 import { useSortFiches } from '../hooks/use-sort-fiches';
+import { FilteredActionsSummary } from '../sous-actions-scope/filtered-actions.summary';
+import { SousActionsMatchesEmpty } from '../sous-actions-scope/sous-actions-matches.empty';
 import { FichesListTable } from './fiches-list.table/fiches-list.table';
 import { HeaderFicheList } from './header-fiche-list';
 import { useActionDefaultTableViewEnabled } from './use-action-default-table-view';
@@ -43,6 +50,12 @@ type Props = {
   displayEditionMenu?: boolean;
   onUnlink?: (ficheId: number) => void;
   displayHeader?: boolean;
+  /**
+   * Active le périmètre « Actions et sous-actions » : nombre d'actions filtrées
+   * (et de sous-actions, si elles sont incluses), et état vide qui propose
+   * d'inclure les sous-actions.
+   */
+  onIncludeSousActions?: () => void;
 };
 
 const isSearchActive = (
@@ -63,6 +76,7 @@ export const FichesList = ({
   displayHeader = true,
   onUnlink,
   filters,
+  onIncludeSousActions,
 }: Props) => {
   const trackEvent = useEventTracker();
 
@@ -99,8 +113,11 @@ export const FichesList = ({
 
   const user = useUser();
 
+  const appliedFilters = removeIdleSousActionsScope(filters, {
+    hasTextSearch: !!debouncedSearch,
+  });
   const filtersWithSearch = {
-    ...fromFormFiltersToFilters(filters),
+    ...fromFormFiltersToFilters(appliedFilters),
     texteNomOuDescription: debouncedSearch,
     hasAtLeastBeginningOrEndDate: view === 'scheduler',
   };
@@ -131,7 +148,27 @@ export const FichesList = ({
     collectivite,
   });
 
-  const searchIsActive = isSearchActive(filters, debouncedSearch);
+  const searchIsActive = isSearchActive(appliedFilters, debouncedSearch);
+
+  const withSousActionsMatches = !!appliedFilters.withSousActionsMatches;
+  const hasNoResult = !isLoading && fiches.length === 0;
+  const sousActionsMatches = useCountSousActionsMatches({
+    collectiviteId: collectivite.collectiviteId,
+    filters: filtersWithSearch,
+    enabled:
+      onIncludeSousActions !== undefined &&
+      (withSousActionsMatches || hasNoResult),
+  });
+  const showsSousActionsMatchesEmpty =
+    onIncludeSousActions !== undefined &&
+    !withSousActionsMatches &&
+    hasNoResult &&
+    view !== 'scheduler';
+  const showsFilteredCount =
+    onIncludeSousActions !== undefined &&
+    (countActiveFicheFilters(filters) > 0 || !!debouncedSearch) &&
+    !isLoading &&
+    !showsSousActionsMatchesEmpty;
 
   /** Doit être récupéré indépendamment de fiches car pour la vue calendaire,
    *  les fiches sans date sont filtrées, on se retrouve donc avec <FichesListEmpty />
@@ -165,6 +202,7 @@ export const FichesList = ({
           toggleGroupedActionsMode={toggleGroupedActionsMode}
           isLoading={isLoading}
           search={search}
+          hasTextSearch={!!debouncedSearch}
           handleSearchChange={handleSearchChange}
           handleSearchSubmit={handleSearchSubmit}
           resetPagination={resetPagination}
@@ -180,6 +218,23 @@ export const FichesList = ({
         />
       ) : null}
 
+      {showsFilteredCount && (
+        <div className="-mt-4">
+          <FilteredActionsSummary
+            actionsCount={countTotal}
+            withSousActionsMatches={withSousActionsMatches}
+            sousActionsMatches={sousActionsMatches}
+          />
+        </div>
+      )}
+
+      {showsSousActionsMatchesEmpty && (
+        <SousActionsMatchesEmpty
+          sousActionsMatches={sousActionsMatches}
+          onIncludeSousActions={onIncludeSousActions}
+        />
+      )}
+
       {/** Listes des fiches, affichage en fonction de la vue sélectionnée */}
 
       {view === 'scheduler' && (
@@ -190,7 +245,7 @@ export const FichesList = ({
         />
       )}
 
-      {view === 'grid' && (
+      {view === 'grid' && !showsSousActionsMatchesEmpty && (
         <FichesListGrid
           collectivite={collectivite}
           currentUserId={user.id}
@@ -204,7 +259,7 @@ export const FichesList = ({
         />
       )}
 
-      {view === 'table' && (
+      {view === 'table' && !showsSousActionsMatchesEmpty && (
         <div className="p-4 pt-2 lg:p-8 lg:pt-4 bg-white rounded-xl border border-grey-3">
           <FichesListTable
             collectivite={collectivite}
