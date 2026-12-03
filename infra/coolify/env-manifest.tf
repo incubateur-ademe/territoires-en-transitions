@@ -116,8 +116,8 @@ locals {
     # hors support, CALENDLY_SESSIONS_DEMO). Référence :
     # apps/tools/src/config/configuration.model.ts.
     #
-    # ENABLE_CRON_JOBS volontairement absente : z.coerce.boolean lit « false »
-    # comme vrai, l'absence seule coupe les tâches planifiées. Elle n'entre en
+    # ENABLE_CRON_JOBS volontairement absente : son absence coupe les tâches
+    # planifiées (z.stringbool, défaut false). Elle n'entre en
     # prod qu'à l'étape de la bascule qui les coupe sur Koyeb (doc/plans/
     # 2026-05-15-001-…, « Phase 1 ») : jamais sur les deux hébergements à la fois.
     tools = {

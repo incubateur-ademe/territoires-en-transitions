@@ -148,7 +148,10 @@ export const toolsAutomationApiConfigurationSchema = z
       .string()
       .min(1)
       .describe("Jeton d'accès à l'API Calendly"),
-    ENABLE_CRON_JOBS: z.coerce.boolean().describe('Activer les cron jobs'),
+    ENABLE_CRON_JOBS: z
+      .stringbool()
+      .default(false)
+      .describe('Activer les cron jobs (true/false, absente : désactivés)'),
     CRON_JOBS_FILTER: z
       .string()
       .optional()
