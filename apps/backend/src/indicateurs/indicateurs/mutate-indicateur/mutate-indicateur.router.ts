@@ -10,6 +10,7 @@ import { DetachIndicateurService } from './detach-indicateur.service';
 import {
   createIndicateurInputSchema,
   deleteIndicateurInputSchema,
+  listSousIndicateursBecomingAutonomousInputSchema,
   detachIndicateurInputSchema,
   updateIndicateurInputSchema,
 } from './mutate-indicateur.input';
@@ -69,7 +70,7 @@ export class MutateIndicateurRouter {
       }),
 
     listSousIndicateursBecomingAutonomous: this.trpc.authedProcedure
-      .input(deleteIndicateurInputSchema)
+      .input(listSousIndicateursBecomingAutonomousInputSchema)
       .query(async ({ ctx, input }) => {
         const result =
           await this.deleteService.listSousIndicateursBecomingAutonomous(
