@@ -54,4 +54,4 @@ permissions:
   '@tanstack/react-table':
     skills: false
 minimumReleaseAgeExclude:
-  - "@incubateur-ademe/planet@0.1.0"
+  - "@incubateur-ademe/planet@0.2.0"

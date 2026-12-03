@@ -245,8 +245,8 @@ importers:
         specifier: 5.2.2
         version: 5.2.2(react-hook-form@7.61.1(react@19.3.1))
       '@incubateur-ademe/planet':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(supports-color@8.1.1)(zod@4.6.6)
@@ -2839,8 +2839,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@incubateur-ademe/planet@0.1.0':
-    resolution: {integrity: sha512-nLUrF6dSI7Bux/d0ugg/uo/0xHdmT09xX0Le+og5oDGpfurfLSE12SO12TRAau74YL8B6omEanfO1ipRL31CNw==}
+  '@incubateur-ademe/planet@0.2.0':
+    resolution: {integrity: sha512-AfyqPeYF6ZybQ5KR0uYZxVFFV0p+vP1S+Usb2g5/ovm/2JyHapp3Ig1kAac62X5amWefxfIA+91tJ8Nhj/zqow==}
     engines: {node: '>=24'}
 
   '@inquirer/ansi@1.0.2':
@@ -16469,7 +16469,7 @@ snapshots:
   '@img/sharp-win32-x64@0.35.5':
     optional: true
 
-  '@incubateur-ademe/planet@0.1.0':
+  '@incubateur-ademe/planet@0.2.0':
     dependencies:
       bignumber.js: 11.1.5
       csv-parse: 7.0.3
