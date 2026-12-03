@@ -153,6 +153,13 @@ resource "coolify_server_sentinel" "app" {
   traffic_ip_mode    = "anonymized"
 }
 
+# Scan de vulnérabilités des images (Syft + Grype), prod seulement. Limites
+# laissées aux défauts Coolify (1 CPU, 1 Go). Destroy = scan désactivé.
+resource "coolify_server_image_scanning" "prod" {
+  server_uuid           = coolify_server.app["prod"].uuid
+  is_image_scan_enabled = true
+}
+
 # docker login ghcr.io sur root@serveur — prérequis pour tirer les images
 # privées. Coolify 4.4 a une API de login registry, mais le provider mettrait
 # le PAT dans le state : le helper monte /root/.docker/config.json en SSH.
