@@ -168,7 +168,10 @@ et sous-actions, une période donne son premier jour pour un début et son derni
 jour pour une fin : `juin 2028` donne `2028-06-01` ou `2028-06-30`, `T1 2027`
 donne `2027-01-01` ou `2027-03-31`. Une année seule est une période annuelle.
 Une date illisible est omise avec un warning. Les dates inversées restent refusées.
-Les marqueurs d'absence des indicateurs ne créent pas de valeur. Une cible
+Le vide et les séparateurs conventionnels ne créent pas de valeur. Les formulations
+libres d'absence sont interprétées par le modèle, même sans chiffre : elles restent
+distinctes d'une incertitude. Une absence déclarée conserve la citation complète
+dans le checkpoint ; aucun nombre ni Oui/Non explicite ne peut être écarté ainsi. Une cible
 illisible d'engagement est omise avec un warning ; une observation ambiguë reste
 refusée. Les libellés rapprochés et dates interprétées doivent être vérifiés dans
 les avertissements du checkpoint. La reprise conserve ces décisions.

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { electrificationDateInterpretationSchema } from './electrification-field-interpretation.schema';
 import { parseDateValue } from '../../pipeline/analyze-workbook/profile-columns';
 import { ElectrificationDocumentValues as Values } from './electrification-document-values.rules';
 import { ElectrificationDocumentSource as Source } from './electrification-extraction.schema';
@@ -14,15 +15,24 @@ export class ElectrificationDocumentDates {
     boundary: Boundary,
     context?: ElectrificationValueContext
   ): string | null {
-    if (Values.isAbsent(source.text)) return null;
+    if (Values.isEmpty(source.text)) return null;
     const direct = this.parse(source.text, boundary);
     const interpretation = context?.fieldInterpretations?.find(
       ({ sourceId, kind, text }) =>
         sourceId === source.id && kind === 'date' && text === source.text
     );
+    if (
+      interpretation?.kind === 'date' &&
+      interpretation.status === 'absent' &&
+      interpretation.value &&
+      Values.hasAbsenceEvidence(source.text, interpretation.value)
+    )
+      return null;
     const date =
       direct ??
-      (interpretation?.value
+      (interpretation?.kind === 'date' &&
+      interpretation.status === 'extracted' &&
+      interpretation.value
         ? this.fromQuote(source.text, interpretation.value, boundary)
         : null);
     if (!date) {
@@ -30,7 +40,6 @@ export class ElectrificationDocumentDates {
         !interpretation &&
         source.text.length <= 500 &&
         !source.links.length &&
-        /\d/.test(source.text) &&
         /\p{L}/u.test(source.text) &&
         (source.text.match(/\d+/g)?.length ?? 0) <= 3
       )
@@ -52,6 +61,22 @@ export class ElectrificationDocumentDates {
         Errors.valueIssue('REVIEW_ELECTRIFICATION_DATE', source)
       );
     return date;
+  }
+
+  static interpret(
+    text: string,
+    response: z.infer<typeof electrificationDateInterpretationSchema>,
+    boundary: Boundary
+  ): z.infer<typeof electrificationDateInterpretationSchema> {
+    if (
+      response.value &&
+      (response.status === 'absent'
+        ? Values.hasAbsenceEvidence(text, response.value)
+        : response.status === 'extracted' &&
+          this.fromQuote(text, response.value, boundary))
+    )
+      return response;
+    return { status: 'unresolved', value: null };
   }
 
   /** L'IA peut isoler une expression, pas inventer une date ni ignorer d'autres nombres. */

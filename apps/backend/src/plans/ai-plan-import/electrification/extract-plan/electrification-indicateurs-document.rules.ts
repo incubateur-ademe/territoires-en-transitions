@@ -64,50 +64,43 @@ export class ElectrificationIndicateursDocumentRules {
     if (
       ref.sourceId === null &&
       titre === null &&
-      Values.isAbsent(result.text) &&
-      Values.isAbsent(target.text) &&
-      Values.isAbsent(otherTarget?.text ?? '')
+      Interpretation.isAbsent(result, valueContext) &&
+      Interpretation.isAbsent(target, valueContext) &&
+      (!otherTarget || Interpretation.isAbsent(otherTarget, valueContext))
     )
       return success(null);
-    const label = titre ?? '';
+    const label = titre ?? (mapping?.type === 'booleen' ? mapping.titre : '');
     const titleUnit = this.titleUnit(titre, !mapping);
     const unit =
       titleUnit ?? (mapping?.type === 'quantitatif' ? mapping.unite : null);
     const declaredBoolean =
       mapping?.type === 'booleen' || /\(oui\s*\/\s*non\)/i.test(label);
-    if (declaredBoolean) {
-      const invalidBoolean = [
-        result,
-        target,
-        ...(otherTarget ? [otherTarget] : []),
-      ].find(
-        (source) =>
-          !Values.isAbsent(source.text) &&
-          !/^(oui|non)(?:\s*\(\d{4}\))?$/i.test(source.text.trim())
-      );
-      if (invalidBoolean)
-        return failure([
-          Errors.valueIssue('INVALID_ELECTRIFICATION_BOOLEAN', invalidBoolean),
-        ]);
-    }
-    const numericContext = declaredBoolean ? undefined : valueContext;
     const resultat = this.observation(
       result,
       null,
       label,
       unit,
-      numericContext
+      valueContext,
+      declaredBoolean
     );
     const objectif = this.observation(
       target,
       2030,
       label,
       unit,
-      numericContext
+      valueContext,
+      declaredBoolean
     );
     const supplement =
-      otherTarget && !Values.isAbsent(otherTarget.text)
-        ? this.observation(otherTarget, null, label, unit, numericContext)
+      otherTarget && !Interpretation.isAbsent(otherTarget, valueContext)
+        ? this.observation(
+            otherTarget,
+            null,
+            label,
+            unit,
+            valueContext,
+            declaredBoolean
+          )
         : success(null);
     if (!resultat.success || !objectif.success || !supplement.success)
       return failure([
@@ -207,10 +200,12 @@ export class ElectrificationIndicateursDocumentRules {
     defaultYear: number | null,
     label: string,
     unit: string | null,
-    context?: ElectrificationValueContext
+    context?: ElectrificationValueContext,
+    declaredBoolean = false
   ): Result<Observation, ElectrificationIssue[]> {
     const request: ElectrificationValueRequest = {
       kind: 'observation',
+      valueType: declaredBoolean ? 'booleen' : 'quantitatif',
       source,
       label,
       unit,
@@ -218,7 +213,7 @@ export class ElectrificationIndicateursDocumentRules {
       keys: ['valeur'],
     };
     const text = source.text.trim();
-    if (Values.isAbsent(text))
+    if (Interpretation.isAbsent(source, context))
       return success({ value: null, year: defaultYear, unit: null });
     const date = text.match(/\s*\((\d{4})\)\s*$/);
     const value = date ? text.slice(0, date.index).trim() : text;
@@ -233,12 +228,20 @@ export class ElectrificationIndicateursDocumentRules {
         ? failure([Errors.valueIssue('MISSING_INDICATEUR_YEAR', source)])
         : success({ value: boolean === 'oui', year, unit: null });
     }
+    if (declaredBoolean && Interpretation.numbers(text).length > 0)
+      return failure([
+        Errors.valueIssue('INVALID_ELECTRIFICATION_BOOLEAN', source),
+      ]);
     const values = Interpretation.read(request, context);
     if (!values || values.length !== 1) {
       return failure([
         Errors.valueIssue('INVALID_ELECTRIFICATION_INDICATEUR', source),
       ]);
     }
+    if (declaredBoolean)
+      return failure([
+        Errors.valueIssue('INVALID_ELECTRIFICATION_BOOLEAN', source),
+      ]);
     const parsed = values[0];
     const year = parsed.year ?? defaultYear;
     return year === null
