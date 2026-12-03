@@ -1,4 +1,3 @@
-import { getDataOrThrow } from '@tet/backend/utils/result.type';
 import { Injectable, Logger } from '@nestjs/common';
 import CollectivitesService from '@tet/backend/collectivites/services/collectivites.service';
 import { GetReferentielDefinitionService } from '@tet/backend/referentiels/definitions/get-referentiel-definition/get-referentiel-definition.service';
@@ -17,6 +16,10 @@ import {
   ReferentielId,
 } from '@tet/domain/referentiels';
 import { ResourceType } from '@tet/domain/users';
+import { getErrorMessage } from '@tet/domain/utils';
+import { failure, Result, success } from '@tet/backend/utils/result.type';
+import { CommonErrorEnum } from '@tet/backend/utils/trpc/common-errors';
+import { HistoriqueError } from '../historique.errors';
 import {
   HistoriqueUnionRow,
   ListHistoriqueRepository,
@@ -103,30 +106,52 @@ export class ListHistoriqueService {
   async listHistorique(
     input: ListHistoriqueInput,
     user: AuthenticatedUser
-  ): Promise<ListHistoriqueOutput> {
+  ): Promise<Result<ListHistoriqueOutput, HistoriqueError>> {
     const { collectiviteId } = input;
 
-    const collectivitePrivate = getDataOrThrow(
-      await this.collectivites.isPrivate(collectiviteId)
-    );
-    await this.permissions.assertAllowed(
-      user,
-      collectivitePrivate
+    try {
+      const collectivitePrivateResult =
+        await this.collectivites.isPrivate(collectiviteId);
+      if (!collectivitePrivateResult.success) {
+        return collectivitePrivateResult;
+      }
+
+      const permissionOperation = collectivitePrivateResult.data
         ? 'collectivites.read_confidentiel'
-        : 'collectivites.read',
-      ResourceType.COLLECTIVITE,
-      { collectiviteId }
-    );
+        : 'collectivites.read';
+      const permissionResult = await this.permissions.isAllowed(
+        user,
+        permissionOperation,
+        ResourceType.COLLECTIVITE,
+        { collectiviteId }
+      );
+      if (!permissionResult.success) {
+        return failure(
+          CommonErrorEnum.UNAUTHORIZED,
+          permissionResult.cause ??
+            new Error(`Droits insuffisants (${permissionOperation}).`)
+        );
+      }
 
-    const { rows, total } = await this.listHistoriqueRepository.listHistorique(
-      input
-    );
-    const hierarchies = await this.getHierarchies();
-    const items: ListHistoriqueOutput['items'] = rows
-      .map((row) => this.mapRowToItem(row, hierarchies))
-      .filter((item): item is NonNullable<typeof item> => item !== null);
+      const { rows, total } =
+        await this.listHistoriqueRepository.listHistorique(input);
+      const hierarchies = await this.getHierarchies();
+      const items: ListHistoriqueOutput['items'] = rows
+        .map((row) => this.mapRowToItem(row, hierarchies))
+        .filter((item): item is NonNullable<typeof item> => item !== null);
 
-    return { items, total };
+      return success({ items, total });
+    } catch (error) {
+      this.logger.error(
+        `Erreur lors de la lecture de l'historique de la collectivité ${collectiviteId}: ${getErrorMessage(
+          error
+        )}`
+      );
+      return failure(
+        CommonErrorEnum.DATABASE_ERROR,
+        error instanceof Error ? error : new Error(String(error))
+      );
+    }
   }
 
   /**
