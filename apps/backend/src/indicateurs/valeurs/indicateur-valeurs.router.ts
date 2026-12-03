@@ -6,6 +6,7 @@ import { ResourceType } from '@tet/domain/users';
 import IndicateurValeursService from './manage-indicateur-valeurs/manage-indicateur-valeurs.service';
 import { deleteValeurIndicateurSchema } from './manage-indicateur-valeurs/delete-valeur-indicateur.request';
 import { deleteValeursPeriodeSchema } from './manage-indicateur-valeurs/delete-valeurs-periode.request';
+import { getIndicateurTotalsErrorConfig } from './get-indicateur-totals/get-indicateur-totals.errors';
 import { getIndicateurTotalsInputSchema } from './get-indicateur-totals/get-indicateur-totals.input';
 import { GetIndicateurTotalsService } from './get-indicateur-totals/get-indicateur-totals.service';
 import { getMoyenneCollectivitesRequestSchema } from './get-moyenne-indicateur-valeurs/get-moyenne-collectivites.request';
@@ -37,7 +38,9 @@ export class IndicateurValeursRouter {
   private readonly getUpsertGridValeursResultOrThrow = createTrpcErrorHandler(
     upsertGridValeursErrorConfig
   );
-  private readonly getIndicateurTotalsResultOrThrow = createTrpcErrorHandler();
+  private readonly getIndicateurTotalsResultOrThrow = createTrpcErrorHandler(
+    getIndicateurTotalsErrorConfig
+  );
   private readonly getIndicateurValeursResultOrThrow = createTrpcErrorHandler(
     indicateurValeursErrorConfig
   );

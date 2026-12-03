@@ -6,7 +6,6 @@ import {
   listIncoherentDetailSums,
   listSourceGroups,
   toGroupRowKey,
-  toGroupTotalCells,
   toGroupedTreeRows,
   toRowsOfSource,
 } from './to-predefini-par-source-table.rules';
@@ -71,6 +70,20 @@ describe('filterRowsBySegmentation', () => {
     ).toEqual(['1/3']);
   });
 
+  it('range dans « autre » les sous-indicateurs sans catégorie de segmentation', () => {
+    const rowsWithoutCategories = [
+      toRow({ rowKey: '1/2', indicateurId: 2 }),
+      toRow({ rowKey: '1/3', indicateurId: 3, categoryNames: ['cae'] }),
+    ];
+
+    expect(
+      filterRowsBySegmentation({
+        rows: rowsWithoutCategories,
+        segmentation: 'autre',
+      }).map(({ rowKey }) => rowKey)
+    ).toEqual(['1/2', '1/3']);
+  });
+
   it("garde toutes les lignes quand aucune segmentation n'est choisie", () => {
     expect(filterRowsBySegmentation({ rows, segmentation: undefined })).toEqual(
       rows
@@ -81,12 +94,12 @@ describe('filterRowsBySegmentation', () => {
 describe('listSourceGroups', () => {
   const labels = { collectivite: 'Collectivité', moyenne: 'Moyenne' };
 
-  it('place la collectivité en premier puis les sources du parent dans leur ordre', () => {
+  it('place la collectivité en premier puis les sources du parent', () => {
     const groups = listSourceGroups({
       parentSources: [
         { key: 'k-atmo', sourceId: 'atmo', label: 'Atmo' },
         { key: 'k-collectivite', sourceId: 'collectivite', label: 'x' },
-        { key: 'k-snbc3', sourceId: 'snbc3', label: 'SNBC3' },
+        { key: 'k-insee', sourceId: 'insee', label: 'INSEE' },
       ],
       childrenOpenData: [],
       labels,
@@ -104,10 +117,43 @@ describe('listSourceGroups', () => {
         label: 'Atmo',
       },
       {
-        key: 'k-snbc3',
-        sourceId: 'snbc3',
-        label: 'SNBC3',
+        key: 'k-insee',
+        sourceId: 'insee',
+        label: 'INSEE',
       },
+    ]);
+  });
+
+  it('ordonne les sources : collectivité, PCAET collectivité, SNBC3, SNBC, autres sources, puis la moyenne', () => {
+    const groups = listSourceGroups({
+      parentSources: [
+        { key: 'k-snbc', sourceId: 'snbc', label: 'SNBC' },
+        { key: 'k-atmo', sourceId: 'atmo', label: 'Atmo' },
+        { key: 'k-collectivite', sourceId: 'collectivite', label: 'x' },
+        { key: 'k-snbc3', sourceId: 'snbc3', label: 'SNBC3' },
+        {
+          key: 'k-pcaet',
+          sourceId: 'pcaet-collectivite',
+          label: 'PCAET collectivité',
+        },
+      ],
+      childrenOpenData: [
+        {
+          sources: [{ id: 'insee', label: 'INSEE', valeurs: [] }],
+          moyenne: { valeurs: [{ dateValeur: '2020-01-01', valeur: 1 }] },
+        },
+      ],
+      labels,
+    });
+
+    expect(groups.map(({ sourceId }) => sourceId)).toEqual([
+      'collectivite',
+      'pcaet-collectivite',
+      'snbc3',
+      'snbc',
+      'atmo',
+      'insee',
+      'moyenne',
     ]);
   });
 
@@ -314,8 +360,7 @@ describe('listIncoherentDetailSums', () => {
         periodicite: 'annuelle',
       })
     ).toEqual({
-      resultat: { sum: 90, isComplete: true },
-      objectif: { sum: 90, isComplete: false },
+      resultat: { sum: 90 },
     });
   });
 
@@ -350,66 +395,5 @@ describe('listIncoherentDetailSums', () => {
         periodicite: 'annuelle',
       })
     ).toEqual({});
-  });
-});
-
-describe('toGroupTotalCells', () => {
-  const periode = IndicateurPeriodes.fromYear(2022);
-  const toChild = (
-    indicateurId: number,
-    resultat: number | null,
-    objectif: number | null
-  ): SousIndicateurTableRow => ({
-    ...toRow({ rowKey: `1/${indicateurId}`, indicateurId }),
-    cells: [
-      {
-        dateValeur: '2022-01-01',
-        resultat:
-          resultat === null
-            ? { status: 'empty' }
-            : { status: 'value', valeur: resultat },
-        objectif:
-          objectif === null
-            ? { status: 'empty' }
-            : { status: 'value', valeur: objectif },
-      },
-    ],
-  });
-
-  it('additionne le détail quand tous les sous-indicateurs ont une valeur', () => {
-    expect(
-      toGroupTotalCells({
-        childRows: [toChild(2, 60, 5), toChild(3, 40.5, 6)],
-        periode,
-        periodicite: 'annuelle',
-      })
-    ).toEqual({
-      resultat: { status: 'value', valeur: 100.5 },
-      objectif: { status: 'value', valeur: 11 },
-    });
-  });
-
-  it('signale les sous-indicateurs manquants quand le détail est incomplet', () => {
-    expect(
-      toGroupTotalCells({
-        childRows: [toChild(2, 60, null), toChild(3, null, null)],
-        periode,
-        periodicite: 'annuelle',
-      })
-    ).toEqual({
-      resultat: {
-        status: 'incomplete',
-        filledCount: 1,
-        expectedCount: 2,
-        missingLabels: ['Indicateur 3'],
-      },
-      objectif: { status: 'empty' },
-    });
-  });
-
-  it('ne calcule rien sans sous-indicateur', () => {
-    expect(
-      toGroupTotalCells({ childRows: [], periode, periodicite: 'annuelle' })
-    ).toEqual({ resultat: { status: 'empty' }, objectif: { status: 'empty' } });
   });
 });

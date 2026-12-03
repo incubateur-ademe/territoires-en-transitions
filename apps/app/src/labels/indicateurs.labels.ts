@@ -23,8 +23,13 @@ export const indicateursLabels = {
   indicateurSupprimerPeriode: (periode: string) =>
     `Supprimer la période ${periode}`,
   indicateurValeurAbsente: 'Non renseigné',
-  indicateurSousIndicateursTotal: 'Total',
-  indicateurSousIndicateursTotalSomme: 'Total (somme)',
+  indicateurSousIndicateursTotalDonneesCollectivite:
+    'Total (données de la collectivité)',
+  indicateurSegmentationSecteur: 'Par secteurs',
+  indicateurSegmentationVecteur: 'Par énergie',
+  indicateurSegmentationVecteurFiliere: 'Indicateurs vecteur par filière',
+  indicateurSegmentationFiliere: 'Indicateurs par filière',
+  indicateurSegmentationAutre: 'Autres indicateurs',
   indicateurSousIndicateursObjectifDe: ({ label }: { label: string }) =>
     `Objectif – ${label}`,
   indicateurValeurSourceAbsente: '-',

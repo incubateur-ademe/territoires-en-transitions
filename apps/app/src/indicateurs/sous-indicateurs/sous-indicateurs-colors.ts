@@ -14,14 +14,16 @@ const SERIES_PALETTE: readonly string[] = [
 export const SOUS_INDICATEURS_TOTAL_COLOR =
   preset.theme.extend.colors.primary[9];
 
-export const toSousIndicateurColorOf = (
-  indicateurIds: readonly number[]
+export const toRootChildColorOf = (
+  rootChildIds: readonly number[]
 ): ((indicateurId: number) => string) => {
   const colorByIndicateurId = new Map(
-    uniq(indicateurIds).map((indicateurId, index) => [
-      indicateurId,
-      SERIES_PALETTE[index % SERIES_PALETTE.length],
-    ])
+    uniq(rootChildIds)
+      .toSorted((left, right) => left - right)
+      .map((indicateurId, index) => [
+        indicateurId,
+        SERIES_PALETTE[index % SERIES_PALETTE.length],
+      ])
   );
   return (indicateurId) =>
     colorByIndicateurId.get(indicateurId) ?? SERIES_PALETTE[0];
