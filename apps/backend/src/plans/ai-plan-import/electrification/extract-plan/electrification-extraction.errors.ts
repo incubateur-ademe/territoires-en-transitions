@@ -244,6 +244,17 @@ export const electrificationExtractionErrors = {
 export class ElectrificationExtractionErrors {
   static issue = createIssueFactory(electrificationExtractionErrors);
 
+  static invalidDates(
+    debut: string | null,
+    fin: string | null,
+    location?: string
+  ): ElectrificationIssue {
+    return this.valueIssue('INVALID_ELECTRIFICATION_DATES', {
+      text: `début : ${debut}, fin : ${fin}`,
+      location,
+    });
+  }
+
   static unexpectedLabel(
     source: ElectrificationDocumentSource,
     expected: readonly string[]
@@ -307,7 +318,7 @@ export class ElectrificationExtractionErrors {
   ): ElectrificationIssue {
     const issue = this.issue(
       code,
-      Locations.entity('Engagement', source.text, source.location)
+      Locations.entity('engagement', source.text, source.location)
     );
     return {
       ...issue,

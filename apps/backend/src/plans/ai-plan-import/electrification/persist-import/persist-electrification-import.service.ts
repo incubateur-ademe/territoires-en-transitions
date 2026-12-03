@@ -161,36 +161,11 @@ export class PersistElectrificationImportService {
         ? []
         : fiche.indicateurs.flatMap((indicateur) => {
             if (indicateur.mode !== 'sous-action') return [];
-            const {
-              resultat,
-              anneeResultat,
-              objectif,
-              anneeObjectif,
-              objectifComplementaire,
-            } = indicateur.observation;
-            const observations = [
-              resultat === null
-                ? null
-                : `Résultat : ${resultat ? 'Oui' : 'Non'} (${anneeResultat}).`,
-              objectif === null
-                ? null
-                : `Objectif : ${objectif ? 'Oui' : 'Non'} (${anneeObjectif}).`,
-              objectifComplementaire?.valeur == null
-                ? null
-                : `Objectif : ${
-                    objectifComplementaire.valeur ? 'Oui' : 'Non'
-                  } (${objectifComplementaire.annee}).`,
-            ].filter(Boolean);
-            return observations.length
-              ? [
-                  {
-                    kind: 'preserved-data' as const,
-                    code: 'BOOLEAN_INDICATEUR_OBSERVATION',
-                    message: observations.join(' '),
-                    location: indicateur.source.location,
-                  },
-                ]
-              : [];
+            const issue = Errors.booleanObservation(
+              indicateur.observation,
+              indicateur.source.location
+            );
+            return issue ? [issue] : [];
           })
     );
   }

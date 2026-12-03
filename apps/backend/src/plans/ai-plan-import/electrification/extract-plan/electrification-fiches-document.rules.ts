@@ -160,10 +160,11 @@ export class ElectrificationFichesDocumentRules {
       FicheImportRules.validateFields(champs).includes('INVALID_FICHE_DATES')
     ) {
       issues.push(
-        Errors.valueIssue('INVALID_ELECTRIFICATION_DATES', {
-          text: `début : ${get('dateDebut')}, fin : ${get('dateFin')}`,
-          location: fields.get('dateFin')?.source.location,
-        })
+        Errors.invalidDates(
+          get('dateDebut'),
+          get('dateFin'),
+          fields.get('dateFin')?.source.location
+        )
       );
     }
     return issues.length ? failure(issues) : success(champs);

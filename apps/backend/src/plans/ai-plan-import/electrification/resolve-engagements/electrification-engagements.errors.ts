@@ -138,6 +138,50 @@ export const electrificationEngagementsIssue = createIssueFactory(
 
 /** Messages contextualisés des contrôles d'engagements. */
 export class ElectrificationEngagementsErrors {
+  static unknownAxis(
+    numero: number,
+    available: readonly number[],
+    location?: string
+  ): ElectrificationIssue {
+    return {
+      ...electrificationEngagementsIssue('UNKNOWN_AXIS', location),
+      message: `L'axe ${numero} ne figure pas dans le catalogue. Axes disponibles : ${available.join(
+        ', '
+      )}. Vérifiez le champ Axe dans le référentiel fourni avec le canevas.`,
+    };
+  }
+
+  static unknownSubAxis(
+    numero: string,
+    available: readonly string[],
+    location?: string
+  ): ElectrificationIssue {
+    return {
+      ...electrificationEngagementsIssue('UNKNOWN_SUB_AXIS', location),
+      message: `Le sous-axe ${numero} ne figure pas dans le catalogue. Sous-axes disponibles pour cet axe : ${
+        available.join(', ') || 'aucun'
+      }. Vérifiez le champ Sous-axe dans le référentiel fourni avec le canevas.`,
+    };
+  }
+
+  static invalidUnit(unit: string, location?: string): ElectrificationIssue {
+    return {
+      ...electrificationEngagementsIssue('INVALID_ENGAGEMENT_UNIT', location),
+      message: `Renseignez la cible en ${unit}.`,
+    };
+  }
+
+  static invalidPeriod(
+    unit: string,
+    year: number,
+    location?: string
+  ): ElectrificationIssue {
+    return {
+      ...electrificationEngagementsIssue('INVALID_ENGAGEMENT_PERIOD', location),
+      message: `Renseignez la cible en ${unit} pour l'année ${year}.`,
+    };
+  }
+
   static freeAxis(
     code: 'FREE_ELECTRIFICATION_AXIS' | 'FREE_ELECTRIFICATION_SUB_AXIS',
     titre: string,

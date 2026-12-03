@@ -62,7 +62,7 @@ export class ElectrificationIndicateursTableAdapter {
     const location = Locations.field(
       actionLocation,
       Locations.entity(
-        'Indicateur',
+        'indicateur',
         Values.text(cells.titre, fields.titre.placeholder) ||
           cells.reference.text.trim(),
         `n°${indicatorIndex}`

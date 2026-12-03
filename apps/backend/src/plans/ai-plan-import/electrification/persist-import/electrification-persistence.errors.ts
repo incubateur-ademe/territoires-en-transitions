@@ -1,4 +1,8 @@
-import { createIssueFactory, ElectrificationIssue } from '../electrification-issue';
+import {
+  createIssueFactory,
+  ElectrificationIssue,
+} from '../electrification-issue';
+import type { PreparedElectrificationIndicateur } from '../resolve-fiches/electrification-fiches.schema';
 
 const messages = {
   INVALID_ELECTRIFICATION_PLAN_NAME: {
@@ -32,4 +36,42 @@ const messages = {
 
 export class ElectrificationPersistenceErrors {
   static issue = createIssueFactory(messages);
+
+  static booleanObservation(
+    observation: Extract<
+      PreparedElectrificationIndicateur,
+      { mode: 'sous-action' }
+    >['observation'],
+    location: string
+  ): ElectrificationIssue | null {
+    const {
+      resultat,
+      anneeResultat,
+      objectif,
+      anneeObjectif,
+      objectifComplementaire,
+    } = observation;
+    const observations = [
+      { label: 'Résultat', value: resultat, year: anneeResultat },
+      { label: 'Objectif', value: objectif, year: anneeObjectif },
+      {
+        label: 'Objectif',
+        value: objectifComplementaire?.valeur,
+        year: objectifComplementaire?.annee,
+      },
+    ]
+      .filter(({ value }) => value != null)
+      .map(
+        ({ label, value, year }) =>
+          `${label} : ${value ? 'Oui' : 'Non'} (${year}).`
+      );
+    return observations.length
+      ? {
+          kind: 'preserved-data',
+          code: 'BOOLEAN_INDICATEUR_OBSERVATION',
+          message: observations.join(' '),
+          location,
+        }
+      : null;
+  }
 }

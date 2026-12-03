@@ -85,7 +85,7 @@ export class ElectrificationIndicateursDocumentRules {
     );
     const objectif = this.observation(
       target,
-      2030,
+      fields.objectif.annee,
       label,
       unit,
       valueContext,
@@ -190,7 +190,8 @@ export class ElectrificationIndicateursDocumentRules {
       ?.trim();
     if (explicit) return explicit;
     // Un complément comme "(dont précaires)" ne remplace pas l'unité de comptage.
-    if (inferCount && /^nombre\s+(?:de\s|d['’])/i.test(title)) return 'Nombre';
+    if (inferCount && /^nombre\s+(?:de\s|d['’])/i.test(title))
+      return electrificationIndicateursDocument.uniteComptage;
     const symbol = title.match(/\(([^()]+)\)\s*$/)?.[1]?.trim();
     return symbol && Values.isUnit(symbol) ? symbol : null;
   }

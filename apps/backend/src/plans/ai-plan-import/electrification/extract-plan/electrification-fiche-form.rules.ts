@@ -71,7 +71,7 @@ export class ElectrificationFicheFormRules {
         }) === titleDefinition.label
     )?.cells[1];
     const entityLocation = Locations.entity(
-      'Action',
+      'action',
       titleCell
         ? Values.text(titleCell, [
             placeholders.titre ?? titleDefinition.placeholder,
@@ -92,10 +92,7 @@ export class ElectrificationFicheFormRules {
         placeholders.axe ?? fields.axe.placeholder,
         fields.axe.placeholder,
       ])
-        ? Locations.field(
-            entityLocation,
-            Locations.entity(fields.axe.label, axeCell.text)
-          )
+        ? Locations.field(entityLocation, Locations.entity('axe', axeCell.text))
         : entityLocation;
     const form: FicheForm = {
       fields: new Map(),
@@ -245,7 +242,7 @@ export class ElectrificationFicheFormRules {
     }
     const title = cells[0];
     const childLocation = Locations.entity(
-      'Sous-action',
+      'sousAction',
       title ? Values.text(title, sousActions.placeholders.titre) : null,
       `n°${childIndex}`
     );

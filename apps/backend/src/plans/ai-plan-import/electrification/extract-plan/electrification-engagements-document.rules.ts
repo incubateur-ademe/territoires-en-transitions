@@ -53,7 +53,7 @@ export class ElectrificationEngagementsDocumentRules {
       if (this.getColumns(row)) continue; // En-tête répété après un saut de page.
       const axeCell = row[columns.axe];
       const location = Locations.entity(
-        'Engagement',
+        'engagement',
         row[columns.engagement]?.text,
         row[0]?.location
       );

@@ -1,3 +1,4 @@
+import { electrificationImportLabels } from '@tet/backend/plans/plans/electrification/config/electrification-import.config';
 import { Injectable, Logger } from '@nestjs/common';
 import { ListIndicateursService } from '@tet/backend/indicateurs/indicateurs/list-indicateurs/list-indicateurs.service';
 import { ServiceSecondArg } from '@tet/backend/utils/nest/service-second-arg.utils';
@@ -300,7 +301,10 @@ export class ResolveElectrificationIndicateursService {
         Errors.incompatiblePeriodicity(
           periodicite,
           input.periodicite,
-          Locations.field(input.source.location, 'Périodicité')
+          Locations.field(
+            input.source.location,
+            electrificationImportLabels.fields.periodicite
+          )
         ),
       ]);
     const valeurs = ResolveElectrificationIndicateursRules.resolveValeurs(

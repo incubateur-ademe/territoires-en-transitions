@@ -1,5 +1,6 @@
 import { prepareFicheErrors } from '../../prepare-fiche/prepare-fiche.errors';
 import { IndicateurPeriodicite } from '@tet/domain/indicateurs';
+import { StatutEnum } from '@tet/domain/plans';
 import {
   createIssueFactory,
   ElectrificationIssue,
@@ -91,7 +92,7 @@ export const electrificationFichesErrors = {
   },
   EMPTY_BOOLEAN_RESULT: {
     kind: 'warning',
-    message: 'Le résultat oui/non est absent ; la sous-action reste À venir.',
+    message: `Le résultat oui/non est absent ; la sous-action reste ${StatutEnum.A_VENIR}.`,
   },
   FICHE_RESOLUTION_FAILED: {
     kind: 'processing-error',
