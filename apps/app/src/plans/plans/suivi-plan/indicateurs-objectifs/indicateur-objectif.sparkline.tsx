@@ -221,11 +221,18 @@ export const IndicateurObjectifSparkline = ({
   const premierValeurY =
     premierXY.y - 7 > 8 ? premierXY.y - 7 : premierXY.y + 14;
 
+  // un résultat qui sert de référence garde sa provenance
   const getLibelle = (kind: Serie, point: Point) =>
-    kind === 'resultat' && point.source
-      ? getLibelleSourceResultat(point.source)
-      : kind === 'objectif'
+    kind === 'objectif'
       ? appLabels.indicateursObjectifsSurvolObjectif
+      : kind === 'depart'
+      ? point.source
+        ? appLabels.indicateursObjectifsSurvolReferenceSource(
+            getLibelleSourceResultat(point.source)
+          )
+        : appLabels.indicateursObjectifsSurvolReference
+      : point.source
+      ? getLibelleSourceResultat(point.source)
       : appLabels.indicateursObjectifsSurvolReference;
   const getPastille = (kind: Serie, point: Point) =>
     kind === 'objectif'

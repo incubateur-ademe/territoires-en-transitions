@@ -217,7 +217,7 @@ export const IndicateurObjectifCard = ({
         </div>
       )}
 
-      {(cible || dernier) && (
+      {(cible || dernier || hasTrajectoireSnbc) && (
         <div className="flex flex-col gap-2 pt-3 mt-auto text-sm border-t border-grey-3">
           {cible ? (
             <>

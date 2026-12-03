@@ -836,6 +836,8 @@ export const plansLabels = {
   indicateursObjectifsResultatsCollectivite: 'Résultats de la collectivité',
   indicateursObjectifsResultatsDepot: 'Dépôt PCAET',
   indicateursObjectifsSurvolReference: 'Année de référence',
+  indicateursObjectifsSurvolReferenceSource: (source: string): string =>
+    `Année de référence (${source})`,
   indicateursObjectifsSurvolObjectif: 'Objectif',
   indicateursObjectifsDepotPcaet:
     'Résultat saisi dans le dépôt PCAET, prioritaire sur les autres sources pour cette année.',
