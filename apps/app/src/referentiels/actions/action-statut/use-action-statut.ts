@@ -1,70 +1,17 @@
 import { useIsAuditeur } from '@/app/referentiels/audits/useAudit';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTRPC } from '@tet/api';
-import {
-  useCollectiviteId,
-  useCurrentCollectivite,
-} from '@tet/api/collectivites';
+import { useCurrentCollectivite } from '@tet/api/collectivites';
 import { canUpdateActionStatutWithoutPermissionCheck } from '@tet/domain/referentiels';
 import { PermissionOperationEnum } from '@tet/domain/users';
 import { useLabellisationParcours } from '../../labellisations/useLabellisationParcours';
 import { useReferentielId } from '../../referentiel-context';
 import { useGetAction } from '../use-get-action';
 
-export const useSaveActionStatuts = () => {
-  const collectiviteId = useCollectiviteId();
-  const referentielId = useReferentielId();
-  const queryClient = useQueryClient();
-  const trpc = useTRPC();
-
-  const { isPending, mutateAsync: saveActionStatuts } = useMutation(
-    trpc.referentiels.actions.updateStatuts.mutationOptions({
-      // Awaitées pour que la promesse de mutation ne se résolve qu'une fois les
-      // caches dérivés rafraîchis : un caller qui enchaîne sur `mutateAsync`
-      // lirait sinon l'état d'avant l'écriture.
-      onSuccess: async () => {
-        await Promise.all([
-          queryClient.invalidateQueries({
-            queryKey: trpc.referentiels.actions.listActionsGroupedById.queryKey(
-              {
-                collectiviteId,
-                referentielId,
-              }
-            ),
-          }),
-          queryClient.invalidateQueries({
-            queryKey: trpc.referentiels.labellisations.getParcours.queryKey({
-              collectiviteId,
-              referentielId,
-            }),
-          }),
-        ]);
-      },
-      // L'historique est dans `onSettled`, et non `onSuccess`, pour être
-      // rafraîchi même quand la mutation a échoué — cas optimistique avec
-      // rollback. Aligné sur `useSetPersonnalisationJustification`.
-      onSettled: async () => {
-        await queryClient.invalidateQueries({
-          queryKey: trpc.referentiels.historique.list.queryKey(),
-        });
-        await queryClient.invalidateQueries({
-          queryKey: trpc.referentiels.historique.listUtilisateurs.queryKey(),
-        });
-      },
-    })
-  );
-
-  return {
-    isLoading: isPending,
-    saveActionStatuts,
-  };
-};
 /**
  * Shared context for action statut edit permission checks.
  * Call once at the table/page level, then use `isActionStatutEditDisabled`
  * per row with the action's `score.desactive` value.
  */
-const useActionStatutEditContext = () => {
+export const useActionStatutEditContext = () => {
   const { hasReferentielPermission, collectiviteId } = useCurrentCollectivite();
   const referentielId = useReferentielId();
   const { parcours } = useLabellisationParcours({
@@ -78,12 +25,17 @@ const useActionStatutEditContext = () => {
     referentielId
   );
 
-  return { parcoursStatus: parcours?.status, isAuditeur, hasPermission };
+  return {
+    parcoursStatus: parcours?.status,
+    isAuditeur,
+    hasPermission,
+    isReady: Boolean(parcours),
+  };
 };
 
 type ActionStatutEditContext = ReturnType<typeof useActionStatutEditContext>;
 
-function isActionStatutEditDisabled(
+export function isActionStatutEditDisabled(
   ctx: ActionStatutEditContext,
   desactive: boolean
 ): boolean {
@@ -97,7 +49,7 @@ function isActionStatutEditDisabled(
     return true;
   }
 
-  return !ctx.hasPermission;
+  return !ctx.isReady || !ctx.hasPermission;
 }
 
 /**

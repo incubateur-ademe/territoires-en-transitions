@@ -33,11 +33,13 @@ import { SwitchToTeRouter } from './switch-to-te/switch-to-te.router';
 import { UpdateActionCommentaireRouter } from './update-action-commentaire/update-action-commentaire.router';
 import { UpdateActionFichesRouter } from './update-action-fiches/update-action-fiches.router';
 import { UpdateActionStatutRouter } from './update-action-statut/update-action-statut.router';
+import { UpdateRoleMesureRouter } from './labellisations/update-role-mesure/update-role-mesure.router';
 @Injectable()
 export class ReferentielsRouter {
   constructor(
     private readonly trpc: TrpcService,
     private readonly addPreuveRouter: AddPreuveRouter,
+    private readonly updateRoleMesureRouter: UpdateRoleMesureRouter,
     private readonly updateActionStatutRouter: UpdateActionStatutRouter,
     private readonly setScoreFromIndicateurRouter: SetScoreFromIndicateurRouter,
     private readonly updateActionCommentaireRouter: UpdateActionCommentaireRouter,
@@ -99,6 +101,7 @@ export class ReferentielsRouter {
     snapshots: this.scoreSnapshotsRouter.router,
 
     labellisations: this.trpc.mergeRouters(
+      this.updateRoleMesureRouter.router,
       this.startAudit.router,
       this.requestLabellisation.router,
       this.createPreuve.router,

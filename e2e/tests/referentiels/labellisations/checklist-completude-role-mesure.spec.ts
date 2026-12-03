@@ -47,7 +47,7 @@ const assignReferentTechnique = async ({
   await auditLabellisationPom.roleHeaderItem('referentTechnique').click();
 
   const statutSaved = page.waitForResponse((response) =>
-    response.url().includes('updateStatut')
+    response.url().includes('updateRoleMesure')
   );
   const parcoursReloaded = page.waitForResponse((response) =>
     response.url().includes('getParcours')

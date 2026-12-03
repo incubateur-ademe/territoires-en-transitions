@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { personneTagTable } from '@tet/backend/collectivites/tags/personnes/personne-tag.table';
 import { PermissionService } from '@tet/backend/users/authorizations/permission.service';
-import { AuthUser } from '@tet/backend/users/models/auth.models';
+import { ServiceSecondArg } from '@tet/backend/utils/nest/service-second-arg.utils';
 import { dcpTable } from '@tet/backend/users/models/dcp.table';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
 import { Result, failure, success } from '@tet/backend/utils/result.type';
@@ -84,7 +84,7 @@ export class HandleMesurePilotesService {
     collectiviteId: number,
     mesureId: ActionId,
     pilotes: { userId?: string | null; tagId?: number | null }[],
-    tokenInfo: AuthUser
+    { user, tx }: ServiceSecondArg
   ): Promise<
     Result<Record<ActionId, PersonneTagOrUser[]>, HandleMesurePilotesError>
   > {
@@ -96,7 +96,7 @@ export class HandleMesurePilotesService {
     }
 
     const permissionResult = await this.permissionService.isAllowed(
-      tokenInfo,
+      user,
       PermissionOperationEnum['REFERENTIELS.MUTATE'],
       ResourceType.REFERENTIEL,
       { collectiviteId, referentielId }
@@ -114,7 +114,7 @@ export class HandleMesurePilotesService {
     );
 
     try {
-      const result = await this.databaseService.db.transaction(async (tx) => {
+      const writePilotes = async (tx: Transaction) => {
         await tx
           .delete(actionPiloteTable)
           .where(
@@ -134,7 +134,10 @@ export class HandleMesurePilotesService {
         );
 
         return await this.listPilotes(collectiviteId, undefined, tx);
-      });
+      };
+      const result = tx
+        ? await writePilotes(tx)
+        : await this.databaseService.db.transaction(writePilotes);
 
       return success(result);
     } catch (error) {
@@ -149,7 +152,7 @@ export class HandleMesurePilotesService {
   async deletePilotes(
     collectiviteId: number,
     mesureId: ActionId,
-    tokenInfo: AuthUser
+    { user, tx }: ServiceSecondArg
   ): Promise<Result<void, HandleMesurePilotesError>> {
     let referentielId: ReferentielId;
     try {
@@ -159,7 +162,7 @@ export class HandleMesurePilotesService {
     }
 
     const permissionResult = await this.permissionService.isAllowed(
-      tokenInfo,
+      user,
       PermissionOperationEnum['REFERENTIELS.MUTATE'],
       ResourceType.REFERENTIEL,
       { collectiviteId, referentielId }
@@ -173,7 +176,7 @@ export class HandleMesurePilotesService {
     );
 
     try {
-      await this.databaseService.db
+      await (tx ?? this.databaseService.db)
         .delete(actionPiloteTable)
         .where(
           and(

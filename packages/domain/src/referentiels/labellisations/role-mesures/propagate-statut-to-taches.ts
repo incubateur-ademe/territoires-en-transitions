@@ -1,11 +1,13 @@
+import { ActionId } from '../../actions/action-definition.schema';
+import { ActionScore } from '../../scores/action-score.schema';
 import {
-  ActionId,
-  ActionScore,
   ActionStatutCreate,
+  StatutDetailleAuPourcentage,
+} from '../../actions/action-statut.schema';
+import {
   StatutAvancementCreate,
   StatutAvancementEnum,
-  StatutDetailleAuPourcentage,
-} from '@tet/domain/referentiels';
+} from '../../actions/action-statut-avancement.enum.schema';
 import { match } from 'ts-pattern';
 
 type ActionWithAvancement = {
