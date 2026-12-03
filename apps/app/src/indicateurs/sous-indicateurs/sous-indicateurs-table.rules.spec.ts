@@ -1009,3 +1009,96 @@ describe('toIncoherentDetailSum', () => {
     }
   );
 });
+
+describe('buildSousIndicateursTableData : segmentation de la racine', () => {
+  const nodes = [
+    { id: 1, label: 'Parent', enfantIds: [2, 3] },
+    { id: 2, label: 'Secteur', enfantIds: [], categoryNames: ['secteur'] },
+    { id: 3, label: 'Vecteur', enfantIds: [], categoryNames: ['vecteur'] },
+  ];
+  const at2022 = (resultat: number) => [
+    { dateValeur: '2022-01-01', resultat, objectif: null },
+  ];
+  const build = (rootSegmentation: 'secteur' | 'vecteur' | undefined) =>
+    buildSousIndicateursTableData({
+      rootId: 1,
+      rootSegmentation,
+      nodesById: new Map(nodes.map((node) => [node.id, node])),
+      valeursByIndicateurId: new Map([
+        [1, at2022(100)],
+        [2, at2022(60)],
+        [3, at2022(40)],
+      ]),
+      totalsByIndicateurId: new Map(),
+    });
+
+  it('compare la valeur saisie sur la racine aux seuls enfants de la segmentation', () => {
+    expect(build('secteur').totalCells[0].resultat).toEqual({
+      status: 'entered',
+      valeur: 100,
+      incoherentDetail: { sum: 60, isComplete: true },
+    });
+  });
+
+  it('garde toutes les lignes quelle que soit la segmentation', () => {
+    expect(
+      build('secteur').rows.map(({ indicateurId }) => indicateurId)
+    ).toEqual([2, 3]);
+  });
+
+  it('compare la valeur saisie aux enfants de la segmentation par défaut quand aucune n’est choisie', () => {
+    expect(build(undefined).totalCells[0].resultat).toEqual({
+      status: 'entered',
+      valeur: 100,
+      incoherentDetail: { sum: 60, isComplete: true },
+    });
+  });
+
+  it('compare la valeur saisie aux enfants de la segmentation choisie', () => {
+    expect(build('vecteur').totalCells[0].resultat).toEqual({
+      status: 'entered',
+      valeur: 100,
+      incoherentDetail: { sum: 40, isComplete: true },
+    });
+  });
+});
+
+describe('buildSousIndicateursTableData : parent intermédiaire à deux segmentations', () => {
+  const nodes = [
+    { id: 1, label: 'Racine', enfantIds: [2] },
+    { id: 2, label: 'Intermédiaire', enfantIds: [3, 4] },
+    { id: 3, label: 'Secteur', enfantIds: [], categoryNames: ['secteur'] },
+    { id: 4, label: 'Vecteur', enfantIds: [], categoryNames: ['vecteur'] },
+  ];
+  const at2022 = (resultat: number) => [
+    { dateValeur: '2022-01-01', resultat, objectif: null },
+  ];
+  const data = buildSousIndicateursTableData({
+    rootId: 1,
+    nodesById: new Map(nodes.map((node) => [node.id, node])),
+    valeursByIndicateurId: new Map([
+      [2, at2022(100)],
+      [3, at2022(60)],
+      [4, at2022(40)],
+    ]),
+    totalsByIndicateurId: new Map(),
+  });
+
+  it('compare la valeur saisie du parent intermédiaire aux enfants de sa segmentation par défaut, comme le total serveur', () => {
+    const intermediaire = data.rows.find(
+      ({ indicateurId }) => indicateurId === 2
+    );
+
+    expect(intermediaire?.cells[0].resultat).toEqual({
+      status: 'entered',
+      valeur: 100,
+      incoherentDetail: { sum: 60, isComplete: true },
+    });
+  });
+
+  it('garde les lignes des enfants de toutes les segmentations', () => {
+    expect(data.rows.map(({ indicateurId }) => indicateurId)).toEqual([
+      2, 3, 4,
+    ]);
+  });
+});
