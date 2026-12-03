@@ -15,6 +15,7 @@ export const ConseillerReferentItem = ({
   const {
     conseillers,
     referents,
+    hasNoConseiller,
     areConseillersLoading,
     isReadOnly,
     isMutating,
@@ -49,8 +50,12 @@ export const ConseillerReferentItem = ({
         icon="user-star-line"
         tooltip={
           // Sans membre de fonction « conseiller », rien à désigner : on dit pourquoi
-          !isReadOnly && !areConseillersLoading && conseillers.length === 0 ? (
-            <InfoTooltip label={appLabels.aucunMembreConseiller} />
+          !isReadOnly && hasNoConseiller ? (
+            <InfoTooltip
+              label={appLabels.aucunMembreConseiller({
+                fonction: appLabels.membreFonctionConseiller,
+              })}
+            />
           ) : undefined
         }
         label={appLabels.membreTeteFonctionConseiller}

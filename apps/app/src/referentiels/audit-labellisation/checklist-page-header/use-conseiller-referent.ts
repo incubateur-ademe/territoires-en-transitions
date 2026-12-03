@@ -14,6 +14,8 @@ import {
 export const useConseillerReferent = (): {
   conseillers: Membre[];
   referents: Membre[];
+  /** Liste chargée, sans aucun membre désignable */
+  hasNoConseiller: boolean;
   areConseillersLoading: boolean;
   isReadOnly: boolean;
   isMutating: boolean;
@@ -34,6 +36,8 @@ export const useConseillerReferent = (): {
   const { data: membres, isLoading: areConseillersLoading } = useListMembres();
   const conseillers = groupeParFonction(membres ?? [])?.conseiller ?? [];
   const referents = conseillers.filter((membre) => membre.estReferent);
+  // `membres` indéfini = chargement ou échec : on ne peut rien affirmer
+  const hasNoConseiller = membres !== undefined && conseillers.length === 0;
 
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -66,6 +70,7 @@ export const useConseillerReferent = (): {
   return {
     conseillers,
     referents,
+    hasNoConseiller,
     areConseillersLoading,
     isReadOnly,
     isMutating,

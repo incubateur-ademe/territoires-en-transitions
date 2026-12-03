@@ -23,8 +23,9 @@ export const utilisateursAndEntityLabels = {
   membreTeteFonctionTechnique: 'Responsable technique',
   membreTeteFonctionPolitique: 'Personne élue',
   membreTeteFonctionConseiller: 'Conseiller ou conseillère',
-  aucunMembreConseiller:
-    'Aucun membre n’a la fonction « Conseiller ou conseillère ». Attribuez-la depuis la page Membres.',
+  /** `fonction` : libellé de la fonction tel qu'affiché dans la page Membres */
+  aucunMembreConseiller: ({ fonction }: { fonction: string }) =>
+    `Seuls les membres dont la fonction est « ${fonction} » peuvent être désignés ici. Attribuez-la depuis la page Membres.`,
   membreTeteFonctionPartenaire: 'Partenaire',
 
   /** Entités */
