@@ -33,6 +33,7 @@ const toRowCell = ({
 
 const toData = (cells: SousIndicateurRowCell[]): SousIndicateursTableData => ({
   rootId: 99,
+  segmentation: undefined,
   columns: cells.map(({ dateValeur }) => ({ dateValeur })),
   totalCells: [],
   rows: [
