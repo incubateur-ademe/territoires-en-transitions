@@ -5,6 +5,7 @@ import {
   IndicateurPeriodicite,
   IndicateurPeriodiciteEnum,
 } from '../../indicateurs/indicateur/indicateur-periodicite.schema';
+import { SOURCES_TRAJECTOIRE } from '../../indicateurs/trajectoires/indicateur-source.enum';
 import { normalizeIndicateurReferenceObjectifs } from '../../indicateurs/valeurs/indicateur-reference-objectif.rules';
 import { IndicateurPeriodes } from '../../indicateurs/valeurs/indicateur-periodes';
 import { maskDernierResultat } from '../../indicateurs/valeurs/mask-dernier-resultat.rules';
@@ -24,21 +25,24 @@ export type LigneValeurIndicateurObjectif = {
   dateVersion: string | null;
 };
 
-export type IndicateurResultat = { dateValeur: string; valeur: number };
-
 export type IndicateurObjectifHorizon = { annee: number; valeur: number };
 
 /**
- * D'où viennent les résultats affichés : la collectivité, sinon le dépôt PCAET
- * du plan, sinon l'open data.
+ * D'où vient un résultat affiché : le dépôt PCAET du plan, sinon la
+ * collectivité, sinon l'open data. Le choix se fait année par année.
  */
 export type IndicateurResultatsSource =
   | { type: 'collectivite' }
   | { type: 'depot-pcaet' }
   | { type: 'open-data'; libelle: string };
 
-export type IndicateurResultats = {
+export type IndicateurResultat = {
+  dateValeur: string;
+  valeur: number;
   source: IndicateurResultatsSource;
+};
+
+export type IndicateurResultats = {
   points: IndicateurResultat[];
 };
 
@@ -61,6 +65,8 @@ export type IndicateurObjectif = {
   sources: IndicateurObjectifSource[];
   /** Le résultat de l'année de référence du dépôt PCAET, pour un réglementaire */
   departDepot: IndicateurValeurAnnee | null;
+  /** Une trajectoire SNBC existe : la page de l'indicateur permet de s'y comparer */
+  hasTrajectoireSnbc: boolean;
 };
 
 /** Les horizons proposés au choix, ceux des objectifs du dépôt PCAET. */
@@ -88,16 +94,20 @@ const compareOrdreSource = (
   return (a.sourceId ?? '').localeCompare(b.sourceId ?? '');
 };
 
+const isTrajectoire = (sourceId: string | null) =>
+  (SOURCES_TRAJECTOIRE as readonly string[]).includes(sourceId ?? '');
+
 /**
- * Les résultats d'une seule source, à la périodicité de l'indicateur : ceux de
- * la collectivité s'il y en a, sinon ceux du dépôt PCAET du plan (`depot`,
- * annuels), sinon ceux de la source open data à l'`ordreAffichage` minimal.
- * Une date publiée par plusieurs versions de la source garde la plus récente.
+ * Les résultats à la périodicité de l'indicateur, choisis date par date : le
+ * dépôt PCAET du plan (`depot`, annuel) d'abord, sinon la saisie de la
+ * collectivité, sinon l'open data, à l'`ordreAffichage` minimal parmi les
+ * sources qui ont une valeur à cette date. La récence d'une source ne compte
+ * pas : une donnée saisie l'emporte toujours sur l'open data. Les trajectoires
+ * (SNBC…) ne sont pas des résultats observés et sont écartées.
  *
  * `maskDernierResultatCollectivite` retire le dernier résultat de la
- * collectivité (indicateur confidentiel, lecteur sans droit). La source reste
- * celle de la collectivité même si plus rien n'en est visible : basculer sur
- * une autre source ferait croire qu'elle n'a rien saisi.
+ * collectivité (indicateur confidentiel, lecteur sans droit). Sa date reste
+ * vide : la remplir par l'open data ferait croire qu'elle n'a rien saisi.
  */
 export function pickResultats(
   lignes: LigneValeurIndicateurObjectif[],
@@ -111,61 +121,76 @@ export function pickResultats(
   } = {}
 ): IndicateurResultats | null {
   const resultats = lignes.filter(
-    (l) => l.periodicite === periodicite && isFiniteNumber(l.resultat)
+    (l) =>
+      l.periodicite === periodicite &&
+      isFiniteNumber(l.resultat) &&
+      !isTrajectoire(l.sourceId)
   );
   const saisies = resultats.filter((l) => l.metadonneeId === null);
-  const openData = resultats.filter((l) => l.metadonneeId !== null);
-  const [sourcePrioritaire] = openData.toSorted(compareOrdreSource);
+  const collectivite = maskDernierResultatCollectivite
+    ? maskDernierResultat(saisies).filter((l) => isFiniteNumber(l.resultat))
+    : saisies;
+  const datesMasquees = new Set(
+    saisies
+      .filter((l) => !collectivite.includes(l))
+      .map((l) => l.dateValeur)
+  );
 
-  if (saisies.length) {
-    const collectivite = maskDernierResultatCollectivite
-      ? maskDernierResultat(saisies).filter((l) => isFiniteNumber(l.resultat))
-      : saisies;
-    if (!collectivite.length) {
-      return null;
+  const parDate = new Map<string, IndicateurResultat>();
+  const retenir = (point: IndicateurResultat) => {
+    if (!parDate.has(point.dateValeur)) {
+      parDate.set(point.dateValeur, point);
     }
-    return {
-      source: { type: 'collectivite' },
-      points: toPoints(collectivite),
-    };
-  }
+  };
 
   // le dépôt ne porte que des valeurs annuelles
-  const resultatsDepot =
-    periodicite === IndicateurPeriodiciteEnum.ANNUELLE
-      ? depot.filter((l) => isFiniteNumber(l.resultat))
-      : [];
-  if (resultatsDepot.length) {
-    return {
-      source: { type: 'depot-pcaet' },
-      points: resultatsDepot
-        .map((l) => ({
+  if (periodicite === IndicateurPeriodiciteEnum.ANNUELLE) {
+    depot.forEach((l) => {
+      if (isFiniteNumber(l.resultat)) {
+        retenir({
           dateValeur: l.dateValeur,
-          valeur: l.resultat as number,
-        }))
-        .toSorted((a, b) => a.dateValeur.localeCompare(b.dateValeur)),
-    };
+          valeur: l.resultat,
+          source: { type: 'depot-pcaet' },
+        });
+      }
+    });
   }
+  toPoints(collectivite, { type: 'collectivite' }).forEach(retenir);
+  resultats
+    .filter(
+      (l) => l.metadonneeId !== null && !datesMasquees.has(l.dateValeur)
+    )
+    .toSorted(
+      (a, b) =>
+        compareOrdreSource(a, b) ||
+        compareRecentFirst(a.dateVersion, b.dateVersion) ||
+        (b.metadonneeId ?? 0) - (a.metadonneeId ?? 0)
+    )
+    .forEach((l) =>
+      retenir({
+        dateValeur: l.dateValeur,
+        valeur: l.resultat as number,
+        source: {
+          type: 'open-data',
+          libelle: l.sourceLibelle ?? l.sourceId ?? '',
+        },
+      })
+    );
 
-  const retenues = openData.filter(
-    (l) => l.sourceId === sourcePrioritaire?.sourceId
-  );
-  if (!retenues.length) {
+  if (!parDate.size) {
     return null;
   }
   return {
-    source: {
-      type: 'open-data',
-      libelle:
-        sourcePrioritaire?.sourceLibelle ?? sourcePrioritaire?.sourceId ?? '',
-    },
-    points: toPoints(retenues),
+    points: [...parDate.values()].toSorted((a, b) =>
+      a.dateValeur.localeCompare(b.dateValeur)
+    ),
   };
 }
 
-// Une date publiée par plusieurs versions d'une source garde la plus récente.
+// Une date saisie plusieurs fois garde la version la plus récente.
 const toPoints = (
-  lignes: LigneValeurIndicateurObjectif[]
+  lignes: LigneValeurIndicateurObjectif[],
+  source: IndicateurResultatsSource
 ): IndicateurResultat[] => {
   const parDate = new Map<string, LigneValeurIndicateurObjectif>();
   lignes
@@ -179,9 +204,11 @@ const toPoints = (
         parDate.set(l.dateValeur, l);
       }
     });
-  return [...parDate.values()]
-    .map((l) => ({ dateValeur: l.dateValeur, valeur: l.resultat as number }))
-    .toSorted((a, b) => a.dateValeur.localeCompare(b.dateValeur));
+  return [...parDate.values()].map((l) => ({
+    dateValeur: l.dateValeur,
+    valeur: l.resultat as number,
+    source,
+  }));
 };
 
 const toObjectifs = (
@@ -201,13 +228,34 @@ const toObjectifs = (
     .toSorted((a, b) => a.annee - b.annee);
 
 /**
- * Les objectifs saisis par la collectivité, un par année. Les trajectoires
- * open data (SNBC…) ne sont jamais retenues.
+ * Les objectifs retenus, un par année : celui du dépôt PCAET du plan d'abord,
+ * sinon celui saisi par la collectivité. Les objectifs open data, trajectoires
+ * SNBC comprises, ne sont jamais retenus : la carte suit les engagements de la
+ * collectivité, la SNBC se compare sur la page de l'indicateur.
  */
-export function listObjectifs(
-  lignes: LigneValeurIndicateurObjectif[]
+export function pickObjectifs(
+  lignes: LigneValeurIndicateurObjectif[],
+  depot: LigneValeurDepot[] = []
 ): IndicateurObjectifHorizon[] {
-  return toObjectifs(lignes.filter((l) => l.metadonneeId === null));
+  const parAnnee = new Map<number, IndicateurObjectifHorizon>();
+  [
+    ...toObjectifs(depot),
+    ...toObjectifs(lignes.filter((l) => l.metadonneeId === null)),
+  ].forEach((objectif) => {
+    if (!parAnnee.has(objectif.annee)) {
+      parAnnee.set(objectif.annee, objectif);
+    }
+  });
+  return [...parAnnee.values()].toSorted((a, b) => a.annee - b.annee);
+}
+
+/** Une trajectoire SNBC a au moins un objectif pour cet indicateur. */
+export function hasTrajectoireSnbc(
+  lignes: LigneValeurIndicateurObjectif[]
+): boolean {
+  return lignes.some(
+    (l) => isTrajectoire(l.sourceId) && isFiniteNumber(l.objectif)
+  );
 }
 
 /** Une valeur annuelle d'un indicateur saisie dans le dépôt PCAET. */
@@ -484,4 +532,38 @@ function getEtat({
     return 'en-recul';
   }
   return chemin >= tempsEcoule ? 'a-l-heure' : 'en-retard';
+}
+
+/**
+ * L'écart au rythme linéaire, en points : la part du chemin parcouru moins la
+ * part du temps écoulé. Positif quand l'indicateur est en avance.
+ */
+export function computeEcartRythme({
+  chemin,
+  tempsEcoule,
+}: Pick<AvancementObjectif, 'chemin' | 'tempsEcoule'>): number {
+  return chemin - tempsEcoule;
+}
+
+/** Les résultats montrés avant l'année de départ, au plus, dans un aperçu. */
+export const RESULTATS_AVANT_DEPART_MAX = 3;
+
+/**
+ * La série d'un aperçu : tous les résultats depuis l'année de départ, et les
+ * `max` derniers qui la précèdent. Un historique depuis 1990 pour un départ en
+ * 2018 ne remonte qu'à 2015. Sans départ, la série reste entière.
+ */
+export function trimResultatsAvantDepart(
+  points: IndicateurResultat[],
+  depart: IndicateurValeurAnnee | null,
+  max: number = RESULTATS_AVANT_DEPART_MAX
+): IndicateurResultat[] {
+  if (!depart) {
+    return points;
+  }
+  const avant = points.filter((p) => getAnneeResultat(p) < depart.annee);
+  const gardes = new Set(avant.slice(Math.max(0, avant.length - max)));
+  return points.filter(
+    (p) => getAnneeResultat(p) >= depart.annee || gardes.has(p)
+  );
 }

@@ -154,6 +154,7 @@ describe('Suivi du plan : indicateurs et objectifs', () => {
       periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
       sources: ['plan'],
       departDepot: null,
+      hasTrajectoireSnbc: false,
     };
     // sans ordre choisi : les cartes avec résultats d'abord, puis alphabétique ;
     // le favori n'est plus remonté en tête
@@ -164,10 +165,9 @@ describe('Suivi du plan : indicateurs et objectifs', () => {
         titre: 'B - émissions',
         favori: false,
         resultats: {
-          source: { type: 'collectivite' },
           points: [
-            { dateValeur: '2021-01-01', valeur: 120 },
-            { dateValeur: '2023-01-01', valeur: 100 },
+            { dateValeur: '2021-01-01', valeur: 120, source: { type: 'collectivite' as const } },
+            { dateValeur: '2023-01-01', valeur: 100, source: { type: 'collectivite' as const } },
           ],
         },
         objectifs: [
@@ -312,8 +312,13 @@ describe('Suivi du plan : indicateurs et objectifs', () => {
     const [indicateur] = await getIndicateursObjectifs(admin, planId);
 
     expect(indicateur.resultats).toEqual({
-      source: { type: 'open-data', libelle: 'Source test' },
-      points: [{ dateValeur: '2022-01-01', valeur: 42 }],
+      points: [
+        {
+          dateValeur: '2022-01-01',
+          valeur: 42,
+          source: { type: 'open-data', libelle: 'Source test' },
+        },
+      ],
     });
   });
 
@@ -483,7 +488,7 @@ describe('Suivi du plan : indicateurs et objectifs', () => {
       ).not.toContain(ids['cae_2.a']);
     });
 
-    it('montre les résultats du dépôt tant que la collectivité n’en a pas saisi', async () => {
+    it('montre les résultats du dépôt en priorité, complétés par ceux de la collectivité pour les autres années', async () => {
       const { collectiviteId, planId, ids, lecteur } =
         await createPlanAvecDepot();
       const resultatsDe = async (indicateurId: number) =>
@@ -491,24 +496,40 @@ describe('Suivi du plan : indicateurs et objectifs', () => {
           ({ id }) => id === indicateurId
         )?.resultats;
 
+      const depot = { type: 'depot-pcaet' as const };
       expect(await resultatsDe(ids['cae_1.a'])).toEqual({
-        source: { type: 'depot-pcaet' },
         points: [
-          { dateValeur: '2015-01-01', valeur: 160 },
-          { dateValeur: '2018-01-01', valeur: 152 },
+          { dateValeur: '2015-01-01', valeur: 160, source: depot },
+          { dateValeur: '2018-01-01', valeur: 152, source: depot },
         ],
       });
 
-      await db.db.insert(indicateurValeurTable).values({
-        indicateurId: ids['cae_1.a'],
-        collectiviteId,
-        dateValeur: '2024-01-01',
-        resultat: 124,
-        periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
-      });
+      await db.db.insert(indicateurValeurTable).values([
+        {
+          indicateurId: ids['cae_1.a'],
+          collectiviteId,
+          dateValeur: '2018-01-01',
+          resultat: 150,
+          periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
+        },
+        {
+          indicateurId: ids['cae_1.a'],
+          collectiviteId,
+          dateValeur: '2024-01-01',
+          resultat: 124,
+          periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
+        },
+      ]);
       expect(await resultatsDe(ids['cae_1.a'])).toEqual({
-        source: { type: 'collectivite' },
-        points: [{ dateValeur: '2024-01-01', valeur: 124 }],
+        points: [
+          { dateValeur: '2015-01-01', valeur: 160, source: depot },
+          { dateValeur: '2018-01-01', valeur: 152, source: depot },
+          {
+            dateValeur: '2024-01-01',
+            valeur: 124,
+            source: { type: 'collectivite' },
+          },
+        ],
       });
     });
 

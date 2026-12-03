@@ -1,11 +1,14 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { IndicateurResultat } from '@tet/domain/plans';
 import { IndicateurObjectifSparkline } from './indicateur-objectif.sparkline';
+
+const COLLECTIVITE = { type: 'collectivite' } as const;
 
 const VIEWBOX_WIDTH = 320;
 
 const renderTicks = (
-  resultats: { dateValeur: string; valeur: number }[],
+  resultats: IndicateurResultat[],
   objectifs: { annee: number; valeur: number }[] = []
 ) => {
   const { container } = render(
@@ -13,9 +16,7 @@ const renderTicks = (
       resultats={resultats}
       objectifs={objectifs}
       cible={objectifs.at(-1) ?? null}
-      isOpenData={false}
       formatValeur={String}
-      libelleSerie="Résultats de la collectivité"
     />
   );
   return [...container.querySelectorAll('text')]
@@ -30,14 +31,14 @@ const isInsideViewBox = ({ x }: { x: number }) => x >= 0 && x <= VIEWBOX_WIDTH;
 
 describe('IndicateurObjectifSparkline', () => {
   it('garde dans le dessin l’année d’un résultat infra-annuel seul', () => {
-    const ticks = renderTicks([{ dateValeur: '2025-10-01', valeur: 12 }]);
+    const ticks = renderTicks([{ dateValeur: '2025-10-01', valeur: 12, source: COLLECTIVITE }]);
 
     expect(ticks).toEqual([expect.objectContaining({ annee: '2025' })]);
     expect(ticks.every(isInsideViewBox)).toBe(true);
   });
 
   it('garde dans le dessin l’année d’un résultat au 1er janvier', () => {
-    const ticks = renderTicks([{ dateValeur: '2025-01-01', valeur: 12 }]);
+    const ticks = renderTicks([{ dateValeur: '2025-01-01', valeur: 12, source: COLLECTIVITE }]);
 
     expect(ticks.every(isInsideViewBox)).toBe(true);
   });
@@ -45,8 +46,8 @@ describe('IndicateurObjectifSparkline', () => {
   it('place les années de résultats mensuels et de l’objectif dans le dessin', () => {
     const ticks = renderTicks(
       [
-        { dateValeur: '2024-03-01', valeur: 10 },
-        { dateValeur: '2025-09-01', valeur: 14 },
+        { dateValeur: '2024-03-01', valeur: 10, source: COLLECTIVITE },
+        { dateValeur: '2025-09-01', valeur: 14, source: COLLECTIVITE },
       ],
       [{ annee: 2030, valeur: 20 }]
     );
@@ -61,15 +62,13 @@ describe('IndicateurObjectifSparkline', () => {
     const { container } = render(
       <IndicateurObjectifSparkline
         resultats={[
-          { dateValeur: '2021-01-01', valeur: 140 },
-          { dateValeur: '2024-01-01', valeur: 124 },
+          { dateValeur: '2021-01-01', valeur: 140, source: COLLECTIVITE },
+          { dateValeur: '2024-01-01', valeur: 124, source: COLLECTIVITE },
         ]}
         objectifs={[{ annee: 2030, valeur: 90 }]}
         cible={{ annee: 2030, valeur: 90 }}
         depart={{ annee: 2015, valeur: 152 }}
-        isOpenData={false}
         formatValeur={String}
-        libelleSerie="Résultats de la collectivité"
       />
     );
 
@@ -89,16 +88,14 @@ describe('IndicateurObjectifSparkline', () => {
   it('relie les objectifs en orange : plein jusqu’à l’année en cours, pointillés ensuite', () => {
     const { container } = render(
       <IndicateurObjectifSparkline
-        resultats={[{ dateValeur: '2021-01-01', valeur: 140 }]}
+        resultats={[{ dateValeur: '2021-01-01', valeur: 140, source: COLLECTIVITE }]}
         objectifs={[
           { annee: 2030, valeur: 90 },
           { annee: 2022, valeur: 130 },
           { annee: 2024, valeur: 120 },
         ]}
         cible={{ annee: 2030, valeur: 90 }}
-        isOpenData={false}
         formatValeur={String}
-        libelleSerie="Résultats de la collectivité"
         anneeCourante={2026}
       />
     );
@@ -127,14 +124,12 @@ describe('IndicateurObjectifSparkline : survol et valeur du premier point', () =
     const { container } = render(
       <IndicateurObjectifSparkline
         resultats={[
-          { dateValeur: '2021-01-01', valeur: 133 },
-          { dateValeur: '2023-01-01', valeur: 100 },
+          { dateValeur: '2021-01-01', valeur: 133, source: COLLECTIVITE },
+          { dateValeur: '2023-01-01', valeur: 100, source: COLLECTIVITE },
         ]}
         objectifs={[]}
         cible={null}
-        isOpenData={false}
         formatValeur={String}
-        libelleSerie="Résultats de la collectivité"
       />
     );
     const svg = container.querySelector('svg') as SVGSVGElement;
@@ -198,15 +193,13 @@ describe('IndicateurObjectifSparkline : survol des objectifs et de la référenc
     const { container } = render(
       <IndicateurObjectifSparkline
         resultats={[
-          { dateValeur: '2021-01-01', valeur: 140 },
-          { dateValeur: '2024-01-01', valeur: 124 },
+          { dateValeur: '2021-01-01', valeur: 140, source: COLLECTIVITE },
+          { dateValeur: '2024-01-01', valeur: 124, source: COLLECTIVITE },
         ]}
         objectifs={[{ annee: 2030, valeur: 90 }]}
         cible={{ annee: 2030, valeur: 90 }}
         depart={{ annee: 2015, valeur: 152 }}
-        isOpenData={false}
         formatValeur={String}
-        libelleSerie="Résultats de la collectivité"
       />
     );
     const svg = container.querySelector('svg') as SVGSVGElement;
@@ -259,15 +252,13 @@ describe('IndicateurObjectifSparkline : survol des objectifs et de la référenc
     const { container } = render(
       <IndicateurObjectifSparkline
         resultats={[
-          { dateValeur: '2018-01-01', valeur: 139 },
-          { dateValeur: '2024-01-01', valeur: 120 },
+          { dateValeur: '2018-01-01', valeur: 139, source: COLLECTIVITE },
+          { dateValeur: '2024-01-01', valeur: 120, source: COLLECTIVITE },
         ]}
         objectifs={[{ annee: 2050, valeur: 62 }]}
         cible={{ annee: 2050, valeur: 62 }}
         depart={{ annee: 2018, valeur: 139 }}
-        isOpenData={false}
         formatValeur={String}
-        libelleSerie="Résultats de la collectivité"
       />
     );
     const svg = container.querySelector('svg') as SVGSVGElement;
@@ -306,5 +297,49 @@ describe('IndicateurObjectifSparkline : survol des objectifs et de la référenc
   it('dessine les lignes horizontales de cadrage', () => {
     const { container } = rendre();
     expect(container.querySelectorAll('[data-test$="grille"]')).toHaveLength(3);
+  });
+});
+
+describe('IndicateurObjectifSparkline : sources mêlées', () => {
+  it('donne à chaque résultat le libellé et la couleur de sa source', () => {
+    const { container } = render(
+      <IndicateurObjectifSparkline
+        resultats={[
+          {
+            dateValeur: '2018-01-01',
+            valeur: 152,
+            source: { type: 'depot-pcaet' },
+          },
+          {
+            dateValeur: '2021-01-01',
+            valeur: 140,
+            source: { type: 'open-data', libelle: 'CITEPA' },
+          },
+          { dateValeur: '2024-01-01', valeur: 124, source: COLLECTIVITE },
+        ]}
+        objectifs={[]}
+        cible={null}
+        formatValeur={String}
+      />
+    );
+
+    const lignes = [
+      ...container.querySelectorAll('[data-test$="resultats-texte"] li'),
+    ].map((li) => li.textContent);
+    expect(lignes).toEqual([
+      '2018 : Dépôt PCAET 152',
+      '2021 : CITEPA 140',
+      '2024 : Résultats de la collectivité 124',
+    ]);
+    expect(
+      container
+        .querySelector('[data-test$="resultat-open-data"]')
+        ?.getAttribute('class')
+    ).toContain('fill-info-1');
+    expect(
+      container
+        .querySelector('[data-test$="resultat-collectivite"]')
+        ?.getAttribute('class')
+    ).toContain('fill-current');
   });
 });

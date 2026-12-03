@@ -838,15 +838,16 @@ export const plansLabels = {
   indicateursObjectifsSurvolReference: 'Année de référence',
   indicateursObjectifsSurvolObjectif: 'Objectif',
   indicateursObjectifsDepotPcaet:
-    'Résultat saisi dans le dépôt PCAET. Aucun résultat saisi par la collectivité depuis.',
+    'Résultat saisi dans le dépôt PCAET, prioritaire sur les autres sources pour cette année.',
   indicateursObjectifsOrdreErreur:
     "Impossible d'enregistrer l'ordre des indicateurs",
   indicateursObjectifsEnPeriode: (periode: string): string => `en ${periode}`,
   indicateursObjectifsOpenData: (source: string): string =>
-    `Donnée open data issue de ${source}. Aucun résultat saisi par la collectivité.`,
+    `Donnée open data issue de ${source}. Aucun résultat saisi par la collectivité pour cette année.`,
   indicateursObjectifsAucunResultat: 'Aucun résultat saisi',
   indicateursObjectifsSaisirResultat: 'Saisir un résultat',
   indicateursObjectifsSaisirObjectif: 'Saisir un objectif',
+  indicateursObjectifsComparerSnbc: 'Comparer à la trajectoire SNBC',
   indicateursObjectifsSansObjectif: (horizon: number): string =>
     `Aucun objectif d'ici ${horizon}`,
   indicateursObjectifsObjectifAnnee: (annee: number): string =>
@@ -856,12 +857,26 @@ export const plansLabels = {
     anneeDepart: number
   ): string => `soit ${evolution} par rapport à ${anneeDepart}`,
   indicateursObjectifsAvancement: "Chemin parcouru vers l'objectif",
-  indicateursObjectifsCheminTempsEcoule: (
-    chemin: string,
-    tempsEcoule: string,
-    anneeDepart: number
-  ): string =>
-    `${chemin} du chemin, ${tempsEcoule} du temps écoulé depuis ${anneeDepart}`,
+  indicateursObjectifsRythmeAuDessus: (ecart: string): string =>
+    `${ecart} au-dessus du rythme linéaire`,
+  indicateursObjectifsRythmeSous: (ecart: string): string =>
+    `${ecart} sous le rythme linéaire`,
+  indicateursObjectifsRythmeDans: 'Dans le rythme linéaire',
+  indicateursObjectifsAujourdhui: "aujourd'hui",
+  indicateursObjectifsObjectifCourt: (annee: number): string =>
+    `obj. ${annee}`,
+  indicateursObjectifsInfobulleChemin: (chemin: string): string =>
+    `Chemin parcouru : ${chemin}`,
+  indicateursObjectifsInfobulleAttendu: (
+    annee: number,
+    tempsEcoule: string
+  ): string => `Attendu en ${annee} : ${tempsEcoule}`,
+  indicateursObjectifsInfobulleReste: (reste: string): string =>
+    `Reste à parcourir : ${reste}`,
+  indicateursObjectifsInfobulleEvolution: (
+    anneeDepart: number,
+    evolution: string
+  ): string => `Évolution depuis ${anneeDepart} : ${evolution}`,
   indicateursObjectifsEnRecul: (
     evolution: string,
     anneeDepart: number
@@ -875,7 +890,7 @@ export const plansLabels = {
     cible: string
   ): string => `Objectif ${annee} non atteint (${dernier} au lieu de ${cible})`,
   indicateursObjectifsFormule:
-    "Chemin parcouru : linéaire entre la valeur de départ et l'objectif, valable à la hausse comme à la baisse. Le repère sur la barre marque le temps écoulé.",
+    "Le rythme linéaire relie la valeur de départ à l'objectif à pas réguliers. Le repère « aujourd'hui » marque où l'on devrait en être à la date du dernier résultat.",
   indicateursObjectifsAucun:
     "Aucun indicateur n'est lié aux actions ou aux axes de ce plan.",
   indicateursObjectifsAucunRecherche:
