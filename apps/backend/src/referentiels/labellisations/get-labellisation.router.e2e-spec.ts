@@ -11,7 +11,12 @@ import { TrpcRouter } from '@tet/backend/utils/trpc/trpc.router';
 import { Collectivite } from '@tet/domain/collectivites';
 import { EtoileEnum, ReferentielIdEnum } from '@tet/domain/referentiels';
 import { CollectiviteRole } from '@tet/domain/users';
+import { eq } from 'drizzle-orm';
+import { auditTable } from './audit.table';
+import { GetLabellisationService } from './get-labellisation.service';
+import { labellisationDemandeTable } from './labellisation-demande.table';
 import { seedLabellisationObtenue } from './labellisations.test-fixture';
+import { cleanupReferentielActionStatutsAndLabellisations } from '../update-action-statut/referentiel-action-statut.test-fixture';
 
 describe('getParcours : étoile visée', () => {
   let app: INestApplication;
@@ -95,4 +100,52 @@ describe('getParcours : étoile visée', () => {
       },
     });
   });
+
+  test.each([false, true])(
+    'les accès concurrents partagent un audit et une demande (audit déjà présent : %s)',
+    async (auditExistant) => {
+      const fixture = await addTestCollectiviteAndUser(db);
+      const collectiviteId = fixture.collectivite.id;
+      try {
+        if (auditExistant) {
+          await db.db.insert(auditTable).values({
+            collectiviteId,
+            referentielId: 'cae',
+          });
+        }
+
+        const service = app.get(GetLabellisationService);
+        const parcours = await Promise.allSettled(
+          Array.from({ length: 4 }, () =>
+            service.getOrCreateCurrentAuditAndDemande(collectiviteId, 'cae')
+          )
+        );
+
+        const audits = await db.db
+          .select()
+          .from(auditTable)
+          .where(eq(auditTable.collectiviteId, collectiviteId));
+        const demandes = await db.db
+          .select()
+          .from(labellisationDemandeTable)
+          .where(eq(labellisationDemandeTable.collectiviteId, collectiviteId));
+        expect(audits).toHaveLength(1);
+        expect(demandes).toHaveLength(1);
+        for (const result of parcours) {
+          expect(result.status).toBe('fulfilled');
+          if (result.status === 'fulfilled') {
+            expect(result.value.audit.id).toBe(audits[0].id);
+            expect(result.value.demande.id).toBe(demandes[0].id);
+            expect(result.value.audit.demandeId).toBe(demandes[0].id);
+          }
+        }
+      } finally {
+        await cleanupReferentielActionStatutsAndLabellisations(
+          db,
+          collectiviteId
+        );
+        await fixture.cleanup();
+      }
+    }
+  );
 });
