@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { CollectiviteRole } from '@tet/domain/users';
 import { ReferentielId } from '@tet/domain/referentiels';
 import { testWithReferentiels as test } from '../referentiels.fixture';
 import { RoleKey } from './audit-labellisation.pom';
@@ -32,7 +33,7 @@ const scenarios: Scenario[] = referentiels.flatMap((referentiel) =>
 
 /**
  * Assigner un rôle déclenche une chaîne de 3 requêtes séquentielles (upsert
- * des pilotes → mise à Fait du statut → invalidation du parcours) avant que
+ * atomique du rôle et de son statut → invalidation du parcours) avant que
  * l'icône du critère ne se rafraîchisse. Les 5 s du timeout par défaut sont
  * trop justes pour ce parcours réseau.
  */
@@ -75,7 +76,7 @@ test.describe('Checklist audit-labellisation — assignation rôle ↔ statut me
       await auditLabellisationPom.roleHeaderItem(role).click();
 
       const statutSaved = page.waitForResponse((response) =>
-        response.url().includes('updateStatut')
+        response.url().includes('updateRoleMesure')
       );
       const parcoursReloaded = page.waitForResponse((response) =>
         response.url().includes('getParcours')
@@ -118,7 +119,7 @@ test.describe('Checklist audit-labellisation — assignation rôle ↔ statut me
     await auditLabellisationPom.roleSearchInput.fill(tagLibre);
 
     const statutSaved = page.waitForResponse((response) =>
-      response.url().includes('updateStatut')
+      response.url().includes('updateRoleMesure')
     );
     const parcoursReloaded = page.waitForResponse((response) =>
       response.url().includes('getParcours')
@@ -267,7 +268,7 @@ test.describe('Checklist audit-labellisation — assignation rôle ↔ statut me
 
     await auditLabellisationPom.roleHeaderItem('referentTechnique').click();
     const statutMisAFait = page.waitForResponse((response) =>
-      response.url().includes('updateStatut')
+      response.url().includes('updateRoleMesure')
     );
     await page.getByRole('button', { name: userFullName }).click();
     await page.keyboard.press('Escape');
@@ -286,7 +287,7 @@ test.describe('Checklist audit-labellisation — assignation rôle ↔ statut me
     await auditLabellisationPom.goto(collectivite.data.id, 'cae');
     await auditLabellisationPom.roleHeaderItem('referentTechnique').click();
     const statutRemisANonRenseigne = page.waitForResponse((response) =>
-      response.url().includes('updateStatut')
+      response.url().includes('updateRoleMesure')
     );
     await auditLabellisationPom.roleDropdownOption(userFullName).click();
     await page.keyboard.press('Escape');
@@ -299,4 +300,36 @@ test.describe('Checklist audit-labellisation — assignation rôle ↔ statut me
       referentielScoresPom.getTacheAvancementSelectLocator(ROLE_TACHE)
     ).toContainText('Non renseigné', { timeout: ASSIGNATION_REFRESH_TIMEOUT });
   });
+});
+
+test("Les rôles de la checklist sont en lecture seule pour l'éditeur pendant un audit", async ({
+  page,
+  collectivites,
+  referentiels,
+  auditLabellisationPom,
+}) => {
+  const { collectivite, user } = await collectivites.addCollectiviteAndUser({
+    userArgs: { autoLogin: true },
+    collectiviteArgs: { isCOT: true },
+  });
+  await user.precomputeReferentielSnapshot(collectivite.data.id, 'cae');
+  await referentiels.requestCotAudit(user, collectivite.data.id, 'cae');
+  const auditeur = await collectivite.addUser({
+    role: CollectiviteRole.LECTURE,
+    autoLogin: true,
+  });
+  await referentiels.addAuditeur({
+    user: auditeur,
+    collectiviteId: collectivite.data.id,
+    referentielId: 'cae',
+  });
+  await referentiels.startAudit(auditeur, collectivite.data.id, 'cae');
+  await user.login();
+  await page.goto('/');
+  await auditLabellisationPom.goto(collectivite.data.id, 'cae');
+
+  for (const role of roles) {
+    await auditLabellisationPom.roleHeaderItem(role).click();
+    await expect(auditLabellisationPom.roleSearchInput).toHaveCount(0);
+  }
 });

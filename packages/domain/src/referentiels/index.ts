@@ -65,3 +65,5 @@ export * from './scores/score-indicatif.schema';
 export * from './scores/score-snapshot-action-scores-payload.schema';
 export * from './scores/score-snapshot.schema';
 export * from './scores/snapshot-jalon.enum';
+
+export * from './labellisations/role-mesures/propagate-statut-to-taches';

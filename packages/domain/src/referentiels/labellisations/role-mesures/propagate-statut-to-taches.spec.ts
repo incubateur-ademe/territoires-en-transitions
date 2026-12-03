@@ -1,4 +1,5 @@
-import { ActionId, StatutAvancementEnum } from '@tet/domain/referentiels';
+import { ActionId } from '../../actions/action-definition.schema';
+import { StatutAvancementEnum } from '../../actions/action-statut-avancement.enum.schema';
 import { describe, expect, it } from 'vitest';
 import {
   propagateStatutToTaches,

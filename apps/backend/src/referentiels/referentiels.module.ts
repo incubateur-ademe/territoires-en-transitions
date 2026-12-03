@@ -128,6 +128,8 @@ import { UpdateActionStatutHistoriqueRepository } from './update-action-statut/u
 import { UpdateActionStatutRepository } from './update-action-statut/update-action-statut.repository';
 import { UpdateActionStatutRouter } from './update-action-statut/update-action-statut.router';
 import { UpdateActionStatutService } from './update-action-statut/update-action-statut.service';
+import { UpdateRoleMesureRouter } from './labellisations/update-role-mesure/update-role-mesure.router';
+import { UpdateRoleMesureService } from './labellisations/update-role-mesure/update-role-mesure.service';
 @Module({
   imports: [
     CollectivitesModule,
@@ -145,6 +147,8 @@ import { UpdateActionStatutService } from './update-action-statut/update-action-
     }),
   ],
   providers: [
+    UpdateRoleMesureRouter,
+    UpdateRoleMesureService,
     GetReferentielService,
     GetReferentielRepository,
     GetReferentielDefinitionRouter,
