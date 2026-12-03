@@ -12,6 +12,7 @@ import { ResourceType } from '@tet/domain/users';
 import assert from 'node:assert';
 import {
   ElectrificationEngagementsErrorCode,
+  ElectrificationEngagementsErrors,
   electrificationEngagementsIssue,
 } from './electrification-engagements.errors';
 import {
@@ -152,14 +153,8 @@ export class ResolveElectrificationEngagementsService {
         source.location,
         cible.libelleSource
       );
-      const issue = (
-        code: ElectrificationEngagementsErrorCode,
-        message?: string
-      ) =>
-        issues.push({
-          ...electrificationEngagementsIssue(code, location),
-          ...(message ? { message } : {}),
-        });
+      const issue = (code: ElectrificationEngagementsErrorCode) =>
+        issues.push(electrificationEngagementsIssue(code, location));
       if (
         cible.validation !== 'validated' ||
         cible.periodicite === null ||
@@ -192,16 +187,21 @@ export class ResolveElectrificationEngagementsService {
         extracted.unite !== cible.unite &&
         extracted.unite !== unit
       ) {
-        issue('INVALID_ENGAGEMENT_UNIT', `Renseignez la cible en ${unit}.`);
+        issues.push(
+          ElectrificationEngagementsErrors.invalidUnit(unit, location)
+        );
       }
       if (
         (extracted?.valeur != null &&
           (extracted.unite === null || extracted.annee === null)) ||
         (extracted?.annee != null && extracted.annee !== rules.annee)
       ) {
-        issue(
-          'INVALID_ENGAGEMENT_PERIOD',
-          `Renseignez la cible en ${unit} pour l'année ${rules.annee}.`
+        issues.push(
+          ElectrificationEngagementsErrors.invalidPeriod(
+            unit,
+            rules.annee,
+            location
+          )
         );
       }
       if (extracted?.valeur == null) {

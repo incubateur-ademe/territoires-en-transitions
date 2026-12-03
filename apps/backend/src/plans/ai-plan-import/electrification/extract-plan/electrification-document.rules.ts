@@ -1,3 +1,4 @@
+import { ElectrificationImportLocations as Locations } from '../electrification-import-locations';
 import { electrificationDocumentExample } from '@tet/backend/plans/plans/electrification/config/electrification-document-example.config';
 import { ElectrificationValueContext } from './electrification-value-interpretation.schema';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
@@ -36,7 +37,7 @@ export class ElectrificationDocumentRules {
         continue;
       }
       if (section === 'excluded') continue;
-      const location = `Tableau ${(block.location.tableIndex ?? 0) + 1}`;
+      const location = Locations.table(block.location.tableIndex ?? 0);
       if (
         block.unsupportedReason ||
         block.rows.length === 0 ||
@@ -54,7 +55,7 @@ export class ElectrificationDocumentRules {
             id,
             section: selectedSection,
             text: cell.text,
-            location: `${location}, ligne ${row}, cellule ${col}`,
+            location: Locations.cell(location, row, col),
             links: cell.links,
           };
           sources.set(id, source);

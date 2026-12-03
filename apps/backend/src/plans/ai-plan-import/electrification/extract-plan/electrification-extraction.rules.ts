@@ -1,3 +1,4 @@
+import { electrificationImportLabels } from '@tet/backend/plans/plans/electrification/config/electrification-import.config';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { escapeRegExp } from 'es-toolkit';
 import type { ImportSource } from '../../models/import-source.schema';
@@ -86,7 +87,10 @@ export class ElectrificationExtractionRules {
     if (!resolved.success) {
       ctx.issues.push({
         ...resolved.error,
-        location: Locations.field(location, 'Code ou URL'),
+        location: Locations.field(
+          location,
+          electrificationImportLabels.fields.reference
+        ),
       });
       return null;
     }
@@ -99,7 +103,7 @@ export class ElectrificationExtractionRules {
   ): ElectrificationDocumentDraft['engagements'] {
     return engagements.map((engagement) => {
       const location = Locations.entity(
-        'Engagement',
+        'engagement',
         ctx.byId.get(engagement.source)?.text,
         engagement.code
       );
@@ -141,7 +145,7 @@ export class ElectrificationExtractionRules {
           axe.sousAxes.some(({ source }) => source === axeSourceKey)
       );
       const actionLocation = Locations.entity(
-        'Action',
+        'action',
         fiche?.champs.titre,
         ctx.byId.get(axe.source)?.location
       );
@@ -164,7 +168,7 @@ export class ElectrificationExtractionRules {
           Locations.field(
             actionLocation,
             Locations.axe(
-              'Axe',
+              'axe',
               axe.numero,
               axe.titre,
               ctx.byId.get(axe.source)?.location
@@ -191,7 +195,7 @@ export class ElectrificationExtractionRules {
               Locations.field(
                 actionLocation,
                 Locations.axe(
-                  'Sous-axe',
+                  'sousAxe',
                   sousAxe.numero,
                   sousAxe.titre,
                   ctx.byId.get(sousAxe.source)?.location
@@ -210,7 +214,7 @@ export class ElectrificationExtractionRules {
   ): ElectrificationDocumentDraft['fiches'] {
     return fiches.map((fiche) => {
       const location = Locations.entity(
-        'Action',
+        'action',
         fiche.champs.titre,
         ctx.byId.get(fiche.source)?.location
       );
@@ -219,7 +223,7 @@ export class ElectrificationExtractionRules {
         ctx.issues.push(
           Errors.issue(
             'INVALID_EXTRACTION_PARENT',
-            Locations.field(location, 'Axe')
+            Locations.field(location, electrificationImportLabels.entities.axe)
           )
         );
       return {
@@ -237,7 +241,7 @@ export class ElectrificationExtractionRules {
           const childLocation = Locations.field(
             location,
             Locations.entity(
-              'Sous-action',
+              'sousAction',
               child.champs.titre,
               ctx.byId.get(child.source)?.location
             )
@@ -258,7 +262,7 @@ export class ElectrificationExtractionRules {
           const childLocation = Locations.field(
             location,
             Locations.entity(
-              'Indicateur',
+              'indicateur',
               child.titre ?? child.reference.value,
               `n°${index + 1}`
             )

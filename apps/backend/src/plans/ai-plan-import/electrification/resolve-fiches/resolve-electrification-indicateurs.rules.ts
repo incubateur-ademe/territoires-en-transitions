@@ -1,3 +1,4 @@
+import { electrificationImportLabels } from '@tet/backend/plans/plans/electrification/config/electrification-import.config';
 import { electrificationIndicateursDocument } from '@tet/backend/plans/plans/electrification/config/electrification-indicateurs-document.config';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import {
@@ -86,7 +87,10 @@ export class ResolveElectrificationIndicateursRules {
         ]);
       if (input.periodicite === null)
         return failure([
-          issue('INVALID_INDICATEUR_PERIODICITY', 'Périodicité'),
+          issue(
+            'INVALID_INDICATEUR_PERIODICITY',
+            electrificationImportLabels.fields.periodicite
+          ),
         ]);
       const periode = IndicateurPeriodes.tryParse(periodicite, valeur.periode);
       if (!periode)
