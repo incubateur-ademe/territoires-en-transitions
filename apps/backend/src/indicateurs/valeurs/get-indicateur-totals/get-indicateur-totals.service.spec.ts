@@ -46,14 +46,19 @@ const createService = ({
     { id: 7, parentId: 42, confidentiel: false },
     { id: 8, parentId: 42, confidentiel: true },
   ],
+  categoryNamesById = {},
 }: {
   readerResult?: Result<IndicateurTotalReader, IndicateurValeursReadDenial>;
   parent?: ParentForTotals | null;
   sousIndicateurs?: SousIndicateurRattache[];
+  categoryNamesById?: Record<number, string[]>;
 } = {}) => {
   const repository = {
     getParentForTotals: vi.fn().mockResolvedValue(parent),
     listSousIndicateursRattaches: vi.fn().mockResolvedValue(sousIndicateurs),
+    listCategoryNamesByIndicateurId: vi
+      .fn()
+      .mockResolvedValue(success(categoryNamesById)),
   };
   const valeursRepository = {
     listIndicateurValeurs: vi.fn().mockResolvedValue(
@@ -294,5 +299,84 @@ describe('GetIndicateurTotalsService', () => {
     await expect(service.getIndicateurTotals(input, { user })).resolves.toEqual(
       failure('NOT_FOUND')
     );
+  });
+  describe('segmentation', () => {
+    const secteurEtVecteur = {
+      sousIndicateurs: [
+        { id: 7, parentId: 42, confidentiel: false },
+        { id: 8, parentId: 42, confidentiel: false },
+        { id: 9, parentId: 7, confidentiel: false },
+      ],
+      categoryNamesById: { 7: ['secteur'], 8: ['vecteur'] },
+    };
+
+    it('ne somme que les sous-indicateurs de la segmentation par défaut quand aucune n’est demandée', async () => {
+      const { service, valeursRepository } = createService(secteurEtVecteur);
+
+      await service.getIndicateurTotals(input, { user });
+
+      expect(valeursRepository.listIndicateurValeurs).toHaveBeenCalledWith(
+        { collectiviteId: 1, indicateurIds: [7, 9], sources: ['collectivite'] },
+        undefined
+      );
+    });
+
+    it('ne somme que les sous-indicateurs de la segmentation demandée', async () => {
+      const { service, valeursRepository } = createService(secteurEtVecteur);
+
+      await service.getIndicateurTotals(
+        { ...input, segmentation: 'vecteur' },
+        { user }
+      );
+
+      expect(valeursRepository.listIndicateurValeurs).toHaveBeenCalledWith(
+        { collectiviteId: 1, indicateurIds: [8], sources: ['collectivite'] },
+        undefined
+      );
+    });
+
+    it('signale une segmentation que le parent n’a pas', async () => {
+      const { service } = createService(secteurEtVecteur);
+
+      await expect(
+        service.getIndicateurTotals(
+          { ...input, segmentation: 'filiere' },
+          { user }
+        )
+      ).resolves.toEqual(failure('SEGMENTATION_UNAVAILABLE'));
+    });
+
+    it('rend une liste vide pour un parent sans sous-indicateur même quand une segmentation est demandée', async () => {
+      const { service } = createService({ sousIndicateurs: [] });
+
+      await expect(
+        service.getIndicateurTotals(
+          { ...input, segmentation: 'secteur' },
+          { user }
+        )
+      ).resolves.toEqual(success([]));
+    });
+
+    it('lit les catégories de tous les sous-indicateurs du parent pour appliquer la segmentation par défaut à chaque niveau', async () => {
+      const { service, repository } = createService(secteurEtVecteur);
+
+      await service.getIndicateurTotals(input, { user });
+
+      expect(repository.listCategoryNamesByIndicateurId).toHaveBeenCalledWith(
+        { indicateurIds: [7, 8, 9], collectiviteId: 1 },
+        undefined
+      );
+    });
+
+    it('propage l’erreur de base de données de la lecture des catégories', async () => {
+      const { service, repository } = createService(secteurEtVecteur);
+      repository.listCategoryNamesByIndicateurId.mockResolvedValue(
+        failure('DATABASE_ERROR')
+      );
+
+      await expect(
+        service.getIndicateurTotals(input, { user })
+      ).resolves.toEqual(failure('DATABASE_ERROR'));
+    });
   });
 });
