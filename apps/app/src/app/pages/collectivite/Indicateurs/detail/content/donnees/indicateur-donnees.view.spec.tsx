@@ -61,6 +61,7 @@ const readyState: SousIndicateursTableState = {
   status: 'ready',
   collectiviteId: 1,
   data: {
+    rootId: 10,
     columns: [{ dateValeur: '2022-01-01' }],
     rows: [
       {

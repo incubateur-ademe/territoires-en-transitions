@@ -161,6 +161,7 @@ export type TimeAxisOptions = {
   useUTC?: boolean;
   minInterval?: number;
   maxInterval?: number;
+  max?: number;
   formatter?: (value: number) => string;
   axisPointerFormatter?: (value: number) => string;
 };
@@ -260,6 +261,7 @@ export const makeOption = ({
       splitLine: { show: true, lineStyle: { opacity: 0.5 } },
       maxInterval: timeAxis?.maxInterval ?? DEFAULT_TIME_AXIS_MAX_INTERVAL,
       minInterval: timeAxis?.minInterval ?? DEFAULT_TIME_AXIS_MIN_INTERVAL,
+      ...(timeAxis?.max !== undefined && { max: timeAxis.max }),
       axisLabel: {
         formatter: timeAxis?.formatter ?? '{yyyy}',
         color: colors.primary['9'],

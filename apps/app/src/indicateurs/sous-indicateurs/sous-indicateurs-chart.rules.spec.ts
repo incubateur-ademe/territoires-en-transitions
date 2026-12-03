@@ -134,7 +134,7 @@ describe('buildSousIndicateursChartData', () => {
       ]);
     });
 
-    it('trace un niveau intermédiaire par son total consolidé et pas par ses valeurs propres', () => {
+    it('trace un niveau intermédiaire par sa valeur propre quand il en a une, et par son total consolidé aux autres dates', () => {
       const data = buildSousIndicateursChartData(
         toSource({
           valeurs: [
@@ -151,7 +151,7 @@ describe('buildSousIndicateursChartData', () => {
       expect(
         data?.children.map(({ label, valeurs }) => [label, valeurs])
       ).toEqual([
-        ['Collectes sélectives', [15, 18]],
+        ['Collectes sélectives', [999, 18]],
         ['Verre', [3, 4]],
       ]);
     });
@@ -463,7 +463,7 @@ describe('buildSousIndicateursChartData', () => {
               toNode({ id: ROOT_ID, label: 'Racine', enfantIds: [VERRE_ID] }),
               toNode({ id: VERRE_ID, label: 'Verre', enfantIds: [ROOT_ID] }),
             ],
-            valeurs: [[VERRE_ID, [toResultat('2022-01-01', 3)]]],
+            valeurs: [[VERRE_ID, [toResultat('2022-01-01', null)]]],
             totals: [
               [ROOT_ID, []],
               [VERRE_ID, []],
@@ -527,6 +527,104 @@ describe('buildSousIndicateursChartData', () => {
       );
 
       expect(data).not.toBeNull();
+    });
+  });
+
+  describe('total saisi à la main', () => {
+    const toOwn = ({
+      dateValeur,
+      resultat = null,
+      objectif = null,
+    }: {
+      dateValeur: string;
+      resultat?: number | null;
+      objectif?: number | null;
+    }): SousIndicateurDatedValeur => ({ dateValeur, resultat, objectif });
+
+    it('trace le résultat saisi sur la racine à la place du total calculé à la même date', () => {
+      const data = buildSousIndicateursChartData(
+        toSource({
+          valeurs: [
+            ...FULL_VALEURS,
+            [ROOT_ID, [toOwn({ dateValeur: '2022-01-01', resultat: 12 })]],
+          ],
+          totals: [[ROOT_ID, ROOT_TOTALS]],
+        })
+      );
+
+      expect(data?.resultatTotal).toEqual([12, 22]);
+    });
+
+    it("trace l'objectif saisi sur la racine à la place de l'objectif calculé", () => {
+      const data = buildSousIndicateursChartData(
+        toSource({
+          valeurs: [
+            ...FULL_VALEURS,
+            [ROOT_ID, [toOwn({ dateValeur: '2022-01-01', objectif: 12 })]],
+          ],
+          totals: [
+            [
+              ROOT_ID,
+              [
+                toTotalAtDate({
+                  dateValeur: '2022-01-01',
+                  resultat: toComplete(18),
+                  objectif: toComplete(3),
+                }),
+                toTotalAtDate({
+                  dateValeur: '2023-01-01',
+                  resultat: toComplete(22),
+                }),
+              ],
+            ],
+          ],
+        })
+      );
+
+      expect(data?.objectifTotal).toEqual([12, null]);
+    });
+
+    it('trace une valeur saisie sur la racine à une date où le total calculé est incomplet', () => {
+      const data = buildSousIndicateursChartData(
+        toSource({
+          valeurs: [
+            ...FULL_VALEURS,
+            [ROOT_ID, [toOwn({ dateValeur: '2022-01-01', resultat: 15 })]],
+          ],
+          totals: [
+            [
+              ROOT_ID,
+              [
+                toTotalAtDate({
+                  dateValeur: '2022-01-01',
+                  resultat: {
+                    status: 'incomplete',
+                    filledCount: 2,
+                    expectedCount: 3,
+                  },
+                }),
+                toTotalAtDate({
+                  dateValeur: '2023-01-01',
+                  resultat: toComplete(22),
+                }),
+              ],
+            ],
+          ],
+        })
+      );
+
+      expect(data?.resultatTotal).toEqual([15, 22]);
+    });
+
+    it("garde le total calculé aux dates où la racine n'a pas de valeur saisie", () => {
+      const data = buildSousIndicateursChartData(
+        toSource({
+          valeurs: [...FULL_VALEURS, [ROOT_ID, []]],
+          totals: [[ROOT_ID, ROOT_TOTALS]],
+        })
+      );
+
+      expect(data?.resultatTotal).toEqual([18, 22]);
     });
   });
 
