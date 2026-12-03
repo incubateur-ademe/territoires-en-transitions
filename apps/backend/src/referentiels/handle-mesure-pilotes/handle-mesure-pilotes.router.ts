@@ -41,7 +41,7 @@ export class HandleMesurePilotesRouter {
           input.collectiviteId,
           input.mesureId,
           input.pilotes,
-          ctx.user
+          { user: ctx.user }
         );
         return this.getResultDataOrThrowError(result);
       }),
@@ -52,7 +52,7 @@ export class HandleMesurePilotesRouter {
         const result = await this.service.deletePilotes(
           input.collectiviteId,
           input.mesureId,
-          ctx.user
+          { user: ctx.user }
         );
         return this.getResultDataOrThrowError(result);
       }),
