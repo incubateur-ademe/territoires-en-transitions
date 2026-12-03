@@ -53,15 +53,18 @@ export class ElectrificationDocumentValues {
     return Number.isFinite(number) ? number : null;
   }
 
-  /** Marqueurs d'absence réservés aux cellules de valeurs, jamais aux titres ni à Oui/Non. */
-  static isAbsent(text: string): boolean {
-    const value = this.normalize(text);
+  /** Seuls le vide et les séparateurs conventionnels sont reconnus sans interprétation. */
+  static isEmpty(text: string): boolean {
+    return !text.trim() || /^[\s\-–—−/]+$/.test(text);
+  }
+
+  /** Une absence interprétée doit citer toute la cellule, sans effacer de nombre ni de booléen. */
+  static hasAbsenceEvidence(text: string, quote: string): boolean {
     return (
-      !value ||
-      /^[\s\-–—−/]+$/.test(value) ||
-      /^(?:n\.?c\.?|n\/?a|neant|non renseigne(?:e)?|non chiffre(?:e)?|a (?:definir|determiner|renseigner)(?: apres (?:l['’])?etude)?)$/.test(
-        value
-      )
+      !!text.trim() &&
+      quote === text &&
+      !/\p{N}/u.test(text) &&
+      !/^(oui|non)$/i.test(text.trim())
     );
   }
 

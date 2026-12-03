@@ -265,7 +265,7 @@ export class ElectrificationEngagementsDocumentRules {
       keys: targets.map(({ key }) => key),
     };
     let pending = false;
-    const values = Values.isAbsent(source.text)
+    const values = Interpretation.isAbsent(source, context)
       ? []
       : Interpretation.read(request, {
           ...context,
@@ -285,7 +285,10 @@ export class ElectrificationEngagementsDocumentRules {
         ))
     )
       return failure([Errors.invalidTarget(source, definition.cibles)]);
-    if (values === null || (Values.isAbsent(source.text) && source.text.trim()))
+    if (
+      values === null ||
+      (Interpretation.isAbsent(source, context) && source.text.trim())
+    )
       context?.onWarning?.(
         Errors.valueIssue('OMITTED_ELECTRIFICATION_TARGET', source)
       );

@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { escapeRegExp } from 'es-toolkit';
 import { ElectrificationDocumentValues as Values } from './electrification-document-values.rules';
 import {
@@ -5,9 +6,12 @@ import {
   ElectrificationValueContext,
   ElectrificationValueInterpretation,
   ElectrificationValueRequest,
+  electrificationValueResponseSchema,
 } from './electrification-value-interpretation.schema';
 
-type InterpretedValues = Omit<ElectrificationValueInterpretation, 'sourceId'>;
+type InterpretedValues =
+  | ElectrificationValueInterpretation
+  | z.infer<typeof electrificationValueResponseSchema>;
 
 const numberLiteralPattern = new RegExp(
   `(?<![\\p{L}\\p{N}])${Values.NUMBER_LITERAL}(?:[eE][+-]?\\d+)?(?!\\p{N})`,
@@ -29,6 +33,20 @@ export class ElectrificationValueInterpretationRules {
     }));
   }
 
+  static isAbsent(
+    source: ElectrificationValueRequest['source'],
+    context?: ElectrificationValueContext
+  ): boolean {
+    const interpretation = context?.interpretations?.find(
+      ({ sourceId }) => sourceId === source.id
+    );
+    return (
+      Values.isEmpty(source.text) ||
+      (interpretation?.status === 'absent' &&
+        this.hasEvidence(source.text, interpretation))
+    );
+  }
+
   static read(
     request: ElectrificationValueRequest,
     context?: ElectrificationValueContext
@@ -38,7 +56,7 @@ export class ElectrificationValueInterpretationRules {
     );
     if (interpretation) return this.resolve(request, interpretation);
     const text = request.source.text.trim();
-    if (!text) return [];
+    if (Values.isEmpty(text)) return [];
     // Une seule cible identifiable et un littéral complet n'exigent aucune lecture sémantique.
     const literal =
       request.keys.length === 1 ? text.match(literalPattern) : null;
@@ -68,7 +86,6 @@ export class ElectrificationValueInterpretationRules {
     if (
       !request.source.links.length &&
       text.length <= 2000 &&
-      numbers.length > 0 &&
       numbers.length <= 100
     )
       context?.onUnparsedValue?.(request);
@@ -143,6 +160,8 @@ export class ElectrificationValueInterpretationRules {
 
   /** Chaque quantité a son occurrence ; une échéance commune peut être partagée. */
   static hasEvidence(text: string, response: InterpretedValues): boolean {
+    if (response.status === 'absent')
+      return Values.hasAbsenceEvidence(text, response.quote);
     if (response.status !== 'extracted' || !response.values.length)
       return false;
     const numbers = this.numbers(text);
@@ -190,6 +209,7 @@ export class ElectrificationValueInterpretationRules {
     response: InterpretedValues
   ): ElectrificationInterpretedValue[] | null {
     if (!this.hasEvidence(request.source.text, response)) return null;
+    if (response.status === 'absent') return [];
     const numbers = this.numbers(request.source.text);
     const values: ElectrificationInterpretedValue[] = [];
     for (const value of response.values) {

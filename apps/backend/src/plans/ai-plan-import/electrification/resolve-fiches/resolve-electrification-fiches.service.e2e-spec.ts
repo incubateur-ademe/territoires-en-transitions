@@ -1519,7 +1519,7 @@ describe('Résolution des fiches actions Électrification', () => {
       expect(generate).toHaveBeenCalledTimes(expectedInterpretationCalls);
     });
 
-    test.each(['-', '/', 'NC', 'n/a', 'néant', 'À définir après étude'])(
+    test.each(['-', '/'])(
       'lit les marqueurs d’absence sans avertissement : %s',
       async (value) => {
         const rows = actionRows();
@@ -1559,6 +1559,143 @@ describe('Résolution des fiches actions Électrification', () => {
         });
       }
     );
+
+    test('interprète les absences déclarées des valeurs et dates, puis reprend sans modèle', async () => {
+      const missing =
+        'La donnée sera renseignée lorsque le bilan sera disponible';
+      const pendingDate = 'Le calendrier sera fixé après concertation';
+      const rows = actionRows({ 'Date de fin prévisionnelle': pendingDate });
+      rows.splice(
+        23,
+        1,
+        [
+          { text: '' },
+          { text: 'Nombre de ménages', columnSpan: 2 },
+          { text: missing },
+          { text: '0' },
+        ],
+        [
+          { text: '' },
+          { text: 'Étude réalisée (oui/non)', columnSpan: 2 },
+          { text: 'Non (2026)' },
+          { text: missing },
+        ],
+        [
+          { text: '' },
+          { text: '', columnSpan: 2 },
+          { text: missing },
+          { text: '' },
+        ]
+      );
+      expectedInterpretationCalls = 4;
+      generate
+        .mockResolvedValueOnce(
+          success({
+            data: { status: 'absent', value: pendingDate },
+            tokens: emptyTokenUsage(),
+          })
+        )
+        .mockResolvedValue(
+          success({
+            data: {
+              status: 'absent',
+              values: [],
+              quote: missing,
+              rejection: null,
+            },
+            tokens: emptyTokenUsage(),
+          })
+        );
+      await useForm({ fiches: [rows] });
+      const result = await prepared();
+      const fiche = result.checkpoint.response.fiches[0];
+      expect(fiche.champs.dateFin).toBeNull();
+      expect(fiche.indicateurs).toHaveLength(2);
+      expect(fiche.indicateurs[0]).toMatchObject({
+        resultat: { valeur: null },
+        objectif: { valeur: 0 },
+      });
+      expect(fiche.indicateurs[1]).toMatchObject({
+        resultat: false,
+        anneeResultat: 2026,
+        objectif: null,
+      });
+      expect(result.checkpoint.warnings).toEqual([]);
+      expect(result.checkpoint.interpretations).toHaveLength(3);
+      expect(result.checkpoint.fieldInterpretations).toContainEqual(
+        expect.objectContaining({ status: 'absent', value: pendingDate })
+      );
+      expect(
+        await prepareService.prepare(
+          {
+            catalogueVersion: config.version,
+            collectiviteId: context.collectiviteId,
+            resumeFrom: result.checkpoint,
+          },
+          { user: context.user }
+        )
+      ).toEqual(success(result));
+      const tampered = structuredClone(result.checkpoint);
+      const absence = tampered.interpretations.find(
+        (item) => item.status === 'absent'
+      );
+      assert(absence?.status === 'absent');
+      absence.quote = 'Autre cellule';
+      expect(
+        electrificationExtractionCheckpointSchema.safeParse(tampered).success
+      ).toBe(false);
+    });
+
+    test.each([
+      { text: 'Il manque encore la mesure', quote: 'Valeur non disponible' },
+      { text: 'La mesure vaut 0 (2026)', quote: 'La mesure vaut 0 (2026)' },
+    ])(
+      'refuse une absence IA sans preuve ou masquant un nombre : $text',
+      async ({ text, quote }) => {
+        const rows = actionRows();
+        rows[23] = [
+          { text: '' },
+          { text: 'Nombre de ménages', columnSpan: 2 },
+          { text },
+          { text: '' },
+        ];
+        expectedInterpretationCalls = 1;
+        generate.mockResolvedValueOnce(
+          success({
+            data: { status: 'absent', values: [], quote, rejection: null },
+            tokens: emptyTokenUsage(),
+          })
+        );
+        await useForm({ fiches: [rows] });
+        await expectExtractionIssue(
+          'INVALID_ELECTRIFICATION_VALUE_INTERPRETATION'
+        );
+      }
+    );
+
+    test('ne transforme pas un texte incertain en absence de valeur', async () => {
+      const text = 'Néant';
+      const rows = actionRows();
+      rows[23] = [
+        { text: '' },
+        { text: 'Nombre de ménages', columnSpan: 2 },
+        { text },
+        { text: '' },
+      ];
+      expectedInterpretationCalls = 1;
+      generate.mockResolvedValueOnce(
+        success({
+          data: {
+            status: 'unresolved',
+            values: [],
+            rejection: { reason: 'ambiguity', quote: text },
+          },
+          tokens: emptyTokenUsage(),
+        })
+      );
+      await useForm({ fiches: [rows] });
+      await expectExtractionIssue('UNRESOLVED_ELECTRIFICATION_VALUE');
+    });
 
     test('lit les périodes, les libellés simples et les axes libres sans assistance IA', async () => {
       const rows = actionRows({
@@ -1670,6 +1807,18 @@ describe('Résolution des fiches actions Électrification', () => {
       const engagement = config.engagements[0];
       await configureEngagementTargets([engagement.code]);
       await useEngagement(engagement.code, 'Non chiffré', engagement.axeNumero);
+      expectedInterpretationCalls = 1;
+      generate.mockResolvedValueOnce(
+        success({
+          data: {
+            status: 'absent',
+            values: [],
+            quote: 'Non chiffré',
+            rejection: null,
+          },
+          tokens: emptyTokenUsage(),
+        })
+      );
       const result = await prepared();
       expect(result.prepared.cibles[0].objectif).toBeNull();
       expect(result.prepared.report.issues).toContainEqual(
@@ -1720,7 +1869,7 @@ describe('Résolution des fiches actions Électrification', () => {
         )
         .mockResolvedValueOnce(
           success({
-            data: { value: '20 novembre 2027' },
+            data: { status: 'extracted', value: '20 novembre 2027' },
             tokens: emptyTokenUsage(),
           })
         );
@@ -1778,7 +1927,7 @@ describe('Résolution des fiches actions Électrification', () => {
       expectedInterpretationCalls = 1;
       generate.mockResolvedValue(
         success({
-          data: { value: '20 novembre 2027' },
+          data: { status: 'extracted', value: '20 novembre 2027' },
           tokens: emptyTokenUsage(),
         })
       );

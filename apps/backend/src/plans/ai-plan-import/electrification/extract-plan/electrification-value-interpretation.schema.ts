@@ -18,10 +18,19 @@ const interpretedValueSchema = z.strictObject({
   quote: z.string().min(1),
 });
 
-/** Le modèle affecte les occurrences du document à leurs rôles, sans produire de nombre. */
-const interpretedValuesSchema = z.strictObject({
-  status: z.enum(['extracted', 'unresolved']),
-  values: z.array(interpretedValueSchema).max(100),
+/** Le modèle distingue une valeur, une absence déclarée et une incertitude. */
+const extractedValuesSchema = z.strictObject({
+  status: z.literal('extracted'),
+  values: z.array(interpretedValueSchema).min(1).max(100),
+});
+const absentValuesSchema = z.strictObject({
+  status: z.literal('absent'),
+  values: z.array(interpretedValueSchema).max(0),
+  quote: z.string().min(1),
+});
+const unresolvedValuesSchema = z.strictObject({
+  status: z.literal('unresolved'),
+  values: z.array(interpretedValueSchema).max(0),
 });
 const valueRejectionSchema = z.strictObject({
   reason: z.enum([
@@ -37,14 +46,15 @@ export type ElectrificationValueRejection = z.infer<
   typeof valueRejectionSchema
 >;
 
-/** Le refus sert au diagnostic ; seules les valeurs justifiées sont conservées en checkpoint. */
-export const electrificationValueResponseSchema = interpretedValuesSchema
-  .extend({ rejection: valueRejectionSchema.nullable() })
-  .refine(({ status, values, rejection }) =>
-    status === 'extracted'
-      ? rejection === null
-      : rejection !== null && values.length === 0
-  );
+/** Le refus sert au diagnostic ; les absences explicites conservent leur citation. */
+export const electrificationValueResponseSchema = z.discriminatedUnion(
+  'status',
+  [
+    extractedValuesSchema.extend({ rejection: z.null() }),
+    absentValuesSchema.extend({ rejection: z.null() }),
+    unresolvedValuesSchema.extend({ rejection: valueRejectionSchema }),
+  ]
+);
 export type ElectrificationInterpretedValue = {
   key: string;
   value: number;
@@ -52,8 +62,15 @@ export type ElectrificationInterpretedValue = {
   year: number | null;
 };
 
-export const electrificationValueInterpretationSchema =
-  interpretedValuesSchema.extend({ sourceId: z.string().min(1) });
+const sourceId = z.string().min(1);
+export const electrificationValueInterpretationSchema = z.discriminatedUnion(
+  'status',
+  [
+    extractedValuesSchema.extend({ sourceId }),
+    absentValuesSchema.extend({ sourceId }),
+    unresolvedValuesSchema.extend({ sourceId }),
+  ]
+);
 export type ElectrificationValueInterpretation = z.infer<
   typeof electrificationValueInterpretationSchema
 >;
@@ -76,7 +93,11 @@ export type ElectrificationValueRequest = {
         units: string[];
       }[];
     }
-  | { kind: 'observation'; keys: ['valeur'] }
+  | {
+      kind: 'observation';
+      valueType: 'booleen' | 'quantitatif';
+      keys: ['valeur'];
+    }
 );
 
 /** Contexte de lecture du document et de conservation des décisions de rapprochement. */

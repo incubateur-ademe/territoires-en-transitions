@@ -2,6 +2,7 @@ import { tokenUsageSchema } from '@tet/backend/utils/llm/token-usage';
 import { z } from 'zod';
 import { AiPlanImportProfileEnum } from '../../models/import-profile';
 import { importReportSchema } from '../../models/import-report';
+import { ElectrificationDocumentValues } from './electrification-document-values.rules';
 import {
   electrificationDocumentSourceSchema,
   electrificationExtractionResponseSchema,
@@ -47,10 +48,20 @@ export const electrificationExtractionCheckpointSchema = z
         new Set(ids).size === ids.length &&
         new Set(fieldInterpretations.map(({ sourceId }) => sourceId)).size ===
           fieldInterpretations.length &&
-        fieldInterpretations.every(({ sourceId, text }) =>
-          sources.some(
-            (source) => source.id === sourceId && source.text === text
-          )
+        fieldInterpretations.every(
+          (interpretation) =>
+            sources.some(
+              (source) =>
+                source.id === interpretation.sourceId &&
+                source.text === interpretation.text
+            ) &&
+            (interpretation.kind !== 'date' ||
+              interpretation.status !== 'absent' ||
+              (interpretation.value !== null &&
+                ElectrificationDocumentValues.hasAbsenceEvidence(
+                  interpretation.text,
+                  interpretation.value
+                )))
         ) &&
         new Set(engagementInterpretations.map(({ sourceId }) => sourceId))
           .size === engagementInterpretations.length &&

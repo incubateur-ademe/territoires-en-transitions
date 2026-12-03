@@ -15,14 +15,14 @@ Décision : [ADR 0026](../adr/0026-tolerances-lecture-import-electrification.md)
 Cette section remplace les anciennes règles de lecture du plan ; les preuves
 plus anciennes restent datées.
 
-- [x] Tolérer les marqueurs d'absence des valeurs sans perdre zéro et Non.
+- [x] Garder le vide et les séparateurs déterministes ; confier les formulations d'absence à l'interprétation IA existante, sans confondre absence, incertitude, zéro et Non.
 - [x] Lire les dates courantes et les bornes des périodes ; signaler les dates omises ou anciennes.
 - [x] Partager le mapping des statuts et préserver un statut explicite contradictoire.
 - [x] Accepter les variantes de libellés, les axes ponctués et les sous-axes libres.
 - [x] Conserver les engagements non chiffrés et les textes des engagements qualitatifs.
 - [x] Écarter l'exemple intact sans supprimer une fiche modifiée.
 - [x] Conserver les avertissements et décisions de lecture dans le checkpoint et le compte rendu.
-- [x] Qualifier les suites automatisées existantes avec LLM simulé : 401 tests ciblés passent (extraction, résolution, persistance, parcours complet, historique et statuts). TypeScript et lint passent également.
+- [x] Qualifier les suites automatisées existantes avec LLM simulé : Validation initiale du 3 décembre : 401 tests ciblés passent (extraction, résolution, persistance, parcours complet, historique et statuts), avec TypeScript et lint. Après la correction de lecture des absences, les 241 tests d'extraction et reprise et les 29 tests du parcours complet passent, ainsi que TypeScript et le lint.
 - [ ] Déployer et reprendre la recette du document réel du 3 décembre avec lancement humain.
 
 Ne pas prendre automatiquement le maximum d'une fourchette. Les références
