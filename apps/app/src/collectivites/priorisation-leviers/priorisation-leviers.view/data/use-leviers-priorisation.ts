@@ -131,7 +131,9 @@ export const useLeviersPriorisation = (): LeviersPriorisationQuery => {
     if (
       isSnbc3Enabled === true &&
       !useSnbc2 &&
-      statutSnbc3Query.isLoadingError
+      (statutSnbc3Query.isLoadingError ||
+        statutSnbc3Query.data?.status ===
+          StatutTrajectoireSnbc3.DROITS_INSUFFISANTS)
     ) {
       void statutSnbc3Query.refetch();
     }

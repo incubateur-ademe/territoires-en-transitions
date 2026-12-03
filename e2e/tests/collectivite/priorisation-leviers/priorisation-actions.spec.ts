@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { StatutTrajectoireSnbc3 } from '@tet/domain/indicateurs';
 import { Levier, LEVIER_NOM_BY_ID } from '@tet/domain/shared';
 import { CollectiviteRole } from '@tet/domain/users';
 import {
@@ -38,6 +39,51 @@ const toBiogazAction = (runToken: string): NewActionDeReference => ({
 });
 
 test.describe('Priorisation : matrice et volet', () => {
+  test('le rechargement reprend la priorisation après rétablissement des droits', async ({
+    collectivites,
+    page,
+  }) => {
+    const { collectivite } = await collectivites.addCollectiviteAndUser({
+      userArgs: { autoLogin: true },
+    });
+    await addMobilisationAvecFiche(collectivite.data.id);
+    const pom = new PriorisationLeviersPom(page);
+    let status = StatutTrajectoireSnbc3.DROITS_INSUFFISANTS;
+    const levierRequests: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('indicateurs.trajectoires.leviers.getData')) {
+        levierRequests.push(request.url());
+      }
+    });
+    await page.route(
+      /\/trpc\/indicateurs\.trajectoires\.snbc3\.checkStatus/,
+      (route) =>
+        route.fulfill({
+          json: { result: { data: { status, leviersDisponibles: true } } },
+        })
+    );
+    await page.route(
+      /\/trpc\/indicateurs\.trajectoires\.leviers\.getData/,
+      (route) =>
+        route.fulfill({
+          json: { result: { data: { secteurs: [{ leviers: [] }] } } },
+        })
+    );
+
+    await pom.gotoWithoutTrajectoire(collectivite.data.id);
+
+    const retryButton = page.getByRole('button', { name: 'Recharger la page' });
+    await expect(retryButton).toBeVisible();
+    expect(levierRequests).toEqual([]);
+
+    status = StatutTrajectoireSnbc3.DISPONIBLE;
+    await retryButton.click();
+
+    await expect(pom.levierButtons).toHaveCount(29);
+    await expect(retryButton).toHaveCount(0);
+    expect(levierRequests.length).toBeGreaterThan(0);
+  });
+
   test('un EPCI absent du millésime SNBC 3 voit que sa trajectoire n’est pas disponible, sans invitation à la calculer', async ({
     collectivites,
     page,
