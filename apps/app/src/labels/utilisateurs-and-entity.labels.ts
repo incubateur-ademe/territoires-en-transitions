@@ -23,6 +23,8 @@ export const utilisateursAndEntityLabels = {
   membreTeteFonctionTechnique: 'Responsable technique',
   membreTeteFonctionPolitique: 'Personne élue',
   membreTeteFonctionConseiller: 'Conseiller ou conseillère',
+  aucunMembreConseiller:
+    'Aucun membre n’a la fonction « Conseiller ou conseillère ». Attribuez-la depuis la page Membres.',
   membreTeteFonctionPartenaire: 'Partenaire',
 
   /** Entités */
