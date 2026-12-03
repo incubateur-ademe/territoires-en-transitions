@@ -12,9 +12,14 @@ import {
 import { ApiUsageEnum } from '@tet/backend/utils/api/api-usage-type.enum';
 import { ApiUsage } from '@tet/backend/utils/api/api-usage.decorator';
 import { createControllerErrorHandler } from '@tet/backend/utils/nest/controller-error-handler';
-import type { CombinationEstimate } from '@incubateur-ademe/planet';
+import {
+  COMBINE_REQUEST_JSON_SCHEMA,
+  COMBINE_RESPONSE_JSON_SCHEMA,
+  type CombinationEstimate,
+} from '@incubateur-ademe/planet';
 import { CombineLeviersGesService } from './combine-leviers-ges.service';
 import { levierGesErrorConfig } from './levier-ges.errors';
+import { toOpenApiSchema } from './to-open-api-schema';
 
 @ApiTags('PlanET')
 @ApiBearerAuth()
@@ -36,30 +41,11 @@ export class CombineLeviersGesController {
     description:
       "Chaque levier s'applique sur ce qu'a laissé le précédent : additionner les estimations des leviers un à un compterait deux fois les mêmes tonnes. `id` désigne le scénario : `scenario_residentiel`, `scenario_personnes`, `scenario_marchandises`, `scenario_dechets`, `scenario_agriculture` ou `scenario_utcatf`. Les paramètres de chaque levier se saisissent dans `parameters`, un bloc par levier, et `parameters.projection` ajoute l'évolution du territoire à l'horizon. Restituer systématiquement les `limits` et `appliedAssumptions` renvoyées avec le résultat.",
   })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      required: ['id', 'territory', 'parameters'],
-      properties: {
-        id: { type: 'string', example: 'scenario_dechets' },
-        territory: {
-          type: 'object',
-          properties: {
-            level: {
-              type: 'string',
-              enum: ['region', 'departement', 'epci'],
-            },
-            code: { type: 'string' },
-          },
-        },
-        parameters: { type: 'object' },
-      },
-    },
-  })
+  @ApiBody({ schema: toOpenApiSchema(COMBINE_REQUEST_JSON_SCHEMA) })
   @ApiOkResponse({
     description:
       'Réduction du scénario, statut, hypothèses appliquées, limites, jeux de données et détail des étapes',
-    schema: { type: 'object' },
+    schema: toOpenApiSchema(COMBINE_RESPONSE_JSON_SCHEMA),
   })
   @ApiBadRequestResponse({
     description:
