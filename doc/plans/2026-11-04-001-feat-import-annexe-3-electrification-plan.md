@@ -24,6 +24,7 @@ plus anciennes restent datées.
 - [x] Supprimer la déduction d'unité par préfixe du titre : réutiliser l'assistance IA après lecture des valeurs, uniquement pour les indicateurs libres sans unité. Signaler l'unité retenue, bloquer les ambiguïtés et préserver la décision à la reprise.
 - [x] Conserver les avertissements et décisions de lecture dans le checkpoint et le compte rendu.
 - [x] Centraliser les libellés du compte rendu, les messages contextualisés et les paramètres du canevas ; réutiliser leurs définitions dans l'extraction, la résolution et la persistance.
+- [x] Séparer la lecture des observations et la résolution des unités du lecteur d'indicateurs, avec les règles et contrats existants, sans modification de comportement.
 - [x] Qualifier les suites existantes avec LLM simulé : 252 tests d'extraction, résolution et reprise, et 29 tests du parcours complet passent. Les unités implicites, les refus sans valeur par défaut, la priorité aux unités explicites et la reprise sont couverts. TypeScript, lint avec le graphe Nx, formatage et vérification du diff passent. Aucun appel IA réel.
 - [ ] Déployer et reprendre la recette du document réel du 3 décembre avec lancement humain.
 
