@@ -8,17 +8,14 @@ import { useIndicateurActions } from '../../context/indicateur-actions.context';
 import { useIndicateurChart } from '../../context/indicateur-chart.context';
 import { useIndicateurData } from '../../context/indicateur-data.context';
 import { IndicateurPredefiniAvecEnfantsTable } from './indicateur-predefini-avec-enfants.table';
-import {
-  SECTEUR_ET_VECTEUR,
-  useSecteurVecteurSegmentation,
-} from './use-secteur-vecteur-segmentation';
+import { useSegmentationChoice } from './use-segmentation-choice';
 
 export const IndicateurPredefiniAvecEnfantsDonnees = () => {
   const { indicateur, canMutateIndicateur, canMutateValeur } =
     useIndicateurData();
   const { updateCommentaire } = useIndicateurActions();
   const { chartInfo } = useIndicateurChart();
-  const { canChoose, segmentation } = useSecteurVecteurSegmentation(chartInfo);
+  const { canChoose, segmentation } = useSegmentationChoice(chartInfo);
   const { commentaire } = indicateur;
 
   return (
@@ -36,7 +33,6 @@ export const IndicateurPredefiniAvecEnfantsDonnees = () => {
           <div className="w-fit">
             <TypeSegmentationSelect
               chartInfo={chartInfo}
-              allowedTypes={SECTEUR_ET_VECTEUR}
               selected={segmentation}
             />
           </div>

@@ -4,10 +4,11 @@ import { PeriodesTable } from '@/app/indicateurs/valeurs/periodes-table/periodes
 import type { SousIndicateursTableData } from '@/app/indicateurs/sous-indicateurs/sous-indicateurs-table.rules';
 import { appLabels } from '@/app/labels/catalog';
 import {
+  COLLECTIVITE_SOURCE_ID,
   IndicateurPeriodes,
   type IndicateurPeriode,
+  type Segmentation,
 } from '@tet/domain/indicateurs';
-import { COLLECTIVITE_SOURCE_ID } from '@tet/domain/indicateurs';
 import { uniq } from 'es-toolkit';
 import { useRef, useState, type JSX } from 'react';
 import { prepareIndicateurPeriodeData } from '../../../data/prepare-indicateur-periode-data';
@@ -23,6 +24,8 @@ import {
 import {
   hasValeursOnPeriode,
   toSousIndicateurTable,
+  toTotalRowAccessors,
+  type DetailWarning,
 } from '../../content/sous-indicateurs/to-sous-indicateur-table-rows';
 import { useSousIndicateurRowsExpansion } from '../../content/sous-indicateurs/use-sous-indicateur-rows-expansion';
 import { useIndicateurActions } from '../../context/indicateur-actions.context';
@@ -47,8 +50,9 @@ import {
   type SourceGroup,
 } from './to-predefini-par-source-table.rules';
 
-const NO_TOTALS = { withTotals: false } as const;
 const NO_VALEURS_PROPRES = { periodes: [], sources: [] } as const;
+
+const COLLECTIVITE_DETAIL_WARNING: DetailWarning = 'with-revert';
 
 const doNothing = (): void => undefined;
 
@@ -56,14 +60,12 @@ type ReadyTableProps = {
   isReadonly: boolean;
   collectiviteId: number;
   data: SousIndicateursTableData;
-  segmentation: string | undefined;
 };
 
 const ReadyTable = ({
   isReadonly,
   collectiviteId,
   data,
-  segmentation,
 }: ReadyTableProps): JSX.Element => {
   const { indicateur } = useIndicateurData();
   const { chartInfo } = useIndicateurChart();
@@ -105,7 +107,7 @@ const ReadyTable = ({
   const indicateurIdsOfRows = uniq(data.rows.map((row) => row.indicateurId));
   const rowsOfSegmentation = filterRowsBySegmentation({
     rows: data.rows,
-    segmentation,
+    segmentation: data.segmentation,
   });
   const openData = useSousIndicateursOpenData(
     uniq(rowsOfSegmentation.map((row) => row.indicateurId))
@@ -135,6 +137,19 @@ const ReadyTable = ({
     tree.rows
   );
 
+  const toCollectiviteTotalRow = ({ sourceId }: SourceGroup) => {
+    if (sourceId !== COLLECTIVITE_SOURCE_ID) {
+      return undefined;
+    }
+    return toTotalRowAccessors({
+      data,
+      periodicite,
+      isReadonly: !canWriteValeursPropres,
+      detailWarning: COLLECTIVITE_DETAIL_WARNING,
+      saveValeur,
+    });
+  };
+
   const toGroupTable = (group: SourceGroup) => {
     const isCollectivite = group.sourceId === COLLECTIVITE_SOURCE_ID;
     const groupRowKey = toGroupRowKey(group.key);
@@ -144,7 +159,7 @@ const ReadyTable = ({
     const children = toSousIndicateurTable({
       data,
       hasTotalRow: false,
-      detailWarning: isCollectivite ? 'without-revert' : 'none',
+      detailWarning: isCollectivite ? COLLECTIVITE_DETAIL_WARNING : 'none',
       visibleRows: visibleRows.filter(
         ({ rowKey }) =>
           rowKey !== groupRowKey &&
@@ -175,6 +190,7 @@ const ReadyTable = ({
           childRows: rowKeysOfGroup.filter(
             ({ parentRowKey }) => parentRowKey === groupRowKey
           ),
+          totalRow: toCollectiviteTotalRow(group),
           periodicite,
           isExpanded: isExpanded(groupRowKey),
           onToggle: () => toggle(groupRowKey),
@@ -332,11 +348,14 @@ export const IndicateurPredefiniAvecEnfantsTable = ({
   segmentation,
 }: {
   isReadonly: boolean;
-  segmentation: string | undefined;
+  segmentation: Segmentation | undefined;
 }): JSX.Element => {
   const { indicateur } = useIndicateurData();
   const { useSousIndicateursTable } = useIndicateurSousIndicateursTable();
-  const state = useSousIndicateursTable(indicateur.id, NO_TOTALS);
+  const state = useSousIndicateursTable(indicateur.id, {
+    withTotals: true,
+    segmentation,
+  });
 
   if (state.status === 'loading') {
     return <LoadingState />;
@@ -354,7 +373,6 @@ export const IndicateurPredefiniAvecEnfantsTable = ({
       isReadonly={isReadonly}
       collectiviteId={state.collectiviteId}
       data={state.data}
-      segmentation={segmentation}
     />
   );
 };

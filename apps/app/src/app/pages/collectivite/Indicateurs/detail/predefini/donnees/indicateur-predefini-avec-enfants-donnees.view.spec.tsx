@@ -146,14 +146,31 @@ describe('IndicateurPredefiniAvecEnfantsDonnees', () => {
     ).toBe('vecteur');
   });
 
-  it("se cale sur le secteur, et aligne le graphique, quand le type par défaut n'est ni secteur ni vecteur", () => {
+  it('garde vecteur_filiere, type par défaut du graphique, pour un indicateur à quatre segmentations', () => {
     setSegmentation.mockClear();
 
     renderDonnees(
-      ['vecteur_filiere', 'secteur', 'vecteur'],
+      ['autre', 'filiere', 'vecteur', 'vecteur_filiere'],
       [],
       'vecteur_filiere'
     );
+
+    expect(
+      screen.getByRole('table', { name: 'tableau' }).dataset.segmentation
+    ).toBe('vecteur_filiere');
+    expect(setSegmentation).not.toHaveBeenCalled();
+  });
+
+  it('propose les quatre segmentations d’un indicateur de production d’énergie renouvelable', () => {
+    renderDonnees(['autre', 'filiere', 'vecteur', 'vecteur_filiere']);
+
+    expect(screen.getByRole('group', { name: 'segmentation' })).toBeDefined();
+  });
+
+  it('aligne le graphique sur la segmentation par défaut quand la sienne n’est pas proposée par l’indicateur', () => {
+    setSegmentation.mockClear();
+
+    renderDonnees(['secteur', 'vecteur'], [], 'filiere');
 
     expect(
       screen.getByRole('table', { name: 'tableau' }).dataset.segmentation
@@ -161,14 +178,15 @@ describe('IndicateurPredefiniAvecEnfantsDonnees', () => {
     expect(setSegmentation).toHaveBeenCalledWith('secteur');
   });
 
-  it("ne filtre pas le tableau quand l'indicateur n'a pas à la fois secteur et vecteur", () => {
+  it("transmet au tableau l'unique segmentation du graphique, sans proposer de choix", () => {
     setSegmentation.mockClear();
 
-    renderDonnees(['secteur', 'autre'], [], 'secteur');
+    renderDonnees(['vecteur'], [], 'vecteur');
 
     expect(
       screen.getByRole('table', { name: 'tableau' }).dataset.segmentation
-    ).toBe('');
+    ).toBe('vecteur');
+    expect(screen.queryByRole('group', { name: 'segmentation' })).toBeNull();
     expect(setSegmentation).not.toHaveBeenCalled();
   });
 

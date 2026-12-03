@@ -49,7 +49,7 @@ const EMPTY_PERIOD_CELLS: SousIndicateurPeriodCells = {
 
 const TOTAL_ROW_KEY = 'total';
 
-const SAVE_UNAVAILABLE = (): Promise<boolean> => Promise.resolve(false);
+export const SAVE_UNAVAILABLE = (): Promise<boolean> => Promise.resolve(false);
 
 const toPeriode = ({
   periodicite,
@@ -74,7 +74,7 @@ const toValeurOrUndefined = (
   }
 };
 
-export const toIncompleteLabels = (
+const toIncompleteLabels = (
   cells: SousIndicateurPeriodCells
 ): IndicateurValeurIncompleteLabels =>
   Object.fromEntries(
@@ -128,15 +128,29 @@ const toWarnings = ({
 
 const isFilled = (cell: SousIndicateurCell): boolean => cell.status !== 'empty';
 
+const isEntered = (cell: SousIndicateurCell): boolean =>
+  cell.status === 'entered';
+
+const pickCellOfPeriode = ({
+  cells,
+  fallback,
+}: {
+  cells: readonly SousIndicateurCell[];
+  fallback: SousIndicateurCell;
+}): SousIndicateurCell =>
+  cells.find(isEntered) ?? cells.find(isFilled) ?? fallback;
+
 const mergeCells = (
   cellsOfPeriode: readonly SousIndicateurRowCell[]
 ): SousIndicateurPeriodCells => ({
-  resultat:
-    cellsOfPeriode.map(({ resultat }) => resultat).find(isFilled) ??
-    EMPTY_PERIOD_CELLS.resultat,
-  objectif:
-    cellsOfPeriode.map(({ objectif }) => objectif).find(isFilled) ??
-    EMPTY_PERIOD_CELLS.objectif,
+  resultat: pickCellOfPeriode({
+    cells: cellsOfPeriode.map(({ resultat }) => resultat),
+    fallback: EMPTY_PERIOD_CELLS.resultat,
+  }),
+  objectif: pickCellOfPeriode({
+    cells: cellsOfPeriode.map(({ objectif }) => objectif),
+    fallback: EMPTY_PERIOD_CELLS.objectif,
+  }),
 });
 
 const toCellsOfPeriode = ({
@@ -166,14 +180,18 @@ const findDateOfFilledValeur = ({
   periode: IndicateurPeriode;
   periodicite: IndicateurPeriodicite;
   field: IndicateurValeurField;
-}): string | undefined =>
-  cells.find(
-    (cell) =>
-      hasValeur(cell[field]) &&
-      IndicateurPeriodes.key(
-        toPeriode({ periodicite, dateValeur: cell.dateValeur })
-      ) === IndicateurPeriodes.key(periode)
-  )?.dateValeur;
+}): string | undefined => {
+  const cellsOfPeriode = cells.filter(
+    ({ dateValeur }) =>
+      IndicateurPeriodes.key(toPeriode({ periodicite, dateValeur })) ===
+      IndicateurPeriodes.key(periode)
+  );
+  const enteredCell = cellsOfPeriode.find(
+    (cell) => cell[field].status === 'entered'
+  );
+  const filledCell = cellsOfPeriode.find((cell) => hasValeur(cell[field]));
+  return (enteredCell ?? filledCell)?.dateValeur;
+};
 
 const toLeafCell = ({
   cells,
@@ -217,28 +235,21 @@ const toContentCell = ({
   isBold,
 });
 
-const toTotalRow = ({
-  data,
-  periodicite,
-  isReadonly,
-  detailWarning,
-  saveValeur,
-}: {
+export type TotalRowParams = Readonly<{
   data: SousIndicateursTableData;
   periodicite: IndicateurPeriodicite;
   isReadonly: boolean;
   detailWarning: DetailWarning;
   saveValeur: SaveSousIndicateurValeur;
-}): PeriodeTableRow => ({
-  key: TOTAL_ROW_KEY,
-  isHighlighted: true,
-  title: (
-    <SousIndicateurRowHeaderCell color={SOUS_INDICATEURS_TOTAL_COLOR} isBold>
-      <span className="text-primary-9">
-        {appLabels.indicateurSousIndicateursTotalSomme}
-      </span>
-    </SousIndicateurRowHeaderCell>
-  ),
+}>;
+
+export const toTotalRowAccessors = ({
+  data,
+  periodicite,
+  isReadonly,
+  detailWarning,
+  saveValeur,
+}: TotalRowParams): Pick<PeriodeTableRow, 'cellOf' | 'onSave'> => ({
   cellOf: (periode) => {
     const cells = toCellsOfPeriode({
       cells: data.totalCells,
@@ -267,6 +278,19 @@ const toTotalRow = ({
       field,
       value,
     }),
+});
+
+const toTotalRow = (params: TotalRowParams): PeriodeTableRow => ({
+  key: TOTAL_ROW_KEY,
+  isHighlighted: true,
+  title: (
+    <SousIndicateurRowHeaderCell color={SOUS_INDICATEURS_TOTAL_COLOR} isBold>
+      <span className="text-primary-9">
+        {appLabels.indicateurSousIndicateursTotalSomme}
+      </span>
+    </SousIndicateurRowHeaderCell>
+  ),
+  ...toTotalRowAccessors(params),
 });
 
 const toSousIndicateurRow = ({

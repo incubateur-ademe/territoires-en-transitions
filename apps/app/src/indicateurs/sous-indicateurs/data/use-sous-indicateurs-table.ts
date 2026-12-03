@@ -12,20 +12,10 @@ export const useSousIndicateursTable = (
   indicateurId: number,
   options: SousIndicateursQueryOptions
 ): SousIndicateursTableState => {
-  const { collectiviteId, nodes, valeurs, totals } = useSousIndicateursQueries(
-    indicateurId,
-    options
-  );
+  const queries = useSousIndicateursQueries(indicateurId, options);
 
   return useMemo(
-    () =>
-      toSousIndicateursTableState({
-        indicateurId,
-        collectiviteId,
-        nodes,
-        valeurs,
-        totals,
-      }),
-    [indicateurId, collectiviteId, nodes, valeurs, totals]
+    () => toSousIndicateursTableState({ indicateurId, ...queries }),
+    [indicateurId, queries]
   );
 };
