@@ -6,6 +6,7 @@ import {
   listIncoherentDetailSums,
   listSourceGroups,
   toGroupRowKey,
+  toGroupTotalCells,
   toGroupedTreeRows,
   toRowsOfSource,
 } from './to-predefini-par-source-table.rules';
@@ -312,7 +313,10 @@ describe('listIncoherentDetailSums', () => {
         periode,
         periodicite: 'annuelle',
       })
-    ).toEqual({ resultat: 90, objectif: 90 });
+    ).toEqual({
+      resultat: { sum: 90, isComplete: true },
+      objectif: { sum: 90, isComplete: false },
+    });
   });
 
   it('ne signale rien quand le parent est la somme du détail', () => {
@@ -346,5 +350,66 @@ describe('listIncoherentDetailSums', () => {
         periodicite: 'annuelle',
       })
     ).toEqual({});
+  });
+});
+
+describe('toGroupTotalCells', () => {
+  const periode = IndicateurPeriodes.fromYear(2022);
+  const toChild = (
+    indicateurId: number,
+    resultat: number | null,
+    objectif: number | null
+  ): SousIndicateurTableRow => ({
+    ...toRow({ rowKey: `1/${indicateurId}`, indicateurId }),
+    cells: [
+      {
+        dateValeur: '2022-01-01',
+        resultat:
+          resultat === null
+            ? { status: 'empty' }
+            : { status: 'value', valeur: resultat },
+        objectif:
+          objectif === null
+            ? { status: 'empty' }
+            : { status: 'value', valeur: objectif },
+      },
+    ],
+  });
+
+  it('additionne le détail quand tous les sous-indicateurs ont une valeur', () => {
+    expect(
+      toGroupTotalCells({
+        childRows: [toChild(2, 60, 5), toChild(3, 40.5, 6)],
+        periode,
+        periodicite: 'annuelle',
+      })
+    ).toEqual({
+      resultat: { status: 'value', valeur: 100.5 },
+      objectif: { status: 'value', valeur: 11 },
+    });
+  });
+
+  it('signale les sous-indicateurs manquants quand le détail est incomplet', () => {
+    expect(
+      toGroupTotalCells({
+        childRows: [toChild(2, 60, null), toChild(3, null, null)],
+        periode,
+        periodicite: 'annuelle',
+      })
+    ).toEqual({
+      resultat: {
+        status: 'incomplete',
+        filledCount: 1,
+        expectedCount: 2,
+        missingLabels: ['Indicateur 3'],
+      },
+      objectif: { status: 'empty' },
+    });
+  });
+
+  it('ne calcule rien sans sous-indicateur', () => {
+    expect(
+      toGroupTotalCells({ childRows: [], periode, periodicite: 'annuelle' })
+    ).toEqual({ resultat: { status: 'empty' }, objectif: { status: 'empty' } });
   });
 });
