@@ -929,16 +929,24 @@ describe('IndicateurSousIndicateursTable', () => {
     );
   });
 
-  it("ne propose aucun lien vers la page d'un sous-indicateur feuille, qui se renseigne dans le tableau", () => {
+  it("propose le lien vers la page d'un sous-indicateur feuille", () => {
     renderReadyTable(toData({ totalCells: COMPLETE_TOTAL_CELLS }), {
       canMutateIndicateur: true,
     });
 
     expect(
-      screen.queryByRole('link', {
-        name: appLabels.indicateurSousIndicateurOuvrir({ label: 'Papier' }),
+      screen
+        .getByRole('link', {
+          name: appLabels.indicateurSousIndicateurOuvrir({ label: 'Papier' }),
+        })
+        .getAttribute('href')
+    ).toBe(
+      makeCollectiviteIndicateursUrl({
+        collectiviteId: COLLECTIVITE_ID,
+        indicateurView: 'perso',
+        indicateurId: 6,
       })
-    ).toBeNull();
+    );
   });
 
   it("ne propose pas de renommer sans le droit de modifier l'indicateur", () => {
@@ -1243,18 +1251,19 @@ describe('IndicateurSousIndicateursTable', () => {
     ).toBeNull();
   });
 
-  it('annonce le niveau de chaque sous-indicateur et donne un lien vers sa page à ceux qui ont des enfants', () => {
+  it('annonce le niveau de chaque sous-indicateur et donne un lien vers sa page à chacun', () => {
     renderReadyTable(toData({ totalCells: COMPLETE_TOTAL_CELLS }));
     expandAll();
-
-    expect(
-      within(getRowOf(/^Bouteilles niveau 4/)).queryByRole('link')
-    ).toBeNull();
 
     const expectedRows = [
       { rowHeader: /^Ménagers niveau 1/, label: 'Ménagers', indicateurId: 2 },
       { rowHeader: /^Ordures niveau 2/, label: 'Ordures', indicateurId: 3 },
       { rowHeader: /^Verre niveau 3/, label: 'Verre', indicateurId: 4 },
+      {
+        rowHeader: /^Bouteilles niveau 4/,
+        label: 'Bouteilles',
+        indicateurId: 5,
+      },
     ];
     expect(
       expectedRows.map(({ rowHeader, label }) =>

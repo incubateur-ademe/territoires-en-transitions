@@ -116,8 +116,10 @@ const toWarnings = ({
         [
           field,
           toIncoherentDetailWarning({
-            detailSum: cell.incoherentDetail,
-            canRevert: detailWarning === 'with-revert',
+            detailSum: cell.incoherentDetail.sum,
+            canRevert:
+              detailWarning === 'with-revert' &&
+              cell.incoherentDetail.isComplete,
           }),
         ],
       ];
@@ -328,16 +330,14 @@ const toSousIndicateurRow = ({
                 }
               />
             )}
-            {row.isExpandable && (
-              <SousIndicateurOpenLink
-                label={row.label}
-                href={makeCollectiviteIndicateursUrl({
-                  collectiviteId,
-                  indicateurView: 'perso',
-                  indicateurId: row.indicateurId,
-                })}
-              />
-            )}
+            <SousIndicateurOpenLink
+              label={row.label}
+              href={makeCollectiviteIndicateursUrl({
+                collectiviteId,
+                indicateurView: 'perso',
+                indicateurId: row.indicateurId,
+              })}
+            />
           </>
         }
       >

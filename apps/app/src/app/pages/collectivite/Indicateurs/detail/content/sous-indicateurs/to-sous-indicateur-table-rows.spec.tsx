@@ -9,6 +9,7 @@ import {
   IndicateurPeriodiciteEnum,
 } from '@tet/domain/indicateurs';
 import { appLabels } from '@/app/labels/catalog';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   hasValeursOnPeriode,
@@ -237,7 +238,11 @@ describe('toSousIndicateurTable : valeurs d’une ligne qui a des enfants', () =
   it('signale un total saisi qui ne correspond pas au détail', () => {
     const [row] = toTable({
       data: toParentData({
-        resultat: { status: 'entered', valeur: 80, incoherentDetail: 90 },
+        resultat: {
+          status: 'entered',
+          valeur: 80,
+          incoherentDetail: { sum: 90, isComplete: true },
+        },
       }),
     });
 
@@ -269,7 +274,11 @@ describe('toSousIndicateurTable : valeurs d’une ligne qui a des enfants', () =
   it("signale l'incohérence sans proposer de revenir à la somme quand aucun total calculé ne peut la remplacer", () => {
     const [row] = toTable({
       data: toParentData({
-        resultat: { status: 'entered', valeur: 80, incoherentDetail: 90 },
+        resultat: {
+          status: 'entered',
+          valeur: 80,
+          incoherentDetail: { sum: 90, isComplete: true },
+        },
       }),
       detailWarning: 'without-revert',
     });
@@ -288,10 +297,35 @@ describe('toSousIndicateurTable : valeurs d’une ligne qui a des enfants', () =
     ).not.toHaveProperty('revertLabel');
   });
 
+  it('ne propose pas de revenir à une somme impossible quand il manque des valeurs dans le détail', () => {
+    const [row] = toTable({
+      data: toParentData({
+        resultat: {
+          status: 'entered',
+          valeur: 80,
+          incoherentDetail: { sum: 90, isComplete: false },
+        },
+      }),
+    });
+
+    const { resultat } = (
+      row.cellOf(periode) as { warnings: Record<string, object> }
+    ).warnings;
+    expect(resultat).toMatchObject({
+      message: 'La somme des sous-indicateurs contredit ce total',
+      sumLabel: appLabels.indicateurTotalSaisiSomme({ detailSum: 90 }),
+    });
+    expect(resultat).not.toHaveProperty('revertLabel');
+  });
+
   it("ne signale rien pour les valeurs d'une source qui n'est pas saisie par la collectivité", () => {
     const [row] = toTable({
       data: toParentData({
-        resultat: { status: 'entered', valeur: 80, incoherentDetail: 90 },
+        resultat: {
+          status: 'entered',
+          valeur: 80,
+          incoherentDetail: { sum: 90, isComplete: true },
+        },
       }),
       detailWarning: 'none',
     });
@@ -322,6 +356,39 @@ describe('toSousIndicateurTable : valeurs d’une ligne qui a des enfants', () =
         value: 60,
       })
     );
+  });
+});
+
+describe('toSousIndicateurTable : ouverture d’un sous-indicateur', () => {
+  const data = toData([
+    toRowCell({ dateValeur: '2022-01-01', resultat: null }),
+  ]);
+
+  it('propose d’ouvrir un sous-indicateur qui n’a pas d’enfants', () => {
+    const [row] = toSousIndicateurTable({
+      data,
+      hasTotalRow: false,
+      detailWarning: 'with-revert',
+      visibleRows: data.rows,
+      periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
+      collectiviteId: 1,
+      isReadonly: true,
+      saveValeur: vi.fn(),
+      requestDetachSousIndicateur: undefined,
+      renameSousIndicateur: undefined,
+      focusedNameIndicateurId: null,
+      onNameEditingEnd: vi.fn(),
+      isExpanded: () => false,
+      onToggle: vi.fn(),
+    }).rows;
+
+    render(<>{row.title}</>);
+
+    expect(
+      screen.getByRole('link', {
+        name: appLabels.indicateurSousIndicateurOuvrir({ label: 'Verre' }),
+      })
+    ).toHaveProperty('href', expect.stringContaining('/indicateurs/perso/1'));
   });
 });
 

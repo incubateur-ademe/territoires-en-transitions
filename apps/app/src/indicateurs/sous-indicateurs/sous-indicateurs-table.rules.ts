@@ -20,6 +20,8 @@ export type SousIndicateurDatedValeur = Readonly<
   Pick<IndicateurValeur, 'dateValeur' | 'resultat' | 'objectif'>
 >;
 
+export type IncoherentDetail = Readonly<{ sum: number; isComplete: boolean }>;
+
 export type SousIndicateurCell =
   | Readonly<{ status: 'empty' }>
   | Extract<IndicateurTotal, { status: 'hidden' }>
@@ -32,7 +34,7 @@ export type SousIndicateurCell =
   | Readonly<{
       status: 'entered';
       valeur: number;
-      incoherentDetail: number | null;
+      incoherentDetail: IncoherentDetail | null;
     }>;
 
 export type SousIndicateurPeriodCells = Readonly<
@@ -121,6 +123,9 @@ const toCellFromTotal = (
     case 'complete':
       return { status: 'value', valeur: total.valeur };
     case 'incomplete':
+      if (total.filledCount === 0) {
+        return EMPTY_CELL;
+      }
       return {
         status: 'incomplete',
         filledCount: total.filledCount,
@@ -311,16 +316,25 @@ const toEnteredCell = ({
 }: {
   valeur: number;
   childrenCells: readonly (SousIndicateurCell | undefined)[];
-}): SousIndicateurCell => ({
-  status: 'entered',
-  valeur,
-  incoherentDetail: toIncoherentDetailSum({
+}): SousIndicateurCell => {
+  const childrenValeurs = childrenCells.map((cell) =>
+    hasValeur(cell) ? cell.valeur : null
+  );
+  const detailSum = toIncoherentDetailSum({ valeur, childrenValeurs });
+  return {
+    status: 'entered',
     valeur,
-    childrenValeurs: childrenCells.map((cell) =>
-      hasValeur(cell) ? cell.valeur : null
-    ),
-  }),
-});
+    incoherentDetail:
+      detailSum === null
+        ? null
+        : {
+            sum: detailSum,
+            isComplete: childrenValeurs.every(
+              (childValeur) => childValeur !== null
+            ),
+          },
+  };
+};
 
 const toCellsByDateOfNode = ({
   node,

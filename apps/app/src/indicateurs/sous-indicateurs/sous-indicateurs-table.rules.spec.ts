@@ -263,7 +263,7 @@ describe('buildSousIndicateursTableData', () => {
       expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toEqual({
         status: 'entered',
         valeur: 80,
-        incoherentDetail: 90,
+        incoherentDetail: { sum: 90, isComplete: false },
       });
     });
 
@@ -292,7 +292,7 @@ describe('buildSousIndicateursTableData', () => {
       expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toEqual({
         status: 'entered',
         valeur: 100,
-        incoherentDetail: 90,
+        incoherentDetail: { sum: 90, isComplete: true },
       });
     });
 
@@ -307,7 +307,7 @@ describe('buildSousIndicateursTableData', () => {
       expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toEqual({
         status: 'entered',
         valeur: 80,
-        incoherentDetail: 90,
+        incoherentDetail: { sum: 90, isComplete: false },
       });
     });
 
@@ -409,6 +409,52 @@ describe('buildSousIndicateursTableData', () => {
           filledCount: 2,
           expectedCount: 3,
           missingLabels: ['Air'],
+        },
+      },
+    ]);
+  });
+
+  it("laisse vide le résultat du total d'une date qui n'a que des objectifs, sans signaler de sous-indicateurs manquants", () => {
+    const { totalCells } = toTableData({
+      nodesById: toNodes([
+        { id: 1, label: 'Racine', enfantIds: [2, 3] },
+        { id: 2, label: 'Gaz', enfantIds: [] },
+        { id: 3, label: 'Eau', enfantIds: [] },
+      ]),
+      valeursByIndicateurId: new Map([
+        [2, [{ dateValeur: '2027-01-01', resultat: null, objectif: 4 }]],
+      ]),
+      totalsByIndicateurId: new Map([
+        [
+          1,
+          [
+            {
+              dateValeur: '2027-01-01',
+              resultat: {
+                status: 'incomplete',
+                filledCount: 0,
+                expectedCount: 2,
+              },
+              objectif: {
+                status: 'incomplete',
+                filledCount: 1,
+                expectedCount: 2,
+              },
+            },
+          ],
+        ],
+      ]),
+    });
+
+    expect(totalCells).toEqual([
+      {
+        dateValeur: '2027-01-01',
+        resultat: EMPTY,
+        objectif: {
+          status: 'incomplete',
+          filledCount: 1,
+          expectedCount: 2,
+          missingLabels: ['Eau'],
         },
       },
     ]);
