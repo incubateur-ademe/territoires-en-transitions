@@ -24,6 +24,7 @@ Les changements incompatibles ont été acceptés pour cette livraison. L'ensemb
 - Un engagement sélectionné sans valeur chiffrée lisible est conservé sans cible avec un warning. Les valeurs explicites invalides, les unités ou années contradictoires et les contraintes numériques restent contrôlées. La sélection Oui/Non reste obligatoire lorsqu'une ligne est renseignée.
 - Pour un engagement qualitatif, l'interprétation existante distingue une information à conserver, une absence déclarée et une incertitude. Une information comme "Site identifié" est conservée à l'identique dans la description de l'action automatique ; une absence déclarée est omise ; une incertitude conserve le texte avec un warning. Aucun objectif ni statut n'en est déduit. Une réponse explicite Oui/Non ou un texte chiffré est conservé directement, car il ne peut pas constituer une absence déclarée au sens de ce contrat.
 - L'exemple officiel intact est reconnu par l'ensemble de ses cellules, même dans la section B. Un titre identique ne suffit pas à exclure une fiche modifiée.
+- Pour un indicateur libre quantitatif, une unité déclarée dans le titre ou identifiée dans les valeurs est conservée. L'unité du catalogue s'applique aux références connues ; leur titre n'est pas réinterprété. Si aucune unité n'est disponible après la lecture des valeurs, l'assistance IA existante interprète le titre. Aucun préfixe français ne déclenche une unité de comptage. Le titre source et l'unité retenue sont conservés dans le checkpoint et signalés dans le compte rendu. Une ambiguïté bloque l'import et demande une unité explicite, sans valeur par défaut.
 - Les erreurs de valeurs citent la saisie ; les diagnostics de lecture distinguent les actions homonymes par leur axe.
 
 ## Fourchettes et limites
@@ -34,7 +35,7 @@ La reconnaissance de l'exemple couvre le contenu du canevas connu, avec normalis
 
 ## Architecture et reprise
 
-Le lecteur conserve les cellules originales. Les correspondances de libellés et les citations de dates complètent les interprétations numériques existantes. Les titres de section sont reconnus avant leurs champs et colonnes, puis les dates : une colonne de sous-action ne doit pas être interprétée comme un champ de fiche avant de connaître sa section. L'orchestrateur utilise le même service LLM ; aucun fournisseur, flag ou modèle métier supplémentaire n'est ajouté.
+Le lecteur conserve les cellules originales. Les correspondances de libellés et les citations de dates complètent les interprétations numériques existantes. Les titres de section sont reconnus avant leurs champs et colonnes, puis les dates. Les unités implicites sont interprétées après les valeurs, qui peuvent déjà fournir l'unité. Une colonne de sous-action ne doit pas être interprétée comme un champ de fiche avant de connaître sa section. L'orchestrateur utilise le même service LLM ; aucun fournisseur, flag ou modèle métier supplémentaire n'est ajouté.
 
 Les libellés du compte rendu sont définis dans la configuration Électrification. Les localisations utilisent des clés d'entités typées ; les champs du canevas et l'année d'objectif réutilisent leur définition documentaire. Les messages contextualisés restent dans les fichiers `*.errors.ts`, sans texte destiné à l'utilisateur construit dans les services de résolution ou de persistance.
 
@@ -42,4 +43,6 @@ Une absence déclarée conserve la citation complète de sa cellule. Le code ref
 
 ## Qualification
 
-Les tests réutilisent les suites existantes et un LLM simulé : lecture DOCX, résolution, reprise, persistance et conservation des erreurs bloquantes. La recette humaine doit ensuite vérifier le document du 3 décembre avec le catalogue publié et le modèle réel, notamment les dates libres et les libellés rapprochés. Elle reste à réaliser après déploiement.
+Les tests réutilisent les suites existantes et un LLM simulé : lecture DOCX, résolution, reprise, persistance et conservation des erreurs bloquantes. La recette humaine doit ensuite vérifier le document du 3 décembre avec le catalogue publié et le modèle réel, notamment les dates libres, les libellés rapprochés et les unités déduites des titres. Les citations vérifiées lient les réponses à leurs cellules ; elles ne prouvent pas la justesse sémantique du modèle. Elle reste à réaliser après déploiement.
+
+Vérification locale du 3 décembre après suppression de la règle de préfixe : 252 tests d'extraction, résolution et reprise passent (29,6 s de tests), ainsi que les 29 tests du parcours complet (11,6 s). Le passage ciblé de six cas d'unités prend 5,5 s de tests avec le setup partagé existant. Les ajouts vérifient la lecture du DOCX jusqu'à la préparation du plan et la reprise du checkpoint ; aucun nouveau fichier de tests. TypeScript, lint avec le graphe Nx, formatage et vérification du diff passent.

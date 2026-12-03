@@ -113,6 +113,16 @@ avec une erreur documentaire. Pour une cible d'engagement, les motifs
 `contradiction` et `instruction` arrêtent également l'extraction. Les autres
 motifs conservent l'engagement sans cet objectif, avec un avertissement.
 
+Pour un indicateur libre quantitatif sans unité disponible après lecture des
+valeurs, le modèle interprète son titre. Aucun préfixe comme "Nombre de" ne
+fixe l'unité. Une unité explicite ou celle d'une référence au catalogue garde
+la priorité. Une interprétation ambiguë demande de préciser l'unité dans le
+document, sans valeur par défaut. La décision est conservée dans
+`checkpoint.fieldInterpretations` et signalée dans `checkpoint.warnings`,
+avec le titre source et l'unité retenue. La reprise les conserve sans nouvel
+appel. Vérifier ces rapprochements avec le modèle réel, notamment les titres
+qui comptent des unités physiques comme "Nombre de kWh consommés".
+
 Les sources originales et les interprétations retenues sont conservées dans
 `checkpoint.sources` et `checkpoint.interpretations`, avec `numberId`, `yearId`
 et les extraits justificatifs. Les valeurs sont lues dans les occurrences

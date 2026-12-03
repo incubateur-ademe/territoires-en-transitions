@@ -21,9 +21,10 @@ plus anciennes restent datées.
 - [x] Rapprocher les variantes de libellés par IA après comparaison normalisée au canevas : sections, puis champs et colonnes, puis dates. Accepter les axes ponctués et les sous-axes libres.
 - [x] Conserver les engagements non chiffrés ; interpréter les réponses qualitatives sans exception de vocabulaire et conserver le texte en cas d'incertitude.
 - [x] Écarter l'exemple intact sans supprimer une fiche modifiée.
+- [x] Supprimer la déduction d'unité par préfixe du titre : réutiliser l'assistance IA après lecture des valeurs, uniquement pour les indicateurs libres sans unité. Signaler l'unité retenue, bloquer les ambiguïtés et préserver la décision à la reprise.
 - [x] Conserver les avertissements et décisions de lecture dans le checkpoint et le compte rendu.
 - [x] Centraliser les libellés du compte rendu, les messages contextualisés et les paramètres du canevas ; réutiliser leurs définitions dans l'extraction, la résolution et la persistance.
-- [x] Qualifier les suites automatisées existantes avec LLM simulé : Validation initiale du 3 décembre : 401 tests ciblés passent (extraction, résolution, persistance, parcours complet, historique et statuts), avec TypeScript et lint. Après les corrections de lecture et les retours de revue, les 248 tests d'extraction et reprise et les 29 tests du parcours complet passent, ainsi que TypeScript, le lint et le formatage. Les nouveaux cas reproduisent les colonnes de sous-actions sous un titre modifié et la forme d'axe "1) titre" ; une colonne inconnue reste bloquante. Après centralisation des libellés, les quatre suites existantes couvrant 330 cas sont validées : 329 cas passent au premier lancement, puis le cas en timeout passe seul sans modification du délai.
+- [x] Qualifier les suites existantes avec LLM simulé : 252 tests d'extraction, résolution et reprise, et 29 tests du parcours complet passent. Les unités implicites, les refus sans valeur par défaut, la priorité aux unités explicites et la reprise sont couverts. TypeScript, lint avec le graphe Nx, formatage et vérification du diff passent. Aucun appel IA réel.
 - [ ] Déployer et reprendre la recette du document réel du 3 décembre avec lancement humain.
 
 Ne pas prendre automatiquement le maximum d'une fourchette. Les références

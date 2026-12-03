@@ -11,6 +11,21 @@ import { aiPlanImportJobErrorMessages } from '../../ai-plan-import.errors';
 import { ElectrificationImportLocations as Locations } from '../electrification-import-locations';
 
 export const electrificationExtractionErrors = {
+  INTERPRETED_ELECTRIFICATION_UNIT: {
+    kind: 'warning',
+    message:
+      "Unité déduite du titre avec l'aide de l'IA. Vérifiez l'unité retenue.",
+  },
+  MISSING_INDICATEUR_UNIT: {
+    kind: 'document-error',
+    message:
+      'L\'unité ne peut pas être déduite du titre sans ambiguïté. Précisez-la dans le titre, par exemple "Consommation (unité : kWh)", ou dans les valeurs.',
+  },
+  AI_UNIT_INTERPRETATION_FAILED: {
+    kind: 'processing-error',
+    message:
+      "L'aide à la lecture de l'unité n'a pas abouti. Réessayez l'import ou précisez l'unité dans le titre de l'indicateur.",
+  },
   OMITTED_ELECTRIFICATION_DATE: {
     kind: 'warning',
     message:
@@ -266,6 +281,20 @@ export class ElectrificationExtractionErrors {
       } : ${expected
         .map((label) => `"${label}"`)
         .join(', ')}. Rétablissez le libellé du canevas Word.`,
+    };
+  }
+
+  static interpretedUnit(
+    source: ElectrificationDocumentSource,
+    unit: string
+  ): ElectrificationIssue {
+    const issue = this.issue(
+      'INTERPRETED_ELECTRIFICATION_UNIT',
+      source.location
+    );
+    return {
+      ...issue,
+      message: `${issue.message} Titre : "${source.text}". Unité retenue : "${unit}".`,
     };
   }
 
