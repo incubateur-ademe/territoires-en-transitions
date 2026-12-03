@@ -14,9 +14,18 @@ import { IndicateurPeriodes } from '@tet/domain/indicateurs';
 import type { PreparedValue } from '../data/prepare-data';
 import { CellValue } from './cell-value';
 
+export type DeletedValeur = Pick<
+  PreparedValue,
+  | 'periode'
+  | 'resultat'
+  | 'objectif'
+  | 'resultatCommentaire'
+  | 'objectifCommentaire'
+>;
+
 type ConfirmDeleteProps = {
   unite: string;
-  valeur: PreparedValue;
+  valeur: DeletedValeur;
   onDismissConfirm: (overwrite: boolean) => void;
 };
 
