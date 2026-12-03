@@ -1697,7 +1697,7 @@ describe('Résolution des fiches actions Électrification', () => {
       await expectExtractionIssue('UNRESOLVED_ELECTRIFICATION_VALUE');
     });
 
-    test('lit les périodes, les libellés simples et les axes libres sans assistance IA', async () => {
+    test('lit les périodes et axes libres et rapproche les libellés modifiés par IA', async () => {
       const rows = actionRows({
         Axe: '5.',
         'Sous-axe (facultatif)': '1-2-2 Informer les habitants',
@@ -1710,6 +1710,14 @@ describe('Résolution des fiches actions Électrification', () => {
       );
       assert(pilotRow);
       pilotRow[0].text = 'Structure pilote';
+      const axeRow = rows.find((row) => row[0].text === 'Axe');
+      assert(axeRow);
+      axeRow[0].text = 'Axe 7 & 8';
+      expectedInterpretationCalls = 2;
+      for (const value of ['Axe', 'Structure pilote (facultatif)'])
+        generate.mockResolvedValueOnce(
+          success({ data: { value }, tokens: emptyTokenUsage() })
+        );
       rows[17][0].text = 'ous-actions (facultatif)';
       rows[19][0].text = 'Étude';
       rows[19][1].text = 'S1 2027';
@@ -1732,7 +1740,7 @@ describe('Résolution des fiches actions Électrification', () => {
           titre: '1-2-2 Informer les habitants',
         })
       );
-      expect(result.checkpoint.warnings).toHaveLength(2);
+      expect(result.checkpoint.warnings).toHaveLength(3);
       const resumed = await prepareService.prepare(
         {
           catalogueVersion: config.version,
@@ -1785,23 +1793,76 @@ describe('Résolution des fiches actions Électrification', () => {
       }
     );
 
-    test('conserve le texte de l’engagement qualitatif sans fabriquer de cible', async () => {
-      const engagements = structuredClone(template.sections[0].rows);
-      engagements[8][2].text = 'Oui';
-      engagements[8][3].text = 'Site identifié';
-      await useForm({ engagements, fiches: [] });
-      const result = await prepared();
-      expect(result.prepared.fichesEngagements).toEqual([
-        expect.objectContaining({
-          description: 'Site identifié',
-          statut: StatutEnum.A_VENIR,
-        }),
-      ]);
-      expect(result.prepared.cibles).toEqual([]);
-      expect(result.prepared.report.issues).toContainEqual(
-        expect.objectContaining({ code: 'QUALITATIVE_ELECTRIFICATION_TARGET' })
-      );
-    });
+    test.each([
+      { text: 'Site identifié', status: 'retained' },
+      { text: 'Sans objet', status: 'absent' },
+      { text: 'À préciser éventuellement', status: 'unresolved' },
+      { text: 'Non', status: null },
+    ] as const)(
+      'conserve ou omet le texte qualitatif selon sa lecture : $text',
+      async ({ text, status }) => {
+        const engagements = structuredClone(template.sections[0].rows);
+        engagements[8][2].text = 'Oui';
+        engagements[8][3].text = text;
+        if (status) {
+          expectedInterpretationCalls = 1;
+          generate.mockResolvedValueOnce(
+            success({
+              data: {
+                status,
+                values: [],
+                ...(status !== 'unresolved' ? { quote: text } : {}),
+                rejection:
+                  status === 'unresolved'
+                    ? { reason: 'ambiguity', quote: text }
+                    : null,
+              },
+              tokens: emptyTokenUsage(),
+            })
+          );
+        }
+        await useForm({ engagements, fiches: [] });
+        const result = await prepared();
+        expect(result.prepared.fichesEngagements).toHaveLength(1);
+        expect(result.prepared.fichesEngagements[0].description).toBe(
+          status === 'absent' ? undefined : text
+        );
+        expect(result.prepared.fichesEngagements[0].statut).toBe(
+          StatutEnum.A_VENIR
+        );
+        expect(result.prepared.cibles).toEqual([]);
+        expect(
+          result.prepared.report.issues.filter(
+            ({ code }) => code === 'QUALITATIVE_ELECTRIFICATION_TARGET'
+          )
+        ).toHaveLength(status === 'absent' ? 0 : 1);
+        expect(
+          await prepareService.prepare(
+            {
+              catalogueVersion: config.version,
+              collectiviteId: context.collectiviteId,
+              resumeFrom: result.checkpoint,
+            },
+            { user: context.user }
+          )
+        ).toEqual(success(result));
+        if (status === 'absent') {
+          const tampered = structuredClone(result.checkpoint);
+          const interpreted = tampered.interpretations[0];
+          assert(interpreted.status === 'absent');
+          const original = tampered.sources.find(
+            ({ id }) => id === interpreted.sourceId
+          );
+          assert(original);
+          original.text = 'Non';
+          interpreted.quote = 'Non';
+          expect(
+            electrificationExtractionCheckpointSchema.safeParse(tampered)
+              .success
+          ).toBe(false);
+        }
+      }
+    );
 
     test('importe un engagement non chiffré sans objectif et conserve le warning à la reprise', async () => {
       const engagement = config.engagements[0];
@@ -3968,6 +4029,25 @@ describe('Résolution des fiches actions Électrification', () => {
           expect(onCheckpoint).not.toHaveBeenCalled();
         }
       );
+
+      test('refuse de conserver comme texte une observation numérique à extraire', async () => {
+        await useObservation();
+        expectedInterpretationCalls = 1;
+        generate.mockResolvedValueOnce(
+          success({
+            data: {
+              status: 'retained',
+              values: [],
+              quote: observationText,
+              rejection: null,
+            },
+            tokens: emptyTokenUsage(),
+          })
+        );
+        await expectExtractionIssue(
+          'INVALID_ELECTRIFICATION_VALUE_INTERPRETATION'
+        );
+      });
 
       test('refuse une interprétation qui omet un autre nombre du champ', async () => {
         await useObservation(`${observationText}, soit 53 unités`);

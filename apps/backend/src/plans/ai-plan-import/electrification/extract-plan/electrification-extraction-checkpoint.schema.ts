@@ -83,15 +83,21 @@ export const electrificationExtractionCheckpointSchema = z
             source &&
             (interpretation.status === 'unresolved'
               ? interpretation.values.length === 0 &&
-                response.engagements.some(
-                  ({ cibles }) =>
-                    cibles.some((cible) => cible.source === source.id) &&
-                    cibles.every(({ valeur }) => valeur === null)
+                response.engagements.some(({ cibles, description }) =>
+                  cibles.length
+                    ? cibles.some((cible) => cible.source === source.id) &&
+                      cibles.every(({ valeur }) => valeur === null)
+                    : description === source.text.trim()
                 )
               : ElectrificationValueInterpretationRules.hasEvidence(
                   source.text,
                   interpretation
-                ))
+                ) &&
+                (interpretation.status !== 'retained' ||
+                  response.engagements.some(
+                    ({ cibles, description }) =>
+                      !cibles.length && description === source.text.trim()
+                  )))
           );
         })
       );

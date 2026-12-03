@@ -217,8 +217,8 @@ export class ElectrificationIndicateursDocumentRules {
       return success({ value: null, year: defaultYear, unit: null });
     const date = text.match(/\s*\((\d{4})\)\s*$/);
     const value = date ? text.slice(0, date.index).trim() : text;
-    const boolean = Values.normalize(value);
-    if (boolean === 'oui' || boolean === 'non') {
+    const boolean = Values.boolean(value);
+    if (boolean !== null) {
       const year = date ? Number(date[1]) : defaultYear;
       if (year === 0 || (date && defaultYear !== null && year !== defaultYear))
         return failure([
@@ -226,7 +226,7 @@ export class ElectrificationIndicateursDocumentRules {
         ]);
       return year === null
         ? failure([Errors.valueIssue('MISSING_INDICATEUR_YEAR', source)])
-        : success({ value: boolean === 'oui', year, unit: null });
+        : success({ value: boolean, year, unit: null });
     }
     if (declaredBoolean && Interpretation.numbers(text).length > 0)
       return failure([
