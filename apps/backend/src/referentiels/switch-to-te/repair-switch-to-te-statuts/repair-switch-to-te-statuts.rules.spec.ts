@@ -1,4 +1,5 @@
 import {
+  ActionTypeEnum,
   StatutAvancementEnum,
   type ActionScore,
   type ActionStatutCreate,
@@ -6,7 +7,10 @@ import {
 import {
   applyRepairDecisionsToActionStatuts,
   decideRepairStatuts,
+  withCiblesVisibiliteALaBascule,
 } from './repair-switch-to-te-statuts.rules';
+import { type ActionCible } from '../shared/action-cible';
+import { type SwitchToTeContext } from '../shared/switch-to-te-context';
 
 const COLLECTIVITE_ID = 1;
 
@@ -131,5 +135,54 @@ describe('applyRepairDecisionsToActionStatuts', () => {
     });
     // l'objet d'entrée n'est pas modifié
     expect(actionStatuts['te_1.1.1.3']).toBe(nonConcerne);
+  });
+});
+
+describe('withCiblesVisibiliteALaBascule', () => {
+  const cible = (actionId: string, concernee: boolean): ActionCible => ({
+    actionId,
+    actionType: ActionTypeEnum.SOUS_ACTION,
+    hasExprScore: false,
+    concernee,
+    aDesTachesEnfant: false,
+    actionsOrigine: [],
+    originesConcernees: [],
+    originesCommentaire: [],
+  });
+
+  test("reprend la visibilité du snapshot post-bascule, pas celle d'aujourd'hui", () => {
+    const ctx = {
+      cibles: {
+        sousActionsEtTaches: [
+          // activée depuis la bascule
+          cible('te_6.3.4.1', true),
+          // masquée depuis la bascule
+          cible('te_1.1.1.2', false),
+          // absente du snapshot : considérée visible
+          cible('te_9.9.9.9', false),
+        ],
+        mesures: [],
+        commentaires: [],
+      },
+    } as unknown as SwitchToTeContext;
+
+    const result = withCiblesVisibiliteALaBascule(
+      ctx,
+      new Map([
+        ['te_6.3.4.1', { concerne: false } as ActionScore],
+        ['te_1.1.1.2', { concerne: true } as ActionScore],
+      ])
+    );
+
+    expect(
+      result.cibles.sousActionsEtTaches.map(({ actionId, concernee }) => ({
+        actionId,
+        concernee,
+      }))
+    ).toEqual([
+      { actionId: 'te_6.3.4.1', concernee: false },
+      { actionId: 'te_1.1.1.2', concernee: true },
+      { actionId: 'te_9.9.9.9', concernee: true },
+    ]);
   });
 });

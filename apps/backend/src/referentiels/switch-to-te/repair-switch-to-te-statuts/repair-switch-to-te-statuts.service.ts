@@ -25,6 +25,7 @@ import { RepairSwitchToTeStatutsRepository } from './repair-switch-to-te-statuts
 import {
   applyRepairDecisionsToActionStatuts,
   decideRepairStatuts,
+  withCiblesVisibiliteALaBascule,
   type RepairStatutDecision,
 } from './repair-switch-to-te-statuts.rules';
 
@@ -143,12 +144,15 @@ export class RepairSwitchToTeStatutsService {
         )
       : [];
 
+    const postSwitchScoreMap = buildScoreMapByActionId(
+      postSwitchSnapshot.scoresPayload.scores
+    );
     const { decisions, ignoredActionIds } = decideRepairStatuts({
       intactNonConcerneActionIds,
-      expectedStatuts: mergeStatuts(ctx),
-      postSwitchScoreMap: buildScoreMapByActionId(
-        postSwitchSnapshot.scoresPayload.scores
+      expectedStatuts: mergeStatuts(
+        withCiblesVisibiliteALaBascule(ctx, postSwitchScoreMap)
       ),
+      postSwitchScoreMap,
     });
 
     let appliedActionIds: Set<string> | null = null;
