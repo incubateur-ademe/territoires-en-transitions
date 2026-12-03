@@ -179,6 +179,13 @@ export const mergeStatuts = (ctx: SwitchToTeContext): ActionStatutCreate[] => {
       // NON_CONCERNE si aucune origine n'est concernée, et pas de ligne écrite
       // en base.
       continue;
+    } else if (cible.originesConcernees.length === 0 && !cible.concernee) {
+      // cible TE masquée par la personnalisation le jour de la bascule : écrire
+      // « Non concerné » la laisserait bloquée en « Non concerné » si la
+      // collectivité l'active plus tard (réponse à une question de
+      // personnalisation), alors que personne ne l'a choisi pour le
+      // référentiel TE. Sans effet sur le score tant qu'elle reste masquée.
+      derivedStatut = { statut: StatutAvancementEnum.NON_RENSEIGNE };
     } else if (cible.originesConcernees.length === 0) {
       derivedStatut = deriveStatutFromProjection({
         concernedSourceCount: 0,

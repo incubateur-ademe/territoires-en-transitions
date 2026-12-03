@@ -507,16 +507,60 @@ describe('mergeStatuts', () => {
       expect(pasFait).toBeCloseTo(0.3);
     });
 
-    it("émet NON_CONCERNE si aucune origine n'est concernée", () => {
+    it.each([
+      {
+        cas: 'origines masquées ou saisies « Non concerné »',
+        actionsOrigine: [
+          {
+            referentielId: ReferentielIdEnum.CAE,
+            actionId: 'cae_1.2.3.1',
+            ponderation: 1,
+            nom: null,
+          },
+          {
+            referentielId: ReferentielIdEnum.ECI,
+            actionId: 'eci_2.1.1',
+            ponderation: 1,
+            nom: null,
+          },
+        ],
+      },
+      { cas: 'origines absentes', actionsOrigine: [] },
+    ])(
+      "émet NON_RENSEIGNE si la cible est masquée et qu'aucune origine n'est concernée ($cas)",
+      ({ actionsOrigine }) => {
+        const ctx = createCtx(
+          [
+            createCible({
+              actionId: 'te_1.2.4.1',
+              concernee: false,
+              actionsOrigine,
+              originesConcernees: [],
+            }),
+          ],
+          teDesactivee('te_1.2.4.1')
+        );
+
+        expect(mergeStatuts(ctx)).toEqual([
+          {
+            collectiviteId: 1,
+            actionId: 'te_1.2.4.1',
+            statut: StatutAvancementEnum.NON_RENSEIGNE,
+          },
+        ]);
+      }
+    );
+
+    it("émet NON_CONCERNE si la cible est visible et qu'aucune origine n'est concernée (non-régression)", () => {
       const ctx = createCtx(
         [
           createCible({
             actionId: 'te_1.2.4.1',
-            concernee: false,
+            concernee: true,
             originesConcernees: [],
           }),
         ],
-        teDesactivee('te_1.2.4.1')
+        tePotentiel5('te_1.2.4.1')
       );
 
       expect(mergeStatuts(ctx)).toEqual([

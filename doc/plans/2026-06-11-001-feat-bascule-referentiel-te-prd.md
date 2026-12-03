@@ -242,7 +242,7 @@ Guards **avant** la transaction. Échec des étapes 1–3 → **rollback total**
 | `preuve_reglementaire`, `preuve_complementaire` | Liens conservés sur CAE/ECI ; fichiers en bibliothèque | — |
 | `discussion*` | **Non migrées** — historique conservé sur CAE/ECI archivés jusqu'au débranchement complet des anciens référentiels | — |
 
-Règle transversale : sources `concerne = false` (non concerné explicite ou désactivées par personnalisation) ignorées avant toute fusion.
+Règle transversale : sources `concerne = false` (non concerné explicite ou désactivées par personnalisation) ignorées avant toute fusion. Exception pour `mergeStatuts` : si aucune source n'est concernée et que l'action TE est elle-même désactivée à la bascule, le statut écrit est « non renseigné » et non « non concerné » (cf. [Annexe A — mergeStatuts](#a--algorithmes-de-fusion)).
 
 ### Snapshots
 
@@ -545,7 +545,7 @@ Pour chaque action TE avec correspondance d'origine :
 1. Lire les scores sources depuis les snapshots `pre-switch-te` ; filtrer sources `concerne = false` ; appliquer arbre TE avec **personnalisation courante** ; projeter via pondération d'origine.
 2. Dériver triplet `[fait, programme, pas_fait]` depuis points projetés.
 3. **Post-traitement TE** : arrondi à l'inférieur au pas de 5 % pour triplets mixtes (`fait` et `programme` → multiple de 5 % immédiatement inférieur ; ex. 74 % → 70 %) ; `pas_fait = 1 - fait - programme` ; triplet pur → statut discret.
-4. Persister : triplet pur → `fait`/`programme`/`pas_fait` ; mixte → `detaille` ; aucune source concernée → `non_renseigne` + `concerne = false` ; sources concernées sans avancement → `non_renseigne` + `concerne = true`.
+4. Persister : triplet pur → `fait`/`programme`/`pas_fait` ; mixte → `detaille` ; aucune source concernée → `non_renseigne` + `concerne = false` (action TE active) ou `non_renseigne` + `concerne = true` (action TE désactivée) ; sources concernées sans avancement → `non_renseigne` + `concerne = true`.
 
 > Statut UI « non concerné » = `avancement = non_renseigne` + `concerne = false` (cf. `actionStatutCreateToActionStatutInDatabase`).
 
@@ -561,7 +561,8 @@ Pour chaque action TE avec correspondance d'origine :
 | Source(s) `non concerne` | Ignorées ; projection sur `concerne = true` uniquement |
 | 1 source `fait` + 1 `non concerne` | Équivalent 1→1 sur la source concernée |
 | Fusion CAE + ECI → même TE | Toutes sources concernées via `action_origine` |
-| Toutes sources `non concerne` | `non_renseigne` + `concerne = false` |
+| Toutes sources `non concerne` (ou absentes), action TE active | `non_renseigne` + `concerne = false` |
+| Toutes sources `non concerne` (ou absentes), action TE désactivée à la bascule | `non_renseigne` + `concerne = true` : une action désactivée par la personnalisation est déjà non concernée pour le score ; écrire « non concerné » la laisserait bloquée en « non concerné » une fois activée |
 | Action TE native | Pas de statut migré |
 | Action TE désactivée à la bascule | Même projection qu'une action active, sur les points référentiel |
 | Tâche, sous-mesure porteuse de tâches ou à `exprScore` | Pas de statut migré, même si aucune source n'est concernée |

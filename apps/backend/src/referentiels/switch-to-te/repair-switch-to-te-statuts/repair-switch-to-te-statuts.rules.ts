@@ -8,14 +8,17 @@ import {
   type ActionScore,
   type ActionStatutCreate,
 } from '@tet/domain/referentiels';
+import { isCibleConcernee } from '../shared/action-cible';
+import { type SwitchToTeContext } from '../shared/switch-to-te-context';
 
 /**
  * Décision pour un statut TE « Non concerné » resté intact depuis la bascule :
  * - `update` : la bascule corrigée écrirait ce statut ;
  * - `delete` : la bascule corrigée n'écrirait aucune ligne (tâche, sous-mesure
  *   porteuse de tâches, `exprScore`) ;
- * - `keep` : la bascule corrigée écrirait aussi « Non concerné » (toutes les
- *   origines sont non concernées).
+ * - `keep` : la bascule corrigée écrirait aussi « Non concerné ». Plus
+ *   atteignable depuis que `mergeStatuts` écrit « Non renseigné » sur une
+ *   cible masquée sans origine concernée (cf. `withCiblesVisibiliteALaBascule`).
  */
 export type RepairStatutDecision =
   | { actionId: string; decision: 'update'; statut: ActionStatutCreate }
@@ -30,6 +33,26 @@ export type RepairStatutsDecisions = {
    */
   ignoredActionIds: string[];
 };
+
+/**
+ * Rejoue la visibilité des cibles telle qu'elle était à la bascule (snapshot
+ * `post-switch-te`) plutôt que celle d'aujourd'hui : une mesure masquée à la
+ * bascule puis activée depuis doit être traitée comme la bascule corrigée
+ * l'aurait fait, c'est-à-dire comme une cible masquée.
+ */
+export const withCiblesVisibiliteALaBascule = (
+  ctx: SwitchToTeContext,
+  postSwitchScoreMap: Map<string, ActionScore>
+): SwitchToTeContext => ({
+  ...ctx,
+  cibles: {
+    ...ctx.cibles,
+    sousActionsEtTaches: ctx.cibles.sousActionsEtTaches.map((cible) => ({
+      ...cible,
+      concernee: isCibleConcernee(postSwitchScoreMap, cible.actionId),
+    })),
+  },
+});
 
 /**
  * Compare les statuts « Non concerné » intacts aux statuts qu'écrirait la

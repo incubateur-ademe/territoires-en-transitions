@@ -38,6 +38,9 @@ const { teMesureId, caeOrigineActionId } =
 const TE_SOUS_MESURE_REPRISE = 'te_1.1.1.2'; // origine cae_1.1.2.2.1
 const TE_SOUS_MESURE_MODIFIEE = 'te_1.1.1.4';
 const TE_SOUS_MESURE_ACTIVE_A_LA_BASCULE = 'te_1.1.1alter.1';
+// origine unique cae_1.1.2.2.3, saisie « Non concerné » avant la bascule
+const TE_SOUS_MESURE_SANS_ORIGINE_CONCERNEE = 'te_1.1.1.1';
+const CAE_ORIGINE_NON_CONCERNEE = 'cae_1.1.2.2.3';
 
 describe('Rattrapage des statuts TE des collectivités déjà basculées', () => {
   let app: INestApplication;
@@ -187,6 +190,13 @@ describe('Rattrapage des statuts TE des collectivités déjà basculées', () =>
       caeOrigineActionId,
       StatutAvancementEnum.FAIT
     );
+    await setActionStatutForCollectivite(
+      router,
+      adminUser,
+      collectiviteId,
+      CAE_ORIGINE_NON_CONCERNEE,
+      StatutAvancementEnum.NON_CONCERNE
+    );
     await setPcaet(adminCaller, collectiviteId, false);
     await adminCaller.referentiels.switchToTe({ collectiviteId });
 
@@ -201,6 +211,13 @@ describe('Rattrapage des statuts TE des collectivités déjà basculées', () =>
     await writeNonConcerne(
       collectiviteId,
       TE_SOUS_MESURE_REPRISE,
+      adminUser.id,
+      basculeModifiedAt
+    );
+    // sous-mesure masquée sans origine concernée : « Non renseigné » attendu
+    await writeNonConcerne(
+      collectiviteId,
+      TE_SOUS_MESURE_SANS_ORIGINE_CONCERNEE,
       adminUser.id,
       basculeModifiedAt
     );
@@ -318,10 +335,19 @@ describe('Rattrapage des statuts TE des collectivités déjà basculées', () =>
           appliquee: null,
         }),
         expect.objectContaining({ actionId: teMesureId, decision: 'delete' }),
-        // désactivée à la bascule, origines non concernées : reste NC
-        expect.objectContaining({ decision: 'keep', appliquee: null }),
+        // désactivée à la bascule, origines non concernées : « Non renseigné »
+        expect.objectContaining({
+          actionId: TE_SOUS_MESURE_SANS_ORIGINE_CONCERNEE,
+          decision: 'update',
+          statut: expect.objectContaining({
+            statut: StatutAvancementEnum.NON_RENSEIGNE,
+          }),
+          appliquee: null,
+        }),
       ])
     );
+    // une cible masquée n'est jamais projetée en « Non concerné »
+    expect(report.lignes.map((ligne) => ligne.decision)).not.toContain('keep');
     const actionIds = report.lignes.map((ligne) => ligne.actionId);
     expect(actionIds).not.toContain(TE_SOUS_MESURE_MODIFIEE);
     expect(actionIds).not.toContain(TE_SOUS_MESURE_ACTIVE_A_LA_BASCULE);
@@ -346,10 +372,6 @@ describe('Rattrapage des statuts TE des collectivités déjà basculées', () =>
       { collectiviteId, dryRun: false }
     );
     expect(report.compteurs.nonAppliquees).toBe(0);
-    const keptActionIds = report.lignes
-      .filter((ligne) => ligne.decision === 'keep')
-      .map((ligne) => ligne.actionId);
-    expect(keptActionIds.length).toBeGreaterThan(0);
 
     const statuts = await listTeStatuts(collectiviteId);
     const byActionId = new Map(statuts.map((s) => [s.actionId, s]));
@@ -362,9 +384,14 @@ describe('Rattrapage des statuts TE des collectivités déjà basculées', () =>
     expect(byActionId.get(TE_SOUS_MESURE_REPRISE)?.modifiedAt).toBe(
       report.repairedAt
     );
+    expect(byActionId.get(TE_SOUS_MESURE_SANS_ORIGINE_CONCERNEE)).toMatchObject(
+      {
+        avancement: StatutAvancementEnum.NON_RENSEIGNE,
+        concerne: true,
+      }
+    );
     expect(byActionId.has(teMesureId)).toBe(false);
     for (const actionId of [
-      ...keptActionIds,
       TE_SOUS_MESURE_MODIFIEE,
       TE_SOUS_MESURE_ACTIVE_A_LA_BASCULE,
     ]) {
@@ -405,5 +432,28 @@ describe('Rattrapage des statuts TE des collectivités déjà basculées', () =>
     );
     expect(score?.desactive).toBe(false);
     expect(score?.pointFait).toBeGreaterThan(0);
+  });
+
+  test('mesure activée depuis la bascule : traitée comme masquée, « Non renseigné » plutôt que « Non concerné »', async () => {
+    const { collectiviteId, adminCaller } = await setupAncienneBascule();
+    // la collectivité répond à la question après la bascule (cas 5030)
+    await setPcaet(adminCaller, collectiviteId, true);
+
+    const report = await serviceRoleCaller.referentiels.repairSwitchToTeStatuts(
+      { collectiviteId }
+    );
+
+    expect(report.lignes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          actionId: TE_SOUS_MESURE_SANS_ORIGINE_CONCERNEE,
+          decision: 'update',
+          statut: expect.objectContaining({
+            statut: StatutAvancementEnum.NON_RENSEIGNE,
+          }),
+          activeAujourdhui: true,
+        }),
+      ])
+    );
   });
 });
