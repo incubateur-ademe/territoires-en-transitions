@@ -78,8 +78,8 @@ locals {
       domains = {
         app     = ["http://app.territoiresentransitions.fr"]
         backend = ["http://api.territoiresentransitions.fr", "http://app.territoiresentransitions.fr/api"]
-        # www d'abord : c'est l'URL canonique du site sur Koyeb (SITE_URL).
-        site = ["http://www.territoiresentransitions.fr", "http://territoiresentransitions.fr"]
+        # www seul : l'apex reste proxifié par Cloudflare, qui le redirige vers www.
+        site = ["https://www.territoiresentransitions.fr"]
         # Nouveau nom, que Koyeb ne sert pas (tools y est sur un *.koyeb.app) :
         # https:// d'emblée, /queues demande la clé service role en basic auth.
         # Son enregistrement A doit exister avant le premier déploiement, sinon

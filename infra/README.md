@@ -935,7 +935,8 @@ Coolify, reconfigure le proxy : revérifier ensuite les flags ci-dessus.
 
 - **Applications** : `cd-preprod` construit et déploie app, backend, site et tools sur la
   preprod Scaleway à chaque commit de `main` dont la Main CI passe (`coolify-deploy.sh`). Les
-  workflows `cd-app`, `cd-backend`, `cd-site` et `cd-tools` ne servent plus que Koyeb.
+  workflows `cd-app`, `cd-backend` et `cd-tools` ne servent plus que Koyeb (`cd-site`
+  est supprimé : le site n'y tourne plus nulle part).
   Le token Coolify de la CD vit dans les environnements GitHub `preprod-scaleway` et
   `prod-scaleway`, tous deux restreints à `main` ; `prod-scaleway` exige en plus
   l'approbation de l'équipe TeT Admin. Ne pas le remettre en secret du repo : n'importe

@@ -61,15 +61,6 @@ const TARGETS: Record<string, Target> = {
     envs: ['preprod', 'staging', 'prod'],
     paths: ['apps/app', 'packages', ...ROOT_PATHS],
   },
-  site: {
-    label: 'Site public',
-    image: 'tet-site',
-    dockerfile: 'apps/site/Dockerfile',
-    workflow: '.github/workflows/cd-site.yml',
-    koyebService: 'site/front',
-    envs: ['preprod', 'staging', 'prod'],
-    paths: ['apps/site', 'packages', ...ROOT_PATHS],
-  },
   tools: {
     label: "Tools (API d'automatisation)",
     image: 'tet-tools',
