@@ -70,7 +70,7 @@ export class ElectrificationIndicateursDocumentRules {
     )
       return success(null);
     const label = titre ?? (mapping?.type === 'booleen' ? mapping.titre : '');
-    const titleUnit = this.titleUnit(titre, !mapping);
+    const titleUnit = this.titleUnit(titre);
     const unit =
       titleUnit ?? (mapping?.type === 'quantitatif' ? mapping.unite : null);
     const declaredBoolean =
@@ -156,10 +156,27 @@ export class ElectrificationIndicateursDocumentRules {
           location: title.location,
         }),
       ]);
+    let resolvedUnit = units[0] ?? null;
+    if (!resolvedUnit && !unit && ref.sourceId === null && titre !== null) {
+      const interpretation = valueContext?.fieldInterpretations?.find(
+        (item) =>
+          item.kind === 'unit' &&
+          item.sourceId === title.id &&
+          item.text === title.text
+      );
+      if (!interpretation)
+        valueContext?.onUnparsedField?.({ kind: 'unit', source: title });
+      else if (interpretation.value === null)
+        return failure([Errors.valueIssue('MISSING_INDICATEUR_UNIT', title)]);
+      else {
+        resolvedUnit = interpretation.value;
+        valueContext?.onWarning?.(Errors.interpretedUnit(title, resolvedUnit));
+      }
+    }
     return success({
       ...base,
       type: 'quantitatif',
-      unite: units[0] ?? null,
+      unite: resolvedUnit,
       periodicite: 'annuelle',
       ...(supplement.data
         ? {
@@ -180,18 +197,12 @@ export class ElectrificationIndicateursDocumentRules {
     });
   }
 
-  private static titleUnit(
-    title: string | null,
-    inferCount: boolean
-  ): string | null {
+  private static titleUnit(title: string | null): string | null {
     if (title === null) return null;
     const explicit = title
       .match(/\(unit[eé]\s*:\s*([^()]+)\)\s*$/i)?.[1]
       ?.trim();
     if (explicit) return explicit;
-    // Un complément comme "(dont précaires)" ne remplace pas l'unité de comptage.
-    if (inferCount && /^nombre\s+(?:de\s|d['’])/i.test(title))
-      return electrificationIndicateursDocument.uniteComptage;
     const symbol = title.match(/\(([^()]+)\)\s*$/)?.[1]?.trim();
     return symbol && Values.isUnit(symbol) ? symbol : null;
   }

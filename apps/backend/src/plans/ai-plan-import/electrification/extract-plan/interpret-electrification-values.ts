@@ -52,15 +52,46 @@ Ne choisis pas une borne d'un intervalle ni une valeur niée, ne complète pas u
 
 /** Rapproche les libellés et lit les cellules complexes ; le parser contrôle les réponses. */
 export class InterpretElectrificationValues {
-  static async run({
-    llm,
-    ...input
-  }: {
+  static async run(input: {
     document: ReadDocument;
     catalogue: ElectrificationConfig;
     llm: Pick<LlmService, 'generateStructured'>;
     signal?: AbortSignal;
   }): Promise<
+    Result<ElectrificationExtractionCheckpoint, ElectrificationIssue[]>
+  > {
+    const values = await this.readValues(input);
+    if (!values.success) return values;
+    // Les valeurs peuvent fournir l'unité. N'interpréter le titre qu'après leur lecture.
+    const valueContext = {
+      interpretations: values.data.interpretations,
+      engagementInterpretations: values.data.engagementInterpretations,
+      fieldInterpretations: values.data.fieldInterpretations,
+    };
+    const units = await InterpretElectrificationFields.readUnits({
+      ...input,
+      valueContext,
+    });
+    if (!units.success) return units;
+    const result = ExtractElectrificationPlan.run({
+      ...input,
+      valueContext: {
+        ...valueContext,
+        fieldInterpretations: units.data.interpretations,
+      },
+    });
+    if (result.success)
+      result.data.tokens = sumTokenUsage([
+        values.data.tokens,
+        units.data.tokens,
+      ]);
+    return result;
+  }
+
+  private static async readValues({
+    llm,
+    ...input
+  }: Parameters<typeof InterpretElectrificationValues.run>[0]): Promise<
     Result<ElectrificationExtractionCheckpoint, ElectrificationIssue[]>
   > {
     const fields = await InterpretElectrificationFields.run({ ...input, llm });

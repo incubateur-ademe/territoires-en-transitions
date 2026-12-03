@@ -1528,7 +1528,7 @@ describe('Résolution des fiches actions Électrification', () => {
           1,
           [
             { text: '' },
-            { text: 'Nombre de ménages', columnSpan: 2 },
+            { text: 'Nombre de ménages (unité : Nombre)', columnSpan: 2 },
             { text: value },
             { text: value },
           ],
@@ -1570,7 +1570,7 @@ describe('Résolution des fiches actions Électrification', () => {
         1,
         [
           { text: '' },
-          { text: 'Nombre de ménages', columnSpan: 2 },
+          { text: 'Nombre de ménages (unité : Nombre)', columnSpan: 2 },
           { text: missing },
           { text: '0' },
         ],
@@ -1655,7 +1655,7 @@ describe('Résolution des fiches actions Électrification', () => {
         const rows = actionRows();
         rows[23] = [
           { text: '' },
-          { text: 'Nombre de ménages', columnSpan: 2 },
+          { text: 'Nombre de ménages (unité : Nombre)', columnSpan: 2 },
           { text },
           { text: '' },
         ];
@@ -1678,7 +1678,7 @@ describe('Résolution des fiches actions Électrification', () => {
       const rows = actionRows();
       rows[23] = [
         { text: '' },
-        { text: 'Nombre de ménages', columnSpan: 2 },
+        { text: 'Nombre de ménages (unité : Nombre)', columnSpan: 2 },
         { text },
         { text: '' },
       ];
@@ -1976,6 +1976,7 @@ describe('Résolution des fiches actions Électrification', () => {
       const modified = structuredClone(template.sections[2].rows);
       field(modified, "Description de l'action").text =
         'Une vraie action préparée par la collectivité';
+      modified[25][1].text += ' (unité : Nombre)';
       await useForm({ extra: [table(modified)] });
       await expectExtractionIssue('UNKNOWN_SUB_AXIS');
     });
@@ -2033,7 +2034,7 @@ describe('Résolution des fiches actions Électrification', () => {
       rows[22][2].text = 'Résultat mesuré et année';
       rows[23] = [
         { text: '' },
-        { text: 'Nombre de ménages', columnSpan: 2 },
+        { text: 'Nombre de ménages (unité : Nombre)', columnSpan: 2 },
         { text: '0 (2026)' },
         { text: '10' },
       ];
@@ -2145,7 +2146,7 @@ describe('Résolution des fiches actions Électrification', () => {
                     ? url
                     : referenceKind === 'code'
                     ? 'test-I'
-                    : 'Nombre de ménages',
+                    : 'Nombre de ménages (unité : Nombre)',
               };
         const rows = actionRows();
         const refIndex = rows.findIndex((row) =>
@@ -2514,22 +2515,136 @@ describe('Résolution des fiches actions Électrification', () => {
       }
     );
 
-    test('conserve l’unité Nombre quand le titre apporte une précision entre parenthèses', async () => {
+    test('interprète les unités implicites sans règle de préfixe et les conserve à la reprise', async () => {
+      const units = [
+        { titre: 'Nombre de ménages (dont précaires)', unite: 'Nombre' },
+        { titre: 'Effectif des ménages accompagnés', unite: 'Nombre' },
+        { titre: 'Nombre de kWh consommés', unite: 'kWh' },
+      ];
       const rows = actionRows();
-      rows.splice(23, 1, [
-        { text: '' },
-        { text: 'Nombre de ménages (dont précaires)', columnSpan: 2 },
-        { text: '0 (2025)' },
-        { text: '10' },
-      ]);
+      rows.splice(
+        23,
+        1,
+        ...units.map(({ titre }) => [
+          { text: '' },
+          { text: titre, columnSpan: 2 },
+          { text: '0 (2025)' },
+          { text: '10' },
+        ])
+      );
+      expectedInterpretationCalls = units.length;
+      for (const { titre, unite } of units)
+        generate.mockResolvedValueOnce(
+          success({
+            data: { value: unite, quote: titre },
+            tokens: { ...emptyTokenUsage(), promptTokens: 10, totalTokens: 10 },
+          })
+        );
       await useForm({ fiches: [rows] });
-      const fiche = (await prepared()).prepared.fiches[0];
+      const result = await prepared();
+      const fiche = result.prepared.fiches[0];
       assert(fiche.mode === 'create');
-      expect(fiche.indicateurs[0]).toMatchObject({
-        mode: 'create',
-        unite: 'Nombre',
+      expect(fiche.indicateurs).toMatchObject(
+        units.map(({ unite }) => ({ mode: 'create', unite }))
+      );
+      for (const { titre, unite } of units) {
+        expect(result.checkpoint.fieldInterpretations).toContainEqual(
+          expect.objectContaining({ kind: 'unit', text: titre, value: unite })
+        );
+        expect(result.prepared.report.issues).toContainEqual(
+          expect.objectContaining({
+            code: 'INTERPRETED_ELECTRIFICATION_UNIT',
+            kind: 'warning',
+            message: expect.stringContaining(
+              `Titre : "${titre}". Unité retenue : "${unite}".`
+            ),
+          })
+        );
+      }
+      expect(result.checkpoint.tokens.totalTokens).toBe(30);
+      const checkpoint = JSON.parse(JSON.stringify(result.checkpoint));
+      const resume = () =>
+        prepareService.prepare(
+          {
+            catalogueVersion: config.version,
+            collectiviteId: context.collectiviteId,
+            resumeFrom: checkpoint,
+          },
+          { user: context.user }
+        );
+      expect(await resume()).toEqual(success(result));
+      checkpoint.fieldInterpretations[0].text = 'Un autre titre';
+      expect(await resume()).toMatchObject({
+        success: false,
+        error: [
+          expect.objectContaining({
+            code: 'INCOMPATIBLE_ELECTRIFICATION_CHECKPOINT',
+          }),
+        ],
       });
     });
+
+    test('conserve les unités explicites et le catalogue sans interpréter le titre', async () => {
+      const rows = actionRows();
+      rows.splice(
+        23,
+        1,
+        [
+          { text: '' },
+          { text: 'Nombre de kWh consommés (unité : kWh)', columnSpan: 2 },
+          { text: '0 (2025)' },
+          { text: '10' },
+        ],
+        [
+          { text: 'test-I' },
+          { text: 'Nombre de kWh consommés', columnSpan: 2 },
+          { text: '0 (2025)' },
+          { text: '10' },
+        ]
+      );
+      await useForm({ fiches: [rows] });
+      const result = await prepared();
+      const fiche = result.prepared.fiches[0];
+      assert(fiche.mode === 'create');
+      expect(fiche.indicateurs).toMatchObject([
+        { mode: 'create', unite: 'kWh' },
+        { mode: 'catalogue', indicateurId },
+      ]);
+      expect(result.checkpoint.fieldInterpretations).toEqual([]);
+      expect(result.checkpoint.warnings).toEqual([]);
+    });
+
+    test.each(['ambiguous', 'invalid-quote', 'provider-failure'] as const)(
+      'refuse une unité implicite non justifiée sans valeur par défaut : %s',
+      async (kind) => {
+        const titre = 'Volume de travaux';
+        const rows = actionRows();
+        rows[23] = [
+          { text: '' },
+          { text: titre, columnSpan: 2 },
+          { text: '0 (2025)' },
+          { text: '10' },
+        ];
+        expectedInterpretationCalls = 1;
+        generate.mockResolvedValueOnce(
+          kind === 'provider-failure'
+            ? failure({ kind: 'api_error', httpStatus: 503 })
+            : success({
+                data: {
+                  value: kind === 'ambiguous' ? null : 'Nombre',
+                  quote: kind === 'invalid-quote' ? 'Un autre titre' : titre,
+                },
+                tokens: emptyTokenUsage(),
+              })
+        );
+        await useForm({ fiches: [rows] });
+        await expectExtractionIssue(
+          kind === 'ambiguous'
+            ? 'MISSING_INDICATEUR_UNIT'
+            : 'AI_UNIT_INTERPRETATION_FAILED'
+        );
+      }
+    );
 
     test.each([
       'unknown-field',
@@ -2563,7 +2678,7 @@ describe('Résolution des fiches actions Électrification', () => {
         }
         if (kind === 'merged-indicator-reference')
           rows.splice(23, 1, [
-            { text: 'Nombre de ménages', columnSpan: 3 },
+            { text: 'Nombre de ménages (unité : Nombre)', columnSpan: 3 },
             { text: '0 (2026)' },
             { text: '1500' },
           ]);

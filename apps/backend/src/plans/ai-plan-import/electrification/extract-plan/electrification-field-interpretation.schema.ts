@@ -11,6 +11,18 @@ export const electrificationDateInterpretationSchema = z
     ({ status, value }) => (status === 'unresolved') === (value === null)
   );
 
+export const electrificationUnitInterpretationSchema = z.strictObject({
+  // Une unité peut comporter plusieurs mots.
+  value: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .regex(/^[^\r\n]+$/)
+    .nullable(),
+  quote: z.string(),
+});
+
 /** Une décision de lecture porte toujours sur une cellule originale. */
 export const electrificationFieldInterpretationSchema = z.discriminatedUnion(
   'kind',
@@ -20,6 +32,11 @@ export const electrificationFieldInterpretationSchema = z.discriminatedUnion(
       text: z.string(),
       kind: z.literal('label'),
       value: z.string().nullable(),
+    }),
+    electrificationUnitInterpretationSchema.omit({ quote: true }).extend({
+      sourceId: z.string().min(1),
+      text: z.string(),
+      kind: z.literal('unit'),
     }),
     electrificationDateInterpretationSchema.safeExtend({
       sourceId: z.string().min(1),
@@ -42,4 +59,5 @@ export type ElectrificationFieldRequest =
       kind: 'date';
       source: ElectrificationDocumentSource;
       boundary: 'start' | 'end';
-    };
+    }
+  | { kind: 'unit'; source: ElectrificationDocumentSource };
