@@ -7,6 +7,7 @@ import { TrpcService } from '@tet/backend/utils/trpc/trpc.service';
 import { PermissionOperationEnum, ResourceType } from '@tet/domain/users';
 import { z } from 'zod';
 import { PermissionService } from '../../../users/authorizations/permission.service';
+import { listPendingInvitationsErrorConfig } from '../list-pending-invitations/list-pending-invitations.errors';
 import { listPendingInvitationsInputSchema } from '../list-pending-invitations/list-pending-invitations.input';
 import { ListPendingInvitationsService } from '../list-pending-invitations/list-pending-invitations.service';
 import { consumePendingInvitationsErrorConfig } from '../consume-pending-invitations/consume-pending-invitations.errors';
@@ -36,13 +37,18 @@ export class InvitationsRouter {
   private readonly getCreateInvitationDataOrThrowError = createTrpcErrorHandler(
     createInvitationErrorConfig
   );
+  private readonly getListPendingInvitationsDataOrThrowError =
+    createTrpcErrorHandler(listPendingInvitationsErrorConfig);
 
   router = this.trpc.router({
     listPendings: this.trpc.authedProcedure
       .input(listPendingInvitationsInputSchema)
-      .query(({ input, ctx }) =>
-        this.listPendingInvitationsService.list(input, { user: ctx.user })
-      ),
+      .query(async ({ input, ctx }) => {
+        const result = await this.listPendingInvitationsService.list(input, {
+          user: ctx.user,
+        });
+        return this.getListPendingInvitationsDataOrThrowError(result);
+      }),
 
     // Le paramètre historique invitationId contient le jeton du lien.
     /** Résout le destinataire sans exposer son adresse dans le lien. */
