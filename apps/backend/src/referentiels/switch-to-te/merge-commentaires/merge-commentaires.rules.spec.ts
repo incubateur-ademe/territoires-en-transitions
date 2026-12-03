@@ -4,6 +4,8 @@ import {
   type ActionScore,
 } from '@tet/domain/referentiels';
 import {
+  addNonConcerneMentions,
+  buildNonConcerneMention,
   buildSourceBlock,
   buildSourceBlockHeader,
   formatSourceScoreLabel,
@@ -11,6 +13,7 @@ import {
   MERGE_COMMENTAIRES_BLOCK_SEPARATOR,
   MERGE_COMMENTAIRES_PREFIX,
   mergeCommentairesFromSources,
+  NON_CONCERNE_MENTION_TEXT,
   sortMergeCommentaireSources,
   type MergeCommentaireSource,
 } from './merge-commentaires.rules';
@@ -199,6 +202,83 @@ describe('merge-commentaires.rules', () => {
       expect(
         mergeCommentairesFromSources([source({ explication: '<p>&nbsp;</p>' })])
       ).toBeNull();
+    });
+  });
+});
+
+describe('mention « Non concerné »', () => {
+  const origineCae = {
+    referentielId: ReferentielIdEnum.CAE,
+    actionId: 'cae_3.1.2.1',
+    ponderation: 1,
+    nom: 'Sous-action CAE',
+  };
+  const origineEci = {
+    referentielId: ReferentielIdEnum.ECI,
+    actionId: 'eci_3.4.1',
+    ponderation: 1,
+    nom: null,
+  };
+
+  describe('buildNonConcerneMention', () => {
+    it('liste les origines CAE puis ECI, avec ou sans nom', () => {
+      expect(
+        buildNonConcerneMention({ actionsOrigine: [origineEci, origineCae] })
+      ).toBe(
+        `${MERGE_COMMENTAIRES_PREFIX}<p>${NON_CONCERNE_MENTION_TEXT}</p>\n<ul><li>cae_3.1.2.1 - Sous-action CAE</li><li>eci_3.4.1</li></ul>`
+      );
+    });
+
+    it("n'écrit pas de liste sans origine", () => {
+      expect(buildNonConcerneMention({ actionsOrigine: [] })).toBe(
+        `${MERGE_COMMENTAIRES_PREFIX}<p>${NON_CONCERNE_MENTION_TEXT}</p>`
+      );
+    });
+  });
+
+  describe('addNonConcerneMentions', () => {
+    const cibles = [
+      { actionId: 'te_1.1.1.1', actionsOrigine: [origineCae] },
+      { actionId: 'te_1.1.1.2', actionsOrigine: [origineEci] },
+      { actionId: 'te_1.1.1.3', actionsOrigine: [origineCae] },
+    ];
+    const commentaireExistant = {
+      collectiviteId: 1,
+      actionId: 'te_1.1.1.2',
+      commentaire: '<p>existant</p>',
+    };
+
+    it('ajoute la mention seulement pour un NON_CONCERNE sans commentaire', () => {
+      const result = addNonConcerneMentions(
+        [commentaireExistant],
+        [
+          {
+            collectiviteId: 1,
+            actionId: 'te_1.1.1.1',
+            statut: StatutAvancementEnum.NON_CONCERNE,
+          },
+          {
+            collectiviteId: 1,
+            actionId: 'te_1.1.1.2',
+            statut: StatutAvancementEnum.NON_CONCERNE,
+          },
+          {
+            collectiviteId: 1,
+            actionId: 'te_1.1.1.3',
+            statut: StatutAvancementEnum.NON_RENSEIGNE,
+          },
+        ],
+        cibles
+      );
+
+      expect(result).toEqual([
+        commentaireExistant,
+        {
+          collectiviteId: 1,
+          actionId: 'te_1.1.1.1',
+          commentaire: buildNonConcerneMention(cibles[0]),
+        },
+      ]);
     });
   });
 });

@@ -4,6 +4,7 @@ import {
   StatutAvancementEnum,
   type ActionCommentaireCreate,
   type ActionScore,
+  type ActionStatutCreate,
   type ReferentielId,
 } from '@tet/domain/referentiels';
 import { htmlToText } from '@tet/domain/utils';
@@ -151,6 +152,72 @@ export const buildMergeCommentaireSourcesFromCible = (
   }
 
   return sources;
+};
+
+export const NON_CONCERNE_MENTION_TEXT =
+  'Le statut « Non concerné » a été repris de la bascule : les sous-mesures ou tâches correspondantes des anciens référentiels étaient non concernées, désactivées par la personnalisation ou non reprises.';
+
+/**
+ * Mention écrite dans l'état d'avancement d'une action TE que la bascule passe
+ * en « Non concerné » sans commentaire fusionné : explique d'où vient le
+ * statut et liste les anciennes sous-mesures ou tâches (CAE puis ECi).
+ */
+export const buildNonConcerneMention = (
+  cible: Pick<ActionCible, 'actionsOrigine'>
+): string => {
+  const items = sortByReferentielOrder(cible.actionsOrigine).map((origine) => {
+    const labelParts = [origine.actionId];
+    if (origine.nom) {
+      labelParts.push(origine.nom);
+    }
+    return `<li>${labelParts.join(' - ')}</li>`;
+  });
+
+  const list = items.length > 0 ? `\n<ul>${items.join('')}</ul>` : '';
+
+  return `${MERGE_COMMENTAIRES_PREFIX}<p>${NON_CONCERNE_MENTION_TEXT}</p>${list}`;
+};
+
+/**
+ * Ajoute la mention « Non concerné » aux actions passées en NON_CONCERNE par
+ * la bascule qui n'ont pas déjà un commentaire fusionné. Les commentaires
+ * existants ne sont pas modifiés.
+ */
+export const addNonConcerneMentions = (
+  commentaires: ActionCommentaireCreate[],
+  statuts: ActionStatutCreate[],
+  cibles: Pick<ActionCible, 'actionId' | 'actionsOrigine'>[]
+): ActionCommentaireCreate[] => {
+  const actionIdsAvecCommentaire = new Set(
+    commentaires.map((commentaire) => commentaire.actionId)
+  );
+  const ciblesByActionId = new Map(
+    cibles.map((cible) => [cible.actionId, cible])
+  );
+
+  const mentions: ActionCommentaireCreate[] = [];
+
+  for (const statut of statuts) {
+    if (
+      statut.statut !== StatutAvancementEnum.NON_CONCERNE ||
+      actionIdsAvecCommentaire.has(statut.actionId)
+    ) {
+      continue;
+    }
+
+    const cible = ciblesByActionId.get(statut.actionId);
+    if (!cible) {
+      continue;
+    }
+
+    mentions.push({
+      collectiviteId: statut.collectiviteId,
+      actionId: statut.actionId,
+      commentaire: buildNonConcerneMention(cible),
+    });
+  }
+
+  return [...commentaires, ...mentions];
 };
 
 export const mergeCommentaires = (
