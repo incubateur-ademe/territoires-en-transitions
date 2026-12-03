@@ -2,7 +2,14 @@
 
 Date : 2026-11-03
 
-Dernière mise à jour : 2026-11-25
+Dernière mise à jour : 2026-12-03
+
+**Décision du 3 décembre :** les règles de lecture des valeurs absentes, dates,
+statuts, libellés et engagements qualitatifs sont remplacées par
+l'[ADR 0026](0026-tolerances-lecture-import-electrification.md).
+Les preuves et décisions antérieures ci-dessous restent historiques ; notamment,
+le premier jour du mois pour toutes les dates et le refus d'une année seule
+ne décrivent plus le comportement retenu.
 
 **Décision du 11 novembre :** la publication du catalogue et des lauréats
 sans déploiement est isolée dans la [PR C dédiée — #5815](https://github.com/incubateur-ademe/territoires-en-transitions/pull/5815), basée sur B

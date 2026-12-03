@@ -1,6 +1,7 @@
 import { tokenUsageSchema } from '@tet/backend/utils/llm/token-usage';
 import { z } from 'zod';
 import { AiPlanImportProfileEnum } from '../../models/import-profile';
+import { importReportSchema } from '../../models/import-report';
 import {
   electrificationDocumentSourceSchema,
   electrificationExtractionResponseSchema,
@@ -9,6 +10,7 @@ import { electrificationValueInterpretationSchema } from './electrification-valu
 import { ElectrificationValueInterpretationRules } from './electrification-value-interpretation.rules';
 import { electrificationEngagementInterpretationSchema } from './electrification-engagement-interpretation.schema';
 import { electrificationExtractionErrors } from './electrification-extraction.errors';
+import { electrificationFieldInterpretationSchema } from './electrification-field-interpretation.schema';
 
 /** Brouillon documentaire seulement. La reprise résout à nouveau les objets TeT. */
 export const electrificationExtractionCheckpointSchema = z
@@ -17,22 +19,39 @@ export const electrificationExtractionCheckpointSchema = z
     // Version du contrat persisté, indépendante des formats Word acceptés.
     // Après la première mise en production, incrémenter si la structure ou le
     // sens des données rend la reprise des checkpoints existants incompatible.
-    schemaVersion: z.literal(1),
+    schemaVersion: z.literal(2),
     catalogueVersion: z.string().min(1),
     documentKind: z.literal('docx'),
     response: electrificationExtractionResponseSchema,
     sources: z.array(electrificationDocumentSourceSchema).min(1),
     interpretations: z.array(electrificationValueInterpretationSchema),
+    fieldInterpretations: z.array(electrificationFieldInterpretationSchema),
+    warnings: z
+      .array(importReportSchema.shape.issues.element)
+      .refine((issues) => issues.every(({ kind }) => kind === 'warning')),
     engagementInterpretations: z.array(
       electrificationEngagementInterpretationSchema
     ),
     tokens: tokenUsageSchema,
   })
   .refine(
-    ({ sources, interpretations, engagementInterpretations, response }) => {
+    ({
+      sources,
+      interpretations,
+      fieldInterpretations,
+      engagementInterpretations,
+      response,
+    }) => {
       const ids = interpretations.map(({ sourceId }) => sourceId);
       return (
         new Set(ids).size === ids.length &&
+        new Set(fieldInterpretations.map(({ sourceId }) => sourceId)).size ===
+          fieldInterpretations.length &&
+        fieldInterpretations.every(({ sourceId, text }) =>
+          sources.some(
+            (source) => source.id === sourceId && source.text === text
+          )
+        ) &&
         new Set(engagementInterpretations.map(({ sourceId }) => sourceId))
           .size === engagementInterpretations.length &&
         engagementInterpretations.every(
@@ -51,10 +70,17 @@ export const electrificationExtractionCheckpointSchema = z
           );
           return (
             source &&
-            ElectrificationValueInterpretationRules.hasEvidence(
-              source.text,
-              interpretation
-            )
+            (interpretation.status === 'unresolved'
+              ? interpretation.values.length === 0 &&
+                response.engagements.some(
+                  ({ cibles }) =>
+                    cibles.some((cible) => cible.source === source.id) &&
+                    cibles.every(({ valeur }) => valeur === null)
+                )
+              : ElectrificationValueInterpretationRules.hasEvidence(
+                  source.text,
+                  interpretation
+                ))
           );
         })
       );

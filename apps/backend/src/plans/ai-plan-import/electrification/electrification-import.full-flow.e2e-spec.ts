@@ -489,9 +489,14 @@ describe(
         },
       });
       const jobId = await enqueue({
-        engagements: qualitativeEngagements,
+        engagements: qualitativeEngagements.map((engagement, index) => ({
+          ...engagement,
+          cible: index === 1 ? 'Site identifié' : '',
+        })),
         fields: {
           'Sous-axe (facultatif)': '1.4',
+          'Date de début prévisionnelle': '31/02/2026',
+          'Date de fin prévisionnelle': 'T1 2027',
           "Code de l'action de référence ou URL de l'action (facultatif)":
             '1.4.1',
         },
@@ -514,12 +519,25 @@ describe(
       });
       const fiches = await readFiches();
       expect(fiches).toHaveLength(6);
+      expect(
+        fiches.find(
+          ({ referenceCode }) =>
+            referenceCode === EngagementCode.SITE_RECHARGE_POIDS_LOURDS
+        )?.description
+      ).toContain('Site identifié');
+      expect((await status(jobId)).report.issues).toContainEqual(
+        expect.objectContaining({
+          code: 'OMITTED_ELECTRIFICATION_DATE',
+          kind: 'warning',
+        })
+      );
       expect(fiches).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
             referenceKind: 'action',
             referenceCode: '1.4.1',
             titre: 'Action synthétique',
+            dateFin: expect.stringContaining('2027-03-31'),
           }),
           ...[
             EngagementCode.DECOMMISSIONNEMENT_RESEAU_GAZ,
@@ -655,7 +673,7 @@ describe(
         },
         code: 'MISSING_INDICATEUR_YEAR',
         location:
-          'Action "Action synthétique" > Indicateur "Nombre de bâtiments rénovés" > Valeur de résultat (avec son année de référence)',
+          'Action "Action synthétique" > Axe "1" > Indicateur "Nombre de bâtiments rénovés" > Valeur de résultat (avec son année de référence)',
       },
       {
         name: 'année de référence du résultat oui/non',
@@ -664,22 +682,19 @@ describe(
         },
         code: 'MISSING_INDICATEUR_YEAR',
         location:
-          'Action "Action synthétique" > Indicateur "Étude réalisée (oui/non)" > Valeur de résultat (avec son année de référence)',
+          'Action "Action synthétique" > Axe "1" > Indicateur "Étude réalisée (oui/non)" > Valeur de résultat (avec son année de référence)',
       },
       {
-        name: 'date de début de l’action',
-        document: { fields: { 'Date de début prévisionnelle': '2026' } },
-        code: 'INVALID_ELECTRIFICATION_DATE',
-        location: 'Action "Action synthétique" > Date de début prévisionnelle',
-      },
-      {
-        name: 'date de fin de la sous-action',
+        name: 'dates inversées de l’action',
         document: {
-          sousActions: [{ titre: 'Commander les travaux', dateFin: '2026' }],
+          fields: {
+            'Date de début prévisionnelle': '2027',
+            'Date de fin prévisionnelle': '2026',
+          },
         },
-        code: 'INVALID_ELECTRIFICATION_DATE',
+        code: 'INVALID_ELECTRIFICATION_DATES',
         location:
-          'Action "Action synthétique" > Sous-action "Commander les travaux" > Date de fin',
+          'Action "Action synthétique" > Axe "1" > Date de fin prévisionnelle',
       },
     ])(
       'identifie le champ à corriger : $name, sans création ni appel IA',

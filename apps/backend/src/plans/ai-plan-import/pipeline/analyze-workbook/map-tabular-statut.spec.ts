@@ -120,7 +120,7 @@ describe('aggregateFicheStatut', () => {
 describe('describeTabularStatutTable', () => {
   it('regroupe les libellés par statut, pour le prompt', () => {
     expect(describeTabularStatutTable()).toBe(
-      '"Non engagée", "En projet", "Non démarrée", "Non commencée", "Pas commencée", "À faire", "À lancer", "Prévue", "Planifiée", "Programmée" donnent "À venir" ; "En cours", "Démarrée", "Engagée", "Lancée" donnent "En cours" ; "Terminée", "Achevée", "Faite", "Close", "Clôturée", "Finalisée" donnent "Réalisé" ; "Suspendue", "En attente", "Reportée" donnent "En pause" ; "Annulée" donne "Abandonné"'
+      '"Non engagée", "En projet", "Non démarrée", "Non commencée", "Pas commencée", "À faire", "À lancer", "Prévue", "Planifiée", "Programmée" donnent "À venir" ; "En cours", "Démarrée", "Déjà commencé", "Engagée", "Lancée" donnent "En cours" ; "Terminée", "Atteint", "Achevée", "Faite", "Close", "Clôturée", "Finalisée" donnent "Réalisé" ; "Suspendue", "En attente", "Reportée" donnent "En pause" ; "Annulée" donne "Abandonné"'
     );
   });
 });

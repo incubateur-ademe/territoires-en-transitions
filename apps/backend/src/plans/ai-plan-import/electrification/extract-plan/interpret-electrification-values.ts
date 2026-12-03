@@ -14,6 +14,7 @@ import {
   electrificationValueResponseSchema,
 } from './electrification-value-interpretation.schema';
 import { ExtractElectrificationPlan } from './extract-electrification-plan';
+import { InterpretElectrificationFields } from './interpret-electrification-fields';
 import {
   ElectrificationEngagementInterpretation,
   ElectrificationEngagementMatchRequest,
@@ -58,19 +59,25 @@ export class InterpretElectrificationValues {
   }): Promise<
     Result<ElectrificationExtractionCheckpoint, ElectrificationIssue[]>
   > {
+    const fields = await InterpretElectrificationFields.run({ ...input, llm });
+    if (!fields.success) return fields;
+    const fieldInterpretations = fields.data.interpretations;
     const requests: ElectrificationValueRequest[] = [];
     const matches: ElectrificationEngagementInterpretation[] = [];
     const unmatched: ElectrificationEngagementMatchRequest[] = [];
-    const tokens: TokenUsage[] = [];
+    const tokens: TokenUsage[] = [fields.data.tokens];
     let initial = ExtractElectrificationPlan.run({
       ...input,
       valueContext: {
+        fieldInterpretations,
         onUnparsedValue: (request) => requests.push(request),
         onUnmatchedEngagement: (request) => unmatched.push(request),
       },
     });
-    if (initial.success || (!requests.length && !unmatched.length))
+    if (initial.success || (!requests.length && !unmatched.length)) {
+      if (initial.success) initial.data.tokens = sumTokenUsage(tokens);
       return initial;
+    }
     const unrelatedIssues = this.getUnrelatedErrors(
       initial.error,
       requests,
@@ -117,6 +124,7 @@ export class InterpretElectrificationValues {
       initial = ExtractElectrificationPlan.run({
         ...input,
         valueContext: {
+          fieldInterpretations,
           engagementInterpretations: matches,
           onUnparsedValue: (request) => requests.push(request),
         },
@@ -127,7 +135,7 @@ export class InterpretElectrificationValues {
       }
       if (!requests.length) return initial;
     }
-    // Une erreur de structure, de date ou de statut n'est jamais confiée au modèle.
+    // Les champs ont déjà été lus ; une autre erreur bloquante évite les appels numériques inutiles.
     if (this.getUnrelatedErrors(initial.error, requests).length) return initial;
 
     const interpretations: ElectrificationValueInterpretation[] = [];
@@ -173,7 +181,13 @@ export class InterpretElectrificationValues {
             request.source.location
           ),
         ]);
-      if (parsed.data.rejection)
+      if (
+        parsed.data.rejection &&
+        (request.kind === 'observation' ||
+          ['contradiction', 'instruction'].includes(
+            parsed.data.rejection.reason
+          ))
+      )
         return failure([
           Errors.rejectedValue(parsed.data.rejection.reason, request.source),
         ]);
@@ -187,7 +201,11 @@ export class InterpretElectrificationValues {
     input.signal?.throwIfAborted();
     const extracted = ExtractElectrificationPlan.run({
       ...input,
-      valueContext: { interpretations, engagementInterpretations: matches },
+      valueContext: {
+        interpretations,
+        engagementInterpretations: matches,
+        fieldInterpretations,
+      },
     });
     if (extracted.success) extracted.data.tokens = sumTokenUsage(tokens);
     return extracted;

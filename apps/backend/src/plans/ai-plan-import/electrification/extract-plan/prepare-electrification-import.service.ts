@@ -138,7 +138,10 @@ export class PrepareElectrificationImportService {
       context
     );
     if (!resolved.success) return resolved;
-    resolved.data.report.issues.unshift(...matchingReport.data);
+    resolved.data.report.issues.unshift(
+      ...checkpoint.warnings,
+      ...matchingReport.data
+    );
     return success({ checkpoint, prepared: resolved.data });
   }
 }

@@ -84,6 +84,7 @@ export class ResolveElectrificationStructureRules {
           axeKey,
           engagementCode: engagement.code,
           titre: reference.actionTitre,
+          description: engagement.description,
           statut: StatutEnum.A_VENIR,
           source: engagement.source,
         });

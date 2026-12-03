@@ -1,3 +1,5 @@
+import { electrificationDocumentExample } from '@tet/backend/plans/plans/electrification/config/electrification-document-example.config';
+import { ElectrificationValueContext } from './electrification-value-interpretation.schema';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { ReadDocument } from '../../pipeline/document/document-page';
 import { ElectrificationIssue } from '../electrification-issue';
@@ -14,7 +16,8 @@ type DocumentTable = {
 /** Sélectionne les tableaux A/B et conserve une source par cellule d'origine. */
 export class ElectrificationDocumentRules {
   static read(
-    document: ReadDocument
+    document: ReadDocument,
+    context?: ElectrificationValueContext
   ): Result<
     { sources: ElectrificationDocumentSource[]; tables: DocumentTable[] },
     ElectrificationIssue[]
@@ -58,11 +61,37 @@ export class ElectrificationDocumentRules {
           return source;
         })
       );
+      if (section === 'B' && this.isExample(rows)) {
+        context?.onWarning?.(
+          Errors.issue('EXCLUDED_ELECTRIFICATION_EXAMPLE', location)
+        );
+        continue;
+      }
       tables.push({ section, rows });
     }
     return tables.some((table) => table.section === 'A')
       ? success({ sources: [...sources.values()], tables })
       : failure([Errors.issue('UNSUPPORTED_ELECTRIFICATION_STRUCTURE')]);
+  }
+
+  private static isExample(rows: ElectrificationDocumentSource[][]): boolean {
+    const cells = rows.map((row) => [
+      ...new Map(row.map((cell) => [cell.id, cell])).values(),
+    ]);
+    return (
+      cells.length === electrificationDocumentExample.length &&
+      cells.every((row, index) => {
+        const expected = electrificationDocumentExample[index];
+        return (
+          row.length === expected.length &&
+          row.every(
+            (cell, column) =>
+              !cell.links.length &&
+              Values.normalize(cell.text) === Values.normalize(expected[column])
+          )
+        );
+      })
+    );
   }
 
   private static section(text: string): Section | null {

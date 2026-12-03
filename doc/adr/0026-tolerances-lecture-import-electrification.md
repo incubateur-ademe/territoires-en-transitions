@@ -1,0 +1,43 @@
+# 26. Tolérer les variantes de saisie du document Électrification
+
+Date : 2026-12-03
+
+Statut : accepté pour cette correction, qualification avec un modèle réel à effectuer.
+
+Cette décision remplace les règles de lecture strictes de l'[ADR 0022](0022-initialiser-plan-electrification-depuis-annexe-3.md) pour les champs décrits ci-dessous. Les décisions de résolution des références, d'autorisation et de persistance restent applicables.
+
+## Contexte
+
+La [recette du 3 décembre](https://app.notion.com/p/4156523d57d780a9bf20ec12b9bae893#42b6523d57d78097bdabc84efe73c230) signale 56 erreurs sur un document rempli. Des marqueurs d'absence et des variantes de dates ou de libellés bloquent des informations pourtant exploitables. Audrey ajoute les statuts "Déjà commencé" et "Atteint", la fiche exemple et les réponses qualitatives aux engagements.
+
+Les changements incompatibles ont été acceptés pour cette livraison. L'ensemble est livré dans une seule PR. Les nombres annoncés dans la recette ne constituent pas une validation du nouveau code.
+
+## Décision
+
+- Dans une cellule de valeur, les marqueurs explicites d'absence sont lus comme du vide, sans warning pour les indicateurs. Zéro et Non restent des valeurs. Une ligne entièrement vide est ignorée ; un indicateur renseigné reste importé sans observation.
+- Les dates courantes restent déterministes. Une année à deux chiffres désigne 20AA. Un mois, un trimestre, un semestre ou une année désignent le premier jour en début et le dernier jour en fin, y compris pour les sous-actions.
+- Une date illisible ou ambiguë est omise avec un warning contenant le texte original. Une date antérieure de plus de dix ans à l'année de lecture est conservée et signalée à vérifier. Ce seuil est une aide à la recette, pas une règle d'éligibilité. La fin antérieure au début reste bloquante.
+- Le mapping des statuts existant est partagé avec l'import générique. "Déjà commencé" donne "En cours" et "Atteint" donne "Réalisé". Un avancement saisi dans le calendrier peut fournir le statut sans inventer de date. Un statut explicite différent est conservé et le conflit signalé. Un objectif atteint dans une cellule d'indicateur ne fournit aucun statut de fiche.
+- Les variantes simples des libellés sont reconnues sans IA. Les autres sont rapprochées uniquement des champs proposés par le canevas, avec un warning. Une absence de correspondance unique reste bloquante. Les valeurs et références des cellules ne sont pas réécrites.
+- Une aide IA peut isoler une date dans un texte libre. Le code exige une citation exacte, une date ou période reconnue et aucun autre nombre laissé de côté. Le modèle doit refuser les alternatives, conditions, négations et instructions. Le contrôle technique ne prouve pas à lui seul l'équivalence sémantique.
+- Un numéro d'axe suivi d'une ponctuation est accepté. Un sous-axe dont le format n'est pas reconnu devient un sous-axe libre, signalé dans le compte rendu. Les codes reconnus restent soumis aux contrôles de présence et de rattachement du catalogue. Un libellé de champ "Axe 7 & 8" ne sélectionne aucun des deux numéros : sa valeur reste l'axe renseigné par l'utilisateur.
+- Un engagement sélectionné sans valeur chiffrée lisible est conservé sans cible avec un warning. Les valeurs explicites invalides, les unités ou années contradictoires et les contraintes numériques restent contrôlées. La sélection Oui/Non reste obligatoire lorsqu'une ligne est renseignée.
+- Pour un engagement qualitatif, un texte comme "Site identifié" est conservé dans la description de l'action automatique, sans cible ni statut déduit. "Sans objet" ne remplit pas cette description.
+- L'exemple officiel intact est reconnu par l'ensemble de ses cellules, même dans la section B. Un titre identique ne suffit pas à exclure une fiche modifiée.
+- Les erreurs de valeurs citent la saisie ; les diagnostics de lecture distinguent les actions homonymes par leur axe.
+
+## Fourchettes et limites
+
+Le maximum d'une fourchette n'est pas choisi automatiquement : sa signification dépend du sens de variation de l'indicateur. Un engagement ambigu est conservé sans objectif et signalé. Une observation d'indicateur comme "8 ou 10" reste bloquante. Les codes ou URL inconnus, les champs dupliqués et les structures toujours ambiguës restent bloquants.
+
+La reconnaissance de l'exemple couvre le contenu du canevas connu, avec normalisation des espaces, accents et casse. Elle ne prétend pas identifier toute fiche fictive réécrite.
+
+## Architecture et reprise
+
+Le lecteur conserve les cellules originales. Les correspondances de libellés et les citations de dates complètent les interprétations numériques existantes. L'orchestrateur utilise le même service LLM ; aucun fournisseur, flag ou modèle métier supplémentaire n'est ajouté.
+
+Les avertissements et les interprétations sont inclus dans le checkpoint documentaire puis ajoutés au compte rendu. La reprise utilise ces décisions sans nouvel appel au modèle et revérifie les références TeT. Le contrat de checkpoint passe à la version 2 : un ancien checkpoint doit être relancé avec le document. Aucun schéma de base ni plan existant n'est migré.
+
+## Qualification
+
+Les tests réutilisent les suites existantes et un LLM simulé : lecture DOCX, résolution, reprise, persistance et conservation des erreurs bloquantes. La recette humaine doit ensuite vérifier le document du 3 décembre avec le catalogue publié et le modèle réel, notamment les dates libres et les libellés rapprochés. Elle reste à réaliser après déploiement.

@@ -1,3 +1,8 @@
+import type { ElectrificationIssue } from '../electrification-issue';
+import type {
+  ElectrificationFieldInterpretation,
+  ElectrificationFieldRequest,
+} from './electrification-field-interpretation.schema';
 import { z } from 'zod';
 import type { ElectrificationDocumentSource } from './electrification-extraction.schema';
 import type {
@@ -74,8 +79,11 @@ export type ElectrificationValueRequest = {
   | { kind: 'observation'; keys: ['valeur'] }
 );
 
-/** Contexte interne de lecture des cellules numériques et de rapprochement des engagements. */
+/** Contexte de lecture du document et de conservation des décisions de rapprochement. */
 export type ElectrificationValueContext = {
+  onWarning?: (issue: ElectrificationIssue) => void;
+  fieldInterpretations?: ElectrificationFieldInterpretation[];
+  onUnparsedField?: (request: ElectrificationFieldRequest) => void;
   engagementInterpretations?: ElectrificationEngagementInterpretation[];
   onUnmatchedEngagement?: (
     request: ElectrificationEngagementMatchRequest

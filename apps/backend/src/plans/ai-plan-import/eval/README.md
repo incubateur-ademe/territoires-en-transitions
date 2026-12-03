@@ -35,11 +35,11 @@ celui retenu (« Question : … »), puis lit le document avec le choix proposé
 ce qu'obtient l'utilisateur qui continue sans rien changer. Une option rejoue
 une autre réponse, avec la consigne qu'elle ajouterait pour l'utilisateur :
 
-| Option | Question |
-|---|---|
-| `--action-level fiche\|etape` | le niveau de l'action ; segmente à ce niveau même sans question (hors Électrification) |
-| `--theme-grouping grouped\|separate` | les thèmes que la synthèse réunit |
-| `--actions-without-fiche all\|with-fiche` | les actions qu'un récapitulatif liste sans fiche |
+| Option                                    | Question                                                                               |
+| ----------------------------------------- | -------------------------------------------------------------------------------------- |
+| `--action-level fiche\|etape`             | le niveau de l'action ; segmente à ce niveau même sans question (hors Électrification) |
+| `--theme-grouping grouped\|separate`      | les thèmes que la synthèse réunit                                                      |
+| `--actions-without-fiche all\|with-fiche` | les actions qu'un récapitulatif liste sans fiche                                       |
 
 ```sh
 make ai-import-eval f=plpdma.pdf args='--action-level etape'
@@ -164,8 +164,14 @@ sans nouvelle extraction ; l'évaluation CLI n'expose pas de commande de reprise
 
 Pour vérifier le résultat, comparer les engagements retenus, les fiches et
 chaque valeur à la source, y compris les absences et les zéros. Pour les fiches
-et sous-actions, un mois et une année donnent par convention le premier jour
-du mois (`06/2028` ou `juin 2028` → `2028-06-01`) ; une année seule ne suffit pas.
+et sous-actions, une période donne son premier jour pour un début et son dernier
+jour pour une fin : `juin 2028` donne `2028-06-01` ou `2028-06-30`, `T1 2027`
+donne `2027-01-01` ou `2027-03-31`. Une année seule est une période annuelle.
+Une date illisible est omise avec un warning. Les dates inversées restent refusées.
+Les marqueurs d'absence des indicateurs ne créent pas de valeur. Une cible
+illisible d'engagement est omise avec un warning ; une observation ambiguë reste
+refusée. Les libellés rapprochés et dates interprétées doivent être vérifiés dans
+les avertissements du checkpoint. La reprise conserve ces décisions.
 Les fixtures
 synthétiques du canevas couvrent les variantes testées ; elles ne remplacent
 pas la qualification des premiers documents réellement remplis.
@@ -288,13 +294,13 @@ perdue ou un autre choix proposé font échouer le banc. Il vérifie aussi
 qu'aucun document n'est tenu pour illisible (30 % de pages sans texte
 exploitable), ce qui suffirait à confirmer un abandon `texte-illisible`.
 
-| Référence | Questions attendues (choix proposé) |
-|---|---|
-| `plpdma-2026` | `action-level` (`fiche`) |
-| `cot-ccvn`, `mobilite` | `action-level` par énumération (`etape`) |
-| `plpdma-capg` | `theme-grouping` (`grouped`) |
-| `biodiversite` | `actions-without-fiche` (`all`) |
-| `pat`, `tourisme-dracenie`, `plpdma-actions`, `plpdma-ccbv` | aucune |
+| Référence                                                   | Questions attendues (choix proposé)      |
+| ----------------------------------------------------------- | ---------------------------------------- |
+| `plpdma-2026`                                               | `action-level` (`fiche`)                 |
+| `cot-ccvn`, `mobilite`                                      | `action-level` par énumération (`etape`) |
+| `plpdma-capg`                                               | `theme-grouping` (`grouped`)             |
+| `biodiversite`                                              | `actions-without-fiche` (`all`)          |
+| `pat`, `tourisme-dracenie`, `plpdma-actions`, `plpdma-ccbv` | aucune                                   |
 
 Le découpage se mesure ensuite avec les choix proposés appliqués : ce
 qu'obtient l'utilisateur qui clique « Continuer ». `niveaux` et
@@ -302,15 +308,15 @@ qu'obtient l'utilisateur qui clique « Continuer ». `niveaux` et
 document, chaque niveau de lecture et chaque regroupement des thèmes, le
 tableau donne, sur les actions attendues :
 
-| Colonne | Ce qui est compté |
-|---|---|
-| `trouvees` | une unité de fiche porte ce titre, même écourté |
-| `titres` | … avec tous les mots du titre attendu |
-| `numeros` | … avec le numéro du document en tête |
-| `axe`, `chemin` | … sous le bon axe, puis sous le chemin attendu en entier |
-| `enTrop` | unités de fiche qui ne répondent à aucune action attendue |
+| Colonne                | Ce qui est compté                                                |
+| ---------------------- | ---------------------------------------------------------------- |
+| `trouvees`             | une unité de fiche porte ce titre, même écourté                  |
+| `titres`               | … avec tous les mots du titre attendu                            |
+| `numeros`              | … avec le numéro du document en tête                             |
+| `axe`, `chemin`        | … sous le bon axe, puis sous le chemin attendu en entier         |
+| `enTrop`               | unités de fiche qui ne répondent à aucune action attendue        |
 | `axes`, `libellesAxes` | axes attendus en tête d'un chemin, puis avec leur libellé entier |
-| `questions` | les questions que pose le document, avec leur choix proposé |
+| `questions`            | les questions que pose le document, avec leur choix proposé      |
 
 Le détail (actions manquantes, titres écourtés, numéros perdus, fiches mal
 rangées, unités en trop) est écrit dans `apps/backend/eval-out/segment-bench.json`.

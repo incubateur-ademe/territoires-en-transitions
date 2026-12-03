@@ -11,6 +11,52 @@ import { aiPlanImportJobErrorMessages } from '../../ai-plan-import.errors';
 import { ElectrificationImportLocations as Locations } from '../electrification-import-locations';
 
 export const electrificationExtractionErrors = {
+  OMITTED_ELECTRIFICATION_DATE: {
+    kind: 'warning',
+    message:
+      "Date non importée : aucune date unique et certaine n'a été identifiée. Vous pourrez la renseigner dans le plan.",
+  },
+  REVIEW_ELECTRIFICATION_DATE: {
+    kind: 'warning',
+    message: "Date ancienne importée. Vérifiez l'année.",
+  },
+  INTERPRETED_ELECTRIFICATION_DATE: {
+    kind: 'warning',
+    message: "Date lue avec l'aide de l'IA. Vérifiez la date retenue.",
+  },
+  OMITTED_ELECTRIFICATION_TARGET: {
+    kind: 'warning',
+    message:
+      'Engagement importé sans cible chiffrée : la valeur saisie ne permet pas de retenir un objectif certain.',
+  },
+  QUALITATIVE_ELECTRIFICATION_TARGET: {
+    kind: 'warning',
+    message:
+      "Cet engagement n'attend pas de cible chiffrée. Le texte saisi est conservé dans la description de l'action créée.",
+  },
+  INTERPRETED_ELECTRIFICATION_LABEL: {
+    kind: 'warning',
+    message: 'Libellé rapproché du canevas.',
+  },
+  INTERPRETED_ELECTRIFICATION_STATUS: {
+    kind: 'warning',
+    message:
+      "L'avancement saisi a été traduit en statut de la fiche. Aucune date n'a été déduite.",
+  },
+  CONFLICTING_ELECTRIFICATION_STATUS: {
+    kind: 'warning',
+    message:
+      "L'avancement indiqué dans le calendrier diffère du statut explicite. Le statut explicite est conservé.",
+  },
+  EXCLUDED_ELECTRIFICATION_EXAMPLE: {
+    kind: 'warning',
+    message: 'La fiche exemple du canevas, restée inchangée, a été écartée.',
+  },
+  AI_FIELD_INTERPRETATION_FAILED: {
+    kind: 'processing-error',
+    message:
+      "L'aide à la lecture des libellés n'a pas abouti. Réessayez l'import ou rétablissez les libellés du canevas.",
+  },
   APPROXIMATE_ELECTRIFICATION_VALUE: {
     kind: 'document-error',
     message:
@@ -81,11 +127,6 @@ export const electrificationExtractionErrors = {
     message:
       "Le champ Axe attend un numéro d'axe seul (exemple : 1). Pour un sous-axe, utilisez le champ Sous-axe.",
   },
-  INVALID_ELECTRIFICATION_SUB_AXIS: {
-    kind: 'document-error',
-    message:
-      "Format attendu pour le sous-axe : 1.2, ou le titre d'un sous-axe propre au territoire.",
-  },
   INVALID_ELECTRIFICATION_STATUS: {
     kind: 'document-error',
     message: `Statut non reconnu. Valeurs possibles : ${Object.values(
@@ -112,20 +153,10 @@ export const electrificationExtractionErrors = {
     message:
       "Des unités différentes sont indiquées. Gardez une seule unité, celle du catalogue si l'indicateur est référencé par code.",
   },
-  UNEXPECTED_ELECTRIFICATION_TARGET: {
-    kind: 'document-error',
-    message:
-      "Cet engagement n'attend pas de cible chiffrée. Laissez la cellule de valeur vide.",
-  },
   INVALID_ELECTRIFICATION_DATES: {
     kind: 'document-error',
     message:
       'La date de fin est antérieure à la date de début. Corrigez les dates de cette action.',
-  },
-  INVALID_ELECTRIFICATION_DATE: {
-    kind: 'document-error',
-    message:
-      'Renseignez une date valide : JJ/MM/AAAA, MM/AAAA ou mois et année (exemple : novembre 2026).',
   },
   INVALID_ELECTRIFICATION_INDICATEUR: {
     kind: 'document-error',
@@ -224,6 +255,16 @@ export class ElectrificationExtractionErrors {
       } : ${expected
         .map((label) => `"${label}"`)
         .join(', ')}. Rétablissez le libellé du canevas Word.`,
+    };
+  }
+
+  static interpretedLabel(
+    source: ElectrificationDocumentSource,
+    label: string
+  ): ElectrificationIssue {
+    return {
+      ...this.issue('INTERPRETED_ELECTRIFICATION_LABEL', source.location),
+      message: `Libellé "${source.text}" lu comme "${label}".`,
     };
   }
 

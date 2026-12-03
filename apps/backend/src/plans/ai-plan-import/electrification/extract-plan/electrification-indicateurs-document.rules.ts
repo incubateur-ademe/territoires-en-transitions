@@ -64,9 +64,9 @@ export class ElectrificationIndicateursDocumentRules {
     if (
       ref.sourceId === null &&
       titre === null &&
-      !result.text.trim() &&
-      !target.text.trim() &&
-      !otherTarget?.text.trim()
+      Values.isAbsent(result.text) &&
+      Values.isAbsent(target.text) &&
+      Values.isAbsent(otherTarget?.text ?? '')
     )
       return success(null);
     const label = titre ?? '';
@@ -82,7 +82,7 @@ export class ElectrificationIndicateursDocumentRules {
         ...(otherTarget ? [otherTarget] : []),
       ].find(
         (source) =>
-          source.text.trim() &&
+          !Values.isAbsent(source.text) &&
           !/^(oui|non)(?:\s*\(\d{4}\))?$/i.test(source.text.trim())
       );
       if (invalidBoolean)
@@ -105,9 +105,10 @@ export class ElectrificationIndicateursDocumentRules {
       unit,
       numericContext
     );
-    const supplement = otherTarget?.text.trim()
-      ? this.observation(otherTarget, null, label, unit, numericContext)
-      : success(null);
+    const supplement =
+      otherTarget && !Values.isAbsent(otherTarget.text)
+        ? this.observation(otherTarget, null, label, unit, numericContext)
+        : success(null);
     if (!resultat.success || !objectif.success || !supplement.success)
       return failure([
         ...(!resultat.success ? resultat.error : []),
@@ -217,7 +218,8 @@ export class ElectrificationIndicateursDocumentRules {
       keys: ['valeur'],
     };
     const text = source.text.trim();
-    if (!text) return success({ value: null, year: defaultYear, unit: null });
+    if (Values.isAbsent(text))
+      return success({ value: null, year: defaultYear, unit: null });
     const date = text.match(/\s*\((\d{4})\)\s*$/);
     const value = date ? text.slice(0, date.index).trim() : text;
     const boolean = Values.normalize(value);
@@ -225,22 +227,22 @@ export class ElectrificationIndicateursDocumentRules {
       const year = date ? Number(date[1]) : defaultYear;
       if (year === 0 || (date && defaultYear !== null && year !== defaultYear))
         return failure([
-          Errors.issue('INVALID_ELECTRIFICATION_INDICATEUR', source.location),
+          Errors.valueIssue('INVALID_ELECTRIFICATION_INDICATEUR', source),
         ]);
       return year === null
-        ? failure([Errors.issue('MISSING_INDICATEUR_YEAR', source.location)])
+        ? failure([Errors.valueIssue('MISSING_INDICATEUR_YEAR', source)])
         : success({ value: boolean === 'oui', year, unit: null });
     }
     const values = Interpretation.read(request, context);
     if (!values || values.length !== 1) {
       return failure([
-        Errors.issue('INVALID_ELECTRIFICATION_INDICATEUR', source.location),
+        Errors.valueIssue('INVALID_ELECTRIFICATION_INDICATEUR', source),
       ]);
     }
     const parsed = values[0];
     const year = parsed.year ?? defaultYear;
     return year === null
-      ? failure([Errors.issue('MISSING_INDICATEUR_YEAR', source.location)])
+      ? failure([Errors.valueIssue('MISSING_INDICATEUR_YEAR', source)])
       : success({ value: parsed.value, year, unit: parsed.unit });
   }
 }

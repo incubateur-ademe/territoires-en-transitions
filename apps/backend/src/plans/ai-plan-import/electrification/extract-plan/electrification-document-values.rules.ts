@@ -1,6 +1,4 @@
-import { parseDateValue } from '../../pipeline/analyze-workbook/profile-columns';
 import { ElectrificationDocumentSource } from './electrification-extraction.schema';
-import { z } from 'zod';
 
 /** Conversions explicites du formulaire, sans interprétation du texte libre. */
 export class ElectrificationDocumentValues {
@@ -55,37 +53,16 @@ export class ElectrificationDocumentValues {
     return Number.isFinite(number) ? number : null;
   }
 
-  static date(text: string): string | null {
-    const months = [
-      'janvier',
-      'fevrier',
-      'mars',
-      'avril',
-      'mai',
-      'juin',
-      'juillet',
-      'aout',
-      'septembre',
-      'octobre',
-      'novembre',
-      'decembre',
-    ];
-    const normalized = this.normalize(text);
-    const numeric = normalized.match(/^(\d{1,2})\/(\d{4})$/);
-    const named = normalized.match(/^(\p{L}+)\s+(\d{4})$/u);
-    const month = numeric
-      ? Number(numeric[1])
-      : named
-      ? months.indexOf(named[1]) + 1
-      : 0;
-    const year = numeric?.[2] ?? named?.[2];
-    // Convention de stockage validée pour le canevas : mois/année -> premier jour.
-    const date =
-      parseDateValue(text) ??
-      (month > 0 && year
-        ? `${year}-${String(month).padStart(2, '0')}-01`
-        : null);
-    return date !== null && z.iso.date().safeParse(date).success ? date : null;
+  /** Marqueurs d'absence réservés aux cellules de valeurs, jamais aux titres ni à Oui/Non. */
+  static isAbsent(text: string): boolean {
+    const value = this.normalize(text);
+    return (
+      !value ||
+      /^[\s\-–—−/]+$/.test(value) ||
+      /^(?:n\.?c\.?|n\/?a|neant|non renseigne(?:e)?|non chiffre(?:e)?|a (?:definir|determiner|renseigner)(?: apres (?:l['’])?etude)?)$/.test(
+        value
+      )
+    );
   }
 
   static reference(
