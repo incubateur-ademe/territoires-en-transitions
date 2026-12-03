@@ -180,7 +180,7 @@ export class PptBuilderService {
   // Longueurs qui tiennent dans les cadres de la slide « Sous-actions » :
   // une ligne pour le titre, deux pour la description.
   private readonly SOUS_ACTION_TITRE_MAX_LENGTH = 70;
-  private readonly SOUS_ACTION_DESCRIPTION_MAX_LENGTH = 170;
+  private readonly SOUS_ACTION_DESCRIPTION_MAX_LENGTH = 160;
   /** Le cadre des pilotes d'une sous-action ne tient que sur une ligne. */
   private readonly SOUS_ACTION_PILOTES_MAX_COUNT = 2;
   // rouge « erreur » du DSFR, comme la date de fin dépassée dans l'app

@@ -501,7 +501,7 @@ describe('PptBuilderService', () => {
       ]);
 
       const description = slide.rows[0].description ?? '';
-      expect(description.length).toBeLessThanOrEqual(170);
+      expect(description.length).toBeLessThanOrEqual(160);
       expect(description.endsWith('…')).toBe(true);
     });
   });
