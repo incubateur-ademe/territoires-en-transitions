@@ -1025,6 +1025,7 @@ test("affiche les détails dans le menu du plan seulement avec accès à l'impor
     /Rendre privé l'ensemble des actions/,
     /Télécharger le plan \(Excel\)/,
     /Télécharger le plan \(Word\)/,
+    /Télécharger le plan \(PDF\)/,
     /Générer un rapport \(PowerPoint\)/,
     /Détails de l’import/,
     /Dupliquer le plan/,
