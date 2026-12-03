@@ -299,7 +299,8 @@ export class ElectrificationFicheFormRules {
             indicateurs.heading,
             ...electrificationFichesDocument.headings,
           ],
-          context
+          context,
+          'section'
         );
         return null;
     }
@@ -318,7 +319,12 @@ export class ElectrificationFicheFormRules {
             ...fieldDefinitions.map(({ label }) => label),
             electrificationFichesDocument.budgetLabel,
           ];
-    const label = Labels.read(cells[0], expected, context);
+    const label = Labels.read(
+      cells[0],
+      expected,
+      context,
+      cells.length === 1 ? 'section' : 'field'
+    );
     if (
       label &&
       (cells.length === 1 ||

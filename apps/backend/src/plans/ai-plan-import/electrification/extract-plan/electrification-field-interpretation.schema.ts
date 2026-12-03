@@ -34,6 +34,7 @@ export type ElectrificationFieldInterpretation = z.infer<
 export type ElectrificationFieldRequest =
   | {
       kind: 'label';
+      role: 'section' | 'field';
       source: ElectrificationDocumentSource;
       labels: readonly string[];
     }

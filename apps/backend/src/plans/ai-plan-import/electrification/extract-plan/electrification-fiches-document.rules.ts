@@ -76,7 +76,7 @@ export class ElectrificationFichesDocumentRules {
       ]);
     }
     const match = axe.value.match(
-      /^(?:axe\s+)?(\d+)(?:[.)–—-]\s*|(?:(?:[.:–—-]\s+|\s+)(.+)))?$/i
+      /^(?:axe\s+)?(\d+)(?:[.)–—-]\s*|(?:(?:[.):–—-]\s+|\s+)(.+)))?$/i
     );
     if (/^(?:axe\s*)?\d/i.test(axe.value) && !match) {
       return failure([

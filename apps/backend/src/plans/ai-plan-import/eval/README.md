@@ -107,8 +107,11 @@ Pour les cibles d'engagement, l'unité et l'échéance du catalogue s'appliquent
 si la cellule ne les précise pas. Une unité non répétée auprès d'une quantité
 identifiable reste `null` dans l'interprétation, comme une année absente de la
 cellule. Une unité ou une échéance explicite incompatible reste refusée.
-Elle signale une cellule ambiguë ou conditionnelle par `status: "unresolved"` ;
-l'extraction s'arrête alors avec une erreur documentaire.
+Elle signale une cellule ambiguë ou conditionnelle par `status: "unresolved"`.
+Pour une observation d'indicateur, tout motif de refus arrête l'extraction
+avec une erreur documentaire. Pour une cible d'engagement, les motifs
+`contradiction` et `instruction` arrêtent également l'extraction. Les autres
+motifs conservent l'engagement sans cet objectif, avec un avertissement.
 
 Les sources originales et les interprétations retenues sont conservées dans
 `checkpoint.sources` et `checkpoint.interpretations`, avec `numberId`, `yearId`

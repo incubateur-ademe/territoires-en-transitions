@@ -18,11 +18,11 @@ plus anciennes restent datées.
 - [x] Garder le vide et les séparateurs déterministes ; confier les formulations d'absence à l'interprétation IA existante, sans confondre absence, incertitude, zéro et Non.
 - [x] Lire les dates courantes et les bornes des périodes ; signaler les dates omises ou anciennes.
 - [x] Partager le mapping des statuts et préserver un statut explicite contradictoire.
-- [x] Rapprocher les variantes de libellés par IA après comparaison normalisée au canevas ; accepter les axes ponctués et les sous-axes libres.
+- [x] Rapprocher les variantes de libellés par IA après comparaison normalisée au canevas : sections, puis champs et colonnes, puis dates. Accepter les axes ponctués et les sous-axes libres.
 - [x] Conserver les engagements non chiffrés ; interpréter les réponses qualitatives sans exception de vocabulaire et conserver le texte en cas d'incertitude.
 - [x] Écarter l'exemple intact sans supprimer une fiche modifiée.
 - [x] Conserver les avertissements et décisions de lecture dans le checkpoint et le compte rendu.
-- [x] Qualifier les suites automatisées existantes avec LLM simulé : Validation initiale du 3 décembre : 401 tests ciblés passent (extraction, résolution, persistance, parcours complet, historique et statuts), avec TypeScript et lint. Après les corrections de lecture des absences, des libellés et des réponses qualitatives, les 245 tests d'extraction et reprise et les 29 tests du parcours complet passent, ainsi que TypeScript et le lint.
+- [x] Qualifier les suites automatisées existantes avec LLM simulé : Validation initiale du 3 décembre : 401 tests ciblés passent (extraction, résolution, persistance, parcours complet, historique et statuts), avec TypeScript et lint. Après les corrections de lecture et les retours de revue, les 248 tests d'extraction et reprise et les 29 tests du parcours complet passent, ainsi que TypeScript, le lint et le formatage. Les nouveaux cas reproduisent les colonnes de sous-actions sous un titre modifié et la forme d'axe "1) titre" ; une colonne inconnue reste bloquante.
 - [ ] Déployer et reprendre la recette du document réel du 3 décembre avec lancement humain.
 
 Ne pas prendre automatiquement le maximum d'une fourchette. Les références
