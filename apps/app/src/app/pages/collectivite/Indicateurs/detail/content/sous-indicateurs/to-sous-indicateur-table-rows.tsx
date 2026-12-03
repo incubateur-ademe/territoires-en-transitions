@@ -74,7 +74,7 @@ const toValeurOrUndefined = (
   }
 };
 
-const toIncompleteLabels = (
+export const toIncompleteLabels = (
   cells: SousIndicateurPeriodCells
 ): IndicateurValeurIncompleteLabels =>
   Object.fromEntries(
