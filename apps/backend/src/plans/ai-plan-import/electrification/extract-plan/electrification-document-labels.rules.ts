@@ -14,17 +14,12 @@ export class ElectrificationDocumentLabels {
       (label) => Values.normalize(label) === Values.normalize(source.text)
     );
     if (exact) return exact;
-    const matches = labels.filter(
-      (label) => this.normalize(label) === this.normalize(source.text)
-    );
     const interpretation = context?.fieldInterpretations?.find(
       ({ sourceId, kind, text }) =>
         sourceId === source.id && kind === 'label' && text === source.text
     );
     const label =
-      matches.length === 1
-        ? matches[0]
-        : interpretation?.value && labels.includes(interpretation.value)
+      interpretation?.value && labels.includes(interpretation.value)
         ? interpretation.value
         : null;
     if (label) {
@@ -39,13 +34,5 @@ export class ElectrificationDocumentLabels {
     )
       context?.onUnparsedField?.({ kind: 'label', source, labels });
     return null;
-  }
-
-  static normalize(label: string): string {
-    return Values.normalize(label)
-      .replace(/\s*\(facultatif\)\s*/g, ' ')
-      .replace(/^axe\s+\d+(?:\s*[&/,+-]\s*\d+)*$/, 'axe')
-      .replace(/\s+/g, ' ')
-      .trim();
   }
 }

@@ -23,6 +23,12 @@ const extractedValuesSchema = z.strictObject({
   status: z.literal('extracted'),
   values: z.array(interpretedValueSchema).min(1).max(100),
 });
+/** Une réponse qualitative est conservée à l'identique, sans produire de nombre. */
+const retainedTextSchema = z.strictObject({
+  status: z.literal('retained'),
+  values: z.array(interpretedValueSchema).max(0),
+  quote: z.string().min(1),
+});
 const absentValuesSchema = z.strictObject({
   status: z.literal('absent'),
   values: z.array(interpretedValueSchema).max(0),
@@ -51,6 +57,7 @@ export const electrificationValueResponseSchema = z.discriminatedUnion(
   'status',
   [
     extractedValuesSchema.extend({ rejection: z.null() }),
+    retainedTextSchema.extend({ rejection: z.null() }),
     absentValuesSchema.extend({ rejection: z.null() }),
     unresolvedValuesSchema.extend({ rejection: valueRejectionSchema }),
   ]
@@ -67,6 +74,7 @@ export const electrificationValueInterpretationSchema = z.discriminatedUnion(
   'status',
   [
     extractedValuesSchema.extend({ sourceId }),
+    retainedTextSchema.extend({ sourceId }),
     absentValuesSchema.extend({ sourceId }),
     unresolvedValuesSchema.extend({ sourceId }),
   ]

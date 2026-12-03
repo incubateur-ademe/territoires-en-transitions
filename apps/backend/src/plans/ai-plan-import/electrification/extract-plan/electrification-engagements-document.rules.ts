@@ -89,10 +89,11 @@ export class ElectrificationEngagementsDocumentRules {
         continue;
       if (axeCell.text.trim()) axe = axeCell.text;
 
-      const retained = this.normalize(selection.text);
-      if (retained === 'non') continue;
-      if (!retained && !cible.text.trim()) continue;
-      if (retained !== 'oui') {
+      const selectionText = this.normalize(selection.text);
+      const retained = Values.boolean(selectionText);
+      if (retained === false) continue;
+      if (!selectionText && !cible.text.trim()) continue;
+      if (retained !== true) {
         issues.push(
           Errors.issue('INVALID_ELECTRIFICATION_SELECTION', selection.location)
         );
@@ -189,8 +190,7 @@ export class ElectrificationEngagementsDocumentRules {
         source: engagement.id,
         cibles: targets.data,
         ...(!definition.cibles.length &&
-        cible.text.trim() &&
-        Values.normalize(cible.text) !== 'sans objet'
+        !Interpretation.isAbsent(cible, valueContext)
           ? { description: cible.text.trim() }
           : {}),
       });
@@ -229,13 +229,6 @@ export class ElectrificationEngagementsDocumentRules {
     label: string,
     context?: ElectrificationValueContext
   ): Result<Engagement['cibles'], ElectrificationIssue[]> {
-    if (!definition.cibles.length) {
-      if (source.text.trim() && Values.normalize(source.text) !== 'sans objet')
-        context?.onWarning?.(
-          Errors.valueIssue('QUALITATIVE_ELECTRIFICATION_TARGET', source)
-        );
-      return success([]);
-    }
     const targets: Extract<
       ElectrificationValueRequest,
       { kind: 'target' }
@@ -257,10 +250,10 @@ export class ElectrificationEngagementsDocumentRules {
       label,
       targets,
       unit: targets.every(({ unit }) => unit === targets[0].unit)
-        ? targets[0].unit
+        ? targets[0]?.unit ?? null
         : null,
       year: targets.every(({ year }) => year === targets[0].year)
-        ? targets[0].year
+        ? targets[0]?.year ?? null
         : null,
       keys: targets.map(({ key }) => key),
     };
@@ -285,6 +278,13 @@ export class ElectrificationEngagementsDocumentRules {
         ))
     )
       return failure([Errors.invalidTarget(source, definition.cibles)]);
+    if (!targets.length) {
+      if (!Interpretation.isAbsent(source, context))
+        context?.onWarning?.(
+          Errors.valueIssue('QUALITATIVE_ELECTRIFICATION_TARGET', source)
+        );
+      return success([]);
+    }
     if (
       values === null ||
       (Interpretation.isAbsent(source, context) && source.text.trim())

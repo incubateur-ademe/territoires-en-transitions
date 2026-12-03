@@ -53,6 +53,18 @@ export class ElectrificationDocumentValues {
     return Number.isFinite(number) ? number : null;
   }
 
+  /** Valeurs booléennes explicites du formulaire, sans interprétation de synonymes. */
+  static boolean(text: string): boolean | null {
+    switch (this.normalize(text)) {
+      case 'oui':
+        return true;
+      case 'non':
+        return false;
+      default:
+        return null;
+    }
+  }
+
   /** Seuls le vide et les séparateurs conventionnels sont reconnus sans interprétation. */
   static isEmpty(text: string): boolean {
     return !text.trim() || /^[\s\-–—−/]+$/.test(text);
@@ -64,7 +76,7 @@ export class ElectrificationDocumentValues {
       !!text.trim() &&
       quote === text &&
       !/\p{N}/u.test(text) &&
-      !/^(oui|non)$/i.test(text.trim())
+      this.boolean(text) === null
     );
   }
 

@@ -58,6 +58,12 @@ export class ElectrificationValueInterpretationRules {
     const text = request.source.text.trim();
     if (Values.isEmpty(text)) return [];
     // Une seule cible identifiable et un littéral complet n'exigent aucune lecture sémantique.
+    const qualitative = request.kind === 'target' && !request.targets.length;
+    if (
+      qualitative &&
+      (Values.boolean(text) !== null || this.numbers(text).length > 0)
+    )
+      return [];
     const literal =
       request.keys.length === 1 ? text.match(literalPattern) : null;
     if (literal) {
@@ -78,7 +84,7 @@ export class ElectrificationValueInterpretationRules {
       if (result.unit === null || units.includes(result.unit))
         return this.accepts(request, result) ? [result] : null;
     }
-    if (request.kind === 'target') {
+    if (request.kind === 'target' && !qualitative) {
       const labelled = this.readLabelledTargets(request);
       if (labelled !== null) return labelled;
     }
@@ -162,6 +168,8 @@ export class ElectrificationValueInterpretationRules {
   static hasEvidence(text: string, response: InterpretedValues): boolean {
     if (response.status === 'absent')
       return Values.hasAbsenceEvidence(text, response.quote);
+    if (response.status === 'retained')
+      return !!text.trim() && response.quote === text;
     if (response.status !== 'extracted' || !response.values.length)
       return false;
     const numbers = this.numbers(text);
@@ -210,6 +218,8 @@ export class ElectrificationValueInterpretationRules {
   ): ElectrificationInterpretedValue[] | null {
     if (!this.hasEvidence(request.source.text, response)) return null;
     if (response.status === 'absent') return [];
+    if (response.status === 'retained')
+      return request.kind === 'target' && !request.targets.length ? [] : null;
     const numbers = this.numbers(request.source.text);
     const values: ElectrificationInterpretedValue[] = [];
     for (const value of response.values) {

@@ -174,7 +174,10 @@ distinctes d'une incertitude. Une absence déclarée conserve la citation compl�
 dans le checkpoint ; aucun nombre ni Oui/Non explicite ne peut être écarté ainsi. Une cible
 illisible d'engagement est omise avec un warning ; une observation ambiguë reste
 refusée. Les libellés rapprochés et dates interprétées doivent être vérifiés dans
-les avertissements du checkpoint. La reprise conserve ces décisions.
+les avertissements du checkpoint. Pour les réponses qualitatives, vérifier que les
+textes présents ou incertains sont conservés à l'identique, et que seules les
+absences déclarées sont omises. Les variantes des libellés passent par le modèle,
+après comparaison normalisée au canevas. La reprise conserve ces décisions.
 Les fixtures
 synthétiques du canevas couvrent les variantes testées ; elles ne remplacent
 pas la qualification des premiers documents réellement remplis.

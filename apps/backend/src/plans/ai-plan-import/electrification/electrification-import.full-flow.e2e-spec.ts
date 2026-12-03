@@ -488,6 +488,19 @@ describe(
           usage: emptyTokenUsage(),
         },
       });
+      vi.mocked(llm.complete).mockResolvedValueOnce({
+        success: true,
+        data: {
+          completed: true,
+          text: JSON.stringify({
+            status: 'retained',
+            values: [],
+            quote: 'Site identifié',
+            rejection: null,
+          }),
+          usage: emptyTokenUsage(),
+        },
+      });
       const jobId = await enqueue({
         engagements: qualitativeEngagements.map((engagement, index) => ({
           ...engagement,
@@ -562,7 +575,7 @@ describe(
         ])
       );
       expect(await readValeurs()).toEqual([]);
-      expect(llm.complete).toHaveBeenCalledOnce();
+      expect(llm.complete).toHaveBeenCalledTimes(2);
       expect(llm.chat).not.toHaveBeenCalled();
     });
 
