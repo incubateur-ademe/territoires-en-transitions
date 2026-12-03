@@ -277,8 +277,11 @@ describe('IndicateurObjectifSparkline : survol des objectifs et de la référenc
     moverCurseur(svg, 30);
     const infobulle =
       container.querySelector('[data-test$="infobulle"]')?.textContent ?? '';
-    expect(infobulle).toContain('Année de référence');
-    expect(infobulle).not.toContain('Résultats de la collectivité');
+    // une seule ligne : la référence, avec sa provenance
+    expect(infobulle).toContain(
+      'Année de référence (Résultats de la collectivité)'
+    );
+    expect(infobulle.split('Résultats de la collectivité')).toHaveLength(2);
   });
 
   it('donne sans survol toutes les séries en texte, référence et objectifs compris', () => {
@@ -341,5 +344,35 @@ describe('IndicateurObjectifSparkline : sources mêlées', () => {
         .querySelector('[data-test$="resultat-collectivite"]')
         ?.getAttribute('class')
     ).toContain('fill-current');
+  });
+});
+
+describe('IndicateurObjectifSparkline : référence issue d’une source', () => {
+  it('garde la provenance d’un résultat qui sert de référence', () => {
+    const { container } = render(
+      <IndicateurObjectifSparkline
+        resultats={[
+          {
+            dateValeur: '2018-01-01',
+            valeur: 152,
+            source: { type: 'depot-pcaet' },
+          },
+          { dateValeur: '2024-01-01', valeur: 124, source: COLLECTIVITE },
+        ]}
+        objectifs={[{ annee: 2030, valeur: 90 }]}
+        cible={{ annee: 2030, valeur: 90 }}
+        depart={{ annee: 2018, valeur: 152 }}
+        formatValeur={String}
+      />
+    );
+
+    const lignes = [
+      ...container.querySelectorAll('[data-test$="resultats-texte"] li'),
+    ].map((li) => li.textContent);
+    expect(lignes).toEqual([
+      '2018 : Année de référence (Dépôt PCAET) 152',
+      '2024 : Résultats de la collectivité 124',
+      '2030 : Objectif 90',
+    ]);
   });
 });
