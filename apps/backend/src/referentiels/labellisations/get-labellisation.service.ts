@@ -329,6 +329,14 @@ export class GetLabellisationService {
     }[];
   }> {
     return this.db.transaction(async (tx) => {
+      // Sérialise la création de l'audit ET de sa demande pour ce parcours.
+      // Un verrou de ligne ne protège pas encore un audit absent. Le verrou
+      // transactionnel est libéré au commit ou au rollback, y compris en erreur.
+      const lockKey = `labellisation-parcours:${collectiviteId}:${referentielId}`;
+      await tx.execute(sql`
+        SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))
+      `);
+
       // Function labellisation.current_audit
       let currentAudit: LabellisationAudit;
       const currentAuditResult = await tx
