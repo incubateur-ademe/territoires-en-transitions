@@ -1,15 +1,34 @@
 import {
+  resolveSegmentation,
   SEGMENTATIONS,
-  type IndicateurChartInfo,
-} from '../../../data/use-indicateur-chart';
+  type Segmentation,
+} from '@tet/domain/indicateurs';
 
-export type SegmentationType = (typeof SEGMENTATIONS)[number];
+export type SegmentationChoice = Readonly<{
+  options: readonly Segmentation[];
+  canChoose: boolean;
+  segmentation: Segmentation | undefined;
+}>;
 
-export const listSegmentationOptions = ({
+export const listSegmentationOptions = (
+  typesSegmentation: readonly Segmentation[]
+): Segmentation[] =>
+  SEGMENTATIONS.filter((type) => typesSegmentation.includes(type));
+
+export const resolveSegmentationChoice = ({
   typesSegmentation,
-  allowedTypes = SEGMENTATIONS,
+  segmentation,
 }: {
-  typesSegmentation: IndicateurChartInfo['typesSegmentation'];
-  allowedTypes?: readonly SegmentationType[];
-}): SegmentationType[] =>
-  allowedTypes.filter((type) => typesSegmentation.includes(type));
+  typesSegmentation: readonly Segmentation[];
+  segmentation: Segmentation | undefined;
+}): SegmentationChoice => {
+  const options = listSegmentationOptions(typesSegmentation);
+  return {
+    options,
+    canChoose: options.length > 1,
+    segmentation: resolveSegmentation({
+      availableSegmentations: options,
+      requestedSegmentation: segmentation,
+    }),
+  };
+};

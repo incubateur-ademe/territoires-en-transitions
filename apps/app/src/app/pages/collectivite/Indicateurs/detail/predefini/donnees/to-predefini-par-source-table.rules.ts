@@ -11,10 +11,11 @@ import type { IndicateurValeurField } from '@/app/indicateurs/valeurs/grid/types
 import {
   COLLECTIVITE_SOURCE_ID,
   IndicateurPeriodes,
+  isInSegmentation,
   type IndicateurPeriode,
   type IndicateurPeriodicite,
+  type Segmentation,
 } from '@tet/domain/indicateurs';
-import { sumRoundedTo } from '@tet/domain/utils';
 import { uniqBy } from 'es-toolkit';
 
 const MOYENNE_SOURCE_ID = 'moyenne';
@@ -43,15 +44,15 @@ export const filterRowsBySegmentation = ({
   segmentation,
 }: {
   rows: readonly SousIndicateurTableRow[];
-  segmentation: string | undefined;
+  segmentation: Segmentation | undefined;
 }): SousIndicateurTableRow[] => {
   if (segmentation === undefined) {
     return [...rows];
   }
   const keptRootKeys = rows
     .filter(
-      ({ depth, categoryNames }) =>
-        depth === 0 && (categoryNames ?? []).includes(segmentation)
+      ({ depth, categoryNames = [] }) =>
+        depth === 0 && isInSegmentation({ categoryNames }, segmentation)
     )
     .map(({ rowKey }) => rowKey);
   return rows.filter(({ rowKey }) =>
@@ -284,57 +285,3 @@ export const listIncoherentDetailSums = ({
           ];
     })
   );
-
-const toGroupTotalCell = ({
-  childRows,
-  field,
-  periode,
-  periodicite,
-}: {
-  childRows: readonly SousIndicateurTableRow[];
-  field: IndicateurValeurField;
-  periode: IndicateurPeriode;
-  periodicite: IndicateurPeriodicite;
-}): SousIndicateurCell => {
-  const valeurs = childRows.map((row) =>
-    toValeurOnPeriode({ row, field, periode, periodicite })
-  );
-  const filledValeurs = valeurs.filter((valeur) => valeur !== null);
-  if (filledValeurs.length === 0) {
-    return EMPTY_CELL;
-  }
-  if (filledValeurs.length === valeurs.length) {
-    return { status: 'value', valeur: sumRoundedTo(filledValeurs) };
-  }
-  return {
-    status: 'incomplete',
-    filledCount: filledValeurs.length,
-    expectedCount: valeurs.length,
-    missingLabels: childRows
-      .filter((_, index) => valeurs[index] === null)
-      .map(({ label }) => label),
-  };
-};
-
-export const toGroupTotalCells = ({
-  childRows,
-  periode,
-  periodicite,
-}: {
-  childRows: readonly SousIndicateurTableRow[];
-  periode: IndicateurPeriode;
-  periodicite: IndicateurPeriodicite;
-}): Record<IndicateurValeurField, SousIndicateurCell> => ({
-  resultat: toGroupTotalCell({
-    childRows,
-    field: 'resultat',
-    periode,
-    periodicite,
-  }),
-  objectif: toGroupTotalCell({
-    childRows,
-    field: 'objectif',
-    periode,
-    periodicite,
-  }),
-});

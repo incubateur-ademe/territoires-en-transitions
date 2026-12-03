@@ -14,6 +14,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   hasValeursOnPeriode,
   toSousIndicateurTable,
+  toTotalRowAccessors,
   type DetailWarning,
 } from './to-sous-indicateur-table-rows';
 
@@ -48,6 +49,59 @@ const toData = (cells: SousIndicateurRowCell[]): SousIndicateursTableData => ({
       cells,
     },
   ],
+});
+
+describe('toTotalRowAccessors : enregistrement', () => {
+  const periode = IndicateurPeriodes.fromYear(2022);
+
+  const save = async (totalCells: SousIndicateurRowCell[]) => {
+    const saveValeur = vi.fn().mockResolvedValue(true);
+    const data: SousIndicateursTableData = {
+      ...toData([]),
+      totalCells,
+    };
+    await toTotalRowAccessors({
+      data,
+      periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
+      isReadonly: false,
+      detailWarning: 'with-revert',
+      saveValeur,
+    }).onSave(periode, 'resultat', 90);
+    return saveValeur;
+  };
+
+  it('modifie la valeur saisie du parent à sa propre date plutôt que de créer une valeur à la date de la somme calculée', async () => {
+    const saveValeur = await save([
+      {
+        dateValeur: '2022-01-01',
+        resultat: { status: 'value', valeur: 100 },
+        objectif: EMPTY,
+      },
+      {
+        dateValeur: '2022-06-30',
+        resultat: { status: 'entered', valeur: 80, incoherentDetail: null },
+        objectif: EMPTY,
+      },
+    ]);
+
+    expect(saveValeur).toHaveBeenCalledWith(
+      expect.objectContaining({ dateValeur: '2022-06-30', value: 90 })
+    );
+  });
+
+  it('enregistre sans date quand le parent n’a aucune valeur saisie sur la période', async () => {
+    const saveValeur = await save([
+      {
+        dateValeur: '2022-01-01',
+        resultat: { status: 'value', valeur: 100 },
+        objectif: EMPTY,
+      },
+    ]);
+
+    expect(saveValeur).toHaveBeenCalledWith(
+      expect.objectContaining({ dateValeur: '2022-01-01', value: 90 })
+    );
+  });
 });
 
 describe('hasValeursOnPeriode', () => {
