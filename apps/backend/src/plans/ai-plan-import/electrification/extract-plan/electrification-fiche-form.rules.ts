@@ -92,7 +92,10 @@ export class ElectrificationFicheFormRules {
         placeholders.axe ?? fields.axe.placeholder,
         fields.axe.placeholder,
       ])
-        ? Locations.field(entityLocation, Locations.entity('Axe', axeCell.text))
+        ? Locations.field(
+            entityLocation,
+            Locations.entity(fields.axe.label, axeCell.text)
+          )
         : entityLocation;
     const form: FicheForm = {
       fields: new Map(),
