@@ -742,9 +742,10 @@ volume de la preview au premier démarrage, supprimée avec elle ; le backend y 
 démarrage les migrations de la PR.
 
 **Base issue de la prod** : avec le label `preview-db-prod-anon` (à la place de
-`preview-db-seed` ; il l'emporte si les deux sont posés), la preview part de la copie
-anonymisée du dernier backup de la prod (`clean_data.sql`, comme staging),
-reconstruite chaque lundi par [`preview-db-prod.yml`](../.github/workflows/preview-db-prod.yml)
+`preview-db-seed` ; il l'emporte si les deux sont posés), la preview part de l'export
+anonymisé de la prod (`prod-anon.dump`, le même contenu que la preprod, cf.
+[Export anonymisé de la prod](#export-anonymisé-de-la-prod-prod_anon)), reconstruite chaque
+nuit par [`preview-db-prod.yml`](../.github/workflows/preview-db-prod.yml)
 dans le registre Scaleway privé `rg.fr-par.scw.cloud/tet-preview-db` (jamais sur GHCR : ce
 sont des données de production). Passer d'un label à l'autre supprime la preview puis la
 redéploie : sa base repart de zéro. Emails et noms y sont pseudonymisés
@@ -813,6 +814,10 @@ Mise en service :
      secret SM `tet-preview-db-registry-pull` du projet de `infra/coolify` ; un apply de
      `infra/coolify` (sur le VPN) l'écrit dans `/root/.docker/config.json` du serveur
      preview.
+
+   Dans l'environnement GitHub `prod`, la clé GitHub de l'application lectrice de
+   `tet-prod-anon` (cf. [Export anonymisé de la prod](#export-anonymisé-de-la-prod-prod_anon)) :
+   variable `PROD_ANON_AWS_ACCESS_KEY_ID`, secret `PROD_ANON_AWS_SECRET_ACCESS_KEY`.
 
    Créer le label `preview-db-prod-anon`, puis lancer une première fois le workflow « Base de
    preview issue de la prod ».
@@ -887,32 +892,107 @@ et les bases des previews sont jetables.
 
 ## Backups de la BDD de prod
 
-Le workflow `.github/workflows/backup-database.yml` dumpe chaque nuit la BDD de prod
-(`data_layer/backup/backup.sh`), l'envoie dans le bucket `tet-database-backups` (stack
-`platform`), applique la rétention (`cleanup.sh` : tout sur 14 jours, puis 1 par semaine jusqu'à
-4 semaines, puis 1 par mois jusqu'à 12 mois) et restaure staging et preprod depuis ce bucket. Object Lock COMPLIANCE
-(14 jours).
+Les RDB n'ont pas d'endpoint public : le backup et la restauration tournent dans Coolify, sur
+le serveur de leur environnement (`coolify/db-backup.tf`). Les dumps ne passent plus par GitHub. Une application `db-backup` par
+environnement, construite sur le serveur depuis `db-backup/Dockerfile.tftpl`, porte une tâche
+planifiée. `tet-db-backup` récupère `data_layer/backup` de main à chaque exécution.
 
-Variables et secrets de l'environnement GitHub `prod` :
+| Environnement | Tâche              | Heure (UTC) | Ce qu'elle fait                                                                                |
+| ------------- | ------------------ | ----------- | ---------------------------------------------------------------------------------------------- |
+| prod          | `backup-database`  | 22:00       | `backup.sh` vers `tet-database-backups`, `cleanup.sh` (rétention), puis `anon-export.sh` du dump de la veille |
+| preprod       | `restore-database` | 21:00       | dump de la veille (D-1) : `restore.sh` anonymisé par `clean_data.sql`                            |
 
-| Nom                            | Type     | Valeur                                             |
-| ------------------------------ | -------- | -------------------------------------------------- |
-| `BACKUP_BUCKET`                | variable | output `database_backups_bucket_name`              |
-| `BACKUP_ENDPOINT_URL`          | variable | output `database_backups_s3_endpoint`              |
-| `BACKUP_REGION`                | variable | `fr-par`                                           |
-| `BACKUP_AWS_ACCESS_KEY_ID`     | variable | access key de l'application `tet-database-backups` |
-| `BACKUP_AWS_SECRET_ACCESS_KEY` | secret   | secret key de la même application                  |
+Rétention de `cleanup.sh` : tout sur 14 jours, puis 1 par semaine jusqu'à 4 semaines, puis 1
+par mois jusqu'à 12 mois. Object Lock COMPLIANCE (14 jours). GitHub n'accède plus au backup complet :
+les secrets `STAGING_DB_URL`, `BACKUP_AWS_SECRET_ACCESS_KEY` et les variables `BACKUP_*`
+de l'environnement GitHub `prod` peuvent être supprimés.
+
+Variables : manifeste (`coolify/env-manifest.tf`, entrée `db-backup`). Secrets à déposer
+(`scripts/coolify-env-secret-set.sh <env> <nom>`) :
+
+| Secret                        | Environnements | Valeur                                                        |
+| ----------------------------- | -------------- | ------------------------------------------------------------- |
+| `backup-s3-access-key-id`     | prod           | access key de l'application IAM qui écrit et purge `tet-database-backups` |
+| `backup-s3-secret-access-key` | prod           | secret key de la même application                             |
+| `backup-s3-access-key-id`     | preprod        | access key d'une autre application IAM, en lecture seule (`ObjectStorageReadOnly` sur le projet `tet-database-backups`) : jamais la clé d'écriture sur le serveur nonprod, qui pourrait y déposer un faux dump |
+| `backup-s3-secret-access-key` | preprod        | secret key de cette application lectrice                      |
+| `restore-encrypted-password`  | prod, preprod  | hash bcrypt posé sur tous les comptes restaurés (`$2a$10$…`), le même des deux côtés |
+| `prod-anon-s3-access-key-id`     | prod    | access key de l'application IAM qui dépose dans `tet-prod-anon` |
+| `prod-anon-s3-secret-access-key` | prod    | secret key de la même application                                       |
+
+La source du dump est `supabase-cloud-database-url` jusqu'à la phase 2 de la bascule, qui la
+rebranche sur `supabase-database-url` avec le backend.
+
+Mise en service, ou après un changement de `db-backup/` :
+
+```sh
+terraform -chdir=infra/coolify apply
+APP_ID=prod/db-backup infra/scripts/coolify-deploy.sh
+APP_ID=preprod/db-backup infra/scripts/coolify-deploy.sh
+```
+
+Lancer une tâche à la main, ou restaurer une autre date, depuis le serveur :
+
+```sh
+docker exec <conteneur db-backup> tet-db-backup backup
+docker exec <conteneur db-backup> tet-db-backup restore 2026-12-01   # ou latest
+```
 
 Le bucket a son propre projet, `tet-database-backups` : les permissions IAM Object Storage
 valent pour un projet entier, et les dumps ne sont pas chiffrés. Dans un projet partagé,
 une autre clé pourrait les lire, ou déposer un faux dump que `restore.sh` restaurerait.
 
-Bascule depuis l'ancien bucket Supabase `prod-backups` : changer ces variables avant le
-premier run qui embarque la nouvelle rétention, sinon `cleanup.sh` l'applique à
-`prod-backups`. `restore-preprod` restaure le dump de la veille : copier
-`backup-<veille>.dump` (et son `.metadata.json`) dans `tet-database-backups` avant le premier
-run, ou accepter son échec cette nuit-là. L'historique reste dans `prod-backups`, à garder
-jusqu'à ce que le nouveau bucket ait fait ses preuves.
+### Export anonymisé de la prod (`prod_anon`)
+
+Une seule anonymisation, chaque nuit, pour toutes les copies de la prod : la preprod, le
+schéma `prod_anon` de `tet-stats-pg` et la base des previews `preview-db-prod-anon`. Toutes
+passent par `restore.sh`, `restore-config.yml` et `clean_data.sql`, et ont donc les mêmes
+données. Seules les previews, publiques et ouvertes à l'inscription, pseudonymisent en plus
+emails et noms ([`clean_data_preview.sql`](../data_layer/backup/clean_data_preview.sql)).
+Ni le tier data ni GitHub ne lisent le bucket des backups complets.
+
+```
+                       nonprod (21:00) : restore.sh ───────────────────► preprod
+backup-<veille>.dump ─┤
+                       prod (22:00, après le backup) : restore.sh + ───► tet-prod-anon ─┬─ refresh-prod-mirror (02:00) ─► stats.prod_anon
+                         clean_data.sql (base jetable)               (prod-anon.dump) └─ preview-db-prod.yml (02:00) ─► tet-preview-db/db:prod
+```
+
+1. [`anon-export.sh`](../data_layer/backup/anon-export.sh), dans la tâche de la prod, après
+   le backup du soir : le dump de la veille, celui que la preprod a restauré à 21:00, passe
+   par `restore.sh` et `clean_data.sql` dans une base jetable démarrée dans le conteneur,
+   puis part dans `tet-prod-anon` ([`data/prod-anon-bucket.tf`](data/prod-anon-bucket.tf)).
+   Seules les tables de `restore-config.yml` y ont des données ; leur liste est dans
+   `anon_export.tables`. L'export tourne même si le backup échoue. Il se fait côté prod
+   et non côté preprod : le tier data et GitHub restaurent ce fichier, et une archive
+   pg_dump exécute son SQL ; le serveur nonprod n'a qu'une clé de lecture des backups.
+   Coût : de la place disque (~3 fois le dump) et de la mémoire sur le serveur de la prod,
+   la nuit.
+2. [`prod-mirror/refresh-prod-mirror.sh`](data/prod-mirror/refresh-prod-mirror.sh), tâche
+   planifiée de l'application `prod-mirror` du tier data
+   ([`data/prod-mirror.tf`](data/prod-mirror.tf)) : restaure l'export dans une base de
+   travail, sous un rôle `prod_mirror_build` sans droit, recréé à chaque exécution (une archive
+   pg_dump exécute son SQL : défense en profondeur ; l'admin de la RDB stats recrée les tables
+   depuis leur seule liste de colonnes et y copie les données), y construit les tables `<schéma>_<table>` (types de la prod ramenés à des types
+   standards, sans index ni contrainte, ni hash de mot de passe ni jeton) et bascule le
+   schéma en une transaction.
+3. [`preview-db-prod.yml`](../.github/workflows/preview-db-prod.yml) : restaure l'export dans
+   la base seedée de la release en prod, puis `clean_data_preview.sql` (cf. Previews).
+
+Mise en place, une fois :
+
+1. Faire créer par un admin de l'organisation deux applications IAM, avec le droit objets
+   sur le projet `tet` : l'une dépose (tâche de la prod), l'autre télécharge, avec une clé API
+   pour le serveur data et une pour GitHub (previews).
+   Renseigner `prod_anon` dans `data/terraform.tfvars` et appliquer `infra/data` : la
+   bucket policy cantonne chacune à ce bucket et à son sens.
+2. Déposer la clé de la première dans `prod-anon-s3-*` (prod, ci-dessus).
+3. Dans l'UI de la Team « TeT - Data », application `prod-mirror` : variables
+   `PROD_ANON_AWS_ACCESS_KEY_ID` et `PROD_ANON_AWS_SECRET_ACCESS_KEY` (clé de la seconde), puis Deploy.
+
+Le rafraîchissement échoue sans rien changer si l'export manque, s'il perd plus de 10 % des
+tables, ou si une vue dépend de l'ancien miroir : une vue sur `prod_anon.*` se
+recrée après chaque bascule.
 
 ## DNS
 

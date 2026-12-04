@@ -7,7 +7,7 @@ export const runSqlQueryInputSchema = z.object({
     .min(1)
     .max(MCP_MAX_SQL_LENGTH)
     .describe(
-      'Requête SQL SELECT (ou WITH ... SELECT) PostgreSQL, une seule instruction, tables préfixées de leur schéma (prod. ou public.).'
+      'Requête SQL SELECT (ou WITH ... SELECT) PostgreSQL, une seule instruction, tables préfixées de leur schéma (prod_anon. ou public.).'
     ),
 });
 

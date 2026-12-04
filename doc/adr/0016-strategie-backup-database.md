@@ -9,6 +9,22 @@ par une prévalidation générique ; décision consolidée ici le 2026-11-03.
 Les anciennes règles restent consignées dans l’historique ci-dessous.
 Révisé le 2026-11-17 : les dumps passent du projet Supabase `backups` à un bucket
 Scaleway sous Object Lock, avec une rétention ramenée à 12 mois (§3).
+Révisé le 2026-12-04 : le backup de la prod et la restauration de la preprod quittent
+GitHub Actions pour des tâches planifiées Coolify, sur le réseau privé des RDB Scaleway,
+qui n'ont pas d'endpoint public (`infra/coolify/db-backup.tf`, `infra/README.md`
+« Backups de la BDD de prod »). Les dumps ne transitent plus par GitHub. Les mentions de
+`backup-production`, `restore-staging`, `restore-preprod` et de `restore-database.yml`
+ci-dessous décrivent l'état antérieur : ces workflows sont supprimés, et les bases Supabase
+de staging et de preprod ne sont plus restaurées (elles disparaissent). Les verrous de concurrence GitHub ne protègent plus la
+preprod : une restauration manuelle ne doit pas chevaucher la tâche de 21:00 UTC.
+La tâche de la prod produit ensuite le contenu du schéma `prod_anon` de la base de stats :
+le dump de la veille, celui de la preprod, passe par `restore.sh` et `clean_data.sql` dans une
+base jetable, puis est exporté (`data_layer/backup/anon-export.sh`). Côté prod et non côté
+preprod : ses consommateurs restaurent ce fichier, et une archive pg_dump exécute son SQL ;
+le serveur nonprod n'a qu'une clé de lecture des backups. Cet export sert aussi de source à la base des
+previews `preview-db-prod-anon` : une seule anonymisation pour toutes les copies. Emails, noms
+et prénoms restent tels quels en preprod et dans `prod_anon` (décision du 2026-12-04) ; les
+previews, publiques, les pseudonymisent en plus.
 
 ## Contexte
 
@@ -142,13 +158,14 @@ Ce mode `latest` est exposé par `restore.sh` lui-même (et non dans le workflow
 
 ### 6. Sécurité
 
-- **Protection production (allowlist fail-closed)** : `restore.sh` parse `TO_DB_URL` et refuse toute
-  restauration sauf si son hostname effectif est local ou si l'identité Supabase extraite correspond
-  exactement à staging ou preprod. Les paramètres libpq capables de remplacer l'autorité de l'URL
-  sont interdits. Une valeur autorisée placée dans le mot de passe, la query string ou un suffixe de
-  domaine ne peut donc pas autoriser une autre cible. Toute URL inattendue, dont production, est
-  rejetée sans journaliser ses credentials. Toute cible Supabase distante doit en plus déclarer
-  explicitement `sslmode=require`, `verify-ca` ou `verify-full` dans son secret de connexion.
+- **Protection production (allowlist fail-closed)** : `restore.sh` se connecte à `TO_DB_URL` sans
+  rien écrire et vérifie l'hôte et le port sur lesquels libpq s'est réellement connecté (variables
+  `HOST` et `PORT` de psql), pas le texte de l'URL. Seuls passent une cible locale (`localhost`,
+  `127.0.0.1`, `host.docker.internal`, socket unix) et la preprod (`10.0.1.2:5432`, réseau privé de
+  nonprod). Une valeur autorisée cachée dans le mot de passe, la query string ou un paramètre
+  `host=` ne peut donc pas autoriser une autre cible. Une cible injoignable est refusée, sans
+  journaliser ses credentials. (Révisé le 2026-12-04 : l'ancienne vérification par sous-chaîne
+  des identifiants Supabase disparaît avec staging et la preprod Supabase.)
 - **Compatibilité avant troncature** : appliquer la prévalidation générique du §8.
   Elle exige les mêmes migrations Sqitch ainsi que les données et
   tables configurées, sans règle propre à un domaine métier.

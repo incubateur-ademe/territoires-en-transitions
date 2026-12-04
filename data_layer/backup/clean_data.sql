@@ -12,6 +12,14 @@ set app.restore_scrub_pwd = :'pwd';
 -- ---- auth.users ----
 update auth.users set phone = null where phone is not null;
 
+-- Phone numbers may also sit in the signup metadata (older sign-up forms, OIDC
+-- claims): drop every key that looks like one. Names and e-mail stay.
+update auth.users
+set raw_user_meta_data = raw_user_meta_data - array(
+  select k from jsonb_object_keys(raw_user_meta_data) k where k ~* '(phone|t[eé]l[eé]?phone|^tel$)')
+where jsonb_typeof(raw_user_meta_data) = 'object'
+  and exists (select from jsonb_object_keys(raw_user_meta_data) k where k ~* '(phone|t[eé]l[eé]?phone|^tel$)');
+
 -- Only when pwd is non-empty.
 update auth.users
 set encrypted_password = :'pwd'
@@ -70,6 +78,7 @@ do $$
 declare
   pwd text := current_setting('app.restore_scrub_pwd', true);
   bad_phone bigint;
+  bad_meta_phone bigint;
   bad_telephone bigint;
   bad_token bigint;
   bad_pwd bigint;
@@ -78,6 +87,13 @@ begin
   select count(*) into bad_phone from auth.users where phone is not null;
   if bad_phone > 0 then
     raise exception 'PII leak: % auth.users rows still have phone IS NOT NULL', bad_phone;
+  end if;
+
+  select count(*) into bad_meta_phone from auth.users
+  where jsonb_typeof(raw_user_meta_data) = 'object'
+    and exists (select from jsonb_object_keys(raw_user_meta_data) k where k ~* '(phone|t[eé]l[eé]?phone|^tel$)');
+  if bad_meta_phone > 0 then
+    raise exception 'PII leak: % auth.users rows still have a phone key in raw_user_meta_data', bad_meta_phone;
   end if;
 
   select count(*) into bad_auth_token from auth.users

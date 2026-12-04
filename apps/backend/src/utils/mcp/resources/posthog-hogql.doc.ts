@@ -61,5 +61,5 @@ Le découpage par mois ne convient qu'aux listes \`DISTINCT\` : un agrégat dont
 
 ## Croiser PostHog et la base analytique
 
-Il n'y a pas d'espace de travail partagé entre les deux sources. Démarche : agréger côté PostHog par \`collectivite_id\` (texte, à convertir avec \`toInt64OrNull\`), puis réinjecter les identifiants obtenus dans \`run_sql_query\` (\`WHERE collectivite_id IN (...)\`) pour enrichir avec \`prod.*\` ou \`public.*\`. Garder des listes courtes (quelques centaines d'identifiants) ; au-delà, agréger davantage.
+Il n'y a pas d'espace de travail partagé entre les deux sources. Démarche : agréger côté PostHog par \`collectivite_id\` (texte, à convertir avec \`toInt64OrNull\`), puis réinjecter les identifiants obtenus dans \`run_sql_query\` (\`WHERE collectivite_id IN (...)\`) pour enrichir avec \`prod_anon.*\` ou \`public.*\`. Garder des listes courtes (quelques centaines d'identifiants) ; au-delà, agréger davantage.
 `;

@@ -55,6 +55,12 @@ update public.personne_tag set nom = 'Personne ' || id;
 update historique.fiche_action_pilote set tag_nom = 'Personne' where tag_nom is not null;
 
 update utilisateur.invitation set email = id || '@preview.invalid';
+update utilisateur.invitation_personne_tag set tag_nom = 'Personne' where tag_nom is not null;
+
+-- PCAET contacts outside the platform: a name and an email, no user account.
+update public.demarche_pcaet_referent
+set libelle = 'Personne ' || id, email = id || '@preview.invalid'
+where email is not null;
 
 update public.fiche_action_import_csv
 set personne_referente = null, elu_referent = null
