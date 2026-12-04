@@ -1,6 +1,14 @@
 #!/bin/bash
 set -euo pipefail
 
+DOWNLOAD_DIR=""
+cleanup_download() {
+    if [ -n "$DOWNLOAD_DIR" ]; then
+        rm -rf "$DOWNLOAD_DIR"
+    fi
+}
+trap cleanup_download EXIT
+
 if [ -z "${TO_DB_URL:-}" ]; then
     if [ -z "${CI:-}" ]; then
         TO_DB_URL=postgresql://postgres:postgres@localhost:54322/postgres
@@ -201,8 +209,12 @@ if [ "$DOWNLOAD_FROM_S3" = true ]; then
     fi
 
     BACKUP_FILE="backup-$DATE.dump"
-    DUMP_FILE="/tmp/backups/$BACKUP_FILE"
-    mkdir -p /tmp/backups
+    # Dump de prod brut : dossier privé (umask 077, mktemp -d), supprimé en
+    # fin de script. Un /tmp/backups partagé le laissait lisible par les
+    # autres utilisateurs de la machine.
+    umask 077
+    DOWNLOAD_DIR="$(mktemp -d)"
+    DUMP_FILE="$DOWNLOAD_DIR/$BACKUP_FILE"
 
     echo "Downloading s3://$BACKUP_BUCKET/$BACKUP_FILE..."
 
@@ -230,7 +242,7 @@ if [ "$DOWNLOAD_FROM_S3" = true ]; then
     echo "Download complete."
 
     # Fetch backup metadata (non-fatal — older backups may not have it)
-    METADATA_FILE="/tmp/backups/backup-$DATE.metadata.json"
+    METADATA_FILE="$DOWNLOAD_DIR/backup-$DATE.metadata.json"
     echo "Fetching backup metadata..."
     if AWS_ACCESS_KEY_ID="$BACKUP_AWS_ACCESS_KEY_ID" \
        AWS_SECRET_ACCESS_KEY="$BACKUP_AWS_SECRET_ACCESS_KEY" \
@@ -380,7 +392,9 @@ for group in "${GROUP_ORDER[@]}"; do
         if [ -n "$drop_not_valid_checks" ]; then
             "${PSQL[@]}" -d "$TO_DB_URL" -c "$drop_not_valid_checks" > /dev/null
             # Re-add the constraints even if the script exits early (set -e, signal).
-            trap 'echo "Re-adding NOT VALID check constraints on $table_key before exit..."; "${PSQL[@]}" -d "$TO_DB_URL" -c "$add_not_valid_checks" > /dev/null' EXIT
+            # A psql failure must not abort the trap (set -e) before cleanup_download:
+            # the exit status stays the one that triggered the trap.
+            trap 'echo "Re-adding NOT VALID check constraints on $table_key before exit..."; "${PSQL[@]}" -d "$TO_DB_URL" -c "$add_not_valid_checks" > /dev/null || echo "✗ Failed to re-add NOT VALID check constraints on $table_key, run manually: $add_not_valid_checks" >&2; cleanup_download' EXIT
         fi
 
         # Don't use --exit-on-error or --single-transaction: pg_restore executes
@@ -413,7 +427,7 @@ for group in "${GROUP_ORDER[@]}"; do
         # Re-add the NOT VALID check constraints (pg_get_constraintdef keeps NOT VALID).
         if [ -n "$add_not_valid_checks" ]; then
             "${PSQL[@]}" -d "$TO_DB_URL" -c "$add_not_valid_checks" > /dev/null
-            trap - EXIT
+            trap cleanup_download EXIT
         fi
 
         if [ -n "$restore_stderr" ]; then

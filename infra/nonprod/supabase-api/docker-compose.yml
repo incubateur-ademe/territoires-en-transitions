@@ -59,7 +59,8 @@ services:
       GOTRUE_DISABLE_SIGNUP: "false"
       GOTRUE_MAILER_AUTOCONFIRM: "false"
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
-      GOTRUE_MAILER_OTP_EXP: 3600
+      # 15 min : un code à 6 chiffres valable 1 h laissait trop d'essais.
+      GOTRUE_MAILER_OTP_EXP: 900
       # Liens des emails : relatifs, résolus contre API_EXTERNAL_URL. Sans
       # ces chemins, GoTrue pointe sur /verify, que Traefik ne route pas.
       GOTRUE_MAILER_URLPATHS_INVITE: /auth/v1/verify

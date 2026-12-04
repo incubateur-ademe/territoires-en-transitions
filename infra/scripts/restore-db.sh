@@ -119,7 +119,15 @@ PGPORT="${PGPORT:-$(terraform -chdir="$_tf" output -raw pg_private_endpoint_port
 PGDATABASE="$(terraform -chdir="$_tf" output -raw pg_database_name)"
 PGUSER="$(terraform -chdir="$_tf" output -raw pg_admin_user)"
 PGPASSWORD="$(terraform -chdir="$_tf" output -raw pg_admin_password)"
-export PGSSLMODE=require PGCONNECT_TIMEOUT=10 PGOPTIONS="-c client_min_messages=warning -c statement_timeout=0"
+# TLS vérifié par la CA de la RDB avant d'envoyer le mot de passe admin.
+# verify-ca et pas verify-full : l'hôte est une IP privée (ou le tunnel local),
+# absente du certificat. Même choix que supabase-api (GOTRUE_DB_DATABASE_URL).
+export PGSSLROOTCERT="${_work}/rdb-ca.pem"
+terraform -chdir="$_tf" output -raw pg_tls_ca >"$PGSSLROOTCERT" 2>/dev/null && [ -s "$PGSSLROOTCERT" ] || {
+  echo "✗ CA de la RDB introuvable (output pg_tls_ca) : faire un terraform apply de infra/${_tf_dir}." >&2
+  exit 1
+}
+export PGSSLMODE=verify-ca PGCONNECT_TIMEOUT=10 PGOPTIONS="-c client_min_messages=warning -c statement_timeout=0"
 PSQL=(psql -X -w -v ON_ERROR_STOP=1 -q)
 
 "${PSQL[@]}" -Atc 'select 1' >/dev/null || {

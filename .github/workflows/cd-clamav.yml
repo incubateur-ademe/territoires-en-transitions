@@ -29,7 +29,8 @@ jobs:
       id-token: write
       attestations: write
     outputs:
-      image: ${{ steps.image.outputs.path }}
+      # Digest vérifié ou attesté par build-push, jamais le tag (réécrivable).
+      image: ${{ steps.build.outputs.ref }}
 
     steps:
       - uses: actions/checkout@v7.0.1
@@ -54,7 +55,8 @@ jobs:
 
       # Jamais de réutilisation d'image : l'image officielle embarque les
       # signatures du jour, un rebuild en apporte de fraîches au démarrage.
-      - name: Build et push de l'image ClamAV
+      - id: build
+        name: Build et push de l'image ClamAV
         uses: ./.github/actions/docker/build-push
         with:
           dockerfile: .docker/clamav/Dockerfile

@@ -13,7 +13,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       cache-key: ${{ steps.deps-metadata.outputs.cache-key }}
-      nx-cloud-token-secret-type: ${{ steps.scope.outputs.nx-cloud-token-secret-type }}
       nx-base: ${{ steps.scope.outputs.nx-base }}
       nx-head: ${{ steps.scope.outputs.nx-head }}
       affected-projects: ${{ steps.scope.outputs.affected-projects }}
@@ -78,7 +77,6 @@ jobs:
       contents: read
     uses: ./.github/workflows/_ci-validate.yml
     with:
-      nx-cloud-token-secret-type: ${{ needs.analyze-affected.outputs.nx-cloud-token-secret-type }}
       pnpm-cache-key: ${{ needs.analyze-affected.outputs.cache-key }}
       nx-base: ${{ needs.analyze-affected.outputs.nx-base }}
       nx-head: ${{ needs.analyze-affected.outputs.nx-head }}
@@ -91,7 +89,6 @@ jobs:
       contents: read
     uses: ./.github/workflows/_ci-storybook.yml
     with:
-      nx-cloud-token-secret-type: ${{ needs.analyze-affected.outputs.nx-cloud-token-secret-type }}
       pnpm-cache-key: ${{ needs.analyze-affected.outputs.cache-key }}
       run-ui: ${{ needs.analyze-affected.outputs.run-ui-storybook == 'true' }}
       run-app: ${{ needs.analyze-affected.outputs.run-app-storybook == 'true' }}
@@ -105,7 +102,6 @@ jobs:
       packages: write
     uses: ./.github/workflows/_prepare-test-db.yml
     with:
-      nx-cloud-token-secret-type: ${{ needs.analyze-affected.outputs.nx-cloud-token-secret-type }}
       pnpm-cache-key: ${{ needs.analyze-affected.outputs.cache-key }}
     secrets: inherit
 
@@ -127,7 +123,6 @@ jobs:
       packages: read
     uses: ./.github/workflows/_ci-test-backend-api.yml
     with:
-      nx-cloud-token-secret-type: ${{ needs.analyze-affected.outputs.nx-cloud-token-secret-type }}
       pnpm-cache-key: ${{ needs.analyze-affected.outputs.cache-key }}
       run-backend: ${{ needs.analyze-affected.outputs.run-backend == 'true' }}
       run-api: ${{ needs.analyze-affected.outputs.run-api == 'true' }}
@@ -142,7 +137,6 @@ jobs:
       packages: read
     uses: ./.github/workflows/_ci-test-e2e.yml
     with:
-      nx-cloud-token-secret-type: ${{ needs.analyze-affected.outputs.nx-cloud-token-secret-type }}
       pnpm-cache-key: ${{ needs.analyze-affected.outputs.cache-key }}
     secrets: inherit
 
