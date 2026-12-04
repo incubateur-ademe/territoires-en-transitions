@@ -76,6 +76,33 @@ api() { # api <méthode> <chemin> [fichier corps]
   cat "$_tmp/body"
 }
 
+# Après un PATCH du tag sans déploiement abouti, remet le tag d'avant : sinon
+# Coolify afficherait une version qui ne tourne pas, que cd-prod lit pour la
+# promouvoir. Seulement si le tag est encore le nôtre : un déploiement
+# concurrent a pu le changer entre-temps, et on écraserait sa version.
+# ponytail: relecture puis PATCH, pas atomique (fenêtre de quelques ms).
+# Chaque appel tourne en sous-shell : un échec de l'API (qui fait exit) ne doit
+# pas couper la remise en place. Trois essais, puis une erreur explicite.
+restore_previous_tag() {
+  [ -n "${IMAGE_TAG:-}" ] && [ -n "$_previous_tag" ] || return 0
+  local _try _current_tag
+  for _try in 1 2 3; do
+    _current_tag="$( (api GET "/applications/${app_uuid}") | jq -r '.docker_registry_image_tag // empty')" || _current_tag=""
+    if [ -n "$_current_tag" ] && [ "$_current_tag" != "$IMAGE_TAG" ]; then
+      return 0
+    fi
+    if [ "$_current_tag" = "$IMAGE_TAG" ]; then
+      jq -n --arg tag "$_previous_tag" '{docker_registry_image_tag: $tag}' >"$_tmp/tag.json"
+      if (api PATCH "/applications/${app_uuid}" "$_tmp/tag.json") >/dev/null; then
+        echo "  tag remis à ${_previous_tag}"
+        return 0
+      fi
+    fi
+    sleep 5
+  done
+  echo "✗ Tag de ${APP_ID} non remis à ${_previous_tag} : il désigne ${IMAGE_TAG}, qui ne tourne pas. Ne pas promouvoir en prod avant un déploiement réussi de ${APP_ID}." >&2
+}
+
 read -r app_uuid _previous_tag < <(api GET /applications | jq -r --arg m "$_marker" \
   '[.[] | select((.description // "") | contains($m))] | first
    | "\(.uuid // "") \(.docker_registry_image_tag // "")"') || true
@@ -158,16 +185,7 @@ else
     exit 1
   fi
   if [ -z "$deployment_uuid" ]; then
-    # Rien n'a été déployé : on remet le tag d'avant, sinon Coolify afficherait
-    # une version qui ne tourne pas, que cd-prod lit pour la promouvoir.
-    # Seulement si le tag est encore le nôtre : un déploiement concurrent a pu
-    # le changer entre-temps, et on écraserait sa version.
-    # ponytail: relecture puis PATCH, pas atomique (fenêtre de quelques ms).
-    _current_tag="$(api GET "/applications/${app_uuid}" | jq -r '.docker_registry_image_tag // empty')" || _current_tag=""
-    if [ -n "${IMAGE_TAG:-}" ] && [ -n "$_previous_tag" ] && [ "$_current_tag" = "$IMAGE_TAG" ]; then
-      jq -n --arg tag "$_previous_tag" '{docker_registry_image_tag: $tag}' >"$_tmp/tag.json"
-      api PATCH "/applications/${app_uuid}" "$_tmp/tag.json" >/dev/null
-    fi
+    restore_previous_tag
     echo "✗ Coolify n'a mis aucun déploiement en file." >&2
     exit 1
   fi
@@ -186,6 +204,7 @@ while :; do
     ;;
   failed | cancelled-by-user | cancelled)
     echo "✗ Déploiement ${status}. Logs : Coolify → ${APP_ID} → Deployments → ${deployment_uuid}" >&2
+    [ -z "${PR_ID:-}" ] && restore_previous_tag
     exit 1
     ;;
   esac
