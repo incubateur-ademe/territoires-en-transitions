@@ -347,7 +347,21 @@ export default class FicheActionPermissionsService {
 
     const userPermissions = userPermissionsResult.data;
 
+    // Les rôles sont ceux du propriétaire : une clé API n'en hérite que pour
+    // les opérations de sa liste.
+    const keyAllowsUpdate = this.permissionService.isApiKeyAllowed(
+      user,
+      'plans.fiches.update'
+    ).success;
+    const keyAllowsPilotedUpdate =
+      keyAllowsUpdate ||
+      this.permissionService.isApiKeyAllowed(
+        user,
+        'plans.fiches.update_piloted_by_me'
+      ).success;
+
     if (
+      keyAllowsUpdate &&
       hasPermission(userPermissions, 'plans.fiches.update', {
         collectiviteId: fiche.collectiviteId,
       })
@@ -356,6 +370,7 @@ export default class FicheActionPermissionsService {
     }
 
     if (
+      keyAllowsPilotedUpdate &&
       hasPermission(userPermissions, 'plans.fiches.update_piloted_by_me', {
         collectiviteId: fiche.collectiviteId,
       })

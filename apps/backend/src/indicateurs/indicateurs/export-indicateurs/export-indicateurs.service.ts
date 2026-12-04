@@ -4,7 +4,7 @@ import {
   catchDatabaseFailure,
   toDatabaseFailure,
 } from '@tet/backend/utils/database/catch-database-failure';
-import { Result, success } from '@tet/backend/utils/result.type';
+import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { ListIndicateursInputFilters } from '@tet/domain/indicateurs';
 import { ResourceType } from '@tet/domain/users';
 import { format } from 'date-fns';
@@ -100,13 +100,40 @@ export default class ExportIndicateursService {
     // Gate confidentiel appliqué aux deux modes : on ne bloque pas l'export
     // entier, on détermine seulement si les indicateurs confidentiels peuvent y
     // figurer.
-    const canReadConfidentielResult = await this.permissionService.isAllowed(
-      tokenInfo,
-      'indicateurs.indicateurs.read_confidentiel',
-      ResourceType.COLLECTIVITE,
-      { collectiviteId: options.collectiviteId }
+    // Les valeurs sont lues plus bas sans contrôle (lecture interne) : leurs
+    // droits propres, distincts de ceux des définitions, sont vérifiés ici.
+    const [canReadValeurs, canReadConfidentielResults] = await Promise.all([
+      this.permissionService.isAllowed(
+        tokenInfo,
+        'indicateurs.valeurs.read',
+        ResourceType.COLLECTIVITE,
+        { collectiviteId: options.collectiviteId }
+      ),
+      Promise.all(
+        (
+          [
+            'indicateurs.indicateurs.read_confidentiel',
+            'indicateurs.valeurs.read_confidentiel',
+          ] as const
+        ).map((operation) =>
+          this.permissionService.isAllowed(
+            tokenInfo,
+            operation,
+            ResourceType.COLLECTIVITE,
+            { collectiviteId: options.collectiviteId }
+          )
+        )
+      ),
+    ]);
+    if (!canReadValeurs.success) {
+      return failure(
+        'UNAUTHORIZED',
+        new Error('Droits insuffisants pour lire les valeurs des indicateurs')
+      );
+    }
+    const canReadConfidentiel = canReadConfidentielResults.every(
+      (result) => result.success
     );
-    const canReadConfidentiel = canReadConfidentielResult.success;
 
     // Filtres de résolution selon le mode.
     const filters: ListIndicateursInputFilters =

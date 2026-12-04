@@ -58,6 +58,9 @@ function buildService({
           ? { success: true, data: undefined }
           : { success: false, error: 'UNAUTHORIZED' }
       ),
+    isApiKeyAllowed: vi
+      .fn()
+      .mockReturnValue({ success: true, data: undefined }),
   } as unknown;
 
   const getLabellisationService = {

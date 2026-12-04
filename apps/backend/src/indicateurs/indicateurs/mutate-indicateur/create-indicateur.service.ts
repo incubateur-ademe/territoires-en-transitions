@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PermissionService } from '@tet/backend/users/authorizations/permission.service';
+import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
 import type { Transaction } from '@tet/backend/utils/database/transaction.utils';
 import type { ServiceSecondArg } from '@tet/backend/utils/nest/service-second-arg.utils';
 import { failure, success, type Result } from '@tet/backend/utils/result.type';
@@ -75,7 +76,11 @@ export default class CreateIndicateurService {
         transaction
       );
 
-      const shapeResult = await this.resolveIndicateurShape(input, transaction);
+      const shapeResult = await this.resolveIndicateurShape(
+        input,
+        user,
+        transaction
+      );
       if (!shapeResult.success) {
         return failure(shapeResult.error);
       }
@@ -87,6 +92,21 @@ export default class CreateIndicateurService {
         datesToMove,
         titreSecondSousIndicateur,
       } = shapeResult.data;
+
+      // Créer un sous-indicateur y déplace les valeurs saisies du parent : c'est
+      // une écriture de valeurs, que le droit de création ne couvre pas.
+      if (datesToMove.length > 0) {
+        const valeursPermission = await this.permissionService.isAllowed(
+          user,
+          'indicateurs.valeurs.mutate',
+          ResourceType.COLLECTIVITE,
+          { collectiviteId },
+          transaction
+        );
+        if (!valeursPermission.success) {
+          return failure(CommonErrorEnum.UNAUTHORIZED);
+        }
+      }
 
       const createdResult = await this.repository.createIndicateurPerso(
         {
@@ -195,6 +215,7 @@ export default class CreateIndicateurService {
 
   private async resolveIndicateurShape(
     input: CreateIndicateurInput,
+    user: AuthenticatedUser,
     tx: Transaction
   ): Promise<Result<IndicateurShape, CreateIndicateurError>> {
     const isSousIndicateur = input.parentId !== undefined;
@@ -227,6 +248,7 @@ export default class CreateIndicateurService {
         parent,
         collectiviteId: input.collectiviteId,
         hasValeursToTake: datesToMove.length > 0,
+        user,
       },
       tx
     );
@@ -263,24 +285,36 @@ export default class CreateIndicateurService {
       parent,
       collectiviteId,
       hasValeursToTake,
+      user,
     }: {
       requested: boolean | undefined;
       parent: IndicateurInGroup;
       collectiviteId: number;
       hasValeursToTake: boolean;
+      user: AuthenticatedUser;
     },
     tx: Transaction
   ): Promise<boolean> {
-    if (requested !== undefined) {
-      return requested;
-    }
     if (!hasValeursToTake) {
-      return false;
+      return requested ?? false;
     }
-    return this.repository.isConfidentiel(
+    const parentConfidentiel = await this.repository.isConfidentiel(
       { indicateurId: parent.id, collectiviteId },
       tx
     );
+    if (requested !== false || !parentConfidentiel) {
+      return requested ?? parentConfidentiel;
+    }
+    // Lever la confidentialité des valeurs reprises du parent, c'est modifier
+    // l'indicateur : la création seule (une clé d'API limitée) ne le permet pas.
+    const canUpdate = await this.permissionService.isAllowed(
+      user,
+      'indicateurs.indicateurs.update',
+      ResourceType.COLLECTIVITE,
+      { collectiviteId },
+      tx
+    );
+    return !canUpdate.success;
   }
 
   private async lockThenMoveValeursSaisies(

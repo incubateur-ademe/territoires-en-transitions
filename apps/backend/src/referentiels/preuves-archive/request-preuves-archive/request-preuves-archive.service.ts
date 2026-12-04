@@ -72,6 +72,23 @@ export class RequestPreuvesArchiveService {
       );
     }
 
+    // Le worker rassemble les preuves avec les droits du propriétaire,
+    // documents confidentiels compris : une clé d'API doit porter cette
+    // lecture dès la demande.
+    if (
+      !this.permissions.isApiKeyAllowed(
+        user,
+        'collectivites.documents.read_confidentiel'
+      ).success
+    ) {
+      return failure(
+        PreuvesArchiveErrorEnum.UNAUTHORIZED,
+        new Error(
+          "La clé d'api n'a pas le droit collectivites.documents.read_confidentiel"
+        )
+      );
+    }
+
     const auditIdResult = await this.resolveAuditId(
       collectiviteId,
       referentielId

@@ -4,6 +4,7 @@ import {
   getTestApp,
   getTestDatabase,
   getTestRouter,
+  restrictToApiKeyPermissions,
 } from '@tet/backend/test';
 import { addTestUser } from '@tet/backend/users/users/users.test-fixture';
 import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
@@ -75,6 +76,29 @@ describe('UpdateUserRole', () => {
           isEnabled: false,
         });
       });
+    });
+
+    test("Une clé d'API sans l'opération ne bascule pas le mode super-admin de son propriétaire support", async () => {
+      const { cleanup } = await addUserRoleSupport({
+        databaseService,
+        userId: testUser.id,
+      });
+      onTestFinished(cleanup);
+
+      const keyCaller = router.createCaller({
+        user: restrictToApiKeyPermissions(testUser, ['plans.fiches.read']),
+      });
+
+      await expect(
+        keyCaller.users.authorizations.toggleSuperAdminRole({
+          isEnabled: true,
+        })
+      ).rejects.toThrowError(/users.authorizations.mutate_super_admin_role/);
+
+      await expectUserToHaveRoleSupportEnabled(
+        router.createCaller({ user: testUser }),
+        false
+      );
     });
 
     test("Ne peut pas activer le mode super-admin si l'utilisateur n'a pas le rôle support", async () => {

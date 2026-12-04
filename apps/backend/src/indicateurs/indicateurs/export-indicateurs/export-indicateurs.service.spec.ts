@@ -18,11 +18,12 @@ const toService = ({
 }) =>
   new ExportIndicateursService(
     {
-      isAllowed: vi
-        .fn()
-        .mockResolvedValue(
-          canReadConfidentiel ? success(undefined) : failure('UNAUTHORIZED')
-        ),
+      // Lecture simple toujours accordée ; la lecture confidentielle selon le cas.
+      isAllowed: vi.fn(async (_user: unknown, operation: string) =>
+        !operation.endsWith('read_confidentiel') || canReadConfidentiel
+          ? success(undefined)
+          : failure('UNAUTHORIZED')
+      ),
     } as never,
     { getIndicateursValeurs } as never,
     { getCollectivite } as never,
@@ -46,6 +47,56 @@ describe('ExportIndicateursService : indicateurs confidentiels', () => {
   it('exclut, sans droit sur les confidentiels, les indicateurs confidentiels et ceux dont un ancêtre l’est', async () => {
     const listIndicateurs = vi.fn().mockResolvedValue(EMPTY_LIST);
     const service = toService({ canReadConfidentiel: false, listIndicateurs });
+
+    await exportSelection(service);
+
+    expect(filtersOfCall(listIndicateurs, 0)).toMatchObject({
+      estConfidentiel: false,
+      sansAncetreConfidentiel: true,
+    });
+  });
+
+  it('refuse l’export sans droit de lecture des valeurs, avant toute lecture', async () => {
+    const listIndicateurs = vi.fn();
+    const getIndicateursValeurs = vi.fn();
+    const service = new ExportIndicateursService(
+      {
+        isAllowed: vi.fn(async (_user: unknown, operation: string) =>
+          operation === 'indicateurs.valeurs.read'
+            ? failure('UNAUTHORIZED')
+            : success(undefined)
+        ),
+      } as never,
+      { getIndicateursValeurs } as never,
+      { getCollectivite: vi.fn() } as never,
+      { listIndicateurs } as never,
+      {} as never,
+      {} as never
+    );
+
+    const result = await exportSelection(service);
+
+    expect(result).toMatchObject({ success: false, error: 'UNAUTHORIZED' });
+    expect(listIndicateurs).not.toHaveBeenCalled();
+    expect(getIndicateursValeurs).not.toHaveBeenCalled();
+  });
+
+  it('exclut les confidentiels sans droit de lecture des valeurs confidentielles, même avec celui des définitions', async () => {
+    const listIndicateurs = vi.fn().mockResolvedValueOnce(EMPTY_LIST);
+    const service = new ExportIndicateursService(
+      {
+        isAllowed: vi.fn(async (_user: unknown, operation: string) =>
+          operation === 'indicateurs.valeurs.read_confidentiel'
+            ? failure('UNAUTHORIZED')
+            : success(undefined)
+        ),
+      } as never,
+      { getIndicateursValeurs: vi.fn() } as never,
+      { getCollectivite: vi.fn() } as never,
+      { listIndicateurs } as never,
+      {} as never,
+      {} as never
+    );
 
     await exportSelection(service);
 

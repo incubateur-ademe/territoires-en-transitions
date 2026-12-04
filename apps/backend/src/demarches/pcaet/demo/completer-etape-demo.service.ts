@@ -135,7 +135,8 @@ export class CompleterEtapeDemoService {
       }
       const fichier = await this.fichiersService.ensureFichier(
         ref.collectiviteId,
-        demoFichier
+        demoFichier,
+        user
       );
       if (!fichier.success) {
         return failure(DemarchePcaetDemoErrorEnum.DEMO_FICHIER_ERROR);

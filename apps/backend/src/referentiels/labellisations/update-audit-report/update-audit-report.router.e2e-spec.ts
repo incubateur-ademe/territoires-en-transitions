@@ -12,6 +12,7 @@ import {
   getAuthUser,
   getAuthUserFromUserCredentials,
   getTestApp,
+  restrictToApiKeyPermissions,
 } from '@tet/backend/test';
 import {
   addAndEnableUserSuperAdminMode,
@@ -237,6 +238,29 @@ describe('UpdateAuditReportRouter', () => {
         fichierId: newFichier.id,
       })
     ).rejects.toThrow(/Aucun rapport d'audit/);
+  });
+
+  test("refuse une clé d'API en lecture seule de l'auditeur", async () => {
+    const { auditeurUser, preuve, newFichier, cleanup } = await seedReport({
+      clos: false,
+      valide: true,
+      dateFin: new Date(Date.now() - 14 * DAY_IN_MS).toISOString(),
+    });
+    onTestFinished(cleanup);
+
+    const caller = router.createCaller({
+      user: restrictToApiKeyPermissions(await getAuthUser(auditeurUser), [
+        'referentiels.read',
+      ]),
+    });
+
+    await expect(
+      caller.referentiels.labellisations.updateAuditReport({
+        preuveId: preuve.id,
+        fichierId: newFichier.id,
+      })
+    ).rejects.toThrow();
+    expect(await getPreuveFichierId(preuve.id)).not.toBe(newFichier.id);
   });
 
   test("refuse un utilisateur qui n'est pas l'auditeur de cet audit", async () => {

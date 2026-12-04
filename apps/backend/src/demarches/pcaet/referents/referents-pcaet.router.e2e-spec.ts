@@ -9,6 +9,7 @@ import {
   getAuthUserFromUserCredentials,
   getTestApp,
   getTestDatabase,
+  restrictToApiKeyPermissions,
 } from '@tet/backend/test';
 import { utilisateurCollectiviteAccessTable } from '@tet/backend/users/authorizations/utilisateur-collectivite-access.table';
 import { addTestUser } from '@tet/backend/users/users/users.test-fixture';
@@ -166,6 +167,21 @@ describe('Référents PCAET', () => {
           collectiviteId: dgecId,
         })
       ).toEqual({ canRead: true, canMutate: false });
+    });
+
+    it("une clé d'API sans demarches.pcaet.read d'un membre de la DGEC n'ouvre pas l'annuaire", async () => {
+      const membre = await membreDe(dgecId, CollectiviteRole.LECTURE);
+      const keyCaller = router.createCaller({
+        user: restrictToApiKeyPermissions(
+          getAuthUserFromUserCredentials(membre),
+          ['indicateurs.indicateurs.read']
+        ),
+      });
+      expect(
+        await keyCaller.demarches.pcaet.referents.getAccess({
+          collectiviteId: dgecId,
+        })
+      ).toEqual({ canRead: false, canMutate: false });
     });
 
     it("l'ADEME nationale, autre service national, n'a aucun accès", async () => {
