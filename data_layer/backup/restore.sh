@@ -392,7 +392,9 @@ for group in "${GROUP_ORDER[@]}"; do
         if [ -n "$drop_not_valid_checks" ]; then
             "${PSQL[@]}" -d "$TO_DB_URL" -c "$drop_not_valid_checks" > /dev/null
             # Re-add the constraints even if the script exits early (set -e, signal).
-            trap 'echo "Re-adding NOT VALID check constraints on $table_key before exit..."; "${PSQL[@]}" -d "$TO_DB_URL" -c "$add_not_valid_checks" > /dev/null; cleanup_download' EXIT
+            # A psql failure must not abort the trap (set -e) before cleanup_download:
+            # the exit status stays the one that triggered the trap.
+            trap 'echo "Re-adding NOT VALID check constraints on $table_key before exit..."; "${PSQL[@]}" -d "$TO_DB_URL" -c "$add_not_valid_checks" > /dev/null || echo "✗ Failed to re-add NOT VALID check constraints on $table_key, run manually: $add_not_valid_checks" >&2; cleanup_download' EXIT
         fi
 
         # Don't use --exit-on-error or --single-transaction: pg_restore executes
