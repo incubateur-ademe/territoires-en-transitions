@@ -195,6 +195,22 @@ jobs:
           echo 'Preflight: matching registry and changed script_hash accepted; restore.sh refuses missing data and changed change_id without truncating dcp.'
           BASH
 
+      - name: Check that restored personal data columns are classified
+        run: |
+          set -euo pipefail
+          postgres_image="$(docker inspect --format '{{.Config.Image}}' supabase_db_tet)"
+          wget -qO "$RUNNER_TEMP/yq" https://github.com/mikefarah/yq/releases/download/v4.53.2/yq_linux_amd64
+          chmod +x "$RUNNER_TEMP/yq"
+          docker run \
+            --rm \
+            --network container:supabase_db_tet \
+            --env DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres \
+            --volume "$GITHUB_WORKSPACE:/workspace:ro" \
+            --volume "$RUNNER_TEMP/yq:/usr/local/bin/yq:ro" \
+            --workdir /workspace \
+            --entrypoint bash "$postgres_image" \
+            data_layer/backup/check-pii-coverage.sh
+
       - name: Test periodicity constraints after deployment
         run: |
           docker run \

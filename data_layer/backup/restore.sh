@@ -18,30 +18,44 @@ if [ -z "${TO_DB_URL:-}" ]; then
     fi
 fi
 
-# Allowlist of known non-prod restore targets.
-# Fail-closed: TO_DB_URL must match a localhost shape or one of these project IDs.
-# A misconfigured secret (e.g., accidentally pointing at production) is refused.
-ALLOWED_PROJECT_IDS=(
-    "qwbsrgwlypaqheoedxxq"  # staging
-    "xbrefnclajfcjlpnwyow"  # preprod
+# Allowlist of non-prod restore targets, checked on the host libpq actually
+# connects to (psql's HOST and PORT once connected), never on the URL text: a
+# marker hidden in the password, the query string or a host= parameter cannot
+# authorize another target. Fail-closed: an unreachable target is refused too.
+# A unix socket (HOST is a directory) is local.
+ALLOWED_REMOTE_TARGETS=(
+    "10.0.1.2:5432"   # preprod : tet-preprod-pg, réseau privé de nonprod (tet-prod-pg est en 10.0.3.2)
 )
 
-is_allowed_target=false
-if [[ "$TO_DB_URL" =~ (localhost|127\.0\.0\.1|host\.docker\.internal) ]]; then
-    is_allowed_target=true
-else
-    for project_id in "${ALLOWED_PROJECT_IDS[@]}"; do
-        if [[ "$TO_DB_URL" == *"$project_id"* ]]; then
-            is_allowed_target=true
-            break
-        fi
-    done
+masked_url=$(echo "$TO_DB_URL" | sed 's|://[^@]*@|://***@|')
+
+# The check below reads the host of one connection; every later psql and
+# pg_restore opens its own. It holds only if each one can reach a single host:
+# no host list (libpq tries the next host when one fails) and no hostaddr
+# (libpq connects there but reports the host parameter).
+unset PGHOSTADDR PGSERVICE
+if [[ "${masked_url#*://}${PGHOST:-}" == *,* ]] || [[ "${TO_DB_URL,,}" == *hostaddr* ]]; then
+    echo "Refusing to restore: TO_DB_URL ($masked_url) must name a single host, without hostaddr."
+    exit 1
 fi
+if ! target=$(PGCONNECT_TIMEOUT="${PGCONNECT_TIMEOUT:-10}" psql -X --no-password -d "$TO_DB_URL" \
+    -c '\echo :HOST' -c '\echo :PORT' | paste -sd: -); then
+    echo "Refusing to restore: cannot connect to TO_DB_URL ($masked_url) to check its host."
+    exit 1
+fi
+case "$target" in
+    /*|localhost:*|127.0.0.1:*|host.docker.internal:*) is_allowed_target=true ;;
+    *)
+        is_allowed_target=false
+        for allowed in "${ALLOWED_REMOTE_TARGETS[@]}"; do
+            [ "$target" = "$allowed" ] && is_allowed_target=true
+        done
+        ;;
+esac
 
 if [ "$is_allowed_target" != true ]; then
-    masked_url=$(echo "$TO_DB_URL" | sed 's|://[^@]*@|://***@|')
-    echo "Refusing to restore: TO_DB_URL ($masked_url) does not match the allowlist."
-    echo "Allowed targets: localhost shape, or one of: ${ALLOWED_PROJECT_IDS[*]}"
+    echo "Refusing to restore: TO_DB_URL ($masked_url) connects to $target, not in the allowlist."
+    echo "Allowed targets: local (localhost, 127.0.0.1, host.docker.internal, unix socket), or one of: ${ALLOWED_REMOTE_TARGETS[*]}"
     exit 1
 fi
 
@@ -74,8 +88,9 @@ fi
 #   - autre argument  → traité comme un chemin de fichier local
 # Note : "pas d'argument" et "latest" sont distincts intentionnellement —
 # "pas d'argument = aujourd'hui" est conservé pour l'usage local
-# (./restore.sh tout court restaure le backup du jour). Les jobs CI
-# passent toujours explicitement "latest" (staging) ou "YYYY-MM-DD" (preprod).
+# (./restore.sh tout court restaure le backup du jour). La tâche preprod
+# passe la date de la veille (infra/db-backup/tet-db-backup.sh), anon-export.sh
+# le chemin du dump déjà téléchargé.
 if [ -z "${1:-}" ]; then
     DATE=$(date -u +%Y-%m-%d)
     echo "No argument provided, using today's date: $DATE"
@@ -126,6 +141,7 @@ GROUP_ORDER=(
   indicateurs_group
   referentiels_group
   pai_group
+  demarches_group
   plans_group
 )
 

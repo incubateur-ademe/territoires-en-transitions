@@ -31,3 +31,10 @@ server_ssh_authorized_keys = [
 
 # Emails de Metabase par Brevo (secret tet-data-metabase-smtp, cf. README).
 metabase_smtp_enabled = true
+
+# Applications IAM du bucket tet-prod-anon, créées par l'admin de l'organisation
+# (cf. prod-anon-bucket.tf).
+prod_anon = {
+  writer_application_id = "bdf0f961-314e-4037-85c0-b9e2af2be920" # tet-prod-anon-writer
+  reader_application_id = "f7d1a8df-dbb2-4c28-b979-42b66e9b54e8" # tet-prod-anon-reader
+}

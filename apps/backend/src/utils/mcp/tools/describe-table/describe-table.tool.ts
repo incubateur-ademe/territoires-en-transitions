@@ -27,7 +27,7 @@ export class DescribeTableTool implements McpTool {
       {
         title: "Tables d'un schéma de la base analytique",
         description:
-          "Liste les tables et vues accessibles d'un schéma de la base analytique ('public' pour les statistiques, 'prod' pour le miroir applicatif). À utiliser pour vérifier le nom exact d'une table avant run_sql_query.",
+          "Liste les tables et vues accessibles d'un schéma de la base analytique ('public' pour les statistiques, 'prod_anon' pour le miroir applicatif). À utiliser pour vérifier le nom exact d'une table avant run_sql_query.",
         inputSchema: listTablesInputSchema,
         outputSchema: listTablesOutputSchema,
         annotations: READ_ONLY_ANNOTATIONS,
