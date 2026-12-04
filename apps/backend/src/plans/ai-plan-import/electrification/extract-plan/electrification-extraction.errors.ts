@@ -64,10 +64,6 @@ export const electrificationExtractionErrors = {
     message:
       "L'avancement indiqué dans le calendrier diffère du statut explicite. Le statut explicite est conservé.",
   },
-  EXCLUDED_ELECTRIFICATION_EXAMPLE: {
-    kind: 'warning',
-    message: 'La fiche exemple du canevas, restée inchangée, a été écartée.',
-  },
   AI_FIELD_INTERPRETATION_FAILED: {
     kind: 'processing-error',
     message:
