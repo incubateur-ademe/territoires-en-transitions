@@ -58,8 +58,34 @@ resource "coolify_application_docker_image" "metabase" {
   instant_deploy            = false
 }
 
+# Emails (invitations, réinitialisation de mot de passe, abonnements) par le
+# SMTP de Brevo, comme GoTrue en prod. Port 2525 en STARTTLS : Scaleway bloque
+# 25/465/587 en sortie. L'expéditeur doit rester un expéditeur vérifié chez
+# Brevo. Identifiants dans le secret tet-data-metabase-smtp, déposé à la main
+# avant de passer metabase_smtp_enabled à true (cf. infra/README.md).
+data "scaleway_secret_version" "metabase_smtp" {
+  count = var.metabase_smtp_enabled ? 1 : 0
+
+  secret_name = "tet-data-metabase-smtp"
+  revision    = "latest"
+}
+
+locals {
+  # Format du secret : <login SMTP>|<clé SMTP>.
+  metabase_smtp_credentials = var.metabase_smtp_enabled ? split("|", base64decode(data.scaleway_secret_version.metabase_smtp[0].data)) : []
+  metabase_smtp_env = var.metabase_smtp_enabled ? {
+    MB_EMAIL_SMTP_HOST     = "smtp-relay.brevo.com"
+    MB_EMAIL_SMTP_PORT     = "2525"
+    MB_EMAIL_SMTP_SECURITY = "starttls"
+    MB_EMAIL_SMTP_USERNAME = local.metabase_smtp_credentials[0]
+    MB_EMAIL_SMTP_PASSWORD = local.metabase_smtp_credentials[1]
+    MB_EMAIL_FROM_ADDRESS  = "notifications@territoiresentransitions.fr"
+    MB_EMAIL_FROM_NAME     = "Territoires en Transitions (Metabase)"
+  } : {}
+}
+
 resource "coolify_environment_variable" "metabase" {
-  for_each = {
+  for_each = merge(local.metabase_smtp_env, {
     MB_DB_TYPE = "postgres"
     # Identifiants à part : Metabase les préfère à ceux de l'URI.
     MB_DB_CONNECTION_URI = format("postgres://%s:%d/%s?sslmode=require",
@@ -71,7 +97,7 @@ resource "coolify_environment_variable" "metabase" {
     JAVA_TIMEZONE            = "Europe/Paris"
     # Le JVM prend 25 % de la limite mémoire par défaut.
     JAVA_OPTS = "-XX:MaxRAMPercentage=75"
-  }
+  })
 
   application_uuid = coolify_application_docker_image.metabase.uuid
   key              = each.key

@@ -432,6 +432,7 @@ serveurs : à réserver aux opérateurs Terraform.
 | `tet-platform-coolify-data-api-token` | `<id>\|<token>`              | Token API `root` de la Team Coolify « TeT - Data » (créé dans l'UI)                               |
 | `tet-platform-vpn-private-key`        | sortie de `wg genkey`        | Clé privée WireGuard de la passerelle (cf. [VPN](#mise-en-place-une-fois))                        |
 | `tet-platform-ghcr-pull`              | `<github-username>\|<pat>`   | PAT GitHub **classic**, scope `read:packages` seul, idéalement sur un machine user                |
+| `tet-data-metabase-smtp`              | `<login>\|<clé>`             | Login et clé SMTP Brevo de Metabase (cf. [Tier data](#tier-data-team--tet---data-))               |
 
 ```sh
 # Créer le secret s'il n'existe pas (api-token, ghcr-pull)…
@@ -568,6 +569,12 @@ sans être déployés à l'apply. Premier déploiement :
 3. Metabase : créer le compte admin **dès la fin du Deploy**. Tant qu'il n'existe pas, la
    page `/setup` est ouverte à tous et le premier venu devient admin. Puis ajouter
    `stats` comme source en `mcp_reader`.
+   Emails (invitations des utilisateurs, mots de passe oubliés) : chez Brevo, **SMTP &
+   API → SMTP keys**, créer une clé dédiée `metabase`. La déposer avec le login SMTP dans
+   `tet-data-metabase-smtp` (format `<login>|<clé>`, cf.
+   [Secrets à déposer à la main](#secrets-à-déposer-à-la-main)), puis appliquer `data`
+   avec `metabase_smtp_enabled = true` dans `data/terraform.tfvars` et redéployer Metabase.
+   Sans cela, une invitation affiche un mot de passe temporaire à transmettre soi-même.
    Streamlit est derrière une basic auth, utilisateur `tet`, mot de passe
    `terraform -chdir=infra/data output -raw streamlit_basic_auth_password`.
 4. Redéploiement de Streamlit au push : webhook GitHub sur le dépôt du dashboard, comme

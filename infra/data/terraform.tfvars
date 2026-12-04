@@ -28,3 +28,6 @@ ssh_allowed_ips = ["51.15.216.229/32"]
 server_ssh_authorized_keys = [
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINFY3vI0e/1bszOi6Qfe1nE1vZe22UrXpGH4COH8hYCM fred.arnoux",
 ]
+
+# Emails de Metabase par Brevo (secret tet-data-metabase-smtp, cf. README).
+metabase_smtp_enabled = true

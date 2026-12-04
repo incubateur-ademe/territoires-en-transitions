@@ -119,3 +119,11 @@ variable "pg_public_endpoint_enabled" {
   type        = bool
   default     = false
 }
+
+# --- Metabase ---
+
+variable "metabase_smtp_enabled" {
+  description = "Envoi d'emails par Metabase (SMTP Brevo, applications.tf). Déposer d'abord le secret tet-data-metabase-smtp (<login SMTP>|<clé SMTP>) : le plan échoue s'il manque."
+  type        = bool
+  default     = false
+}
