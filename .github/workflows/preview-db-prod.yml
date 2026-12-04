@@ -1,9 +1,10 @@
-# Construit la base de départ des previews labellisées `preview-db-prod-anon` : le
-# dernier backup de la prod, anonymisé, dans le schéma de la base seedée de la
-# CI. Même chemin que la restauration de staging (data_layer/backup/restore.sh,
-# clean_data.sql compris), mais vers la stack Supabase locale du runner, puis
-# emails et noms pseudonymisés (clean_data_preview.sql). Le volume est ensuite
-# sauvegardé en image, comme supabase_db_tet.
+# Construit la base de départ des previews labellisées `preview-db-prod-anon` :
+# l'export anonymisé de la prod (prod-anon.dump, le même contenu que la preprod
+# et le schéma prod_anon de la base de stats, cf. data_layer/backup/anon-export.sh),
+# restauré par restore.sh dans le schéma de la base seedée de la CI, puis emails
+# et noms pseudonymisés (clean_data_preview.sql). Le volume est ensuite
+# sauvegardé en image, comme supabase_db_tet. GitHub ne lit jamais le backup
+# complet de la prod.
 #
 # L'image contient des données de production : elle va dans le registre
 # Scaleway privé du tier preview (infra/preview), jamais sur GHCR.
@@ -13,9 +14,11 @@
 name: Base de preview issue de la prod
 
 on:
-  # Après le backup quotidien de 22 h (backup-database.yml).
+  # Chaque nuit après l'export anonymisé (tâche de la prod de 22 h UTC,
+  # infra/coolify/db-backup.tf), en même temps que le schéma prod_anon de la
+  # base de stats.
   schedule:
-    - cron: '0 3 * * 1'
+    - cron: '0 2 * * *'
   workflow_dispatch:
 
 permissions: {}
@@ -28,7 +31,8 @@ env:
 jobs:
   build:
     name: Construit tet-preview-db/db:prod
-    # Secrets des backups de la prod et hash du mot de passe d'anonymisation.
+    # Clé de lecture de l'export anonymisé et hash du mot de passe
+    # d'anonymisation.
     environment: prod
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -63,16 +67,15 @@ jobs:
           persist-credentials: false
 
       # La pseudonymisation propre aux previews, elle, suit main : elle doit
-      # couvrir les données d'aujourd'hui, pas celles de la release. De même
-      # pour clean_data.sql, rejoué dans sa version de main : restore.sh a
-      # passé celle de la release, sans les corrections mergées depuis.
-      # ref explicite : une relance garderait sinon le SHA du premier run.
+      # couvrir les données d'aujourd'hui, pas celles de la release.
+      # clean_data.sql, lui, a déjà tourné dans sa version de main en
+      # construisant l'export. ref explicite : une relance garderait sinon le
+      # SHA du premier run.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           path: _workflow
           sparse-checkout: |
-            data_layer/backup/clean_data.sql
             data_layer/backup/clean_data_preview.sql
           sparse-checkout-cone-mode: false
           persist-credentials: false
@@ -120,21 +123,24 @@ jobs:
 
       - uses: ./.github/actions/providers/aws/cli
 
-      # Sans RESTORE_ENCRYPTED_PASSWORD, clean_data.sql laisse les vrais hash
-      # de mots de passe : on refuse.
-      - name: Restaure le dernier backup, anonymisé
+      # L'export est déjà passé par clean_data.sql ; restore.sh le rejoue
+      # (idempotent) et exige donc le hash. Bucket tet-prod-anon
+      # (infra/data/prod-anon-bucket.tf), clé de l'application lectrice.
+      - name: Restaure l'export anonymisé de la prod
         env:
           TO_DB_URL: postgresql://postgres:postgres@localhost:54322/postgres
           RESTORE_ENCRYPTED_PASSWORD: ${{ secrets.RESTORE_ENCRYPTED_PASSWORD }}
-          BACKUP_AWS_ACCESS_KEY_ID: ${{ vars.BACKUP_AWS_ACCESS_KEY_ID }}
-          BACKUP_AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_AWS_SECRET_ACCESS_KEY }}
-          BACKUP_BUCKET: ${{ vars.BACKUP_BUCKET }}
-          BACKUP_REGION: ${{ vars.BACKUP_REGION }}
-          BACKUP_ENDPOINT_URL: ${{ vars.BACKUP_ENDPOINT_URL }}
+          AWS_ACCESS_KEY_ID: ${{ vars.PROD_ANON_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.PROD_ANON_AWS_SECRET_ACCESS_KEY }}
+          AWS_CONFIG_FILE: data_layer/backup/aws-config
+          DUMP: ${{ runner.temp }}/prod-anon.dump
         run: |
           : "${RESTORE_ENCRYPTED_PASSWORD:?RESTORE_ENCRYPTED_PASSWORD requis : pas de base de prod sans anonymisation}"
-          bash data_layer/backup/restore.sh latest
-          rm -rf /tmp/backups
+          aws s3 cp s3://tet-prod-anon/prod-anon.dump "$DUMP" \
+            --endpoint-url https://s3.fr-par.scw.cloud --region fr-par --only-show-errors
+          echo "Export du $(pg_restore -l "$DUMP" | sed -n 's/^; *Archive created at //p')"
+          bash data_layer/backup/restore.sh "$DUMP"
+          rm -f "$DUMP"
           df -h /
 
       # Témoins pour la vérification du WAL avant la sauvegarde du volume.
@@ -152,10 +158,7 @@ jobs:
       - name: Pseudonymise les données personnelles
         env:
           TO_DB_URL: postgresql://postgres:postgres@localhost:54322/postgres
-          RESTORE_ENCRYPTED_PASSWORD: ${{ secrets.RESTORE_ENCRYPTED_PASSWORD }}
         run: |
-          psql -X -v ON_ERROR_STOP=1 -d "$TO_DB_URL" -v pwd="$RESTORE_ENCRYPTED_PASSWORD" \
-            -f _workflow/data_layer/backup/clean_data.sql
           psql -X -v ON_ERROR_STOP=1 -d "$TO_DB_URL" -f _workflow/data_layer/backup/clean_data_preview.sql
 
       # UPDATE et DELETE laissent les anciennes versions des lignes dans les
@@ -214,7 +217,7 @@ jobs:
           username: nologin
           password: ${{ secrets.SCW_REGISTRY_SECRET_KEY }}
 
-      # ponytail: un seul tag `prod`, écrasé chaque semaine ; les tags <sha> et
+      # ponytail: un seul tag `prod`, écrasé chaque nuit ; les tags <sha> et
       # pr-<n> des previews retiennent les anciennes couches. Nettoyer le
       # registre si son stockage se met à coûter.
       - name: Pousse l'image

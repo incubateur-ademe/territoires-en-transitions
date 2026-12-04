@@ -37,6 +37,9 @@ groups:
     - imports.commune
     - imports.competence_banatic
     - imports.labellisation
+    - imports.code_siren_commune
+    - imports.epci_commune
+    - imports.unite_urbaine
     - banatic_competence
     - banatic_2025_competence
     - banatic_2021_2025_crosswalk
@@ -47,6 +50,10 @@ groups:
     - collectivite_banatic_2025_competence
     - collectivite_banatic_2025_transfert
     - collectivite_banatic_2025_perimetre
+    - collectivite_relations
+    - collectivite_perimetre_secondaire
+    - collectivite_volet_ges
+    - collectivite_levier_ges_pertinence
     - commune
     - epci
     - collectivite_test
@@ -54,6 +61,7 @@ groups:
     - site_contact # Not used anymore
     - dcp
     - utilisateur.invitation
+    - utilisateur.invitation_personne_tag
     - utilisateur_support
     - utilisateur_verifie
     - private_collectivite_membre
@@ -71,6 +79,7 @@ groups:
     - financeur_tag
     - libre_tag
     - service_tag
+    - instance_de_gouvernance_tag
     - thematique
     - sous_thematique
     - categorie_tag
@@ -127,6 +136,11 @@ groups:
     - labellisation_calendrier
     - labellisation_fichier_critere
     - score_snapshot
+    - action_computed_points
+    - personnalisation_consequence
+    - pre_audit_scores
+    - post_audit_scores
+    - action_de_reference
 
   indicateurs_group:
     - indicateur_definition
@@ -143,6 +157,9 @@ groups:
     - indicateur_source_source_calcul
     - indicateur_source_metadonnee
     - indicateur_valeur
+    - indicateur_objectif
+    - indicateur_reference_externe
+    - indicateur_vue
 
   pai_group:
     - action_impact_complexite
@@ -167,6 +184,25 @@ groups:
     - panier_partenaire
     - action_impact_partenaire
     - action_impact_action
+
+  demarches_group:
+    - demarche_definition
+    - demarche
+    - demarche_status_history
+    - demarche_pilote
+    - demarche_document_definition
+    - demarche_document
+    - demarche_document_additional
+    - demarche_document_substitution
+    - demarche_pcaet_collectivite_couverte
+    - demarche_pcaet_date_saisine
+    - demarche_pcaet_demande_avis
+    - demarche_pcaet_avis
+    - demarche_pcaet_export
+    - demarche_pcaet_referent
+    - demarche_pcaet_source_metadonnee
+    - demarche_pcaet_vulnerabilite_thematique
+    - demarche_pcaet_vulnerabilite_valeur
 
   plans_group:
     - plan_action_type_categorie
@@ -197,6 +233,67 @@ groups:
     - historique.fiche_action
     - historique.fiche_action_pilote
     - plan_report_generation
+    - plan_pilote
+    - plan_referent
+    - plan_indicateur_ordre
+    - plan_restructuration
+    - demarche_plan_action # References axe
+    - axe_indicateur
+    - fiche_action_instance_de_gouvernance_tag
+    - fiche_action_secteur_attribution
+    - fiche_action_volet_ges
+    - action_de_reference_fiche
+
+# Ce qui n'est volontairement dans aucun groupe. La CI (check-pii-coverage.sh)
+# refuse toute table de la base ni restaurée ni listée ici : une table ajoutée
+# par une migration doit être classée, sinon elle manquerait en silence aux
+# copies (preprod, prod_anon, previews).
+excluded_schemas:
+  - archive    # anciennes tables, plus lues
+  - migration  # tables de reprise ponctuelle
+  - test       # données des tests
+  - sqitch     # registre des migrations, restauré à part par restore.sh
+  # Schémas internes de Supabase (seuls auth.users et storage.* sont restaurés)
+  - auth
+  - storage
+  - realtime
+  - _realtime
+  - extensions
+  - graphql
+  - graphql_public
+  - vault
+  - net
+  - pgsodium
+  - pgsodium_masks
+  - cron
+  - supabase_functions
+  - supabase_migrations
+  - pgbouncer
+  - _analytics
+excluded_tables:
+  - audit.record_version                    # journal de modifications, volumineux
+  - notifications.notification              # emails envoyés
+  - private.tag                             # table abstraite, sans ligne propre
+  - abstract_any_indicateur_value           # table abstraite
+  - abstract_modified_at                    # table abstraite
+  - action_impact_state                     # type de retour de fonction, sans données
+  - client_scores                           # ancien calcul des scores
+  - confidentialite_crud                    # matrice des tests (seed)
+  - usage_backup                            # sauvegarde ponctuelle
+  - visite_backup                           # sauvegarde ponctuelle
+  - ai_plan_import_job                      # traitements IA : contenu des documents importés
+  - ai_plan_import_step_run                 # idem
+  - analysis_run                            # idem, analyse des collectivités
+  - fiche_action_analysis                   # idem
+  - audit_preuves_archive                   # suivi technique des archives de preuves
+  - collectivite_fichier_scan               # suivi technique de l'antivirus
+  - electrification_data_selection          # pointeurs vers les fichiers publiés de la prod
+  - user_api_key                            # secrets
+  - utilisateur_identite_oidc               # identités de connexion
+  - utilisateur_identite_oidc_invitation    # jetons d'invitation
+  - utilisateur.export_connect              # synchronisation avec le CRM
+  - webhooks.webhook_configuration          # secrets des webhooks
+  - webhooks.webhook_message                # file d'envoi des webhooks
 
 # Sensitive-data scrubbing rules formerly lived here as a `data_rules:` block
 # consumed by an inline scrubber in restore.sh. They moved to clean_data.sql

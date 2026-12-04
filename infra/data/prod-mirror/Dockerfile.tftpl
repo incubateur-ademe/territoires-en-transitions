@@ -1,0 +1,16 @@
+# Image du rafraîchissement du schéma prod_anon (infra/data/prod-mirror.tf),
+# construite par Coolify sur le serveur data. Le conteneur ne fait qu'attendre :
+# la tâche planifiée Coolify s'y exécute (docker exec).
+# Client Postgres de la version de la RDB stats, curl pour le bucket d'export.
+FROM postgres:17
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends curl ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+
+RUN echo '${script_b64}' | base64 -d > /usr/local/bin/refresh-prod-mirror \
+  && chmod 755 /usr/local/bin/refresh-prod-mirror
+
+USER postgres
+ENTRYPOINT []
+CMD ["sleep", "infinity"]

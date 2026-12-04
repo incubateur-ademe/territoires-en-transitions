@@ -13,7 +13,7 @@ const DESCRIPTION = `Exécute une requête SQL SELECT en lecture seule sur la ba
 
 Deux schémas :
 - \`public\` : statistiques pré-agrégées quotidiennement (activité, activation, plans pilotables, labellisation…), collectivités de test et utilisateurs internes déjà exclus. À privilégier pour les questions d'usage et de métriques.
-- \`prod\` : miroir des données applicatives (collectivités, plans, fiches action, indicateurs, référentiels), pour le détail. Exclure les collectivités de test (\`type != 'test'\`).
+- \`prod_anon\` : miroir des données applicatives (collectivités, plans, fiches action, indicateurs, référentiels), pour le détail. Exclure les collectivités de test (\`type != 'test'\`).
 
 Règles : une seule instruction, tables toujours préfixées de leur schéma, pas d'information_schema (utiliser list_tables et describe_table). Lire d'abord la ressource tet://docs/regles-metier. Si l'aperçu est tronqué, agréger ou filtrer davantage plutôt que de lister. N'annoncer aucun chiffre qui ne vient pas d'un résultat.`;
 
