@@ -11,9 +11,10 @@ const scotAecOptions = [
 /**
  * La qualification du document, corrigeable tant que l'amont est modifiable.
  *
- * La question est posée à l'étape 0 avec une coche pré-remplie sur oui : une
- * collectivité qui a validé sans la lire doit pouvoir se reprendre, et c'est un
- * marqueur que les services de l'État lisent sur le dossier.
+ * La question est posée à toutes à l'étape 0, pré-remplie d'après la compétence
+ * Banatic SCOT : une collectivité qui a validé sans la lire doit pouvoir se
+ * reprendre, et c'est un marqueur que les services de l'État lisent sur le
+ * dossier.
  */
 export const ScotAecField = ({
   isScotAec,

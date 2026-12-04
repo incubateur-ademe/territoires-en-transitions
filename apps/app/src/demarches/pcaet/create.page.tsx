@@ -24,7 +24,7 @@ import {
 import { Alert, Button, Checkbox, Field, Input } from '@tet/ui';
 import { format, parseISO } from 'date-fns';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -44,8 +44,8 @@ const createDemarchePcaetSchema = z.object({
    */
   transmisHorsPlateforme: z.boolean(),
   /**
-   * Le PCAET est porté par un SCoT-AEC. Posé aux seules collectivités ayant la
-   * compétence Banatic SCOT, et pré-rempli sur oui.
+   * Le PCAET est porté par un SCoT-AEC. Posé à toutes, pré-rempli sur oui pour
+   * les seules collectivités exerçant la compétence Banatic SCOT.
    */
   isScotAec: z.boolean(),
   /**
@@ -85,8 +85,6 @@ export const CreateDemarchePcaetPage = () => {
     })
   );
 
-  // Ce que la collectivité a le droit de déclarer : la question SCoT-AEC n'a de
-  // sens que pour celles qui portent un SCoT.
   // Toujours relu : qui est déjà engagé change avec les dépôts des autres.
   const { data: depotContext, isPending: contexteEnAttente } = useQuery(
     trpc.demarches.pcaet.getDepotContext.queryOptions(
@@ -94,7 +92,6 @@ export const CreateDemarchePcaetPage = () => {
       { staleTime: 0 }
     )
   );
-  const peutDeclarerScotAec = depotContext?.peutDeclarerScotAec ?? false;
   // Même garde que le serveur : flag inactif, le Supra dépose sans périmètre.
   const isPcaetSupraEnabled = useIsFeatureFlagEnabled('is-pcaet-supra-enabled');
   const estSupra = isPcaetSupraEnabled && (depotContext?.estSupra ?? false);
@@ -132,10 +129,19 @@ export const CreateDemarchePcaetPage = () => {
       ],
       dateLancement: '',
       transmisHorsPlateforme: false,
-      isScotAec: true,
+      isScotAec: false,
       collectivitesCouvertesIds: [],
     },
   });
+
+  // Le contexte est relu au retour sur l'onglet : seule sa première réponse
+  // pré-remplit, pour ne pas écraser le choix de l'utilisateur.
+  const scotAecPreRempli = useRef(false);
+  useEffect(() => {
+    if (!depotContext || scotAecPreRempli.current) return;
+    scotAecPreRempli.current = true;
+    setValue('isScotAec', depotContext.peutDeclarerScotAec);
+  }, [depotContext, setValue]);
 
   // Tout est décoché, sauf en renouvellement : le périmètre du dépôt précédent
   // est repris, limité aux membres encore proposés et disponibles.
@@ -190,9 +196,7 @@ export const CreateDemarchePcaetPage = () => {
         ? new Date(data.dateLancement).toISOString()
         : null,
       transmittedOffPlatform: data.transmisHorsPlateforme,
-      // Une collectivité à qui la question n'est pas posée ne déclare rien, quoi
-      // que porte le formulaire.
-      isScotAec: peutDeclarerScotAec ? data.isScotAec : false,
+      isScotAec: data.isScotAec,
       collectivitesCouvertesIds: estSupra ? data.collectivitesCouvertesIds : [],
     });
     router.push(
@@ -330,23 +334,21 @@ export const CreateDemarchePcaetPage = () => {
                   )}
                 />
 
-                {peutDeclarerScotAec && (
-                  <Controller
-                    control={control}
-                    name="isScotAec"
-                    render={({ field }) => (
-                      <Checkbox
-                        variant="switch"
-                        label={appLabels.demarcheCreerScotAec}
-                        message={appLabels.demarcheCreerScotAecDescription}
-                        containerClassname="gap-3"
-                        data-test="demarches.creer.scot-aec"
-                        checked={field.value}
-                        onChange={() => field.onChange(!field.value)}
-                      />
-                    )}
-                  />
-                )}
+                <Controller
+                  control={control}
+                  name="isScotAec"
+                  render={({ field }) => (
+                    <Checkbox
+                      variant="switch"
+                      label={appLabels.demarcheCreerScotAec}
+                      message={appLabels.demarcheCreerScotAecDescription}
+                      containerClassname="gap-3"
+                      data-test="demarches.creer.scot-aec"
+                      checked={field.value}
+                      onChange={() => field.onChange(!field.value)}
+                    />
+                  )}
+                />
 
                 <div className="flex justify-end gap-3">
                   <Button
@@ -354,9 +356,8 @@ export const CreateDemarchePcaetPage = () => {
                     variant="primary"
                     icon="arrow-right-line"
                     iconPosition="right"
-                    // Tant que le contexte n'a pas répondu, la question SCoT-AEC
-                    // n'est pas affichée et sa réponse partirait à « non » — le
-                    // contraire de ce qu'annonce la coche pré-remplie.
+                    // Tant que le contexte n'a pas répondu, le pré-remplissage
+                    // SCoT-AEC n'a pas eu lieu : la réponse partirait à « non ».
                     disabled={isSubmitting || contexteEnAttente}
                   >
                     {appLabels.demarcheCreerSoumettre}
