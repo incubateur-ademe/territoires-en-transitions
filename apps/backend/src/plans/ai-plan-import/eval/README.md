@@ -115,8 +115,10 @@ motifs conservent l'engagement sans cet objectif, avec un avertissement.
 
 Pour un indicateur libre quantitatif sans unité disponible après lecture des
 valeurs, le modèle interprète son titre. Aucun préfixe comme "Nombre de" ne
-fixe l'unité. Une unité explicite ou celle d'une référence au catalogue garde
-la priorité. Une interprétation ambiguë demande de préciser l'unité dans le
+fixe l'unité. La notation explicite "(unité : kWh)", une unité dans les
+valeurs ou celle d'une référence au catalogue garde la priorité. Un mot entre
+parenthèses n'est pas automatiquement une unité : "(précaires)" et "(kWh)"
+restent à interpréter si aucune autre source ne fournit l'unité. Une interprétation ambiguë demande de préciser l'unité dans le
 document, sans valeur par défaut. La décision est conservée dans
 `checkpoint.fieldInterpretations` et signalée dans `checkpoint.warnings`,
 avec le titre source et l'unité retenue. La reprise les conserve sans nouvel

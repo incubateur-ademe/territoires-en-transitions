@@ -1,13 +1,14 @@
 import { electrificationIndicateursDocument } from '@tet/backend/plans/plans/electrification/config/electrification-indicateurs-document.config';
-import { Result, success } from '@tet/backend/utils/result.type';
+import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { ElectrificationConfig } from '@tet/domain/plans';
 import { ImportReferenceRules } from '../../resolve-import-reference/import-reference.rules';
 import { ElectrificationIssue } from '../electrification-issue';
 import { ElectrificationDocumentValues as Values } from './electrification-document-values.rules';
+import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 import { ElectrificationExtractionResponse } from './electrification-extraction.schema';
 import { ElectrificationIndicateurCells } from './electrification-indicateur-cells.types';
 import { ElectrificationIndicateurObservationsRules as Observations } from './electrification-indicateur-observations.rules';
-import { ElectrificationIndicateurUnitsRules as Units } from './electrification-indicateur-units.rules';
+import { ElectrificationIndicateurMetadataRules as Metadata } from './electrification-indicateur-metadata.rules';
 import { ElectrificationValueInterpretationRules as Interpretation } from './electrification-value-interpretation.rules';
 import { ElectrificationValueContext } from './electrification-value-interpretation.schema';
 
@@ -35,26 +36,39 @@ export class ElectrificationIndicateursDocumentRules {
     const label =
       identity.titre ??
       (definition?.type === 'booleen' ? definition.titre : '');
-    const titleUnit = Units.readTitle(identity.titre);
+    const metadata = Metadata.readTitle(cells.titre, identity.titre);
+    if (!metadata.success) return metadata;
+    const { unit: titleUnit, declaredBoolean } = metadata.data;
+    if (
+      definition &&
+      ((declaredBoolean && definition.type !== 'booleen') ||
+        (titleUnit !== null && definition.type === 'booleen'))
+    )
+      return failure([
+        Errors.valueIssue('INVALID_INDICATEUR_TYPE', cells.titre),
+      ]);
     const expectedUnit =
-      titleUnit ??
-      (definition?.type === 'quantitatif' ? definition.unite : null);
+      definition?.type === 'quantitatif' ? definition.unite : titleUnit;
     const observations = Observations.read(
       cells,
       {
         label,
         unit: expectedUnit,
-        declaredBoolean:
-          definition?.type === 'booleen' || /\(oui\s*\/\s*non\)/i.test(label),
+        declaredBoolean: definition?.type === 'booleen' || declaredBoolean,
       },
       context
     );
     if (!observations.success) return observations;
-    if (observations.data.type === 'booleen')
+    if (observations.data.type === 'booleen') {
+      if (titleUnit !== null)
+        return failure([
+          Errors.valueIssue('INVALID_ELECTRIFICATION_BOOLEAN', cells.titre),
+        ]);
       return success({ ...identity, ...observations.data });
+    }
 
     const { units: observationUnits, ...quantitatif } = observations.data;
-    const unit = Units.resolve(
+    const unit = Metadata.resolveUnit(
       {
         source: cells.titre,
         titleUnit,

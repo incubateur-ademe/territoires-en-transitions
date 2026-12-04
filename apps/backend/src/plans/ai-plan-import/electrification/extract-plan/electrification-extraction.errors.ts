@@ -11,6 +11,7 @@ import { aiPlanImportJobErrorMessages } from '../../ai-plan-import.errors';
 import { ElectrificationImportLocations as Locations } from '../electrification-import-locations';
 
 export const electrificationExtractionErrors = {
+  INVALID_INDICATEUR_TYPE: electrificationFichesErrors.INVALID_INDICATEUR_TYPE,
   INTERPRETED_ELECTRIFICATION_UNIT: {
     kind: 'warning',
     message:

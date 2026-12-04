@@ -12,6 +12,8 @@ export const electrificationIndicateursDocument = {
     },
     titre: {
       label: "Intitulé de l'indicateur",
+      // Notation explicite facultative : "(unité : kWh)".
+      unitLabel: 'unité',
       placeholder:
         "Si ni code ni URL : intitulé et unité de l'indicateur (ex : nombre de boulangeries ayant remplacé leur four au gaz)",
     },

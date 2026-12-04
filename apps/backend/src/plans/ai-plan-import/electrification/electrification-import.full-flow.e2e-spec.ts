@@ -764,7 +764,7 @@ describe(
         kind: 'indicateur',
         path: 'indicateurs/perso/2',
         location:
-          'Action "Action synthétique" > Indicateur "Consommation (MWh)" > Code ou URL de l\'indicateur (facultatif)',
+          'Action "Action synthétique" > Indicateur "Consommation (unité : MWh)" > Code ou URL de l\'indicateur (facultatif)',
       },
     ])(
       "localise le lien d'un autre environnement dans le rapport : $kind",
@@ -782,7 +782,7 @@ describe(
                 indicateurs: [
                   {
                     reference,
-                    titre: 'Consommation (MWh)',
+                    titre: 'Consommation (unité : MWh)',
                     resultat: '1 MWh (2025)',
                   },
                 ],
@@ -1016,7 +1016,7 @@ describe(
             objectif: '200 (2030)',
           },
           {
-            titre: 'Bâtiments rénovés (nb)',
+            titre: 'Bâtiments rénovés (unité : nb)',
             resultat: '3 (2026)',
             objectif: '5 (2030)',
           },
