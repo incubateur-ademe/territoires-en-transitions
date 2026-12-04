@@ -166,8 +166,16 @@ describe('Suivi du plan : indicateurs et objectifs', () => {
         favori: false,
         resultats: {
           points: [
-            { dateValeur: '2021-01-01', valeur: 120, source: { type: 'collectivite' as const } },
-            { dateValeur: '2023-01-01', valeur: 100, source: { type: 'collectivite' as const } },
+            {
+              dateValeur: '2021-01-01',
+              valeur: 120,
+              source: { type: 'collectivite' as const },
+            },
+            {
+              dateValeur: '2023-01-01',
+              valeur: 100,
+              source: { type: 'collectivite' as const },
+            },
           ],
         },
         objectifs: [
@@ -272,7 +280,11 @@ describe('Suivi du plan : indicateurs et objectifs', () => {
 
     expect(pourAdmin.resultats?.points.at(-1)?.valeur).toBe(12);
     expect(pourVisiteur.resultats?.points).toEqual([
-      { dateValeur: '2022-01-01', valeur: 10 },
+      {
+        dateValeur: '2022-01-01',
+        valeur: 10,
+        source: { type: 'collectivite' },
+      },
     ]);
   });
 

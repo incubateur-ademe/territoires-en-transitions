@@ -31,14 +31,18 @@ const isInsideViewBox = ({ x }: { x: number }) => x >= 0 && x <= VIEWBOX_WIDTH;
 
 describe('IndicateurObjectifSparkline', () => {
   it('garde dans le dessin l’année d’un résultat infra-annuel seul', () => {
-    const ticks = renderTicks([{ dateValeur: '2025-10-01', valeur: 12, source: COLLECTIVITE }]);
+    const ticks = renderTicks([
+      { dateValeur: '2025-10-01', valeur: 12, source: COLLECTIVITE },
+    ]);
 
     expect(ticks).toEqual([expect.objectContaining({ annee: '2025' })]);
     expect(ticks.every(isInsideViewBox)).toBe(true);
   });
 
   it('garde dans le dessin l’année d’un résultat au 1er janvier', () => {
-    const ticks = renderTicks([{ dateValeur: '2025-01-01', valeur: 12, source: COLLECTIVITE }]);
+    const ticks = renderTicks([
+      { dateValeur: '2025-01-01', valeur: 12, source: COLLECTIVITE },
+    ]);
 
     expect(ticks.every(isInsideViewBox)).toBe(true);
   });
@@ -88,7 +92,9 @@ describe('IndicateurObjectifSparkline', () => {
   it('relie les objectifs en orange : plein jusqu’à l’année en cours, pointillés ensuite', () => {
     const { container } = render(
       <IndicateurObjectifSparkline
-        resultats={[{ dateValeur: '2021-01-01', valeur: 140, source: COLLECTIVITE }]}
+        resultats={[
+          { dateValeur: '2021-01-01', valeur: 140, source: COLLECTIVITE },
+        ]}
         objectifs={[
           { annee: 2030, valeur: 90 },
           { annee: 2022, valeur: 130 },

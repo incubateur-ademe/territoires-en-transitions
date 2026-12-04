@@ -131,9 +131,7 @@ export function pickResultats(
     ? maskDernierResultat(saisies).filter((l) => isFiniteNumber(l.resultat))
     : saisies;
   const datesMasquees = new Set(
-    saisies
-      .filter((l) => !collectivite.includes(l))
-      .map((l) => l.dateValeur)
+    saisies.filter((l) => !collectivite.includes(l)).map((l) => l.dateValeur)
   );
 
   const parDate = new Map<string, IndicateurResultat>();
@@ -157,9 +155,7 @@ export function pickResultats(
   }
   toPoints(collectivite, { type: 'collectivite' }).forEach(retenir);
   resultats
-    .filter(
-      (l) => l.metadonneeId !== null && !datesMasquees.has(l.dateValeur)
-    )
+    .filter((l) => l.metadonneeId !== null && !datesMasquees.has(l.dateValeur))
     .toSorted(
       (a, b) =>
         compareOrdreSource(a, b) ||

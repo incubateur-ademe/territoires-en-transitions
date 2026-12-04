@@ -480,9 +480,10 @@ export const IndicateurObjectifSparkline = ({
           .sort((a, b) => a.point.x - b.point.x)
           .map(({ kind, point }) => (
             <li key={`${kind}-${point.x}`}>
-              {`${Math.floor(point.x)} : ${getLibelle(kind, point)} ${formatValeur(
-                point.valeur
-              )}`}
+              {`${Math.floor(point.x)} : ${getLibelle(
+                kind,
+                point
+              )} ${formatValeur(point.valeur)}`}
             </li>
           ))}
       </ul>
