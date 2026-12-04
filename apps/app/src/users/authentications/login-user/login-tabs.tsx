@@ -154,8 +154,7 @@ const LoginStep1Form = (
         state={errors.email ? 'error' : isPasswordless ? 'info' : undefined}
         message={
           errors.email?.message?.toString() ||
-          (isPasswordless &&
-            'La connexion se fait par lien sécurisé envoyé sur votre boite mail.') ||
+          (isPasswordless && appLabels.authLienDeConnexionAide) ||
           ''
         }
       >
