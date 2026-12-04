@@ -160,7 +160,7 @@ export const IndicateurObjectifAvancement = ({
 
   return (
     <div
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-2 -mx-3 px-3 py-2.5 rounded-md border border-primary-3 bg-primary-0"
       data-test="plans.suivi.indicateurs-objectifs.avancement"
     >
       {!isEcheancePassee && (
