@@ -13,7 +13,9 @@ import { buildLoginWithOidcUrl } from './login-user-with-oidc.urls';
 export const Separateur = ({ label }: { label: string }) => (
   <div className="flex items-center gap-3.5 my-5">
     <span className="flex-1 h-px bg-grey-3" />
-    <span className="text-sm text-grey-7">{label}</span>
+    <span className="text-base font-medium text-grey-8 text-center">
+      {label}
+    </span>
     <span className="flex-1 h-px bg-grey-3" />
   </div>
 );

@@ -928,7 +928,8 @@ export const appLabels = {
   // connexion passe par ProConnect en direct ou par MonCompteAdeme.
   oidcRecommandeBadge: 'Recommandé',
   oidcSousTitreConnexion: 'Pas de mot de passe à retenir, connexion en un clic',
-  oidcSeparateurConnexion: 'ou continuer avec votre email',
+  oidcSeparateurConnexion:
+    'Ou continuer avec votre email, si vous avez déjà un compte',
   oidcAnnonceTitre: 'Rattachez ProConnect à votre compte',
   oidcAnnonceMessage:
     "Connectez-vous en un clic, sans mot de passe, avec une identité professionnelle unique, utilisable sur d'autres services de l'État.",
@@ -1578,7 +1579,8 @@ export const appLabels = {
   authVerifyOtpEntrerCodeRecu: 'et entrer le code reçu !',
   authVerifyOtpRenvoyerCode: 'Renvoyer le code',
   authEmailDejaAssocie: "L'email est déjà associé à un compte existant.",
-  authErreurEnvoiLienConnexion: "L'envoi du lien de connexion a échoué",
+  authErreurEnvoiLienConnexion:
+    "L'envoi du lien de connexion a échoué. Vérifiez l'email saisi, ou connectez-vous avec votre mot de passe ou avec ProConnect.",
   authErreurEmailOuMotDePasse:
     "L'email ou le mot de passe ne correspondent pas",
   authErreurConnexionMagicLink:
