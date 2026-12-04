@@ -34,7 +34,7 @@ export class ExtractElectrificationPlan {
       ...valueContext,
       onWarning: (issue) => warnings.push(issue),
     };
-    const selected = ElectrificationDocumentRules.read(document, valueContext);
+    const selected = ElectrificationDocumentRules.read(document);
     if (!selected.success) return selected;
     const response: ElectrificationExtractionResponse = {
       engagements: [],

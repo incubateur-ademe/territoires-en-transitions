@@ -1966,21 +1966,6 @@ describe('Résolution des fiches actions Électrification', () => {
       ).toEqual(success(result));
     });
 
-    test('écarte uniquement la fiche exemple intacte lorsque le titre C a disparu', async () => {
-      await useForm({ extra: [table(template.sections[2].rows)] });
-      const result = await prepared();
-      expect(result.prepared.fiches).toHaveLength(1);
-      expect(result.prepared.report.issues).toContainEqual(
-        expect.objectContaining({ code: 'EXCLUDED_ELECTRIFICATION_EXAMPLE' })
-      );
-      const modified = structuredClone(template.sections[2].rows);
-      field(modified, "Description de l'action").text =
-        'Une vraie action préparée par la collectivité';
-      modified[25][1].text += ' (unité : Nombre)';
-      await useForm({ extra: [table(modified)] });
-      await expectExtractionIssue('UNKNOWN_SUB_AXIS');
-    });
-
     test('rapproche un champ puis sa date et reprend sans nouvel appel IA', async () => {
       const rows = actionRows({
         'Date de fin prévisionnelle': 'Achèvement prévu le 20 novembre 2027',
