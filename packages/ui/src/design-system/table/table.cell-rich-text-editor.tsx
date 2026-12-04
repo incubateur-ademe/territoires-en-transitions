@@ -27,7 +27,7 @@ export const TableCellRichTextEditor = ({
 }: TableCellRichTextEditorProps) => {
   const [value, setValue] = useState(initialValue);
   const sanitizedPreview = useMemo(
-    () => (value ? DOMPurify.sanitize(value) : ''),
+    () => (value ? DOMPurify.sanitize(toPreviewHtml(value)) : ''),
     [value]
   );
 
@@ -97,6 +97,18 @@ export const TableCellRichTextEditor = ({
     </TableCell>
   );
 };
+
+// Même règle que l'éditeur : seul un contenu qui commence par une balise est
+// du HTML. Le texte brut hérité est échappé, sinon `<energie@ville.fr>` serait
+// lu comme une balise et retiré par DOMPurify.
+const toPreviewHtml = (value: string) =>
+  value.trim().startsWith('<')
+    ? value
+    : value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\r?\n/g, '<br>');
 
 const RichTextPopoverContent = ({
   children,

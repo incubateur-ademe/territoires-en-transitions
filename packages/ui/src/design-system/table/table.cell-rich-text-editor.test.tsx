@@ -49,6 +49,17 @@ const getReadOnlyContent = () =>
   );
 
 describe('TableCellRichTextEditor', () => {
+  it('affiche le texte brut hérité tel quel, chevrons compris', () => {
+    renderCell({
+      initialValue: 'Contacter <energie@collectivite.fr>\nen janvier',
+    });
+
+    const cell = screen.getByRole('cell');
+    expect(cell).toHaveTextContent('Contacter <energie@collectivite.fr>');
+    expect(cell).toHaveTextContent('en janvier');
+    expect(cell.querySelector('br')).not.toBeNull();
+  });
+
   it.each(['clic', 'Entrée'])(
     'permet de lire le texte complet sans droit de modification par %s',
     async (interaction) => {
