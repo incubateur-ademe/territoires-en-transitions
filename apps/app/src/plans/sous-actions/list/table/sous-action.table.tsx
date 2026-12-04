@@ -14,6 +14,7 @@ import { FicheWithRelations } from '@tet/domain/plans';
 import { ReactTable, ReactTableProps, TableHeaderCell } from '@tet/ui';
 import { SousActionActionParenteCell } from './sous-action.action-parente.cell';
 import { SousActionActionsCell } from './sous-action.actions.cell';
+import { SousActionDateDebutCell } from './sous-action.date-debut.cell';
 import { SousActionDateCell } from './sous-action.date.cell';
 import { SousActionDescriptionCell } from './sous-action.description.cell';
 import { SousActionPilotesCell } from './sous-action.pilotes.cell';
@@ -64,6 +65,12 @@ const columns = columnHelper.columns([
       <TableHeaderCell title={appLabels.personnePilote()} className="w-44" />
     ),
     cell: (info) => <SousActionPilotesCell sousAction={info.row.original} />,
+  }),
+  columnHelper.accessor('dateDebut', {
+    header: () => (
+      <TableHeaderCell title={appLabels.dateDebut} className="w-32" />
+    ),
+    cell: (info) => <SousActionDateDebutCell sousAction={info.row.original} />,
   }),
   columnHelper.accessor('dateFin', {
     header: () => (
