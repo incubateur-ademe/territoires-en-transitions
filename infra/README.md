@@ -773,8 +773,10 @@ Mise en service :
    (le défaut `{{pr_id}}.{{domain}}` sort du wildcard DNS `*.preview`). Laisser les previews
    désactivées : c'est la CI qui les crée.
 5. Environnement GitHub `preview-scaleway`, restreint à `main` comme `preprod-scaleway` :
-   secret `COOLIFY_TOKEN` (write + deploy, jamais root) et variable `COOLIFY_ENDPOINT`. Créer
-   le label `preview-db-seed` dans le dépôt.
+   secret `COOLIFY_TOKEN` et variable `COOLIFY_ENDPOINT`. Token limité à l'environnement
+   `tet / preview` (Access), droits read + write + deploy + delete, jamais root : delete
+   sert à supprimer la preview au changement de base. Propre aux previews, distinct de celui
+   de la preprod et de la prod. Créer le label `preview-db-seed` dans le dépôt.
 6. Bases de départ. Variable de dépôt `PREVIEW_DB_SEED_TAG` : tag de `supabase_db_tet` des
    previews (à faire suivre à la main). Pour `preview-db-prod-anon`, l'admin de l'organisation
    crée,
