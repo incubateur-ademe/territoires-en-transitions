@@ -1,5 +1,5 @@
 import { appLabels } from '@/app/labels/catalog';
-import { format, isEqual, isValid } from 'date-fns';
+import { format, isValid, parseISO } from 'date-fns';
 import { useState } from 'react';
 
 import { FicheWithRelations } from '@tet/domain/plans';
@@ -11,49 +11,59 @@ type Props = {
   sousAction: FicheWithRelations;
 };
 
-const toInputDate = (date: string | null | undefined) =>
-  date ? format(new Date(date), 'yyyy-MM-dd') : undefined;
+/**
+ * Jour civil `yyyy-MM-dd` d'une date stockée, sans conversion de fuseau : le
+ * champ envoie un jour civil, l'affichage doit restituer le même.
+ */
+const toJour = (date: string | null | undefined) =>
+  date ? date.slice(0, 10) : '';
 
 export const SousActionDateDebutCell = ({ sousAction }: Props) => {
   const canUpdate = useCanEditSousAction(sousAction);
   const { mutate: updateSousAction } = useUpdateSousAction();
 
-  const initialDate = sousAction.dateDebut ?? '';
-  const [value, setValue] = useState(initialDate);
+  const jourDebut = toJour(sousAction.dateDebut);
+  const jourFin = toJour(sousAction.dateFin);
 
-  const isValidDate = isValid(new Date(value));
-  const hasChanged =
-    value !== initialDate && !isEqual(new Date(value), new Date(initialDate));
+  // `null` tant que l'utilisateur n'a rien saisi : le champ suit alors la
+  // valeur courante, même si elle change pendant que la cellule est montée.
+  const [saisie, setSaisie] = useState<string | null>(null);
+
+  const onClose = () => {
+    const jour = saisie;
+    setSaisie(null);
+    if (jour === null || jour === jourDebut) return;
+    if (jour && !isValid(parseISO(jour))) return;
+    if (jour && jourFin && jour > jourFin) return;
+    updateSousAction({
+      ficheId: sousAction.id,
+      ficheFields: { dateDebut: jour || null },
+    });
+  };
 
   return (
     <TableCell
       canEdit={canUpdate}
       edit={{
-        onClose: () => {
-          if (hasChanged)
-            updateSousAction({
-              ficheId: sousAction.id,
-              ficheFields: { dateDebut: isValidDate ? value : null },
-            });
-        },
+        onClose,
         renderOnEdit: () => (
           <Input
             containerClassname="grow border-none"
             className="w-40 border-grey-3 p-1"
             type="date"
             min="1900-01-01"
-            max={toInputDate(sousAction.dateFin) ?? '2100-01-01'}
+            max={jourFin || '2100-01-01'}
             autoFocus
-            value={toInputDate(value) ?? ''}
-            onChange={(e) => setValue(e.target.value)}
+            value={saisie ?? jourDebut}
+            onChange={(e) => setSaisie(e.target.value)}
           />
         ),
       }}
     >
-      {sousAction.dateDebut ? (
+      {jourDebut ? (
         <span className="flex items-baseline gap-2 text-primary-9">
           <Icon icon="calendar-line" size="sm" />
-          {format(new Date(sousAction.dateDebut), 'dd/MM/yyyy')}
+          {format(parseISO(jourDebut), 'dd/MM/yyyy')}
         </span>
       ) : (
         <div className="text-center text-grey-6">
