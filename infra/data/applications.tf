@@ -42,7 +42,7 @@ resource "coolify_application_docker_image" "metabase" {
   environment_name = "production"
 
   docker_image              = "metabase/metabase"
-  docker_registry_image_tag = "v0.65.7.4"
+  docker_registry_image_tag = "v0.65.8.2"
   ports_exposes             = "3000"
   autogenerate_domain       = false
   domains                   = "https://metabase.${local.data_domain}"
