@@ -41,11 +41,6 @@ export class ElectrificationDocumentValues {
     return value.replace(/[ \u00a0\u202f]/g, '').replace(',', '.');
   }
 
-  /** Vrai si la chaîne entière est une unité reconnue par le canevas. */
-  static isUnit(value: string): boolean {
-    return new RegExp(`^(?:${this.UNIT_TOKEN})$`, 'u').test(value);
-  }
-
   static number(text: string): number | null {
     const value = text.trim();
     if (!new RegExp(`^${this.NUMBER_LITERAL}$`).test(value)) return null;

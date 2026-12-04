@@ -2436,7 +2436,7 @@ describe('Résolution des fiches actions Électrification', () => {
         1,
         [
           { text: '' },
-          { text: 'Énergie économisée (MWh)', columnSpan: 2 },
+          { text: 'Énergie économisée (unité : MWh)', columnSpan: 2 },
           { text: '0 (2025)' },
           { text: '10' },
         ],
@@ -2517,9 +2517,9 @@ describe('Résolution des fiches actions Électrification', () => {
 
     test('interprète les unités implicites sans règle de préfixe et les conserve à la reprise', async () => {
       const units = [
-        { titre: 'Nombre de ménages (dont précaires)', unite: 'Nombre' },
+        { titre: 'Nombre de ménages (précaires)', unite: 'Nombre' },
         { titre: 'Effectif des ménages accompagnés', unite: 'Nombre' },
-        { titre: 'Nombre de kWh consommés', unite: 'kWh' },
+        { titre: 'Nombre de kWh consommés (kWh)', unite: 'kWh' },
       ];
       const rows = actionRows();
       rows.splice(
@@ -2584,22 +2584,34 @@ describe('Résolution des fiches actions Électrification', () => {
       });
     });
 
-    test('conserve les unités explicites et le catalogue sans interpréter le titre', async () => {
+    test('lit les déclarations explicites et le catalogue sans interpréter le titre', async () => {
       const rows = actionRows();
       rows.splice(
         23,
         1,
         [
           { text: '' },
-          { text: 'Nombre de kWh consommés (unité : kWh)', columnSpan: 2 },
+          { text: 'Nombre de kWh consommés ( UNITÉ : kWh )', columnSpan: 2 },
           { text: '0 (2025)' },
           { text: '10' },
         ],
         [
           { text: 'test-I' },
-          { text: 'Nombre de kWh consommés', columnSpan: 2 },
+          { text: 'Consommation (kWh)', columnSpan: 2 },
           { text: '0 (2025)' },
           { text: '10' },
+        ],
+        [
+          { text: '' },
+          { text: 'Étude réalisée ( Non / OUI )', columnSpan: 2 },
+          { text: '' },
+          { text: '' },
+        ],
+        [
+          { text: 'test-B' },
+          { text: 'Jalon documentaire', columnSpan: 2 },
+          { text: '' },
+          { text: '' },
         ]
       );
       await useForm({ fiches: [rows] });
@@ -2609,10 +2621,53 @@ describe('Résolution des fiches actions Électrification', () => {
       expect(fiche.indicateurs).toMatchObject([
         { mode: 'create', unite: 'kWh' },
         { mode: 'catalogue', indicateurId },
+        { mode: 'sous-action' },
+        { mode: 'sous-action' },
       ]);
       expect(result.checkpoint.fieldInterpretations).toEqual([]);
       expect(result.checkpoint.warnings).toEqual([]);
     });
+
+    test.each([
+      {
+        titre: 'Consommation (unité : MWh) (unité : kWh)',
+        reference: '',
+        code: 'CONFLICTING_INDICATEUR_UNITS',
+      },
+      {
+        titre: 'Jalon (oui/non) (unité : kWh)',
+        reference: '',
+        code: 'INVALID_ELECTRIFICATION_BOOLEAN',
+      },
+      {
+        titre: 'Consommation (unité : kWh)',
+        reference: 'test-I',
+        code: 'CONFLICTING_INDICATEUR_UNITS',
+      },
+      {
+        titre: 'Jalon (oui/non)',
+        reference: 'test-I',
+        code: 'INVALID_INDICATEUR_TYPE',
+      },
+      {
+        titre: 'Consommation (unité : kWh)',
+        reference: 'test-B',
+        code: 'INVALID_INDICATEUR_TYPE',
+      },
+    ])(
+      'refuse les déclarations contradictoires sans interprétation : $reference $titre',
+      async ({ titre, reference, code }) => {
+        const rows = actionRows();
+        rows[23] = [
+          { text: reference },
+          { text: titre, columnSpan: 2 },
+          { text: '' },
+          { text: '' },
+        ];
+        await useForm({ fiches: [rows] });
+        await expectExtractionIssue(code);
+      }
+    );
 
     test.each(['ambiguous', 'invalid-quote', 'provider-failure'] as const)(
       'refuse une unité implicite non justifiée sans valeur par défaut : %s',
@@ -3790,7 +3845,7 @@ describe('Résolution des fiches actions Électrification', () => {
       const useObservation = async (
         text = observationText,
         fields: Parameters<typeof actionRows>[0] = {},
-        title = 'Énergie économisée (MWh)'
+        title = 'Énergie économisée (unité : MWh)'
       ) => {
         const rows = actionRows(fields);
         rows.splice(23, 1, [
