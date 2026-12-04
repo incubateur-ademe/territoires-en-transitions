@@ -13,7 +13,8 @@
 # Variables attendues :
 #   COOLIFY_ENDPOINT   URL de base (…/api/v1)
 #   COOLIFY_TOKEN      token Bearer. En CI : un token « write » + « deploy »
-#                      (le PATCH du tag exige write), jamais « root »
+#                      (le PATCH du tag exige write), jamais « root ». Avec
+#                      RESET_PREVIEW, « delete » aussi (DELETE de la preview)
 #   APP_ID             ex. preprod/app
 #   IMAGE_TAG          (optionnel) tag de l'image à déployer, ex. le short SHA
 #                      du commit, ou sha256-<hex> pour un digest, que Coolify

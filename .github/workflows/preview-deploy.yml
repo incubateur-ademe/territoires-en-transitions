@@ -59,6 +59,9 @@ jobs:
       # Base seedée de la CI, sur GHCR.
       packages: read
       pull-requests: read
+      # Statut « Preview » sur le commit de la PR : ce workflow tourne sur main
+      # (workflow_run), la PR ne le voit pas sans lui.
+      statuses: write
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,6 +99,17 @@ jobs:
           else
             echo "db=seed" >>"$GITHUB_OUTPUT"
           fi
+
+      - name: Statut Preview en cours
+        if: steps.check.outputs.deploy == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+          DB: ${{ steps.check.outputs.db == 'prod' && 'base issue de la prod' || 'base seedée' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$COMMIT" -f context=Preview -f state=pending \
+            -f description="Déploiement en cours ($DB)" -f target_url="$RUN_URL" >/dev/null
 
       - uses: ./.github/actions/docker/login
         if: steps.check.outputs.deploy == 'true'
@@ -187,3 +201,22 @@ jobs:
             sleep 10
           done
           exit 1
+
+      # Issue du job sur le statut posé plus haut : lien vers la preview si
+      # elle tourne, vers ce run sinon.
+      - name: Statut Preview final
+        if: always() && steps.check.outputs.deploy == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+          JOB_STATUS: ${{ job.status }}
+          PREVIEW_URL: https://${{ github.event.workflow_run.pull_requests[0].number }}-app.preview.territoiresentransitions.fr
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          case "$JOB_STATUS" in
+          success) set -- success "Preview déployée" "$PREVIEW_URL" ;;
+          cancelled) set -- error "Déploiement annulé" "$RUN_URL" ;;
+          *) set -- failure "Déploiement en échec : voir les logs" "$RUN_URL" ;;
+          esac
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$COMMIT" -f context=Preview -f state="$1" \
+            -f description="$2" -f target_url="$3" >/dev/null
