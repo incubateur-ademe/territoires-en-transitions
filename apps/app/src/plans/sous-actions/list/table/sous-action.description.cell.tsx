@@ -1,20 +1,8 @@
-import { useState } from 'react';
-
+import { appLabels } from '@/app/labels/catalog';
 import { FicheWithRelations } from '@tet/domain/plans';
-import { cn, TableCell, TableCellTextarea } from '@tet/ui';
-import { isEqual } from 'es-toolkit';
+import { TableCellRichTextEditor } from '@tet/ui';
 import { useCanEditSousAction } from '../../data/use-can-edit-sous-action';
 import { useUpdateSousAction } from '../../data/use-update-sous-action';
-
-const getTitle = (
-  description: FicheWithRelations['description'],
-  altText: string
-) => {
-  if (description && description.trim().length > 0) {
-    return description;
-  }
-  return altText;
-};
 
 type Props = {
   sousAction: FicheWithRelations;
@@ -22,48 +10,26 @@ type Props = {
 
 export const SousActionDescriptionCell = ({ sousAction }: Props) => {
   const canUpdate = useCanEditSousAction(sousAction);
-
-  const [value, setValue] = useState(sousAction.description);
-
-  const isEmpty = !value || value.trim().length === 0;
-
-  const hasChanged = !isEqual(value, sousAction.description);
-
   const { mutate: updateSousAction } = useUpdateSousAction();
 
   return (
-    <TableCell
-      className="align-top"
+    <TableCellRichTextEditor
+      className="align-top text-primary-9"
       canEdit={canUpdate}
-      edit={{
-        floatingMatchReferenceHeight: false,
-        onClose: () => {
-          if (hasChanged) {
-            updateSousAction({
-              ficheId: sousAction.id,
-              ficheFields: { description: value?.trim() },
-            });
-          }
-        },
-        renderOnEdit: ({ openState }) => (
-          <TableCellTextarea
-            value={value ?? undefined}
-            onChange={(e) => setValue(e.target.value)}
-            closeEditing={() => openState.setIsOpen(false)}
-            className="text-primary-9"
-            placeholder="Saisir une description"
-          />
-        ),
+      placeholder={appLabels.descriptionWritePlaceholder}
+      richTextEditorProps={{
+        placeholder: appLabels.descriptionWritePlaceholder,
       }}
-    >
-      <span
-        className={cn('line-clamp-3 text-primary-9', {
-          'text-grey-6': isEmpty,
-        })}
-        title={getTitle(value, 'Sans description')}
-      >
-        {getTitle(value, canUpdate ? 'Saisir une description' : '')}
-      </span>
-    </TableCell>
+      initialValue={sousAction.description ?? undefined}
+      onValueChange={(value) => {
+        if (value === (sousAction.description ?? undefined)) {
+          return;
+        }
+        updateSousAction({
+          ficheId: sousAction.id,
+          ficheFields: { description: value ?? null },
+        });
+      }}
+    />
   );
 };
