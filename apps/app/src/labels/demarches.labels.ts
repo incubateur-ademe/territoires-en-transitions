@@ -76,11 +76,8 @@ export const demarchesLabels = {
    */
   demarcheCreerScotAec: 'Votre PCAET est un SCoT-AEC',
   demarcheCreerScotAecDescription:
-    'Votre SCoT tient lieu de PCAET : vous déposez un document unique valant Schéma de Cohérence Territoriale et Plan Climat-Air-Énergie Territorial. Décochez si votre PCAET est un document distinct de votre SCoT. Modifiable tant que votre dépôt n’est pas transmis pour avis.',
+    'Cochez si votre SCoT tient lieu de PCAET : vous déposez un document unique valant Schéma de Cohérence Territoriale et Plan Climat-Air-Énergie Territorial. Laissez décoché si votre PCAET est un document distinct. Modifiable tant que votre dépôt n’est pas transmis pour avis.',
   demarcheScotAecBadge: 'SCoT-AEC',
-  /** L'état « ce n'est pas un SCoT-AEC », affiché aux seules collectivités à qui
-   * la question se pose : sans cela, le badge affirmerait le contraire de la
-   * déclaration. */
   demarcheScotAecBadgeAbsent: 'PCAET seul',
   instructionStatutEnInstruction: 'En instruction',
   /** « En instruction » pour le service qui rend l'avis : c'est à lui d'agir. */
