@@ -159,9 +159,7 @@ describe('pickResultats', () => {
         ],
         ANNUELLE
       )?.points
-    ).toEqual([
-      { dateValeur: '2023-01-01', valeur: 12, source: COLLECTIVITE },
-    ]);
+    ).toEqual([{ dateValeur: '2023-01-01', valeur: 12, source: COLLECTIVITE }]);
   });
 
   it('masque le dernier résultat de la collectivité à la périodicité de l’indicateur, sans égard aux autres', () => {
@@ -179,9 +177,7 @@ describe('pickResultats', () => {
         ANNUELLE,
         { maskDernierResultatCollectivite: true }
       )?.points
-    ).toEqual([
-      { dateValeur: '2022-01-01', valeur: 10, source: COLLECTIVITE },
-    ]);
+    ).toEqual([{ dateValeur: '2022-01-01', valeur: 10, source: COLLECTIVITE }]);
   });
 
   it('laisse vide l’année du résultat masqué au lieu de la remplir par l’open data', () => {

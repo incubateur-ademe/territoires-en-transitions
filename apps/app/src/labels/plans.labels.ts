@@ -865,8 +865,7 @@ export const plansLabels = {
     `${ecart} sous le rythme linéaire`,
   indicateursObjectifsRythmeDans: 'Dans le rythme linéaire',
   indicateursObjectifsAujourdhui: "aujourd'hui",
-  indicateursObjectifsObjectifCourt: (annee: number): string =>
-    `obj. ${annee}`,
+  indicateursObjectifsObjectifCourt: (annee: number): string => `obj. ${annee}`,
   indicateursObjectifsInfobulleChemin: (chemin: string): string =>
     `Chemin parcouru : ${chemin}`,
   indicateursObjectifsInfobulleAttendu: (
