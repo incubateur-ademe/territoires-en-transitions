@@ -62,7 +62,7 @@ export const demarchesLabels = {
    */
   instructionStatutAucunDepot: 'Aucune élaboration',
   instructionStatutEnElaboration: 'En élaboration',
-  instructionStatutDepotHorsPlateforme: 'Dépôt hors plateforme',
+  instructionStatutDepotHorsPlateforme: 'Instruit hors plateforme',
   demarcheAvanceEtapeHorsPlateforme:
     'Réalisée hors plateforme : rien à y faire ici',
   demarcheCreerHorsPlateforme: 'PCAET déjà transmis pour avis hors plateforme',
