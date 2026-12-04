@@ -1,0 +1,83 @@
+# Colonnes des tables restaurées (restore-config.yml) dont le nom évoque une donnée
+# personnelle ou un secret, et ce que la restauration en fait. Vérifié en CI par
+# check-pii-coverage.sh : une colonne qui correspond au motif sans figurer ici fait
+# échouer la CI. La classer, c'est décider.
+#
+#   <schema.table.colonne>  scrubbed                  vidée ou remplacée par clean_data.sql
+#   <schema.table.colonne>  kept     <raison>         gardée telle quelle dans les copies
+#
+# Les identités (emails, noms, prénoms) restent telles quelles dans la preprod et le schéma
+# prod_anon de la base de stats (décision du 2026-12-04). Les previews, publiques, les
+# pseudonymisent en plus (clean_data_preview.sql).
+
+auth.users.confirmation_token                   scrubbed
+auth.users.email                                kept     identité, gardée dans les copies
+auth.users.email_change                         scrubbed
+auth.users.email_change_confirm_status          scrubbed
+auth.users.email_change_sent_at                 kept     horodatage
+auth.users.email_change_token_current           scrubbed
+auth.users.email_change_token_new               scrubbed
+auth.users.email_confirmed_at                   kept     horodatage
+auth.users.encrypted_password                   scrubbed
+auth.users.phone                                scrubbed
+auth.users.phone_change                         scrubbed
+auth.users.phone_change_sent_at                 kept     horodatage
+auth.users.phone_change_token                   scrubbed
+auth.users.phone_confirmed_at                   kept     horodatage
+auth.users.reauthentication_token               scrubbed
+auth.users.recovery_token                       scrubbed
+config.service_configurations.token             scrubbed
+historique.fiche_action_pilote.tag_nom          kept     nom d'un pilote, gardé dans les copies
+imports.labellisation.nom_court                 kept     nom de collectivité
+public.action_definition.nom                    kept     référentiel
+public.action_impact_categorie.nom              kept     référentiel
+public.action_impact_complexite.nom             kept     référentiel
+public.action_impact_fourchette_budgetaire.nom  kept     référentiel
+public.action_impact_temps_de_mise_en_oeuvre.nom kept    référentiel
+public.action_impact_tier.nom                   kept     référentiel
+public.action_impact_typologie.nom              kept     référentiel
+public.axe.nom                                  kept     nom d'axe de plan
+public.banatic_competence.nom                   kept     référentiel
+public.categorie_fnv.nom                        kept     référentiel
+public.categorie_tag.nom                        kept     nom de catégorie
+public.collectivite.nom                         kept     nom de collectivité
+public.collectivite_banatic_type.nom            kept     référentiel
+public.collectivite_test.nom                    kept     nom de collectivité de test
+public.commune.nom                              kept     nom de commune
+public.cot.signataire                           kept     identifiant de collectivité
+public.dcp.email                                kept     identité, gardée dans les copies
+public.dcp.nom                                  kept     identité, gardée dans les copies
+public.dcp.prenom                               kept     identité, gardée dans les copies
+public.dcp.telephone                            scrubbed
+public.demarche_document_definition.nom kept     référentiel
+public.demarche_pcaet_referent.email kept     identité d'un contact, gardée dans les copies
+public.effet_attendu.nom                        kept     référentiel
+public.epci.nom                                 kept     nom d'EPCI
+public.fiche_action_etape.nom                   kept     nom d'étape
+public.fiche_action_import_csv.elu_referent     kept     nom de personne, gardé dans les copies
+public.fiche_action_import_csv.personne_referente kept   nom de personne, gardé dans les copies
+public.fiche_action_import_csv.plan_nom         kept     nom de plan
+public.financeur_tag.nom                        kept     nom de financeur
+public.groupement.nom                           kept     nom de groupement
+public.indicateur_source_metadonnee.nom_donnees kept     nom de jeu de données
+public.indicateur_vue.nom       kept     nom d'une vue enregistrée
+public.instance_de_gouvernance_tag.nom kept     nom d'une instance de gouvernance
+public.libre_tag.nom                            kept     tag libre
+public.panier_partenaire.nom                    kept     nom de partenaire
+public.partenaire_tag.nom                       kept     nom de partenaire
+public.personne_tag.nom                         kept     nom de personne, gardé dans les copies
+public.preuve_reglementaire_definition.nom      kept     référentiel
+public.private_collectivite_membre.est_referent kept     booléen
+public.question_thematique.nom                  kept     référentiel
+public.referentiel_definition.nom               kept     référentiel
+public.referentiel_tag.nom                      kept     référentiel
+public.score_snapshot.nom                       kept     nom de snapshot
+public.service_tag.nom                          kept     nom de service
+public.site_contact.email                       kept     formulaire de contact, gardé dans les copies
+public.structure_tag.nom                        kept     nom de structure
+public.thematique.nom                           kept     référentiel
+stats.iso_3166.nom                              kept     nom de pays
+storage.objects.path_tokens                     kept     chemin de fichier
+utilisateur.invitation.acceptance_token         scrubbed
+utilisateur.invitation.email                    kept     identité, gardée dans les copies
+utilisateur.invitation_personne_tag.tag_nom kept     nom d'un pilote, gardé dans les copies

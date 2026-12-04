@@ -57,9 +57,11 @@ echo "Starting backup to $BACKUP_DIRECTORY/$BACKUP_FILE..."
 # Format binaire compressé, plus fiable que --format=plain
 # Ignore les permissions (souvent inutiles à restaurer)
 # Ignore les owners (le user de destination sera owner)
-# -c transaction_timeout= prevents pg_dump from including SET transaction_timeout
-# which causes errors when restoring to older PostgreSQL versions
-PGOPTIONS="-c transaction_timeout=" pg_dump "$FROM_DB_URL" \
+# Pas de PGOPTIONS="-c transaction_timeout=" : un PostgreSQL joint en direct (RDB)
+# refuse la connexion sur cette valeur vide, seul le pooler Supabase l'ignorait. Le
+# SET transaction_timeout du préambule, inconnu avant PG 17, est toléré par
+# restore.sh.
+pg_dump "$FROM_DB_URL" \
   --format=custom \
   --no-acl \
   --no-owner \

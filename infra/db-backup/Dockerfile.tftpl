@@ -1,0 +1,12 @@
+# Image des tâches de backup et de restauration de la BDD (infra/coolify/db-backup.tf),
+# construite par Coolify sur le serveur. Le conteneur ne fait qu'attendre : les tâches
+# planifiées Coolify s'y exécutent (docker exec).
+#
+# Client PostgreSQL 17, celui de la prod : pg_restore ne lit pas un dump d'un pg_dump
+# plus récent que lui.
+FROM postgres:17-alpine
+RUN apk add --no-cache bash coreutils curl git openssl aws-cli yq-go
+RUN echo '${entrypoint_b64}' | base64 -d > /usr/local/bin/tet-db-backup \
+ && chmod 755 /usr/local/bin/tet-db-backup
+ENTRYPOINT []
+CMD ["sleep", "infinity"]

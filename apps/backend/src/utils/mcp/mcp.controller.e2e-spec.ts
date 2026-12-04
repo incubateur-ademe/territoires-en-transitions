@@ -487,7 +487,7 @@ describe('MCP controller', () => {
 
       const wrongSchema = await client.callTool({
         name: 'describe_table',
-        arguments: { schema: 'prod', table: 'collectivite' },
+        arguments: { schema: 'prod_anon', table: 'collectivite' },
       });
       expect(wrongSchema.isError).toBe(true);
       expect(JSON.stringify(wrongSchema.content)).toContain(

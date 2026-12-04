@@ -8,7 +8,7 @@ Réservé à l'équipe : utilisateurs **support** (`utilisateur_support`) et sup
 
 | Type | Nom | Rôle |
 | --- | --- | --- |
-| outil | `run_sql_query` | SELECT en lecture seule sur la base analytique (schéma `public` : statistiques à J-1 ; schéma `prod` : miroir applicatif). Aperçu de 20 lignes + nombre total. |
+| outil | `run_sql_query` | SELECT en lecture seule sur la base analytique (schéma `public` : statistiques à J-1 ; schéma `prod_anon` : miroir applicatif). Aperçu de 20 lignes + nombre total. |
 | outil | `list_tables`, `describe_table` | Catalogue de la base analytique, limité aux objets lisibles par le rôle. |
 | outil | `run_hogql_query` | HogQL sur PostHog (événements), découpage mensuel `{start}`/`{end}`, internes retirés, colonnes e-mail supprimées du résultat. |
 | outil | `list_named_queries`, `run_named_query` | Catalogue de requêtes SQL revues pour les questions récurrentes (activation, activité, plans actifs, labellisation), avec paramètres ; la requête exécutée est renvoyée pour être citée. |
@@ -72,8 +72,8 @@ Les outils par collectivité ou par utilisateur vérifient les permissions de l'
 
 - **Authentification** : le guard global du backend (JWT Supabase). Trois sources de jeton fonctionnent : une session utilisateur, un jeton OAuth émis par Supabase Auth (connecteurs Claude.ai / Claude Desktop), un jeton de clé API (`POST /api/v1/oauth/token`).
 - **Autorisation** : utilisateur humain (un jeton `service_role` est refusé) porteur de `utils.mcp.read`. Vérifiée au contrôleur et dans chaque service d'outil.
-- **Lecture seule** : rôle Postgres `backend_reader` sur la base de stats `tet-stats-pg` (RDB Scaleway du tier data, cf. `infra/README.md`, « Tier data ») : `SELECT` sur `public` et `prod`, aucune écriture. Le backend la joint par son endpoint public, ouvert à la seule IP du serveur. S'y ajoutent `default_transaction_read_only` posé à la connexion, la validation SQL (`validate-select-sql.rules.ts`), la sous-requête `LIMIT` et un `statement_timeout` de 10 s.
-- **Données personnelles** : le miroir `prod` porte des tables nominatives (`auth_users` réduit à l'e-mail et aux dates, `public_dcp` sans téléphone…), jamais de hash de mot de passe, de jeton ni de clé d'API, retirés à l'export (`data_layer/backup/analytics-export.sh`). L'accès est réservé aux comptes support. Côté PostHog, les colonnes `email` sont retirées du résultat.
+- **Lecture seule** : rôle Postgres `backend_reader` sur la base de stats `tet-stats-pg` (RDB Scaleway du tier data, cf. `infra/README.md`, « Tier data ») : `SELECT` sur `public` et `prod_anon`, aucune écriture. Le backend la joint par son endpoint public, ouvert à la seule IP du serveur. S'y ajoutent `default_transaction_read_only` posé à la connexion, la validation SQL (`validate-select-sql.rules.ts`), la sous-requête `LIMIT` et un `statement_timeout` de 10 s.
+- **Données personnelles** : le schéma `prod_anon` porte les données de la prod anonymisées comme la preprod : emails, noms et prénoms y restent (`auth_users`, `public_dcp`), sans téléphone, hash de mot de passe, jeton ni clé d'API (`clean_data.sql`, cf. `infra/README.md`, « Export anonymisé de la prod »). L'accès est réservé aux comptes support. Côté PostHog, les colonnes `email` sont retirées du résultat.
 - **Journalisation** : chaque requête SQL ou HogQL est tracée (requête seule, jamais les données), avec l'utilisateur et le `client_id` du contexte ; chaque appel émet l'événement PostHog `api_post_mcp`.
 
 ## Configuration

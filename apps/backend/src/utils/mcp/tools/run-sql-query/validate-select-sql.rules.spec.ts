@@ -39,7 +39,7 @@ describe('validateSelectSql', () => {
   });
 
   test.each([
-    'UPDATE prod.collectivite SET nom = 1',
+    'UPDATE prod_anon.collectivite SET nom = 1',
     'select 1 union all delete from x',
     'with x as (select 1) insert into y select * from x',
     'select pg_sleep(10)',
@@ -50,14 +50,14 @@ describe('validateSelectSql', () => {
     'select pg_try_advisory_xact_lock(42)',
     'select pg_terminate_backend(1)',
     "select pg_read_file('/etc/passwd')",
-    'select * from prod.collectivite; drop table prod.collectivite',
+    'select * from prod_anon.collectivite; drop table prod_anon.collectivite',
   ])('refuse les commandes de modification : %s', (sql) => {
     expect(validateSelectSql(sql)).toMatchObject({ ok: false });
   });
 
   test('ne confond pas un mot interdit avec un identifiant qui le contient', () => {
     const sql =
-      'select deleted, created_at, updated_at from prod.public_fiche_action';
+      'select deleted, created_at, updated_at from prod_anon.public_fiche_action';
     expect(validateSelectSql(sql)).toEqual({ ok: true, sql });
   });
 

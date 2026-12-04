@@ -17,7 +17,7 @@ export const listTablesInputSchema = z.object({
   schema: identifierSchema
     .default('public')
     .describe(
-      "Schéma Postgres : 'public' (statistiques) ou 'prod' (miroir applicatif)"
+      "Schéma Postgres : 'public' (statistiques) ou 'prod_anon' (miroir applicatif)"
     ),
 });
 export type ListTablesInput = z.infer<typeof listTablesInputSchema>;
@@ -145,8 +145,8 @@ export class DescribeTableService {
   }
 
   /**
-   * Le miroir `prod` préfixe ses tables du schéma d'origine
-   * (`prod.public_fiche_action`) : sans piste, le modèle reprend le même
+   * Le miroir `prod_anon` préfixe ses tables du schéma d'origine
+   * (`prod_anon.public_fiche_action`) : sans piste, le modèle reprend le même
    * nom dans un autre schéma et tourne en rond.
    */
   private async findCandidateTables(table: string): Promise<string[]> {
