@@ -44,7 +44,6 @@ export const DownloadDemarcheExportButton = ({
   const { download, isDownloading } = useDownloadDemarcheExport({
     dossierRef,
     type,
-    source: entry?.source,
     onDownloaded: () => {
       if (entry === null) {
         return;

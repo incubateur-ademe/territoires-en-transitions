@@ -33,20 +33,12 @@ export const demarchePcaetExportKindSchema = z.enum(
 
 export const listDemarchePcaetExportsInputSchema = demarchePcaetExportRefSchema;
 
-export const getDemarchePcaetExportUrlInputSchema = z.union([
-  z.strictObject({ ...parSaisineShape, type: demarchePcaetExportKindSchema }),
-  z.strictObject({ ...parDemarcheShape, type: demarchePcaetExportKindSchema }),
-]);
-export type GetDemarchePcaetExportUrlInput = z.infer<
-  typeof getDemarchePcaetExportUrlInputSchema
->;
-
 /**
- * Les mêmes clés en paramètres de requête, pour le contrôleur de l'export du
- * jour. Un objet et non une union, que la classe de DTO ne sait pas étendre :
+ * Les mêmes clés en paramètres de requête, pour le contrôleur de
+ * téléchargement. Un objet et non une union, que la classe de DTO ne sait pas étendre :
  * l'exclusivité se vérifie à part.
  */
-export const onDemandPcaetExportQuerySchema = z
+export const downloadDemarchePcaetExportQuerySchema = z
   .object({
     type: demarchePcaetExportKindSchema,
     demandeAvisId: z.coerce.number().int().positive().optional(),
@@ -63,26 +55,18 @@ export const onDemandPcaetExportQuerySchema = z
         'Renseignez soit demandeAvisId, soit demarcheId et collectiviteId',
     }
   );
-export type OnDemandPcaetExportQuery = z.infer<
-  typeof onDemandPcaetExportQuerySchema
+export type DownloadDemarchePcaetExportQuery = z.infer<
+  typeof downloadDemarchePcaetExportQuerySchema
 >;
 
 export const toDemarchePcaetExportRef = ({
   demandeAvisId,
   demarcheId,
   collectiviteId,
-}: OnDemandPcaetExportQuery): DemarchePcaetExportRef =>
+}: DownloadDemarchePcaetExportQuery): DemarchePcaetExportRef =>
   demandeAvisId !== undefined
     ? { demandeAvisId }
     : {
         demarcheId: demarcheId as number,
         collectiviteId: collectiviteId as number,
       };
-
-/** Sépare la clé du dépôt du reste de l'entrée, en gardant son discriminant. */
-export const pickDemarchePcaetExportRef = (
-  input: DemarchePcaetExportRef
-): DemarchePcaetExportRef =>
-  'demandeAvisId' in input
-    ? { demandeAvisId: input.demandeAvisId }
-    : { demarcheId: input.demarcheId, collectiviteId: input.collectiviteId };

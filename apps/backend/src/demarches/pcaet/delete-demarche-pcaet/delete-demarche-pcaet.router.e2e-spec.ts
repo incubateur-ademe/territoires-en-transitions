@@ -125,7 +125,8 @@ describe('Supprimer une démarche PCAET', () => {
       );
       return files.flat().sort();
     };
-    expect(await listObjects()).toEqual(['indicateurs.xlsx', 'plan.xlsx']);
+    // Seul le plan est stocké : les indicateurs sont figés en données.
+    expect(await listObjects()).toEqual(['plan.xlsx']);
 
     const { cleanup } = await addAndEnableUserSuperAdminMode({
       app,

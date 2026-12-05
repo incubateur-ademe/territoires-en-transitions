@@ -1,24 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import { createTrpcErrorHandler } from '@tet/backend/utils/trpc/trpc-error-handler';
 import { TrpcService } from '@tet/backend/utils/trpc/trpc.service';
+import { z } from 'zod';
+import { BackfillIndicateursDataService } from '../backfill-indicateurs-data/backfill-indicateurs-data.service';
 import { demarchePcaetExportsErrorConfig } from './demarche-pcaet-exports.errors';
-import {
-  getDemarchePcaetExportUrlInputSchema,
-  listDemarchePcaetExportsInputSchema,
-} from './demarche-pcaet-exports.input';
-import { GetDemarchePcaetExportUrlService } from './get-demarche-pcaet-export-url.service';
+import { listDemarchePcaetExportsInputSchema } from './demarche-pcaet-exports.input';
 import { ListDemarchePcaetExportsService } from './list-demarche-pcaet-exports.service';
 
 /**
- * `demarches.pcaet.exports` : les classeurs d'un dépôt, export figé ou export
- * du jour.
+ * `demarches.pcaet.exports` : les classeurs proposés pour un dépôt, export figé
+ * ou export du jour. Le téléchargement passe par
+ * `DownloadDemarchePcaetExportController` : la réponse est un fichier.
  */
 @Injectable()
 export class DemarchePcaetExportsRouter {
   constructor(
     private readonly trpc: TrpcService,
     private readonly listService: ListDemarchePcaetExportsService,
-    private readonly getUrlService: GetDemarchePcaetExportUrlService
+    private readonly backfillIndicateursDataService: BackfillIndicateursDataService
   ) {}
 
   private readonly getResultDataOrThrowError = createTrpcErrorHandler(
@@ -33,11 +32,14 @@ export class DemarchePcaetExportsRouter {
         return this.getResultDataOrThrowError(result);
       }),
 
-    getDownloadUrl: this.trpc.authedProcedure
-      .input(getDemarchePcaetExportUrlInputSchema)
-      .query(async ({ input, ctx }) => {
-        const result = await this.getUrlService.getDownloadUrl(input, {
-          user: ctx.user,
+    // Reprise ponctuelle des indicateurs figés en classeur avant que les
+    // données le soient : à retirer une fois exécutée en production. Dry-run
+    // par défaut.
+    backfillIndicateursData: this.trpc.serviceRoleProcedure
+      .input(z.object({ dryRun: z.boolean().default(true) }))
+      .mutation(async ({ input: { dryRun } }) => {
+        const result = await this.backfillIndicateursDataService.backfill({
+          dryRun,
         });
         return this.getResultDataOrThrowError(result);
       }),

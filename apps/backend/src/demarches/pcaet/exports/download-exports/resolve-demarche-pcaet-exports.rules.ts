@@ -4,7 +4,7 @@ import {
 } from '@tet/domain/demarches';
 import {
   DEMARCHE_PCAET_EXPORT_TRANSITIONS,
-  type DemarchePcaetExportRow,
+  type DemarchePcaetExportSummary,
   type DemarchePcaetExportTransition,
 } from '../../shared/models/demarche-pcaet-export.table';
 
@@ -14,8 +14,8 @@ export type DemarchePcaetExportKind =
   (typeof DEMARCHE_PCAET_EXPORT_KINDS)[number];
 
 export type DemarchePcaetExportSnapshotRow = Pick<
-  DemarchePcaetExportRow,
-  'transition' | 'type' | 'createdAt' | 'storagePath' | 'filename'
+  DemarchePcaetExportSummary,
+  'id' | 'transition' | 'type' | 'createdAt' | 'storagePath' | 'filename'
 >;
 
 /**

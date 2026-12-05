@@ -6,10 +6,7 @@ import {
   IndicateurValeurAvecMetadonnesDefinition,
 } from '@tet/domain/indicateurs';
 import { Workbook, Worksheet } from 'exceljs';
-import {
-  adjustColumnWidth,
-  BOLD,
-} from '../../../utils/excel/export-excel.utils';
+import { formatHeaderRow } from '../../../utils/excel/export-excel.utils';
 
 export type EnfantRow = {
   id: number;
@@ -28,7 +25,7 @@ type RowData = EnfantRow & {
   depth?: number;
 };
 
-export type ParentRow = RowData & {
+type ParentRow = RowData & {
   enfants: EnfantRow[];
 };
 
@@ -42,10 +39,11 @@ type IndicateurValeurs = {
 /** Libellé de la colonne Source pour la ligne de saisie de la collectivité. */
 const SOURCE_COLLECTIVITE = 'Collectivité';
 
-const PARENT_COLUMN_HEADER = 'Indicateur parent';
-
-/** Colonnes de métadonnées, retirées quand `withMetaColumns` vaut `false`. */
-const META_HEADERS = [
+const FIXED_HEADERS = [
+  'Identifiant',
+  "Nom de l'indicateur",
+  'Indicateur parent',
+  'Unité',
   'Pilote',
   'Direction ou service pilote',
   'Commentaire',
@@ -67,22 +65,12 @@ type PeriodsByType = {
  * - Colonnes dynamiques `<période> Résultat` / `<période> Objectif`, créées
  *   uniquement pour les périodes comportant au moins une valeur du type concerné
  * - En-tête figé (freeze panes)
- *
- * `withMetaColumns: false` retire les colonnes Pilote, Direction, Commentaire
- * et Source : l'en-tête se limite aux colonnes A à D suivies des périodes.
- *
- * `parentColumnHeader` renomme la troisième colonne, pour un classeur qui y
- * range la `categorie` de ses lignes plutôt qu'un indicateur parent.
  */
 export function buildConsolidatedSheet(
   workbook: Workbook,
   parents: ParentRow[],
   indicateursValeurs: IndicateurValeurAvecMetadonnesDefinition[],
-  sourceLabels: Map<string, string> = new Map(),
-  {
-    withMetaColumns = true,
-    parentColumnHeader = PARENT_COLUMN_HEADER,
-  }: { withMetaColumns?: boolean; parentColumnHeader?: string } = {}
+  sourceLabels: Map<string, string> = new Map()
 ): void {
   const worksheet = workbook.addWorksheet('Indicateurs');
 
@@ -90,7 +78,7 @@ export function buildConsolidatedSheet(
   // par type : une colonne n'est créée que si elle contient au moins une valeur.
   const periods = collectPeriods(indicateursValeurs);
 
-  addHeaderRow(worksheet, periods, { withMetaColumns, parentColumnHeader });
+  addHeaderRow(worksheet, periods);
 
   // Index des valeurs par identifiant d'indicateur, séparant saisie
   // collectivité et sources open-data.
@@ -103,8 +91,7 @@ export function buildConsolidatedSheet(
       null,
       periods,
       valeursByIndicateurId,
-      sourceLabels,
-      withMetaColumns
+      sourceLabels
     );
 
     addDescendantRows({
@@ -120,10 +107,8 @@ export function buildConsolidatedSheet(
     });
   }
 
-  worksheet.getRow(1).font = BOLD;
-  // Figer la ligne d'en-tête pour la lisibilité sur les exports volumineux
-  worksheet.views = [{ state: 'frozen', ySplit: 1 }];
-  adjustColumnWidth(worksheet);
+  // En-tête figé pour la lisibilité sur les exports volumineux
+  formatHeaderRow(worksheet);
 }
 
 // --- helpers privés ---
@@ -239,20 +224,9 @@ function indexValeurs(
   return map;
 }
 
-function addHeaderRow(
-  worksheet: Worksheet,
-  periods: PeriodsByType,
-  {
-    withMetaColumns,
-    parentColumnHeader,
-  }: { withMetaColumns: boolean; parentColumnHeader: string }
-): void {
+function addHeaderRow(worksheet: Worksheet, periods: PeriodsByType): void {
   worksheet.addRow([
-    'Identifiant',
-    "Nom de l'indicateur",
-    parentColumnHeader,
-    'Unité',
-    ...(withMetaColumns ? META_HEADERS : []),
+    ...FIXED_HEADERS,
     ...periods.resultat.map(
       (period) => `${IndicateurPeriodes.format(period)} Résultat`
     ),
@@ -272,8 +246,7 @@ function addIndicateurRows(
   parentTitre: string | null,
   periods: PeriodsByType,
   valeursByIndicateurId: Map<number, IndicateurValeurs>,
-  sourceLabels: Map<string, string>,
-  withMetaColumns: boolean
+  sourceLabels: Map<string, string>
 ): void {
   const valeurs = valeursByIndicateurId.get(indicator.id);
 
@@ -286,7 +259,7 @@ function addIndicateurRows(
     SOURCE_COLLECTIVITE,
     valeurs?.collectivite ?? [],
     periods,
-    { withMeta: true, withMetaColumns }
+    { withMeta: true }
   );
 
   // Lignes open-data : une par source disposant d'au moins une valeur.
@@ -301,7 +274,7 @@ function addIndicateurRows(
       sourceLabels.get(sourceId) ?? sourceId,
       sourceValeurs,
       periods,
-      { withMeta: false, withMetaColumns }
+      { withMeta: false }
     );
   }
 }
@@ -313,7 +286,7 @@ function addValeursRow(
   source: string,
   valeurs: IndicateurValeurAvecMetadonnesDefinition[],
   periods: PeriodsByType,
-  { withMeta, withMetaColumns }: { withMeta: boolean; withMetaColumns: boolean }
+  { withMeta }: { withMeta: boolean }
 ): void {
   const resultatByPeriod = new Map<IndicateurPeriodeKey, number | null>();
   const objectifByPeriod = new Map<IndicateurPeriodeKey, number | null>();
@@ -336,18 +309,13 @@ function addValeursRow(
   worksheet.addRow([
     indicator.identifiantReferentiel ?? String(indicator.id),
     titre,
-    parentTitre ?? indicator.categorie ?? '',
+    parentTitre ?? '',
     indicator.unite,
-    ...(withMetaColumns
-      ? [
-          // Pilote / service / commentaire ne concernent que la saisie
-          // collectivité.
-          withMeta ? indicator.pilotes.map((p) => p.nom).join(', ') : '',
-          withMeta ? indicator.services.map((s) => s.nom).join(', ') : '',
-          withMeta ? indicator.commentaire ?? '' : '',
-          source,
-        ]
-      : []),
+    // Pilote / service / commentaire ne concernent que la saisie collectivité.
+    withMeta ? indicator.pilotes.map((p) => p.nom).join(', ') : '',
+    withMeta ? indicator.services.map((s) => s.nom).join(', ') : '',
+    withMeta ? indicator.commentaire ?? '' : '',
+    source,
     ...periods.resultat.map(
       (period) => resultatByPeriod.get(IndicateurPeriodes.key(period)) ?? null
     ),

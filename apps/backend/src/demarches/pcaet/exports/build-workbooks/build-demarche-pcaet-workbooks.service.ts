@@ -1,35 +1,43 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DemarchePlanActionsRepository } from '@tet/backend/demarches/shared/demarche-plan-actions.repository';
 import { exportPlansXLSX } from '@tet/backend/plans/fiches/export/export-plan.xlsx';
+import { toBuffer } from '@tet/backend/utils/excel/export-excel.utils';
 import PlanActionsService, {
   type PlanSnapshot,
 } from '@tet/backend/plans/fiches/plan-actions.service';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
 import { ServiceSecondArg } from '@tet/backend/utils/nest/service-second-arg.utils';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
+import {
+  hasPcaetDiagnosticExportData,
+  toPcaetDiagnosticExport,
+  type PcaetDiagnosticExport,
+} from '@tet/domain/demarches';
 import { getErrorMessage } from '@tet/domain/utils';
 import { DemarchePcaetDiagnosticService } from '../../shared/demarche-pcaet-diagnostic.service';
-import { hasPcaetDiagnosticData } from './build-demarche-pcaet-workbooks.rules';
-import { exportDiagnosticXLSX } from './export-diagnostic.xlsx';
 import {
   DemarchePcaetExportErrorEnum,
   type DemarchePcaetExportError,
 } from '../generate-exports/generate-demarche-pcaet-exports.errors';
 
-/** Un classeur par type d'export, `null` quand il n'y a rien à figer. */
-export type DemarchePcaetWorkbooks = {
+/** Ce qu'un dépôt fige, par type d'export ; `null` quand il n'y a rien à figer. */
+export type DemarchePcaetExportContents = {
   /** Un onglet par plan lié, fiches restreintes comprises. `null` sans plan lié. */
   plan: Buffer | null;
   /** Le même sans les fiches restreintes. `null` si aucun plan n'en compte. */
   plan_expurge: Buffer | null;
-  /** `null` si le diagnostic n'a ni valeur ni vulnérabilité renseignée. */
-  indicateurs: Buffer | null;
+  /**
+   * Les données du diagnostic, dont le classeur est rendu à la demande.
+   * `null` si le diagnostic n'a ni valeur ni vulnérabilité renseignée.
+   */
+  indicateurs: PcaetDiagnosticExport | null;
 };
 
 /**
- * Construit en mémoire les classeurs d'un dépôt PCAET, sur l'état lu au moment
- * de l'appel. Aucun contrôle d'accès ici : les fiches restreintes sont lues, à
- * l'appelant de choisir la variante qu'il sert.
+ * Construit en mémoire les exports d'un dépôt PCAET, sur l'état lu au moment
+ * de l'appel : classeurs du plan, données du diagnostic. Aucun contrôle d'accès
+ * ici : les fiches restreintes sont lues, à l'appelant de choisir la variante
+ * qu'il sert.
  */
 @Injectable()
 export class BuildDemarchePcaetWorkbooksService {
@@ -41,14 +49,14 @@ export class BuildDemarchePcaetWorkbooksService {
     private readonly diagnosticService: DemarchePcaetDiagnosticService
   ) {}
 
-  /** Les trois classeurs d'un coup : la génération à la soumission. */
+  /** Les trois exports d'un coup : la génération à la soumission. */
   async build(
     {
       demarcheId,
       collectiviteId,
     }: { demarcheId: number; collectiviteId: number },
     tx?: Transaction
-  ): Promise<Result<DemarchePcaetWorkbooks, DemarchePcaetExportError>> {
+  ): Promise<Result<DemarchePcaetExportContents, DemarchePcaetExportError>> {
     const plans = await this.buildPlanWorkbooks(
       { demarcheId, collectiviteId },
       tx
@@ -56,7 +64,7 @@ export class BuildDemarchePcaetWorkbooksService {
     if (!plans.success) {
       return plans;
     }
-    const indicateurs = await this.buildIndicateursWorkbook(
+    const indicateurs = await this.loadIndicateursData(
       { demarcheId, collectiviteId },
       tx
     );
@@ -78,7 +86,7 @@ export class BuildDemarchePcaetWorkbooksService {
     tx?: Transaction
   ): Promise<
     Result<
-      Pick<DemarchePcaetWorkbooks, 'plan' | 'plan_expurge'>,
+      Pick<DemarchePcaetExportContents, 'plan' | 'plan_expurge'>,
       DemarchePcaetExportError
     >
   > {
@@ -164,26 +172,26 @@ export class BuildDemarchePcaetWorkbooksService {
     }
   }
 
-  /** Le classeur des indicateurs, sans lire les plans. */
-  async buildIndicateursWorkbook(
+  /**
+   * Les données du diagnostic, sans lire les plans : celles que fige une
+   * soumission, et dont se rend l'export du jour. `null` si le diagnostic est
+   * vide.
+   */
+  async loadIndicateursData(
     {
       demarcheId,
       collectiviteId,
     }: { demarcheId: number; collectiviteId: number },
     tx?: Transaction
-  ): Promise<
-    Result<DemarchePcaetWorkbooks['indicateurs'], DemarchePcaetExportError>
-  > {
+  ): Promise<Result<PcaetDiagnosticExport | null, DemarchePcaetExportError>> {
     try {
-      const diagnostic = await this.diagnosticService.loadPayload(
-        { demarcheId, collectiviteId },
-        tx
+      const data = toPcaetDiagnosticExport(
+        await this.diagnosticService.loadPayload(
+          { demarcheId, collectiviteId },
+          tx
+        )
       );
-      return success(
-        hasPcaetDiagnosticData(diagnostic)
-          ? toBuffer(await exportDiagnosticXLSX(diagnostic))
-          : null
-      );
+      return success(hasPcaetDiagnosticExportData(data) ? data : null);
     } catch (error) {
       return this.toGenerationFailure(demarcheId, error);
     }
@@ -192,7 +200,7 @@ export class BuildDemarchePcaetWorkbooksService {
   /**
    * Le dépôt a-t-il de quoi remplir chaque classeur, sans les construire ? Un
    * plan lié abouti pour le plan, un diagnostic non vide pour les indicateurs :
-   * mêmes critères que `buildPlanWorkbook` et `buildIndicateursWorkbook`. Aucun
+   * mêmes critères que `buildPlanWorkbook` et `loadIndicateursData`. Aucun
    * contrôle d'accès ici, à l'appelant de l'avoir fait.
    */
   async hasContent(
@@ -205,16 +213,19 @@ export class BuildDemarchePcaetWorkbooksService {
     Result<{ plan: boolean; indicateurs: boolean }, 'DATABASE_ERROR'>
   > {
     try {
-      const [planIds, diagnostic] = await Promise.all([
+      const [planIds, indicateurs] = await Promise.all([
         this.demarchePlanActionsRepository.listActivePlanActionIds(
           demarcheId,
           tx
         ),
-        this.diagnosticService.loadPayload({ demarcheId, collectiviteId }, tx),
+        this.loadIndicateursData({ demarcheId, collectiviteId }, tx),
       ]);
+      if (!indicateurs.success) {
+        return failure('DATABASE_ERROR', indicateurs.cause);
+      }
       return success({
         plan: planIds.length > 0,
-        indicateurs: hasPcaetDiagnosticData(diagnostic),
+        indicateurs: indicateurs.data !== null,
       });
     } catch (error) {
       this.logger.error(
@@ -284,7 +295,3 @@ export class BuildDemarchePcaetWorkbooksService {
     return success(snapshots);
   }
 }
-
-/** exceljs rend un `Buffer` à lui, qui n'est pas celui de Node. */
-const toBuffer = (content: ArrayBuffer | Uint8Array): Buffer =>
-  Buffer.from(content as ArrayBuffer);

@@ -1,13 +1,28 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
-import { and, eq, inArray } from 'drizzle-orm';
+import type { PcaetDiagnosticExport } from '@tet/domain/demarches';
+import { demarcheTable } from '@tet/backend/demarches/shared/models/demarche.table';
+import {
+  and,
+  eq,
+  getTableColumns,
+  inArray,
+  isNotNull,
+  isNull,
+} from 'drizzle-orm';
+import { omit } from 'es-toolkit';
 import {
   demarchePcaetExportTable,
-  type DemarchePcaetExportRow,
+  type DemarchePcaetExportSummary,
   type DemarchePcaetExportTransition,
   type DemarchePcaetExportType,
 } from '../shared/models/demarche-pcaet-export.table';
+
+/** Toutes les colonnes sauf les données, lues à part par `getData`. */
+const summaryColumns = omit(getTableColumns(demarchePcaetExportTable), [
+  'data',
+]);
 
 @Injectable()
 export class DemarchePcaetExportRepository {
@@ -26,23 +41,98 @@ export class DemarchePcaetExportRepository {
       .select({ storagePath: demarchePcaetExportTable.storagePath })
       .from(demarchePcaetExportTable)
       .where(inArray(demarchePcaetExportTable.storagePath, paths));
-    return rows.map(({ storagePath }) => storagePath);
+    return rows.flatMap(({ storagePath }) =>
+      storagePath === null ? [] : [storagePath]
+    );
   }
 
-  /** Tous les exports figés d'un dépôt, toutes transitions confondues. */
+  /**
+   * Tous les exports figés d'un dépôt, toutes transitions confondues, sans
+   * leurs données : seul le rendu d'un classeur les lit.
+   */
   async listByDemarcheId(
     demarcheId: number,
     tx?: Transaction
-  ): Promise<DemarchePcaetExportRow[]> {
+  ): Promise<DemarchePcaetExportSummary[]> {
     return (tx ?? this.databaseService.db)
-      .select()
+      .select(summaryColumns)
       .from(demarchePcaetExportTable)
       .where(eq(demarchePcaetExportTable.demarcheId, demarcheId));
   }
 
+  /** Les données figées d'une ligne, `null` si elle n'en porte pas. */
+  async getData(
+    id: number,
+    tx?: Transaction
+  ): Promise<PcaetDiagnosticExport | null> {
+    const [row] = await (tx ?? this.databaseService.db)
+      .select({ data: demarchePcaetExportTable.data })
+      .from(demarchePcaetExportTable)
+      .where(eq(demarchePcaetExportTable.id, id))
+      .limit(1);
+    return row?.data ?? null;
+  }
+
   /**
-   * Remplace les lignes d'une transition par celles des classeurs produits :
-   * un type qui n'est plus produit (`plan_expurge` quand la fiche restreinte a
+   * Les indicateurs figés en classeur, avant que les données le soient :
+   * ceux qu'il reste à reprendre. À retirer avec la reprise.
+   */
+  async listIndicateursWithoutData(): Promise<
+    {
+      id: number;
+      demarcheId: number;
+      collectiviteId: number;
+      transition: DemarchePcaetExportTransition;
+      storagePath: string;
+    }[]
+  > {
+    const rows = await this.databaseService.db
+      .select({
+        id: demarchePcaetExportTable.id,
+        demarcheId: demarchePcaetExportTable.demarcheId,
+        collectiviteId: demarcheTable.collectiviteId,
+        transition: demarchePcaetExportTable.transition,
+        storagePath: demarchePcaetExportTable.storagePath,
+      })
+      .from(demarchePcaetExportTable)
+      .innerJoin(
+        demarcheTable,
+        eq(demarcheTable.id, demarchePcaetExportTable.demarcheId)
+      )
+      .where(
+        and(
+          eq(demarchePcaetExportTable.type, 'indicateurs'),
+          isNull(demarchePcaetExportTable.data),
+          isNotNull(demarchePcaetExportTable.storagePath)
+        )
+      )
+      .orderBy(demarchePcaetExportTable.id);
+    return rows.flatMap(({ storagePath, ...row }) =>
+      storagePath === null ? [] : [{ ...row, storagePath }]
+    );
+  }
+
+  /**
+   * Renseigne les données d'une ligne qui n'en a pas encore : rejouer la
+   * reprise ne réécrit rien. `false` si la ligne en avait déjà.
+   */
+  async fillData(id: number, data: PcaetDiagnosticExport): Promise<boolean> {
+    const updated = await this.databaseService.db
+      .update(demarchePcaetExportTable)
+      .set({ data })
+      .where(
+        and(
+          eq(demarchePcaetExportTable.id, id),
+          isNull(demarchePcaetExportTable.data)
+        )
+      )
+      .returning({ id: demarchePcaetExportTable.id });
+    return updated.length > 0;
+  }
+
+  /**
+   * Remplace les lignes d'une transition par celles des exports produits : un
+   * type qui n'est plus produit (`plan_expurge` quand la fiche restreinte a
    * été rendue visible entre deux essais) ne laisse pas de ligne derrière lui.
    */
   async replaceForTransition(
@@ -56,8 +146,11 @@ export class DemarchePcaetExportRepository {
       transition: DemarchePcaetExportTransition;
       exports: {
         type: DemarchePcaetExportType;
-        storagePath: string;
         filename: string;
+        /** Le classeur stocké : le plan et sa variante. */
+        storagePath: string | null;
+        /** Les données figées : les indicateurs. */
+        data: PcaetDiagnosticExport | null;
       }[];
       userId: string;
     },

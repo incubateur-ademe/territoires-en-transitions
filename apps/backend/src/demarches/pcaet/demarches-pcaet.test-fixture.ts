@@ -35,6 +35,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { Workbook } from 'exceljs';
 import { getAuthUserFromUserCredentials } from '../../../test/get-auth-user-from-credentials';
 import { CloreInstructionService } from './clore-instruction/clore-instruction.service';
+import { exportDiagnosticXLSX } from './exports/build-workbooks/export-diagnostic.xlsx';
 import { DEMARCHE_PCAET_EXPORTS_BUCKET } from './exports/demarche-pcaet-exports-storage.service';
 import {
   DEMARCHE_PCAET_EXPORT_TRANSITIONS,
@@ -594,24 +595,36 @@ export async function listTestDemarchePcaetExports(
   );
 }
 
-/** Relit un classeur figé depuis le stockage, tel qu'il sera servi. */
+/**
+ * Relit un export figé tel qu'il sera servi : le classeur du plan depuis le
+ * stockage, celui des indicateurs rendu depuis ses données.
+ */
 export async function loadTestDemarchePcaetExportWorkbook(
   app: INestApplication,
-  { storagePath }: Pick<DemarchePcaetExportRow, 'storagePath'>
+  { storagePath, data }: Pick<DemarchePcaetExportRow, 'storagePath' | 'data'>
 ): Promise<Workbook> {
-  const { data, error } = await app
+  const workbook = new Workbook();
+  if (data !== null) {
+    await workbook.xlsx.load(
+      (await exportDiagnosticXLSX(data)) as unknown as ArrayBuffer
+    );
+    return workbook;
+  }
+  if (storagePath === null) {
+    throw new Error('Export figé sans fichier ni données');
+  }
+  const { data: file, error } = await app
     .get(SupabaseService)
     .client.storage.from(DEMARCHE_PCAET_EXPORTS_BUCKET)
     .download(storagePath);
-  if (error || !data) {
+  if (error || !file) {
     throw new Error(
       `Classeur ${storagePath} introuvable dans le stockage : ${
         error?.message ?? 'objet absent'
       }`
     );
   }
-  const workbook = new Workbook();
-  await workbook.xlsx.load(await data.arrayBuffer());
+  await workbook.xlsx.load(await file.arrayBuffer());
   return workbook;
 }
 

@@ -1,8 +1,18 @@
 import { demarcheTable } from '@tet/backend/demarches/shared/models/demarche.table';
 import { createdAt, createdBy } from '@tet/backend/utils/column.utils';
-import { DemarchePcaetTransitionEnum } from '@tet/domain/demarches';
+import {
+  DemarchePcaetTransitionEnum,
+  type PcaetDiagnosticExport,
+} from '@tet/domain/demarches';
 import { InferSelectModel } from 'drizzle-orm';
-import { integer, pgTable, serial, text, unique } from 'drizzle-orm/pg-core';
+import {
+  integer,
+  jsonb,
+  pgTable,
+  serial,
+  text,
+  unique,
+} from 'drizzle-orm/pg-core';
 
 /** Les deux transitions qui figent les classeurs d'un dépôt. */
 export const DEMARCHE_PCAET_EXPORT_TRANSITIONS = [
@@ -26,10 +36,14 @@ export type DemarchePcaetExportType =
   (typeof DEMARCHE_PCAET_EXPORT_TYPES)[number];
 
 /**
- * Classeurs figés à la soumission d'un PCAET. Les lignes d'une transition sont
+ * Exports figés à la soumission d'un PCAET. Les lignes d'une transition sont
  * écrites ensemble, dans la transaction de la transition : l'absence de
  * `plan_expurge` veut dire « aucune fiche restreinte », jamais « génération
  * incomplète ».
+ *
+ * Le plan (et sa variante) est figé en classeur, dans le stockage. Les
+ * indicateurs sont figés en données (`data`), dont le classeur est rendu à la
+ * demande : une seule source, pas de fichier qui puisse en diverger.
  */
 export const demarchePcaetExportTable = pgTable(
   'demarche_pcaet_export',
@@ -42,10 +56,20 @@ export const demarchePcaetExportTable = pgTable(
       enum: DEMARCHE_PCAET_EXPORT_TRANSITIONS,
     }).notNull(),
     type: text('type', { enum: DEMARCHE_PCAET_EXPORT_TYPES }).notNull(),
-    /** Chemin de l'objet dans le bucket des exports. */
-    storagePath: text('storage_path').notNull(),
+    /**
+     * Chemin du classeur dans le bucket des exports. `null` pour les
+     * indicateurs figés en données ; renseigné pour ceux figés avant, servi
+     * tant que la reprise n'en a pas tiré les données.
+     */
+    storagePath: text('storage_path'),
     /** Nom proposé au téléchargement. */
     filename: text('filename').notNull(),
+    /**
+     * Les données du diagnostic, pour la ligne `indicateurs`. `null` pour le
+     * plan, et pour les indicateurs figés avant que les données le soient, en
+     * attendant leur reprise (`BackfillIndicateursDataService`).
+     */
+    data: jsonb('data').$type<PcaetDiagnosticExport>(),
     createdAt,
     createdBy,
   },
@@ -61,3 +85,9 @@ export const demarchePcaetExportTable = pgTable(
 export type DemarchePcaetExportRow = InferSelectModel<
   typeof demarchePcaetExportTable
 >;
+
+/**
+ * Une ligne sans ses données : ce que lisent les listes et la résolution. Les
+ * données ne se chargent que pour rendre le classeur.
+ */
+export type DemarchePcaetExportSummary = Omit<DemarchePcaetExportRow, 'data'>;

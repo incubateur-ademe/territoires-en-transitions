@@ -39,37 +39,43 @@ const createDepotSoumis = async ({
 
 type ExportTransition = 'transmettre_pour_avis' | 'publier';
 
-const exportStoragePath = (
-  demarcheId: number,
-  transition: ExportTransition,
-  type: 'plan' | 'indicateurs'
-) => `${demarcheId}/${transition}/${type}.xlsx`;
+const planStoragePath = (demarcheId: number, transition: ExportTransition) =>
+  `${demarcheId}/${transition}/plan.xlsx`;
 
 /**
- * Les lignes d'un export figé, plan et données. Elles suffisent à ce que le
- * bouton annonce la version figée ; le téléchargement, lui, demande aussi
- * l'objet dans le stockage (cf. `storeExportFile`).
+ * Les lignes d'un export figé : le plan en classeur, les indicateurs en
+ * données. Elles suffisent à ce que le bouton annonce la version figée ; le
+ * téléchargement du plan, lui, demande aussi l'objet dans le stockage (cf.
+ * `storeExportFile`).
  */
 const addExports = async (
   demarcheId: number,
   { transition, createdAt }: { transition: ExportTransition; createdAt: string }
 ) => {
-  await databaseService.db.insert(demarchePcaetExportTable).values(
-    (['plan', 'indicateurs'] as const).map((type) => ({
+  await databaseService.db.insert(demarchePcaetExportTable).values([
+    {
       demarcheId,
       transition,
-      type,
-      storagePath: exportStoragePath(demarcheId, transition, type),
-      filename: `PCAET_e2e_${type}.xlsx`,
+      type: 'plan',
+      storagePath: planStoragePath(demarcheId, transition),
+      filename: 'PCAET_e2e_plan.xlsx',
       createdAt,
-    }))
-  );
+    },
+    {
+      demarcheId,
+      transition,
+      type: 'indicateurs',
+      storagePath: null,
+      data: { version: 1, indicateurs: [], vulnerabilite: [] },
+      filename: 'PCAET_e2e_indicateurs.xlsx',
+      createdAt,
+    },
+  ]);
 };
 
 /**
- * Dépose un fichier à l'emplacement d'un export figé, pour que l'URL signée
- * serve quelque chose. Le contenu importe peu : seul le téléchargement est
- * éprouvé.
+ * Dépose un fichier à l'emplacement d'un plan figé, pour que le serveur ait de
+ * quoi le servir. Le contenu importe peu : seul le téléchargement est éprouvé.
  */
 const storeExportFile = (storagePath: string) =>
   uploadStorageObject({
@@ -106,8 +112,7 @@ const gotoEtapeDossier = async (
   await exportsList;
 };
 
-// Boutons masqués tant que la fonctionnalité n'est pas ouverte (réaffichés sur TT-124).
-test.describe.skip('Démarche PCAET - téléchargement des classeurs', () => {
+test.describe('Démarche PCAET - téléchargement des classeurs', () => {
   test('en élaboration, aucune étape ne propose de classeur', async ({
     collectivites,
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -193,7 +198,7 @@ test.describe.skip('Démarche PCAET - téléchargement des classeurs', () => {
       createdAt: '2026-03-12T10:00:00.000Z',
     });
     const removePlanFile = await storeExportFile(
-      exportStoragePath(demarcheId, 'transmettre_pour_avis', 'plan')
+      planStoragePath(demarcheId, 'transmettre_pour_avis')
     );
 
     try {
@@ -208,8 +213,8 @@ test.describe.skip('Démarche PCAET - téléchargement des classeurs', () => {
         page.getByText('Version transmise le 12/03/2026')
       ).toBeVisible();
 
-      // L'export figé est servi par URL signée, sous le nom de sa ligne de
-      // suivi.
+      // L'export figé est lu dans le stockage par le serveur, sous le nom de
+      // sa ligne de suivi.
       const downloadEvent = page.waitForEvent('download');
       await planButton.click();
       const download = await downloadEvent;
