@@ -9,6 +9,7 @@ import SpinnerLoader from '@/app/ui/shared/SpinnerLoader';
 import { ErrorCard } from '@/app/utils/error/error.card';
 import { isPlanNavigable } from '@tet/domain/plans';
 import { Button } from '@tet/ui';
+import type { ReactNode } from 'react';
 
 /**
  * Rappel du programme d'actions, pendant la finalisation.
@@ -23,12 +24,14 @@ export const RappelPlanSection = ({
   demarcheId,
   typeLabels,
   lectureSeule = false,
+  action,
 }: {
   collectiviteId: number;
   demarcheId: number;
   typeLabels: DemarcheTypeLabels;
   /** Lu par un EPCI couvert, qui ne l'a pas transmis : pas un « rappel ». */
   lectureSeule?: boolean;
+  action?: ReactNode;
 }) => {
   const { plans, isLoading, isError, refetch } = useDemarchePcaetPlans({
     collectiviteId,
@@ -36,6 +39,22 @@ export const RappelPlanSection = ({
   });
   // un EPCI couvert lit le plan d'une autre collectivité : il ne peut pas l'ouvrir
   const planUnique = !lectureSeule && plans.length === 1 ? plans[0] : null;
+  const lienPlan =
+    planUnique && isPlanNavigable(planUnique) ? (
+      <Button
+        variant="outlined"
+        size="sm"
+        icon="arrow-right-line"
+        iconPosition="right"
+        href={makeCollectivitePlanActionUrl({
+          collectiviteId,
+          planActionUid: planUnique.id.toString(),
+        })}
+        dataTest="demarches.pcaet.rappel.consulter-plan"
+      >
+        {appLabels.demarchePlanContenuPlanLien}
+      </Button>
+    ) : null;
 
   return (
     <DemarcheSection
@@ -46,20 +65,12 @@ export const RappelPlanSection = ({
       }
       description={appLabels.demarcheAvanceRappelPlanDescription}
       action={
-        planUnique && isPlanNavigable(planUnique) ? (
-          <Button
-            variant="outlined"
-            size="sm"
-            icon="arrow-right-line"
-            iconPosition="right"
-            href={makeCollectivitePlanActionUrl({
-              collectiviteId,
-              planActionUid: planUnique.id.toString(),
-            })}
-            dataTest="demarches.pcaet.rappel.consulter-plan"
-          >
-            {appLabels.demarchePlanContenuPlanLien}
-          </Button>
+        // Sans bouton d'export ni lien vers le plan, pas de conteneur.
+        action || lienPlan ? (
+          <div className="flex flex-wrap items-start gap-3 empty:hidden">
+            {action}
+            {lienPlan}
+          </div>
         ) : undefined
       }
     >

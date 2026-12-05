@@ -4,6 +4,7 @@ import { DemarcheSection } from '@/app/demarches/components/section';
 import { PlansContenu } from '@/app/demarches/pcaet/components/plans-contenu';
 import { appLabels } from '@/app/labels/catalog';
 import type { RouterOutput } from '@tet/api';
+import type { DossierInstructionRef } from '../dossier-instruction-ref';
 
 type Dossier = RouterOutput['demarches']['pcaet']['getDossierInstruction'];
 
@@ -17,6 +18,7 @@ export const EtapePlanSection = ({
   plans,
   collectiviteId,
 }: {
+  dossierRef: DossierInstructionRef;
   plans: Dossier['plans'];
   collectiviteId: number;
 }) => (
