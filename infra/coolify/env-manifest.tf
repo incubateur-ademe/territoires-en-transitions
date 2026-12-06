@@ -398,12 +398,9 @@ locals {
         # preprod.
         ANALYTICS_DATABASE_URL = { secret = "analytics-database-url" }
 
-        # Pas de RUN_MIGRATIONS tant que le backend Koyeb sert la prod : le
-        # premier déploiement (avant toute bascule DNS) appliquerait sur
-        # Supabase Cloud les migrations de main, alors que Koyeb peut avoir
-        # plusieurs livraisons de retard (l'ADR 0025 ne garantit que N-1).
-        # Ajouter RUN_MIGRATIONS = "true" une fois le backend Koyeb en pause
-        # (plan de bascule, phase 1, étape 2.5).
+        # Backend Koyeb en pause depuis la bascule DNS (2026-12-06) : les
+        # migrations passent désormais par l'entrypoint, comme en preprod.
+        RUN_MIGRATIONS = { value = "true" }
 
         # Redis Scaleway, partagé avec tools : les deux changent de Redis
         # ensemble (file webhook-notifications). tools sur Coolify, branchée sur
@@ -489,17 +486,17 @@ locals {
       })
 
       # Même base Supabase Cloud que le backend (supabase-cloud-database-url),
-      # rebranchée avec lui en phase 2. TET_API_URL : api.… pointe vers Koyeb
-      # tant que son DNS n'est pas basculé. L'appellent les tâches planifiées
-      # (coupées) et le rappel Crisp (tRPC) : l'URL de rappel Crisp ne passe
-      # sur ce tools qu'avec la bascule DNS du backend, sinon tools appelle un
-      # backend Koyeb d'une autre version.
+      # rebranchée avec lui en phase 2. TET_API_URL : appelée par les tâches
+      # planifiées et le rappel Crisp (tRPC).
       tools = merge(local.coolify_env_common.tools, {
         ENV_NAME                 = { value = local.coolify_env_settings.prod.env_name }
         APP_URL                  = { value = local.coolify_env_settings.prod.app_url }
         TET_API_URL              = { value = local.coolify_env_settings.prod.backend_url }
         SUPABASE_DATABASE_URL    = { secret = "supabase-cloud-database-url" }
         OTEL_RESOURCE_ATTRIBUTES = { value = "deployment.environment.name=prod" }
+        # Tâches planifiées coupées sur Koyeb (service en pause) : elles ne
+        # tournent plus qu'ici.
+        ENABLE_CRON_JOBS = { value = "true" }
       })
 
       # Application Git (git-applications.tf). Base et fichiers sur tet-prod
