@@ -34,10 +34,7 @@ on:
       publish-release:
         description: Publier la release GitHub (tag vAAAA.M.N et changelog)
         type: boolean
-        # Décoché par défaut tant que Koyeb sert la prod : un déploiement de
-        # test sur Coolify n'est pas une mise en production. À passer à true
-        # une fois les applications basculées (phase 1, étape 3).
-        default: false
+        default: true
 
 permissions: {}
 

@@ -76,8 +76,8 @@ locals {
     prod = {
       server = "prod"
       domains = {
-        app     = ["http://app.territoiresentransitions.fr"]
-        backend = ["http://api.territoiresentransitions.fr", "http://app.territoiresentransitions.fr/api"]
+        app     = ["https://app.territoiresentransitions.fr"]
+        backend = ["https://api.territoiresentransitions.fr", "https://app.territoiresentransitions.fr/api"]
         # www seul : l'apex reste proxifié par Cloudflare, qui le redirige vers www.
         site = ["https://www.territoiresentransitions.fr"]
         # Nouveau nom, que Koyeb ne sert pas (tools y est sur un *.koyeb.app) :
