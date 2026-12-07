@@ -21,10 +21,11 @@ ghcr_pull_credentials_revision = "2"
 # Incrémenter après chaque nouvelle version de secret dans Secret Manager.
 coolify_env_revision = "5"
 
-# Phase 1 de la bascule : applications prod déclarées, domaines en http://
-# jusqu'à leur bascule DNS (applications.tf). supabase-api reste en preprod
-# (supabase_api_environments) jusqu'à la phase 2.
 application_environments = ["preprod", "prod"]
+
+# supabase-api prod déclaré avant la fenêtre de la phase 2, pointé sur la RDB
+# et inutilisé par les applications jusqu'à la bascule.
+supabase_api_environments = ["preprod", "prod"]
 
 # Application de preview (preview-application.tf) : en service. Sans ces deux
 # valeurs, un apply la détruirait. UUID de la GitHub App de notre Team

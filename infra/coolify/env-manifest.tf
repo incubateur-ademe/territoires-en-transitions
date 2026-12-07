@@ -479,6 +479,42 @@ locals {
         PCAET_LAUNCHED   = { value = "true" }
       }
 
+      # Phase 2 de la bascule : déclaré avant la fenêtre (supabase_api_environments),
+      # arrêté pendant la restauration, puis servi aux applications. Même
+      # compose et mêmes clés que la preprod.
+      supabase-api = {
+        GOTRUE_SITE_URL = { value = local.coolify_env_settings.prod.app_url }
+        GOTRUE_URI_ALLOW_LIST = { value = join(",", [
+          local.coolify_env_settings.prod.app_url,
+          local.coolify_env_settings.prod.backend_url,
+          local.coolify_env_settings.prod.site_url,
+        ]) }
+
+        # Mêmes clés que Supabase Cloud : les sessions en cours restent valides.
+        SUPABASE_JWT_SECRET       = { secret = "supabase-jwt-secret" }
+        SUPABASE_ANON_KEY         = { secret = "supabase-anon-key" }
+        SUPABASE_SERVICE_ROLE_KEY = { secret = "supabase-service-role-key" }
+
+        GOTRUE_DB_DATABASE_URL   = { secret = "gotrue-db-database-url" }
+        GOTRUE_DB_SSL_ROOT_CERT  = { secret = "postgres-tls-ca", multiline = true }
+        STORAGE_DB_DATABASE_URL  = { secret = "storage-db-database-url" }
+        STORAGE_DB_SSL_ROOT_CERT = { secret = "postgres-tls-ca", multiline = true }
+
+        # Brevo, port 2525 tant que Scaleway bloque 25/465/587. Mot de passe :
+        # la clé SMTP du backend (smtp-key) ; identifiant : le login de smtp-url.
+        SMTP_HOST         = { value = "smtp-relay.brevo.com" }
+        SMTP_PORT         = { value = "2525" }
+        SMTP_USER         = { secret = "smtp-user" }
+        SMTP_PASS         = { secret = "smtp-key" }
+        SMTP_SENDER_EMAIL = { value = "notifications@territoiresentransitions.fr" }
+        SMTP_SENDER_NAME  = { value = "Territoires en Transitions" }
+
+        # Bucket et clé IAM de infra/prod/storage.tf, clé rangée à la main.
+        SCW_S3_BUCKET         = { value = "tet-prod-storage" }
+        SCW_ACCESS_KEY_ID     = { secret = "supabase-storage-s3-access-key-id" }
+        SCW_SECRET_ACCESS_KEY = { secret = "supabase-storage-s3-secret-access-key" }
+      }
+
       clamav = local.coolify_env_common.clamav
 
       aldo = merge(local.coolify_env_common.aldo, {
