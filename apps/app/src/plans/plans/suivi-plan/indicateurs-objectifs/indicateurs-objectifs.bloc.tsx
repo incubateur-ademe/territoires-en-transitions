@@ -21,6 +21,7 @@ import {
 } from '@tet/domain/plans';
 import { Alert, Button, ButtonGroup, Icon, SearchCombobox } from '@tet/ui';
 import {
+  parseAsArrayOf,
   parseAsNumberLiteral,
   parseAsStringLiteral,
   useQueryState,
@@ -77,10 +78,12 @@ const uniques = (values: number[]) => [...new Set(values)];
 /** « Liés à mes actions » pose le filtre de personne pilote des fiches. */
 const RACCOURCI_MES_ACTIONS = 'mes-actions';
 
-const RACCOURCI_LABELS: Record<
+const getRaccourciLabels = (
+  anneeCourante: number
+): Record<
   IndicateursObjectifsRaccourci | typeof RACCOURCI_MES_ACTIONS,
   Omit<RaccourciCherchable, 'id'>
-> = {
+> => ({
   'en-retard': {
     nom: appLabels.indicateursObjectifsRaccourciEnRetard,
     description: appLabels.indicateursObjectifsRaccourciEnRetardDescription,
@@ -103,7 +106,7 @@ const RACCOURCI_LABELS: Record<
     nom: appLabels.indicateursObjectifsRaccourciAMettreAJour,
     // le premier millésime qui suffit à ne plus être « à mettre à jour »
     description: appLabels.indicateursObjectifsRaccourciAMettreAJourDescription(
-      new Date().getFullYear() - ANCIENNETE_MAX_DERNIER_RESULTAT
+      anneeCourante - ANCIENNETE_MAX_DERNIER_RESULTAT
     ),
   },
   'sans-objectif': {
@@ -114,7 +117,7 @@ const RACCOURCI_LABELS: Record<
     nom: appLabels.indicateursObjectifsRaccourciFavoris,
     description: appLabels.indicateursObjectifsRaccourciFavorisDescription,
   },
-};
+});
 
 const isRaccourci = (valeur: string): valeur is IndicateursObjectifsRaccourci =>
   (INDICATEURS_OBJECTIFS_RACCOURCIS as readonly string[]).includes(valeur);
@@ -155,10 +158,13 @@ export const IndicateursObjectifsBloc = ({
     'indicateurs.valeurs.mutate'
   );
 
+  // la même année pour la description « À mettre à jour » et pour le filtre
+  const anneeCourante = new Date().getFullYear();
+
   const [horizon, setHorizon] = useQueryState(
     'indicateursHorizon',
     parseAsNumberLiteral(INDICATEURS_OBJECTIFS_HORIZONS).withDefault(
-      getHorizonParDefaut(new Date().getFullYear())
+      getHorizonParDefaut(anneeCourante)
     )
   );
   const [source, setSource] = useQueryState(
@@ -169,8 +175,11 @@ export const IndicateursObjectifsBloc = ({
   );
   const [recherche, setRecherche] = useState('');
   const [selectionIds, setSelectionIds] = useState<number[]>([]);
-  const [raccourcis, setRaccourcis] = useState<IndicateursObjectifsRaccourci[]>(
-    []
+  const [raccourcis, setRaccourcis] = useQueryState(
+    'indicateursRaccourcis',
+    parseAsArrayOf(
+      parseAsStringLiteral(INDICATEURS_OBJECTIFS_RACCOURCIS)
+    ).withDefault([])
   );
   const [isAllVisible, setIsAllVisible] = useState(false);
   const blocRef = useRef<HTMLElement>(null);
@@ -183,6 +192,11 @@ export const IndicateursObjectifsBloc = ({
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
     })
+  );
+
+  const raccourciLabels = useMemo(
+    () => getRaccourciLabels(anneeCourante),
+    [anneeCourante]
   );
 
   const raccourcisProposes = useMemo(
@@ -198,8 +212,8 @@ export const IndicateursObjectifsBloc = ({
           'sans-objectif',
           'favoris',
         ] as const
-      ).map((id) => ({ id, ...RACCOURCI_LABELS[id] })),
-    [isMembreCourant]
+      ).map((id) => ({ id, ...raccourciLabels[id] })),
+    [isMembreCourant, raccourciLabels]
   );
 
   const getSuggestions = useMemo(
@@ -248,7 +262,7 @@ export const IndicateursObjectifsBloc = ({
         {
           userId: user.id,
           horizon,
-          anneeCourante: new Date().getFullYear(),
+          anneeCourante,
         }
       )
     : [];
@@ -274,7 +288,7 @@ export const IndicateursObjectifsBloc = ({
       title: appLabels.indicateursObjectifsRaccourcis,
       options: raccourcis.map((raccourci) => ({
         value: raccourci,
-        label: RACCOURCI_LABELS[raccourci].nom,
+        label: raccourciLabels[raccourci].nom,
       })),
       onChange: (values) => setRaccourcis(values.filter(isRaccourci)),
     },
