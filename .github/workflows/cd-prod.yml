@@ -106,7 +106,7 @@ jobs:
                | "\(.uuid // "") \(.docker_registry_image_tag // "")"') || true
           # La preprod déploie un digest (tag « sha256-<hex> », cf.
           # cd-preprod.yml). Le tag de commit reste accepté le temps que les
-          # trois applications aient été redéployées ainsi.
+          # quatre applications aient été redéployées ainsi.
           image="ghcr.io/incubateur-ademe/tet-$APP"
           if [[ "$tag" =~ ^sha256-[0-9a-f]{64}$ ]]; then
             digest="sha256:${tag#sha256-}"
