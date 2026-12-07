@@ -351,14 +351,19 @@ sur le projet `tet` et le state) applique et lui renvoie sa configuration.
    `/etc/wireguard/tet.conf` (ou l'importer dans l'app WireGuard, cf. ci-dessous), puis
    `wg-quick up tet`.
 
-L'accès aux serveurs eux-mêmes passe par leur clé root, dans Secret Manager (cf.
-[Se connecter](#se-connecter)) : réservé aux opérateurs qui ont un accès Scaleway. Ajouter
-une clé à `server_ssh_authorized_keys` n'a d'effet qu'à la création d'un serveur
-(cloud-init, `user_data` ignoré ensuite).
+La clé root des serveurs est dans Secret Manager (cf. [Se connecter](#se-connecter)) :
+réservée aux opérateurs qui ont un accès Scaleway. Un membre sans accès Scaleway se connecte
+aux serveurs en `tet-ops`, avec sa propre clé SSH. C'est le cas pour
+`make preview-db-tunnel` (cf. [Previews](#previews)). Il ajoute sa clé publique à
+`server_ssh_authorized_keys` dans le `terraform.tfvars` de chaque tier dont il a besoin
+(ex. [`preview/terraform.tfvars`](preview/terraform.tfvars)). L'admin applique ensuite ces
+stacks, VPN monté : Terraform se connecte au serveur pour réécrire la liste.
 
 Retirer un opérateur : supprimer son entrée de `vpn_peers` et, s'il administrait la
 passerelle, sa clé de `vpn_ssh_authorized_keys` et toute IP de secours qui lui est propre
-dans `vpn_ssh_allowed_ips`. Appliquer `platform`.
+dans `vpn_ssh_allowed_ips`. Appliquer `platform`. Retirer aussi sa clé de
+`server_ssh_authorized_keys` dans chaque tier, puis appliquer ces stacks, VPN monté : la
+clé est révoquée sur le serveur.
 
 ### Se connecter
 
