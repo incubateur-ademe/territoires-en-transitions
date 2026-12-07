@@ -4059,7 +4059,7 @@ describe('Résolution des fiches actions Électrification', () => {
           code: 'APPROXIMATE_ELECTRIFICATION_VALUE',
         },
       ] as const)(
-        'signale une cible non importée : $reason',
+        'signale une cible non importée et conserve la décision à la reprise : $reason',
         async ({ text, reason }) => {
           const engagements = structuredClone(template.sections[0].rows);
           engagements[1][2].text = 'Oui';
@@ -4076,6 +4076,24 @@ describe('Résolution des fiches actions Électrification', () => {
               message: expect.stringContaining(text),
             })
           );
+          expect(result.checkpoint.interpretations).toEqual([
+            {
+              sourceId: expect.any(String),
+              status: 'unresolved',
+              values: [],
+            },
+          ]);
+          expect(result.checkpoint.tokens.totalTokens).toBe(20);
+          expect(
+            await prepareService.prepare(
+              {
+                catalogueVersion: config.version,
+                collectiviteId: context.collectiviteId,
+                resumeFrom: JSON.parse(JSON.stringify(result.checkpoint)),
+              },
+              { user: context.user }
+            )
+          ).toEqual(success(result));
         }
       );
 

@@ -69,3 +69,29 @@ export type DocumentValueInterpretation = z.infer<
 >;
 
 export type DocumentValueResponse = z.infer<typeof documentValueResponseSchema>;
+
+/** Données de la cellule et contraintes fournies par le profil appelant. */
+export type DocumentValueRequest = {
+  source: { text: string };
+  label: string;
+  unit: string | null;
+  year: number | null;
+} & (
+  | {
+      kind: 'target';
+      keys: string[];
+      targets: {
+        key: string;
+        unit: string;
+        year: number;
+        ceilingKey: string | null;
+        labels: string[];
+        units: string[];
+      }[];
+    }
+  | {
+      kind: 'observation';
+      valueType: 'booleen' | 'quantitatif';
+      keys: ['valeur'];
+    }
+);
