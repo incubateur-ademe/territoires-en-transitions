@@ -484,11 +484,9 @@ locals {
       # compose et mêmes clés que la preprod.
       supabase-api = {
         GOTRUE_SITE_URL = { value = local.coolify_env_settings.prod.app_url }
-        GOTRUE_URI_ALLOW_LIST = { value = join(",", [
-          local.coolify_env_settings.prod.app_url,
-          local.coolify_env_settings.prod.backend_url,
-          local.coolify_env_settings.prod.site_url,
-        ]) }
+        # L'app seule : pas de joker de sous-domaine, qui laisserait partir un
+        # jeton de prod vers la preprod ou une preview.
+        GOTRUE_URI_ALLOW_LIST = { value = "${local.coolify_env_settings.prod.app_url}/**" }
 
         # Mêmes clés que Supabase Cloud : les sessions en cours restent valides.
         SUPABASE_JWT_SECRET       = { secret = "supabase-jwt-secret" }
