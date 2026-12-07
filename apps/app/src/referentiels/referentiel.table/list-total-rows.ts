@@ -24,28 +24,28 @@ function isScoreFromChildren(row: TableRow): boolean {
 }
 
 /**
- * Lignes affichées à sommer pour le total, sans double comptage.
+ * Lignes à sommer pour le total, sans double comptage.
  *
  * Avec `filterFromLeafRows`, un parent reste affiché dès qu'un de ses
  * descendants est retenu, mais son score agrège toute sa descendance. On prend
- * donc le score d'une ligne si elle passe elle-même les filtres, ou si aucun de
- * ses enfants n'est affiché (ligne repliée, tâches masquées) : le total
- * correspond alors à ce que l'on voit. On la prend aussi en entier si son score
- * ne vient pas de ses enfants (statut propre, non concerné). Sinon on descend
- * dans ses enfants affichés.
+ * donc le score d'une ligne si elle passe elle-même les filtres, si son score
+ * ne vient pas de ses enfants (statut propre, non concerné), ou si aucun de ses
+ * enfants retenus n'est affichable (tâches masquées). Sinon on descend dans ses
+ * enfants retenus, qu'elle soit dépliée ou repliée : replier une ligne ne doit
+ * pas remettre dans le total les mesures exclues par le filtre.
  */
-export function listTotalRows(displayedRows: TableRow[]): TableRow[] {
-  const displayedIds = new Set(displayedRows.map((row) => row.id));
-
+export function listTotalRows(
+  displayedRows: TableRow[],
+  isHidden: (row: TableRow) => boolean = () => false
+): TableRow[] {
+  // `subRows` vient du modèle filtré : seuls les enfants retenus y figurent.
   const collect = (row: TableRow): TableRow[] => {
-    const displayedChildren = row.subRows.filter((child) =>
-      displayedIds.has(child.id)
-    );
+    const children = row.subRows.filter((child) => !isHidden(child));
     return matchesFiltersItself(row) ||
       !isScoreFromChildren(row) ||
-      displayedChildren.length === 0
+      children.length === 0
       ? [row]
-      : displayedChildren.flatMap(collect);
+      : children.flatMap(collect);
   };
 
   return displayedRows.filter((row) => row.depth === 0).flatMap(collect);

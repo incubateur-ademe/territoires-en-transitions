@@ -355,10 +355,10 @@ function TableContent({
   const referentielId = table.options.meta?.referentielId;
   const isNewReferentiel =
     referentielId && isNewReferentielUtils(referentielId);
-  const allRows = table.getRowModel().rows;
-  const rows = isNewReferentiel
-    ? allRows.filter((row) => row.original.actionType !== ActionTypeEnum.TACHE)
-    : allRows;
+  // Les tâches ne sont pas affichées dans les nouveaux référentiels.
+  const isHidden = (row: Row<ReferentielTableFeatures, ActionListItem>) =>
+    !!isNewReferentiel && row.original.actionType === ActionTypeEnum.TACHE;
+  const rows = table.getRowModel().rows.filter((row) => !isHidden(row));
   const visibleColumnsCount = table.getVisibleLeafColumns().length;
 
   return (
@@ -389,7 +389,7 @@ function TableContent({
               ))}
             </TableRow>
           ))}
-          <TableTotalRow table={table} rows={rows} />
+          <TableTotalRow table={table} rows={rows} isHidden={isHidden} />
         </>
       )}
     </TableWrapper>
@@ -411,9 +411,11 @@ type SummableColumnId = (typeof SUMMABLE_COLUMN_IDS)[number];
 function TableTotalRow({
   table,
   rows,
+  isHidden,
 }: {
   table: ReactTable<ReferentielTableFeatures, ActionListItem>;
   rows: Row<ReferentielTableFeatures, ActionListItem>[];
+  isHidden: (row: Row<ReferentielTableFeatures, ActionListItem>) => boolean;
 }) {
   const totals = useMemo(() => {
     const initial = {
@@ -421,7 +423,7 @@ function TableTotalRow({
       pointRestant: 0,
     } as Record<SummableColumnId | 'pointRestant', number>;
 
-    return listTotalRows(rows).reduce((acc, row) => {
+    return listTotalRows(rows, isHidden).reduce((acc, row) => {
       const score = row.original.score;
       for (const id of SUMMABLE_COLUMN_IDS) {
         acc[id] += score[id] ?? 0;
@@ -430,7 +432,7 @@ function TableTotalRow({
       acc.pointRestant += getPointRestant(score);
       return acc;
     }, initial);
-  }, [rows]);
+  }, [rows, isHidden]);
 
   const valuesById: Record<string, { value: number; percentage?: boolean }> = {
     pointPotentiel: { value: totals.pointPotentiel },
