@@ -5,7 +5,8 @@
 #      dans Coolify et vérifie que l'image a été construite par cd-preprod
 #      depuis main à ce commit (attestation de provenance). Rien n'est déployé.
 #   2. deploy : seulement si les quatre sont valides et au même commit, déploie
-#      prod/<app> par digest. Un tag GHCR est mutable, un digest non : la prod
+#      prod/<app> par digest, le backend (et ses migrations) avant les
+#      autres. Un tag GHCR est mutable, un digest non : la prod
 #      reçoit l'image testée en preprod, octet pour octet.
 # Un déploiement en échec se reprend par « Re-run failed jobs » : resolve garde
 # ses sorties, la relance redéploie les digests validés, sauf si une promotion
@@ -145,7 +146,12 @@ jobs:
           echo "tag-$APP=sha256-${digest#sha256:}" >> "$GITHUB_OUTPUT"
           echo "sha-$APP=$sha" >> "$GITHUB_OUTPUT"
 
-  deploy:
+  # Le backend d'abord, comme en preprod : son conteneur applique les
+  # migrations Sqitch au démarrage (apps/backend/docker-entrypoint.sh). Si elles
+  # échouent, app, site et tools ne sont pas promus : la prod reste entière en
+  # N-1 (le schéma, lui, a pu avancer : migrations compatibles N-1, ADR 0025).
+  # Deux jobs sur `prod-scaleway` : deux approbations, une par vague.
+  deploy-backend:
     name: Promeut ${{ matrix.app }}
     needs: resolve
     environment:
@@ -157,20 +163,14 @@ jobs:
       actions: read
       contents: read
 
+    # Matrice d'un élément : mêmes étapes que le job suivant, par ancre YAML.
     strategy:
-      fail-fast: false
       matrix:
         include:
-          - app: app
-            url: https://app.territoiresentransitions.fr
           - app: backend
             url: https://api.territoiresentransitions.fr
-          - app: site
-            url: https://www.territoiresentransitions.fr
-          - app: tools
-            url: https://tools.territoiresentransitions.fr/version
 
-    steps:
+    steps: &deploy-steps
       # Même verdict dans les quatre jobs : soit tous déploient, soit aucun.
       # Des commits différents en preprod (un déploiement en retard sur les
       # autres) mettraient la prod dans un état jamais testé ensemble.
@@ -227,6 +227,31 @@ jobs:
           IMAGE_TAG: ${{ needs.resolve.outputs[format('tag-{0}', matrix.app)] }}
         run: infra/scripts/coolify-deploy.sh
 
+  deploy:
+    name: Promeut ${{ matrix.app }}
+    needs: [resolve, deploy-backend]
+    environment:
+      name: prod-scaleway
+      url: ${{ matrix.url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: app
+            url: https://app.territoiresentransitions.fr
+          - app: site
+            url: https://www.territoiresentransitions.fr
+          - app: tools
+            url: https://tools.territoiresentransitions.fr/version
+
+    steps: *deploy-steps
+
   # Une release GitHub par mise en production, une fois les applications
   # promues. Job à part : il peut écrire dans le dépôt (tag et release) mais
   # n'a pas le token Coolify. Les rulesets des tags v* interdisent de les
@@ -235,7 +260,7 @@ jobs:
   # et GitHub refuse l'app GitHub Actions comme bypass d'un ruleset de dépôt.
   release:
     name: Publie la release
-    needs: [resolve, deploy]
+    needs: [resolve, deploy-backend, deploy]
     if: inputs.publish-release
     runs-on: ubuntu-latest
     timeout-minutes: 5

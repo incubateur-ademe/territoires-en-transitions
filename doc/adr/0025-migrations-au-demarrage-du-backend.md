@@ -30,7 +30,8 @@ L'image backend embarque Sqitch et `data_layer/sqitch`. Son entrypoint
 - Une migration en échec arrête le conteneur : le déploiement Coolify échoue,
   la CD aussi, et `cd-prod` refuse la promotion (dernier déploiement de
   preprod non `finished`).
-- `cd-preprod` déploie le backend avant l'app et le site.
+- `cd-preprod` et `cd-prod` déploient le backend avant l'app, le site et
+  tools : si ses migrations échouent, aucun des trois n'est déployé.
 
 ## Règles d'écriture des migrations
 
