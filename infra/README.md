@@ -270,6 +270,10 @@ ajoute alors les IP publiques des serveurs aux routes du tunnel. Mettre ensuite 
 (`vpn_client_configs`, une entrée par pair) : sans cela, le tunnel ne relaie pas les IP publiques des
 serveurs.
 
+Ce premier apply d'un stack applicatif échoue donc sur `tet_ops_authorized_keys` (après
+15 minutes d'attente) : le tunnel ne joint pas encore le serveur. Le relancer une fois
+`platform` réappliqué et le tunnel mis à jour ; il pose alors les clés `tet-ops`.
+
 Après le premier apply d'un stack applicatif, récupérer les mots de passe générés
 (`terraform output -raw pg_admin_password`, `redis_admin_password`,
 `supabase_auth_admin_password`) et les ranger dans Secret Manager.
