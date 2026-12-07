@@ -38,6 +38,18 @@ export const PlanFiltersFields = ({
   const getFilterLabel = (key: PlanFilterKey) => planFilterLabels[key];
   return (
     <>
+      {showsSousActionsScope && (
+        <SousActionsScopeField
+          hintLabel={appLabels.filtresPerimetreInfoPlan}
+          withSousActionsMatches={!!filters.withSousActionsMatches}
+          onChange={(withSousActionsMatches) =>
+            setFilters({
+              ...filters,
+              withSousActionsMatches: withSousActionsMatches || undefined,
+            })
+          }
+        />
+      )}
       {!hiddenKeys.includes('pilotes') && (
         <Field title={getFilterLabel('pilotes')}>
           <SelectFilter
@@ -102,17 +114,6 @@ export const PlanFiltersFields = ({
             onChange={(priorites) => setFilters({ ...filters, priorites })}
           />
         </Field>
-      )}
-      {showsSousActionsScope && (
-        <SousActionsScopeField
-          withSousActionsMatches={!!filters.withSousActionsMatches}
-          onChange={(withSousActionsMatches) =>
-            setFilters({
-              ...filters,
-              withSousActionsMatches: withSousActionsMatches || undefined,
-            })
-          }
-        />
       )}
     </>
   );

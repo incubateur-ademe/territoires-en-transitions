@@ -120,7 +120,8 @@ export const plansLabels = {
 
   /** Filtres : périmètre « Actions et sous-actions » */
   filtresPerimetreInfo:
-    "S'applique au titre, à la description, au statut, aux pilotes et à la date de fin.",
+    "S'applique au titre, à la description, au statut, aux pilotes et à la date de fin",
+  filtresPerimetreInfoPlan: "S'applique au statut et aux pilotes",
   filtresSousActionsIncluses: 'Sous-actions incluses',
   filtresSousActionsCorrespondantes: plural({
     one: 'sous-action correspondante',
