@@ -88,7 +88,7 @@ jobs:
       matrix:
         include:
           - app: app
-            # Téléversement des source maps PostHog (cf. cd-app.yml).
+            # Téléversement des source maps PostHog.
             secrets: |
               bryntum_token=BRYNTUM_ACCESS_TOKEN
               posthog_api_key=POSTHOG_API_KEY

@@ -31,8 +31,7 @@ base cible ; aucun identifiant de document catalogue n'est configuré en code.
 Le build réutilise la préparation pnpm et le secret Bryntum habituels du dépôt.
 Les droits de lancement et les protections de l'environnement GitHub contrôlent
 la publication. Aucune session utilisateur TeT n'est nécessaire dans le runner.
-Le workflow lit les secrets de l'environnement GitHub choisi. Les secrets Koyeb
-ne lui sont pas transmis ; aucune configuration Grist du backend déployé n'est
+Le workflow lit les secrets de l'environnement GitHub choisi. Aucune configuration Grist du backend déployé n'est
 nécessaire pour cette synchronisation.
 Les endpoints d'administration conservent leur contrôle `SUPER_ADMIN`.
 Ne pas copier les identifiants prod dans les secrets staging ou préprod.
@@ -340,21 +339,11 @@ doit disposer de `GRIST_API_KEY` et de `ELECTRIFICATION_LAUREATS_GRIST_DOCUMENT_
 Pour une synchronisation via GitHub, ces paramètres sont nécessaires uniquement
 dans l'environnement du workflow.
 
-Sur Koyeb, `cd-backend.yml` configure le backend normal et le backend de test à
-partir de la variable GitHub `ELECTRIFICATION_LAUREATS_GRIST_DOCUMENT_ID` de
-l'environnement cible. Si le secret GitHub `GRIST_API_KEY` est renseigné,
-le déploiement associe la clé au secret Koyeb de même nom, à créer au préalable,
-indépendamment du document des lauréats. En son absence, la configuration de clé
-déjà présente sur le service est conservée.
-L'identifiant du document n'a pas à être copié dans un secret Koyeb.
-Un identifiant mal formé bloque la mise à jour du service. Sans identifiant,
-seule la variable du document est retirée du service et les préparations
-administratives des lauréats restent indisponibles ; les imports utilisent toujours les données
-déjà publiées. Ce déploiement ne synchronise ni ne publie de données.
+Le backend lit ces deux valeurs dans `infra/coolify/env-manifest.tf` (clé dans le
+secret `grist-api-key`, identifiant du document en clair).
 
-La synchronisation manuelle utilise séparément la clé `GRIST_API_KEY` configurée
-dans GitHub. La même variable GitHub désigne le document des lauréats dans les
-deux parcours. Pour Coolify, la configuration du backend reste gérée par Terraform.
+La synchronisation manuelle utilise séparément la clé `GRIST_API_KEY` et la
+variable `ELECTRIFICATION_LAUREATS_GRIST_DOCUMENT_ID` configurées dans GitHub.
 
 ```sh
 node "$electrification_cli" prepare \

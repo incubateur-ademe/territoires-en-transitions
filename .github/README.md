@@ -43,7 +43,7 @@ Les actions sont classées par responsabilité sous `.github/actions/` :
 | `database/`  | Commandes PostgreSQL, seed et migrations Sqitch ; services locaux dans `supabase/` et `redis/`. |
 | `docker/`    | Login au registre, chemins, disponibilité, pull et build/push des images.                       |
 | `node/`      | Préparation de pnpm et des dépendances natives Node.js.                                         |
-| `providers/` | Intégrations externes, séparées dans `aws/`, `koyeb/` et `streamlit/`.                          |
+| `providers/` | Intégrations externes, séparées dans `aws/` et `streamlit/`.                                    |
 | `runner/`    | Configuration du système du runner.                                                             |
 | `utils/`     | Helpers partagés de troncature et d'attente HTTP.                                               |
 
@@ -53,7 +53,7 @@ Les workflows et actions composites utilisent un chemin depuis la racine du dép
 
 L'action `docker-build-push` utilise un [cache BuildKit dans le registre](https://docs.docker.com/build/cache/backends/registry/), sous le tag `buildcache-<cache-scope>` du même package GHCR que l'image. Le cache est partagé entre les branches et les environnements et conserve les couches intermédiaires (`mode=max`), avec compression zstd niveau 1. Il utilise la connexion fournie par `docker-login` ; un échec d'export du cache ne fait pas échouer le déploiement.
 
-Le workflow `cd-app.yml` réutilise l'image d'un commit déjà publié, y compris lors d'une promotion vers un autre environnement ou d'un déploiement d'app de test. Cocher **Reconstruire l'image même si ce commit est déjà publié** pour relancer le build en conservant le cache BuildKit : les étapes déjà en cache peuvent être réutilisées. Cette réutilisation d'image concerne l'app, dont la configuration arrive au runtime ; l'action la désactive par défaut pour les autres images.
+Avec `reuse-image`, l'action réutilise l'image d'un commit déjà publié au lieu de la reconstruire (cf. `cd-preprod.yml`) ; elle est désactivée par défaut.
 
 Les caches de travail Next.js et Nx de l'app restent dans des mounts locaux au builder et ne sont pas exportés dans les couches Docker. Sur un runner éphémère, le build Next.js reste donc un build à froid lorsque le commit change. Le premier build après ce changement de backend de cache doit également alimenter le cache GHCR.
 

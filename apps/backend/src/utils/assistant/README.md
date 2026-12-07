@@ -69,7 +69,7 @@ demande (`DEFAULT_TET_QUESTION`).
   demander dans une conversation interne, pour ne pas mêler la note à celle
   d'un usager.
 - Rien à configurer côté Crisp : le webhook et le jeton existants suffisent.
-  Déployer le backend, puis `apps/tools` (`cd-tools`, manuel).
+  Déployer le backend et `apps/tools` (`cd-preprod`, puis `cd-prod`).
 
 ## Évaluation
 
