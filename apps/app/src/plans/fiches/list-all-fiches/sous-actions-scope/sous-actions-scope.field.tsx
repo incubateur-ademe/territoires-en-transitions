@@ -3,6 +3,7 @@ import { Checkbox } from '@tet/ui';
 import { useId } from 'react';
 
 type Props = {
+  hintLabel?: string;
   /** `true` : les filtres s'appliquent aussi aux sous-actions */
   withSousActionsMatches: boolean;
   onChange: (withSousActionsMatches: boolean) => void;
@@ -10,6 +11,7 @@ type Props = {
 
 /** Interrupteur « Inclure les sous-actions » : étend les filtres aux sous-actions. */
 export const SousActionsScopeField = ({
+  hintLabel = appLabels.filtresPerimetreInfo,
   withSousActionsMatches,
   onChange,
 }: Props) => {
@@ -26,7 +28,7 @@ export const SousActionsScopeField = ({
         data-test="plans.fiches.filtres.perimetre.actions-et-sous-actions"
       />
       <p id={infoId} className="mt-2 mb-0 text-xs text-grey-7">
-        {appLabels.filtresPerimetreInfo}
+        {hintLabel}
       </p>
     </div>
   );
