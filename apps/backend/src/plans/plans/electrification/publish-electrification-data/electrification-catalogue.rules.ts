@@ -1,6 +1,6 @@
 import { ElectrificationConfig } from '@tet/domain/plans';
 import { ElectrificationDataIssue } from './publish-electrification-data.input';
-import { ElectrificationIssue } from '@tet/backend/plans/ai-plan-import/electrification/electrification-issue';
+import { ImportIssue } from '@tet/backend/plans/ai-plan-import/models/import-issue';
 
 export const electrificationCatalogueErrors = {
   DUPLICATE_CATALOGUE_REFERENCE:
@@ -43,7 +43,7 @@ export class ElectrificationCatalogueRules {
   /** Les incohérences du catalogue sont des erreurs de configuration à l'import. */
   static asConfigurationIssues(
     issues: ElectrificationCatalogueIssue[]
-  ): ElectrificationIssue[] {
+  ): ImportIssue[] {
     return issues.map((issue) => ({
       ...issue,
       kind: 'configuration-error' as const,

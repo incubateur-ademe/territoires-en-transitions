@@ -1,7 +1,4 @@
-import {
-  createIssueFactory,
-  ElectrificationIssue,
-} from '../electrification-issue';
+import { createIssueFactory, ImportIssue } from '../../models/import-issue';
 import type { PreparedElectrificationIndicateur } from '../resolve-fiches/electrification-fiches.schema';
 
 const messages = {
@@ -29,10 +26,7 @@ const messages = {
     message:
       'Une valeur différente existe déjà pour cet indicateur et cette période ; elle a été conservée.',
   },
-} as const satisfies Record<
-  string,
-  Pick<ElectrificationIssue, 'kind' | 'message'>
->;
+} as const satisfies Record<string, Pick<ImportIssue, 'kind' | 'message'>>;
 
 export class ElectrificationPersistenceErrors {
   static issue = createIssueFactory(messages);
@@ -43,7 +37,7 @@ export class ElectrificationPersistenceErrors {
       { mode: 'sous-action' }
     >['observation'],
     location: string
-  ): ElectrificationIssue | null {
+  ): ImportIssue | null {
     const {
       resultat,
       anneeResultat,

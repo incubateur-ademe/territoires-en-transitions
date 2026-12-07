@@ -6,7 +6,7 @@ import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { ResourceType } from '@tet/domain/users';
 import { ReadDocument } from '../../pipeline/document/document-page';
 import { electrificationEngagementsErrors } from '../resolve-engagements/electrification-engagements.errors';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import {
   ResolvedElectrificationFiches,
   resolveElectrificationFichesInputSchema,
@@ -53,7 +53,7 @@ export class PrepareElectrificationImportService {
         checkpoint: ElectrificationExtractionCheckpoint;
         prepared: ResolvedElectrificationFiches;
       },
-      ElectrificationIssue[]
+      ImportIssue[]
     >
   > {
     if (

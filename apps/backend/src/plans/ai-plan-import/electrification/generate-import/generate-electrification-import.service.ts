@@ -29,7 +29,7 @@ import { ElectrificationExtractionErrors } from '../extract-plan/electrification
 import { PrepareElectrificationImportService } from '../extract-plan/prepare-electrification-import.service';
 import { ElectrificationPersistenceErrors } from '../persist-import/electrification-persistence.errors';
 import { PersistElectrificationImportService } from '../persist-import/persist-electrification-import.service';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 
 /** Le profil prépare son document ; le cycle de vie et les effets restent communs. */
 @Injectable()
@@ -82,7 +82,7 @@ export class GenerateElectrificationImportService implements ImportGenerator {
     job: AiPlanImportJob,
     checkpoint: ElectrificationExtractionCheckpoint | null,
     telemetry: ImportJobTelemetry
-  ): Promise<Result<GeneratedImport, ElectrificationIssue[]>> {
+  ): Promise<Result<GeneratedImport, ImportIssue[]>> {
     const stepStates: StepStates = { ...electrificationImportStepStates };
     const initialized = await this.jobs.updateStepStates(
       job.id,
@@ -154,7 +154,7 @@ export class GenerateElectrificationImportService implements ImportGenerator {
       () =>
         this.transactions.executeSingle<
           { planId: number; createdFicheIds: number[] },
-          ElectrificationIssue[]
+          ImportIssue[]
         >(async (tx) => {
           const persisted = await this.persistence.persist(
             {
@@ -222,7 +222,7 @@ export class GenerateElectrificationImportService implements ImportGenerator {
       key: job.sourcePath,
     });
     if (!source.success)
-      return failure<ElectrificationIssue[]>([
+      return failure<ImportIssue[]>([
         ElectrificationExtractionErrors.issue('SOURCE_UNREADABLE'),
       ]);
     // Un job ou un fichier modifié ne doit jamais déclencher un OCR générique.
@@ -245,7 +245,7 @@ export class GenerateElectrificationImportService implements ImportGenerator {
     return success({ document: document.data });
   }
 
-  private persistenceFailed(): Result<never, ElectrificationIssue[]> {
+  private persistenceFailed(): Result<never, ImportIssue[]> {
     return failure([
       ElectrificationPersistenceErrors.issue(
         'ELECTRIFICATION_PERSISTENCE_FAILED'

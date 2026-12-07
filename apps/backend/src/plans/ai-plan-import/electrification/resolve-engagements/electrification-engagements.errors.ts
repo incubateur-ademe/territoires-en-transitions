@@ -1,7 +1,7 @@
 import {
   createIssueFactory,
-  type ElectrificationIssue,
-} from '../electrification-issue';
+  type ImportIssue,
+} from '../../models/import-issue';
 
 export const electrificationEngagementsErrors = {
   DUPLICATE_CATALOGUE_REFERENCE: {
@@ -124,10 +124,7 @@ export const electrificationEngagementsErrors = {
     kind: 'document-error',
     message: 'La valeur dépasse celle de la cible qui définit son plafond.',
   },
-} as const satisfies Record<
-  string,
-  Pick<ElectrificationIssue, 'kind' | 'message'>
->;
+} as const satisfies Record<string, Pick<ImportIssue, 'kind' | 'message'>>;
 
 export type ElectrificationEngagementsErrorCode =
   keyof typeof electrificationEngagementsErrors;
@@ -142,7 +139,7 @@ export class ElectrificationEngagementsErrors {
     numero: number,
     available: readonly number[],
     location?: string
-  ): ElectrificationIssue {
+  ): ImportIssue {
     return {
       ...electrificationEngagementsIssue('UNKNOWN_AXIS', location),
       message: `L'axe ${numero} ne figure pas dans le catalogue. Axes disponibles : ${available.join(
@@ -155,7 +152,7 @@ export class ElectrificationEngagementsErrors {
     numero: string,
     available: readonly string[],
     location?: string
-  ): ElectrificationIssue {
+  ): ImportIssue {
     return {
       ...electrificationEngagementsIssue('UNKNOWN_SUB_AXIS', location),
       message: `Le sous-axe ${numero} ne figure pas dans le catalogue. Sous-axes disponibles pour cet axe : ${
@@ -164,7 +161,7 @@ export class ElectrificationEngagementsErrors {
     };
   }
 
-  static invalidUnit(unit: string, location?: string): ElectrificationIssue {
+  static invalidUnit(unit: string, location?: string): ImportIssue {
     return {
       ...electrificationEngagementsIssue('INVALID_ENGAGEMENT_UNIT', location),
       message: `Renseignez la cible en ${unit}.`,
@@ -175,7 +172,7 @@ export class ElectrificationEngagementsErrors {
     unit: string,
     year: number,
     location?: string
-  ): ElectrificationIssue {
+  ): ImportIssue {
     return {
       ...electrificationEngagementsIssue('INVALID_ENGAGEMENT_PERIOD', location),
       message: `Renseignez la cible en ${unit} pour l'année ${year}.`,
@@ -186,7 +183,7 @@ export class ElectrificationEngagementsErrors {
     code: 'FREE_ELECTRIFICATION_AXIS' | 'FREE_ELECTRIFICATION_SUB_AXIS',
     titre: string,
     location?: string
-  ): ElectrificationIssue {
+  ): ImportIssue {
     const issue = electrificationEngagementsIssue(code, location);
     return {
       ...issue,
@@ -194,7 +191,7 @@ export class ElectrificationEngagementsErrors {
     };
   }
 
-  static duplicate(code: string, location?: string): ElectrificationIssue {
+  static duplicate(code: string, location?: string): ImportIssue {
     return {
       ...electrificationEngagementsIssue('DUPLICATE_ENGAGEMENT', location),
       message: `L'engagement ${code} est sélectionné plusieurs fois. Gardez une seule ligne pour cet engagement.`,
@@ -214,7 +211,7 @@ export class ElectrificationEngagementsErrors {
       maximum: number | null;
     },
     location?: string
-  ): ElectrificationIssue {
+  ): ImportIssue {
     const bounds =
       minimum !== null && maximum !== null
         ? `entre ${minimum} et ${maximum}`
@@ -240,7 +237,7 @@ export class ElectrificationEngagementsErrors {
       ceilingValue: number;
     },
     location?: string
-  ): ElectrificationIssue {
+  ): ImportIssue {
     return {
       ...electrificationEngagementsIssue(
         'INCONSISTENT_ENGAGEMENT_TARGETS',

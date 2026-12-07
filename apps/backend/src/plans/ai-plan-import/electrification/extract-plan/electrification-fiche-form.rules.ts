@@ -4,7 +4,7 @@ import { ElectrificationDocumentDates as Dates } from './electrification-documen
 import { ElectrificationIndicateursTableAdapter } from './electrification-indicateurs-table.adapter';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { ElectrificationConfig } from '@tet/domain/plans';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import { ElectrificationImportLocations as Locations } from '../electrification-import-locations';
 import { ElectrificationDocumentValues as Values } from './electrification-document-values.rules';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
@@ -38,7 +38,7 @@ type FicheForm = {
   fields: ElectrificationFicheFields;
   sousActions: Fiche['sousActions'];
   indicateurs: Fiche['indicateurs'];
-  issues: ElectrificationIssue[];
+  issues: ImportIssue[];
 };
 
 /** Lit les sections communes et délègue les tableaux variables à leur adaptateur. */
@@ -318,7 +318,7 @@ export class ElectrificationFicheFormRules {
     fields: ElectrificationFicheFields,
     placeholders: Partial<Record<ElectrificationFicheFieldName, string>>,
     context?: ElectrificationValueContext
-  ): Result<void, ElectrificationIssue[]> {
+  ): Result<void, ImportIssue[]> {
     const expected =
       cells.length === 1
         ? electrificationFichesDocument.headings
@@ -394,7 +394,7 @@ export class ElectrificationFicheFormRules {
   private static parseSousAction(
     row: Source[],
     context?: ElectrificationValueContext
-  ): Result<Fiche['sousActions'][number] | null, ElectrificationIssue[]> {
+  ): Result<Fiche['sousActions'][number] | null, ImportIssue[]> {
     if (row.length !== 2)
       return failure([
         Errors.issue('UNSUPPORTED_ELECTRIFICATION_STRUCTURE', row[0]?.location),

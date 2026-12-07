@@ -2,7 +2,7 @@ import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
 import { ElectrificationImportLocations as Locations } from '../electrification-import-locations';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { ReadDocument } from '../../pipeline/document/document-page';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 import { ElectrificationDocumentSource } from './electrification-extraction.schema';
 
@@ -18,7 +18,7 @@ export class ElectrificationDocumentRules {
     document: ReadDocument
   ): Result<
     { sources: ElectrificationDocumentSource[]; tables: DocumentTable[] },
-    ElectrificationIssue[]
+    ImportIssue[]
   > {
     if (document.kind !== 'docx')
       return failure([Errors.issue('UNSUPPORTED_ELECTRIFICATION_DOCUMENT')]);

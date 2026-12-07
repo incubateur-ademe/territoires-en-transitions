@@ -1,10 +1,7 @@
 import { prepareFicheErrors } from '../../prepare-fiche/prepare-fiche.errors';
 import { IndicateurPeriodicite } from '@tet/domain/indicateurs';
 import { StatutEnum } from '@tet/domain/plans';
-import {
-  createIssueFactory,
-  ElectrificationIssue,
-} from '../electrification-issue';
+import { createIssueFactory, ImportIssue } from '../../models/import-issue';
 
 export const electrificationFichesErrors = {
   ...prepareFicheErrors,
@@ -99,18 +96,12 @@ export const electrificationFichesErrors = {
     message:
       "Les références des actions n'ont pas pu être vérifiées. Réessayez plus tard.",
   },
-} as const satisfies Record<
-  string,
-  Pick<ElectrificationIssue, 'kind' | 'message'>
->;
+} as const satisfies Record<string, Pick<ImportIssue, 'kind' | 'message'>>;
 
 export class ElectrificationFichesErrors {
   static issue = createIssueFactory(electrificationFichesErrors);
 
-  static unknownReference(
-    reference: string,
-    location?: string
-  ): ElectrificationIssue {
+  static unknownReference(reference: string, location?: string): ImportIssue {
     return {
       ...this.issue('UNKNOWN_FICHE_REFERENCE', location),
       message: `Le code "${reference}" n'existe pas dans le catalogue des actions Électrification. Vérifiez-le dans le référentiel des actions.`,
@@ -121,7 +112,7 @@ export class ElectrificationFichesErrors {
     expected: IndicateurPeriodicite,
     supplied: string,
     location?: string
-  ): ElectrificationIssue {
+  ): ImportIssue {
     return {
       ...this.issue('INVALID_INDICATEUR_PERIODICITY', location),
       message: `La périodicité de cet indicateur est ${expected}, mais le document fournit une valeur de périodicité ${supplied}. Contactez le support TeT avec votre document pour vérifier la définition à utiliser. Ne répartissez pas une valeur annuelle entre plusieurs périodes.`,
@@ -132,7 +123,7 @@ export class ElectrificationFichesErrors {
     expected: IndicateurPeriodicite,
     supplied: IndicateurPeriodicite,
     location: string
-  ): ElectrificationIssue {
+  ): ImportIssue {
     const issue = this.issue(
       'INCOMPATIBLE_INDICATEUR_VALUES_IGNORED',
       location

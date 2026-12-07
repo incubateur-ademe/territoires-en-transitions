@@ -1,5 +1,5 @@
 import { ElectrificationConfig } from '@tet/domain/plans';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import { ElectrificationEngagementsErrors as Errors } from './electrification-engagements.errors';
 
 type Engagement = ElectrificationConfig['engagements'][number];
@@ -10,8 +10,8 @@ export class ElectrificationEngagementValuesRules {
   static validate(
     definition: Engagement,
     values: TargetValue[]
-  ): ElectrificationIssue[] {
-    const issues: ElectrificationIssue[] = [];
+  ): ImportIssue[] {
+    const issues: ImportIssue[] = [];
     for (const cible of definition.cibles) {
       const extracted = values.find(({ key }) => key === cible.key);
       if (extracted?.valeur == null) continue;

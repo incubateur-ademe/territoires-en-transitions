@@ -4,8 +4,8 @@ import type { DocumentValueRejection } from '../../pipeline/document/document-va
 import { electrificationFichesErrors } from '../resolve-fiches/electrification-fiches.errors';
 import {
   createIssueFactory,
-  type ElectrificationIssue,
-} from '../electrification-issue';
+  type ImportIssue,
+} from '../../models/import-issue';
 import { aiPlanImportJobErrorMessages } from '../../ai-plan-import.errors';
 import { ElectrificationImportLocations as Locations } from '../electrification-import-locations';
 import type { ElectrificationDocumentSource } from './electrification-extraction.schema';
@@ -248,10 +248,7 @@ export const electrificationExtractionErrors = {
     message:
       "La destination du lien est illisible. Renseignez le code ou l'URL dans le document.",
   },
-} as const satisfies Record<
-  string,
-  Pick<ElectrificationIssue, 'kind' | 'message'>
->;
+} as const satisfies Record<string, Pick<ImportIssue, 'kind' | 'message'>>;
 
 export class ElectrificationExtractionErrors {
   static issue = createIssueFactory(electrificationExtractionErrors);
@@ -260,7 +257,7 @@ export class ElectrificationExtractionErrors {
     debut: string | null,
     fin: string | null,
     location?: string
-  ): ElectrificationIssue {
+  ): ImportIssue {
     return this.valueIssue('INVALID_ELECTRIFICATION_DATES', {
       text: `début : ${debut}, fin : ${fin}`,
       location,
@@ -270,7 +267,7 @@ export class ElectrificationExtractionErrors {
   static unexpectedLabel(
     source: ElectrificationDocumentSource,
     expected: readonly string[]
-  ): ElectrificationIssue {
+  ): ImportIssue {
     return {
       ...this.issue('UNSUPPORTED_ELECTRIFICATION_STRUCTURE', source.location),
       message: `Libellé trouvé : "${source.text}". ${
@@ -284,7 +281,7 @@ export class ElectrificationExtractionErrors {
   static interpretedUnit(
     source: ElectrificationDocumentSource,
     unit: string
-  ): ElectrificationIssue {
+  ): ImportIssue {
     const issue = this.issue(
       'INTERPRETED_ELECTRIFICATION_UNIT',
       source.location
@@ -298,7 +295,7 @@ export class ElectrificationExtractionErrors {
   static interpretedLabel(
     source: ElectrificationDocumentSource,
     label: string
-  ): ElectrificationIssue {
+  ): ImportIssue {
     return {
       ...this.issue('INTERPRETED_ELECTRIFICATION_LABEL', source.location),
       message: `Libellé "${source.text}" lu comme "${label}".`,
@@ -309,7 +306,7 @@ export class ElectrificationExtractionErrors {
     cells: ElectrificationDocumentSource[],
     expected: readonly (readonly string[])[],
     location: string
-  ): ElectrificationIssue {
+  ): ImportIssue {
     const found = cells.map(({ text }) => `"${text}"`).join(' | ');
     const headers = expected
       .map((labels) => labels.map((label) => `"${label}"`).join(' | '))
@@ -323,7 +320,7 @@ export class ElectrificationExtractionErrors {
   static invalidTarget(
     source: ElectrificationDocumentSource,
     targets: ElectrificationConfig['engagements'][number]['cibles']
-  ): ElectrificationIssue {
+  ): ImportIssue {
     const issue = this.valueIssue('INVALID_ELECTRIFICATION_TARGET', source);
     const expected = targets.map(
       ({ libelleSource, uniteImport, reglesImport }) =>
@@ -341,7 +338,7 @@ export class ElectrificationExtractionErrors {
       | 'UNTOLERATED_ELECTRIFICATION_ENGAGEMENT',
     source: Pick<ElectrificationDocumentSource, 'text' | 'location'>,
     engagement: { code: string; libelleSource: string }
-  ): ElectrificationIssue {
+  ): ImportIssue {
     const issue = this.issue(
       code,
       Locations.entity('engagement', source.text, source.location)
@@ -355,7 +352,7 @@ export class ElectrificationExtractionErrors {
   static rejectedValue(
     reason: DocumentValueRejection['reason'],
     source: ElectrificationDocumentSource
-  ): ElectrificationIssue {
+  ): ImportIssue {
     const codes = {
       approximation: 'APPROXIMATE_ELECTRIFICATION_VALUE',
       ambiguity: 'UNRESOLVED_ELECTRIFICATION_VALUE',
@@ -372,7 +369,7 @@ export class ElectrificationExtractionErrors {
   static valueIssue(
     code: keyof typeof electrificationExtractionErrors,
     source: Pick<ElectrificationDocumentSource, 'text'> & { location?: string }
-  ): ElectrificationIssue {
+  ): ImportIssue {
     const issue = this.issue(code, source.location);
     return {
       ...issue,

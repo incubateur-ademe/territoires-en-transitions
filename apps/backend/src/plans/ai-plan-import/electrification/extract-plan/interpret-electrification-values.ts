@@ -9,7 +9,7 @@ import {
   documentValueResponseSchema,
 } from '../../pipeline/document/document-value.schema';
 import { ReadDocument } from '../../pipeline/document/document-page';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import { ElectrificationExtractionCheckpoint } from './electrification-extraction-checkpoint.schema';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 import { ElectrificationValueInterpretationRules as Rules } from './electrification-value-interpretation.rules';
@@ -58,9 +58,7 @@ export class InterpretElectrificationValues {
     catalogue: ElectrificationConfig;
     llm: Pick<LlmService, 'generateStructured'>;
     signal?: AbortSignal;
-  }): Promise<
-    Result<ElectrificationExtractionCheckpoint, ElectrificationIssue[]>
-  > {
+  }): Promise<Result<ElectrificationExtractionCheckpoint, ImportIssue[]>> {
     const values = await this.readValues(input);
     if (!values.success) return values;
     // Les valeurs peuvent fournir l'unité. N'interpréter le titre qu'après leur lecture.
@@ -93,7 +91,7 @@ export class InterpretElectrificationValues {
     llm,
     ...input
   }: Parameters<typeof InterpretElectrificationValues.run>[0]): Promise<
-    Result<ElectrificationExtractionCheckpoint, ElectrificationIssue[]>
+    Result<ElectrificationExtractionCheckpoint, ImportIssue[]>
   > {
     const fields = await InterpretElectrificationFields.run({ ...input, llm });
     if (!fields.success) return fields;
@@ -251,10 +249,10 @@ export class InterpretElectrificationValues {
   }
 
   private static getUnrelatedErrors(
-    issues: ElectrificationIssue[],
+    issues: ImportIssue[],
     values: ElectrificationValueRequest[],
     engagements: ElectrificationEngagementMatchRequest[] = []
-  ): ElectrificationIssue[] {
+  ): ImportIssue[] {
     return issues.filter(
       ({ location, code }) =>
         !values.some(
