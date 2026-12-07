@@ -1,0 +1,46 @@
+import { z } from 'zod';
+
+export const documentDateInterpretationSchema = z
+  .strictObject({
+    status: z.enum(['extracted', 'absent', 'unresolved']),
+    // Citation de la date, de la cellule entière pour une absence, ou null en cas d'incertitude.
+    value: z.string().min(1).nullable(),
+  })
+  .refine(
+    ({ status, value }) => (status === 'unresolved') === (value === null)
+  );
+
+export const documentUnitInterpretationSchema = z.strictObject({
+  // Une unité peut comporter plusieurs mots.
+  value: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .regex(/^[^\r\n]+$/)
+    .nullable(),
+  quote: z.string(),
+});
+
+/** Une décision de lecture porte toujours sur une cellule originale. */
+export const documentFieldInterpretationSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    sourceId: z.string().min(1),
+    text: z.string(),
+    kind: z.literal('label'),
+    value: z.string().nullable(),
+  }),
+  documentUnitInterpretationSchema.omit({ quote: true }).extend({
+    sourceId: z.string().min(1),
+    text: z.string(),
+    kind: z.literal('unit'),
+  }),
+  documentDateInterpretationSchema.safeExtend({
+    sourceId: z.string().min(1),
+    text: z.string(),
+    kind: z.literal('date'),
+  }),
+]);
+export type DocumentFieldInterpretation = z.infer<
+  typeof documentFieldInterpretationSchema
+>;

@@ -10,7 +10,7 @@ import {
 } from './electrification-extraction.schema';
 import { electrificationEngagementInterpretationSchema } from './electrification-engagement-interpretation.schema';
 import { electrificationExtractionErrors } from './electrification-extraction.errors';
-import { electrificationFieldInterpretationSchema } from './electrification-field-interpretation.schema';
+import { documentFieldInterpretationSchema } from '../../pipeline/document/document-field.schema';
 
 /** Brouillon documentaire seulement. La reprise résout à nouveau les objets TeT. */
 export const electrificationExtractionCheckpointSchema = z
@@ -25,7 +25,7 @@ export const electrificationExtractionCheckpointSchema = z
     response: electrificationExtractionResponseSchema,
     sources: z.array(electrificationDocumentSourceSchema).min(1),
     interpretations: z.array(documentValueInterpretationSchema),
-    fieldInterpretations: z.array(electrificationFieldInterpretationSchema),
+    fieldInterpretations: z.array(documentFieldInterpretationSchema),
     warnings: z
       .array(importReportSchema.shape.issues.element)
       .refine((issues) => issues.every(({ kind }) => kind === 'warning')),

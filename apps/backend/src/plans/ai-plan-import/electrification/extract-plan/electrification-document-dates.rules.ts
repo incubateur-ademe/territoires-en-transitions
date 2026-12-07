@@ -1,10 +1,8 @@
-import { z } from 'zod';
 import { DocumentValues } from '../../pipeline/document/document-values.rules';
 import {
   DocumentDates,
   DateBoundary,
 } from '../../pipeline/document/document-dates.rules';
-import { electrificationDateInterpretationSchema } from './electrification-field-interpretation.schema';
 import { ElectrificationDocumentSource as Source } from './electrification-extraction.schema';
 import { ElectrificationValueContext } from './electrification-value-interpretation.schema';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
@@ -62,21 +60,5 @@ export class ElectrificationDocumentDates {
         Errors.valueIssue('REVIEW_ELECTRIFICATION_DATE', source)
       );
     return date;
-  }
-
-  static interpret(
-    text: string,
-    response: z.infer<typeof electrificationDateInterpretationSchema>,
-    boundary: DateBoundary
-  ): z.infer<typeof electrificationDateInterpretationSchema> {
-    if (
-      response.value &&
-      (response.status === 'absent'
-        ? DocumentValues.hasAbsenceEvidence(text, response.value)
-        : response.status === 'extracted' &&
-          DocumentDates.fromQuote(text, response.value, boundary))
-    )
-      return response;
-    return { status: 'unresolved', value: null };
   }
 }
