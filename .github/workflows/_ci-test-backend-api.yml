@@ -42,19 +42,16 @@ jobs:
         shell: bash
         run: docker network create ${{ vars.SUPABASE_NETWORK }} || true
 
-      - name: Start supabase in background (while installing deps)
-        id: start-supabase
-        background: true
+      # Concurrent action steps can truncate event.json while another action reads it.
+      # Keep service and Node setup sequential: https://github.com/actions/runner/pull/4675
+      - name: Start supabase
         uses: ./.github/actions/database/supabase/start
         with:
           network: ${{ vars.SUPABASE_NETWORK }}
           api-url: ${{ vars.SUPABASE_API_URL }}
-          # Restore + pull run inside this backgrounded step so setup can overlap dependency install.
           pull: ${{ !env.ACT }}
 
-      - name: Start redis in background
-        id: start-redis
-        background: true
+      - name: Start redis
         uses: ./.github/actions/database/redis/start
         with:
           network: ${{ vars.SUPABASE_NETWORK }}
@@ -77,12 +74,7 @@ jobs:
 
       - name: Build shared test dependencies once
         if: ${{ inputs.run-backend || inputs.run-api }}
-        id: build-backend
         run: pnpm nx build backend
-        background: true
-
-      - name: Wait for service startup steps
-        wait: [start-supabase, start-redis, build-backend]
 
       - run: node -e "console.log('CPU cores:', require('os').cpus().length)"
 

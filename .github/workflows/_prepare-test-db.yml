@@ -66,21 +66,22 @@ jobs:
           docker rm supabase_db_tet  || echo "container already removed"
           docker volume rm supabase_db_tet || echo "volume already removed"
 
-      - parallel:
-          - name: Start supabase
-            if: ${{ steps.is_available.outputs.exists != 'success' }}
-            uses: ./.github/actions/database/supabase/start
-            with:
-              network: ${{ vars.SUPABASE_NETWORK }}
-              pull: ${{ !env.ACT }}
+      # These actions both read event.json; serialize their setup to avoid runner races.
+      # https://github.com/actions/runner/pull/4675
+      - name: Start supabase
+        if: ${{ steps.is_available.outputs.exists != 'success' }}
+        uses: ./.github/actions/database/supabase/start
+        with:
+          network: ${{ vars.SUPABASE_NETWORK }}
+          pull: ${{ !env.ACT }}
 
-          - name: Prepare Node deps for imports
-            if: ${{ steps.is_available.outputs.exists != 'success' }}
-            uses: ./.github/actions/node/pnpm-prepare
-            with:
-              cache-key: ${{ inputs.pnpm-cache-key }}
-              bryntum-access-token: ${{ secrets.BRYNTUM_ACCESS_TOKEN }}
-              install-canvas-deps: 'true'
+      - name: Prepare Node deps for imports
+        if: ${{ steps.is_available.outputs.exists != 'success' }}
+        uses: ./.github/actions/node/pnpm-prepare
+        with:
+          cache-key: ${{ inputs.pnpm-cache-key }}
+          bryntum-access-token: ${{ secrets.BRYNTUM_ACCESS_TOKEN }}
+          install-canvas-deps: 'true'
 
       - parallel:
           - name: Sqitch deploy (local)
