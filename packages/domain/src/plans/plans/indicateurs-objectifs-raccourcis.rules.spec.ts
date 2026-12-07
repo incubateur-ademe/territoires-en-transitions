@@ -23,10 +23,10 @@ const avecResultats = (
 ) =>
   indicateur({
     resultats: {
-      source: { type: 'collectivite' },
       points: points.map(([annee, valeur]) => ({
         dateValeur: `${annee}-01-01`,
         valeur,
+        source: { type: 'collectivite' },
       })),
     },
     objectifs: objectifs.map(([annee, valeur]) => ({ annee, valeur })),
