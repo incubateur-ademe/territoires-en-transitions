@@ -25,6 +25,11 @@ export const indicateursLabels = {
   indicateurValeurAbsente: 'Non renseigné',
   indicateurSousIndicateursTotal: 'Total',
   indicateurSousIndicateursTotalSomme: 'Total (somme)',
+  indicateurSegmentationSecteur: 'Par secteurs',
+  indicateurSegmentationVecteur: 'Par vecteurs',
+  indicateurSegmentationVecteurFiliere: 'Indicateurs vecteur par filière',
+  indicateurSegmentationFiliere: 'Indicateurs par filière',
+  indicateurSegmentationAutre: 'Autres indicateurs',
   indicateurSousIndicateursObjectifDe: ({ label }: { label: string }) =>
     `Objectif – ${label}`,
   indicateurValeurSourceAbsente: '-',
