@@ -1,12 +1,11 @@
 import { electrificationImportLabels } from '@tet/backend/plans/plans/electrification/config/electrification-import.config';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
-import { escapeRegExp } from 'es-toolkit';
+import { electrificationEngagementsDocument } from '@tet/backend/plans/plans/electrification/config/electrification-engagements-document.config';
 import type { ImportSource } from '../../models/import-source.schema';
-import { ImportReferenceRules } from '../../resolve-import-reference/import-reference.rules';
+import { ImportReferenceEvidence } from '../../resolve-import-reference/import-reference-evidence.rules';
 import type { ElectrificationIssue } from '../electrification-issue';
 import { ElectrificationImportLocations as Locations } from '../electrification-import-locations';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
-import { electrificationEngagementsDocument } from '@tet/backend/plans/plans/electrification/config/electrification-engagements-document.config';
 import {
   ElectrificationDocumentDraft,
   electrificationDocumentDraftSchema,
@@ -296,49 +295,17 @@ export class ElectrificationExtractionRules {
       return failure(
         Errors.issue('INVALID_EXTRACTION_SOURCE', source?.location)
       );
-    if (source.links.some((link) => link.target === null))
-      return failure(
-        Errors.issue('UNREADABLE_EXTRACTION_REFERENCE', source.location)
-      );
-    const targets = [...new Set(source.links.map((link) => link.target))];
-    if (targets.length > 1)
-      return failure(
-        Errors.issue('CONFLICTING_EXTRACTION_REFERENCES', source.location)
-      );
-    const target = targets[0];
-    if (target) {
-      if (
-        input.value !== null &&
-        input.value !== target &&
-        !source.links.some((link) => link.text.trim() === input.value)
-      )
-        return failure(
-          Errors.issue('CONFLICTING_EXTRACTION_REFERENCES', source.location)
-        );
-      return success(target);
-    }
-    // Ne pas accepter "A-1" comme preuve lorsque le document porte "A-10".
-    const codeBoundary = '[^\\p{L}\\p{N}_./-]';
-    if (
-      input.value === null ||
-      !new RegExp(
-        `(?:^|${codeBoundary})${escapeRegExp(
-          input.value
-        )}(?:$|${codeBoundary})`,
-        'u'
-      ).test(source.text)
-    )
-      return failure(
-        Errors.issue('INVALID_EXTRACTION_REFERENCE', source.location)
-      );
-    if (
-      !ImportReferenceRules.isUrlReference(input.value) &&
-      /\s+[/|]\s+|[,;]/u.test(input.value)
-    ) {
+    const resolved = ImportReferenceEvidence.resolve(input.value, source);
+    if (resolved.success) return resolved;
+    if (resolved.error === 'multiple-codes')
       return failure(
         Errors.valueIssue('CONFLICTING_EXTRACTION_REFERENCES', source)
       );
-    }
-    return success(input.value);
+    const codes = {
+      invalid: 'INVALID_EXTRACTION_REFERENCE',
+      'unreadable-link': 'UNREADABLE_EXTRACTION_REFERENCE',
+      'conflicting-links': 'CONFLICTING_EXTRACTION_REFERENCES',
+    } as const;
+    return failure(Errors.issue(codes[resolved.error], source.location));
   }
 }

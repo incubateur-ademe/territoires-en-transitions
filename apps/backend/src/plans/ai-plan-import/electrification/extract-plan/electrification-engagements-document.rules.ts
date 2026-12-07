@@ -1,23 +1,23 @@
-import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { ElectrificationConfig } from '@tet/domain/plans';
+import { electrificationEngagementsDocument } from '@tet/backend/plans/plans/electrification/config/electrification-engagements-document.config';
+import { ElectrificationCatalogueRules } from '@tet/backend/plans/plans/electrification/publish-electrification-data/electrification-catalogue.rules';
+import { DocumentValues } from '../../pipeline/document/document-values.rules';
+import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
 import { ElectrificationIssue } from '../electrification-issue';
 import { ElectrificationImportLocations as Locations } from '../electrification-import-locations';
+import { ElectrificationEngagementValuesRules } from '../resolve-engagements/electrification-engagement-values.rules';
+import { ElectrificationEngagementsErrors } from '../resolve-engagements/electrification-engagements.errors';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
-import { ElectrificationDocumentValues as Values } from './electrification-document-values.rules';
 import {
   ElectrificationDocumentSource,
   ElectrificationExtractionResponse,
 } from './electrification-extraction.schema';
-import { electrificationEngagementsDocument } from '@tet/backend/plans/plans/electrification/config/electrification-engagements-document.config';
 import { ElectrificationValueInterpretationRules as Interpretation } from './electrification-value-interpretation.rules';
 import {
   ElectrificationValueContext,
   ElectrificationValueRequest,
 } from './electrification-value-interpretation.schema';
-import { ElectrificationCatalogueRules } from '@tet/backend/plans/plans/electrification/publish-electrification-data/electrification-catalogue.rules';
-import { ElectrificationEngagementValuesRules } from '../resolve-engagements/electrification-engagement-values.rules';
-import { ElectrificationEngagementsErrors } from '../resolve-engagements/electrification-engagements.errors';
 
 type Table = ElectrificationDocumentSource[][];
 type Engagement = ElectrificationExtractionResponse['engagements'][number];
@@ -91,7 +91,7 @@ export class ElectrificationEngagementsDocumentRules {
       if (axeCell.text.trim()) axe = axeCell.text;
 
       const selectionText = this.normalize(selection.text);
-      const retained = Values.boolean(selectionText);
+      const retained = DocumentValues.boolean(selectionText);
       if (retained === false) continue;
       if (!selectionText && !cible.text.trim()) continue;
       if (retained !== true) {
@@ -273,7 +273,7 @@ export class ElectrificationEngagementsDocumentRules {
     if (
       pending ||
       (values === null &&
-        Interpretation.numbers(source.text).length > 0 &&
+        DocumentValues.numbers(source.text).length > 0 &&
         !context?.interpretations?.some(
           (item) => item.sourceId === source.id && item.status === 'unresolved'
         ))
