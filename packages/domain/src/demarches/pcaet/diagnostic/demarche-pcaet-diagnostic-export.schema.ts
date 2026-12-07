@@ -60,6 +60,12 @@ export type PcaetDiagnosticExportIndicateur = z.infer<
  * vierge.
  */
 export const pcaetDiagnosticExportVulnerabiliteSchema = z.object({
+  /**
+   * Code du socle de la thématique de la ligne, `null` pour une thématique
+   * ajoutée par la collectivité : rapproche les lignes de plusieurs dépôts
+   * sans dépendre du libellé.
+   */
+  code: z.nullable(z.string()),
   thematique: z.string(),
   sousThematique: z.nullable(z.string()),
   niveauActuel: z.nullable(demarchePcaetVulnerabiliteNiveauSchema),

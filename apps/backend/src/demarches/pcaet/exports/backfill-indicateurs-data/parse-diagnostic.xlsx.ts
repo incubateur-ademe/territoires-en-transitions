@@ -6,6 +6,7 @@ import {
   PCAET_DIAGNOSTIC_INDICATEURS,
   pcaetDiagnosticExportSchema,
   type DemarchePcaetVulnerabiliteNiveau,
+  type DemarchePcaetVulnerabiliteThematique,
   type PcaetDiagnosticExport,
   type PcaetDiagnosticExportIndicateur,
   type PcaetDiagnosticExportValeur,
@@ -37,11 +38,18 @@ const ANNEE_HEADER = /^(\d{4}) (Résultat|Objectif)$/;
  * génération de ces classeurs, à partir de l'identifiant, et la colonne
  * « Catégorie » doit le confirmer.
  *
+ * Le code d'une thématique de vulnérabilité n'est pas dans le classeur : il
+ * vient des thématiques de la démarche (`thematiques`), par le libellé. Un
+ * libellé qu'elles ne connaissent pas (thématique renommée ou supprimée
+ * depuis) est refusé : sinon une thématique du socle passerait pour une
+ * thématique ajoutée, sans code.
+ *
  * Tout écart à cette mise en page lève une erreur : mieux vaut une ligne non
  * reprise que des données fausses.
  */
 export const parseDiagnosticXLSX = async (
-  buffer: Buffer
+  buffer: Buffer,
+  { thematiques }: { thematiques: ThematiqueConnue[] }
 ): Promise<PcaetDiagnosticExport> => {
   const workbook = new Workbook();
   // Le type attendu par exceljs date d'avant les génériques de `Buffer`.
@@ -55,8 +63,37 @@ export const parseDiagnosticXLSX = async (
   return pcaetDiagnosticExportSchema.parse({
     version: PCAET_DIAGNOSTIC_EXPORT_VERSION,
     indicateurs: parseIndicateurs(getWorksheet(workbook, 'Indicateurs')),
-    vulnerabilite: parseVulnerabilite(getWorksheet(workbook, 'Vulnérabilité')),
+    vulnerabilite: parseVulnerabilite(
+      getWorksheet(workbook, 'Vulnérabilité'),
+      indexCodes(thematiques)
+    ),
   });
+};
+
+type ThematiqueConnue = Pick<
+  DemarchePcaetVulnerabiliteThematique,
+  'id' | 'code' | 'label' | 'parentId'
+>;
+
+/** Clé d'une ligne de l'onglet : thématique, puis sous-thématique s'il y a lieu. */
+const thematiqueKey = (thematique: string, sousThematique: string | null) =>
+  sousThematique === null ? thematique : `${thematique}\u0000${sousThematique}`;
+
+const indexCodes = (
+  thematiques: ThematiqueConnue[]
+): Map<string, string | null> => {
+  const labels = new Map(thematiques.map(({ id, label }) => [id, label]));
+  return new Map(
+    thematiques.map(({ code, label, parentId }) => {
+      const parent = parentId === null ? undefined : labels.get(parentId);
+      return [
+        parent === undefined
+          ? thematiqueKey(label, null)
+          : thematiqueKey(parent, label),
+        code,
+      ];
+    })
+  );
 };
 
 const getWorksheet = (workbook: Workbook, name: string): Worksheet => {
@@ -169,7 +206,8 @@ const NIVEAUX_BY_LABEL = new Map(
 );
 
 const parseVulnerabilite = (
-  worksheet: Worksheet
+  worksheet: Worksheet,
+  codes: Map<string, string | null>
 ): PcaetDiagnosticExportVulnerabilite[] => {
   const header = readRow(worksheet.getRow(1));
   assertHeaders(
@@ -207,7 +245,16 @@ const parseVulnerabilite = (
       return niveau;
     };
     const sous = sousThematique || null;
+    const code = codes.get(thematiqueKey(thematique, sous));
+    if (code === undefined) {
+      throw new Error(
+        `Ligne ${number} : thématique « ${
+          sous === null ? thematique : `${thematique} / ${sous}`
+        } » inconnue de la démarche`
+      );
+    }
     return {
+      code,
       thematique,
       sousThematique: sous,
       niveauActuel: toNiveau(niveauActuel),

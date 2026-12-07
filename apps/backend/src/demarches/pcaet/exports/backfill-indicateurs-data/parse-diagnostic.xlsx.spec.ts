@@ -14,6 +14,12 @@ import {
 } from './parse-diagnostic.test-fixture';
 import { parseDiagnosticXLSX } from './parse-diagnostic.xlsx';
 
+/** Relit un classeur avec les thématiques du diagnostic témoin. */
+const parse = (buffer: Buffer) =>
+  parseDiagnosticXLSX(buffer, {
+    thematiques: diagnostic.vulnerabilite.thematiques,
+  });
+
 const toBuffer = async (workbook: Workbook) =>
   Buffer.from(await workbook.xlsx.writeBuffer());
 
@@ -77,15 +83,13 @@ describe('parseDiagnosticXLSX', () => {
       join(__dirname, 'parse-diagnostic.legacy.xlsx')
     );
 
-    expect(await parseDiagnosticXLSX(legacy)).toEqual(
-      toPcaetDiagnosticExport(diagnostic)
-    );
+    expect(await parse(legacy)).toEqual(toPcaetDiagnosticExport(diagnostic));
   });
 
   it('retrouve les données dont le classeur a été rendu', async () => {
     const data = toPcaetDiagnosticExport(diagnostic);
 
-    const parsed = await parseDiagnosticXLSX(await exportDiagnosticXLSX(data));
+    const parsed = await parse(await exportDiagnosticXLSX(data));
 
     expect(parsed).toEqual(data);
     // Le cas témoin a bien de quoi se tromper.
@@ -100,24 +104,44 @@ describe('parseDiagnosticXLSX', () => {
 
   it("refuse une catégorie qui n'est pas celle de l'écran", async () => {
     await expect(
-      parseDiagnosticXLSX(await renderWithCell('Indicateurs', 'C2', 'Autre'))
+      parse(await renderWithCell('Indicateurs', 'C2', 'Autre'))
     ).rejects.toThrow(/catégorie « Autre »/);
   });
 
   it('refuse un niveau de vulnérabilité inconnu', async () => {
     await expect(
-      parseDiagnosticXLSX(
-        await renderWithCell('Vulnérabilité', 'C2', 'Extrême')
-      )
+      parse(await renderWithCell('Vulnérabilité', 'C2', 'Extrême'))
     ).rejects.toThrow(/niveau « Extrême » inconnu/);
+  });
+
+  it('reprend le code du socle et refuse une thématique inconnue de la démarche', async () => {
+    const { vulnerabilite } = await parse(
+      await exportDiagnosticXLSX(toPcaetDiagnosticExport(diagnostic))
+    );
+    expect(
+      vulnerabilite.map(({ code, thematique, sousThematique }) => [
+        code,
+        thematique,
+        sousThematique,
+      ])
+    ).toEqual([
+      ['ressource_eau', 'Ressource en eau', null],
+      ['risques_naturels', 'Risques naturels', null],
+      [null, 'Risques naturels', 'Inondations'],
+      [null, 'Tourisme', null],
+    ]);
+
+    await expect(
+      parse(await renderWithCell('Vulnérabilité', 'A2', 'Ressource en air'))
+    ).rejects.toThrow(/thématique « Ressource en air » inconnue/);
   });
 
   it('refuse une cellule renseignée au-delà du dernier en-tête', async () => {
     await expect(
-      parseDiagnosticXLSX(await renderWithCell('Indicateurs', 'AZ2', 'x'))
+      parse(await renderWithCell('Indicateurs', 'AZ2', 'x'))
     ).rejects.toThrow(/Ligne 2 de « Indicateurs » : cellule renseignée hors/);
     await expect(
-      parseDiagnosticXLSX(await renderWithCell('Vulnérabilité', 'Z2', 'x'))
+      parse(await renderWithCell('Vulnérabilité', 'Z2', 'x'))
     ).rejects.toThrow(/Ligne 2 de « Vulnérabilité » : cellule renseignée hors/);
   });
 
@@ -136,7 +160,7 @@ describe('parseDiagnosticXLSX', () => {
     expect(resultats.length).toBeGreaterThan(1);
     header.getCell(resultats[1]).value = header.getCell(resultats[0]).value;
 
-    await expect(parseDiagnosticXLSX(await toBuffer(workbook))).rejects.toThrow(
+    await expect(parse(await toBuffer(workbook))).rejects.toThrow(
       /Colonne en double dans « Indicateurs »/
     );
   });
@@ -145,7 +169,7 @@ describe('parseDiagnosticXLSX', () => {
     const workbook = new Workbook();
     workbook.addWorksheet('Feuille 1').addRow(['Identifiant']);
 
-    await expect(parseDiagnosticXLSX(await toBuffer(workbook))).rejects.toThrow(
+    await expect(parse(await toBuffer(workbook))).rejects.toThrow(
       /Onglets inattendus/
     );
   });
@@ -156,8 +180,6 @@ describe('parseDiagnosticXLSX', () => {
       indicateurs: [],
       vulnerabilite: [],
     };
-    expect(
-      await parseDiagnosticXLSX(await exportDiagnosticXLSX(empty))
-    ).toEqual(empty);
+    expect(await parse(await exportDiagnosticXLSX(empty))).toEqual(empty);
   });
 });
