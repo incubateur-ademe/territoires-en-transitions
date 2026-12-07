@@ -136,6 +136,7 @@ const toVulnerabilite = ({
   return orderThematiques(thematiques).map(({ thematique, parent }) => {
     const ligne = lignesByThematique.get(thematique.id);
     return {
+      code: thematique.code,
       thematique: parent?.label ?? thematique.label,
       sousThematique: parent ? thematique.label : null,
       niveauActuel: ligne?.niveauMaintenant ?? null,

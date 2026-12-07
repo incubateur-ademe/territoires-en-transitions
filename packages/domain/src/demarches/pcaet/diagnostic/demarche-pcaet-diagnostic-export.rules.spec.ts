@@ -328,6 +328,7 @@ describe('toPcaetDiagnosticExport', () => {
 
     expect(data.vulnerabilite).toEqual([
       {
+        code: 'ressource_eau',
         thematique: 'Ressource en eau',
         sousThematique: null,
         niveauActuel: 'moyen',
@@ -337,6 +338,7 @@ describe('toPcaetDiagnosticExport', () => {
         objectifs2100: null,
       },
       expect.objectContaining({
+        code: null,
         thematique: 'Risques naturels',
         sousThematique: null,
         niveauActuel: null,

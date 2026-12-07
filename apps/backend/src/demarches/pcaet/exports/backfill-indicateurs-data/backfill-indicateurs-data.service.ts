@@ -6,6 +6,7 @@ import { isEqual } from 'es-toolkit';
 import { BuildDemarchePcaetWorkbooksService } from '../build-workbooks/build-demarche-pcaet-workbooks.service';
 import { DemarchePcaetExportRepository } from '../demarche-pcaet-export.repository';
 import { DEMARCHE_PCAET_EXPORTS_BUCKET } from '../demarche-pcaet-exports-storage.service';
+import { DemarchePcaetVulnerabiliteRepository } from '../../shared/demarche-pcaet-vulnerabilite.repository';
 import type { DemarchePcaetExportTransition } from '../../shared/models/demarche-pcaet-export.table';
 import { parseDiagnosticXLSX } from './parse-diagnostic.xlsx';
 
@@ -55,7 +56,8 @@ export class BackfillIndicateursDataService {
   constructor(
     private readonly exportRepository: DemarchePcaetExportRepository,
     private readonly documentStorageService: DocumentStorageService,
-    private readonly buildWorkbooksService: BuildDemarchePcaetWorkbooksService
+    private readonly buildWorkbooksService: BuildDemarchePcaetWorkbooksService,
+    private readonly vulnerabiliteRepository: DemarchePcaetVulnerabiliteRepository
   ) {}
 
   async backfill({
@@ -127,7 +129,12 @@ export class BackfillIndicateursDataService {
       throw new Error(`Classeur illisible dans le stockage : ${storagePath}`);
     }
 
-    const data = await parseDiagnosticXLSX(file.data.buffer);
+    const thematiques =
+      await this.vulnerabiliteRepository.listThematiquesDeLaDemarche({
+        demarcheId,
+        collectiviteId,
+      });
+    const data = await parseDiagnosticXLSX(file.data.buffer, { thematiques });
     // Une base illisible n'empêche pas la reprise : le classeur fait foi, la
     // comparaison est seulement indicative.
     const live = await this.buildWorkbooksService.loadIndicateursData({
