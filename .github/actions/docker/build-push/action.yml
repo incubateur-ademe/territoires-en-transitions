@@ -171,7 +171,7 @@ runs:
         fi
 
         # --platform explicite : sans lui l'architecture suit celle du runner.
-        # Koyeb tourne en amd64 ; un runner arm64 (changement de l'image
+        # Les serveurs tournent en amd64 ; un runner arm64 (changement de l'image
         # `ubuntu-latest`, ajout d'un runner self-hosted) produirait
         # silencieusement une image impossible à démarrer, sans erreur au build.
         docker buildx build \

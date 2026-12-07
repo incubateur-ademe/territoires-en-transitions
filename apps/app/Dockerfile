@@ -8,7 +8,7 @@
 #
 # L'image ne contient aucune valeur spécifique à un environnement : une seule
 # image par commit est promue de preprod à prod, la configuration arrive au
-# démarrage du conteneur (`--env` côté Koyeb, cf. .github/workflows/cd-app.yml).
+# démarrage du conteneur (cf. infra/coolify/env-manifest.tf).
 #
 # Adapted from the official Next.js Docker example
 # (https://github.com/vercel/next.js/blob/canary/examples/with-docker/Dockerfile)

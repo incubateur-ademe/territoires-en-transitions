@@ -1,5 +1,4 @@
-# Démon clamd de l'analyse antivirus des fichiers déposés, en local et sur
-# Koyeb. Coolify prend l'image officielle, configurée par son manifeste
+# Démon clamd de l'analyse antivirus des fichiers déposés, en local. Coolify prend l'image officielle, configurée par son manifeste
 # (infra/coolify/env-manifest.tf) : reporter tout changement de configuration.
 #
 # L'image officielle embarque les signatures du jour de sa publication ;
