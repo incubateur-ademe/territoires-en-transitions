@@ -42,7 +42,7 @@ variable "ssh_allowed_ips" {
 }
 
 variable "ssh_authorized_keys" {
-  description = "Clés publiques SSH autorisées sur l'utilisateur tet-ops. Utile pour un accès opérateur par le VPN ; l'accès root est réservé à Coolify."
+  description = "Clés publiques SSH autorisées sur l'utilisateur tet-ops, pour un accès opérateur par le VPN ; l'accès root est réservé à Coolify. Liste complète, réécrite sur le serveur à chaque changement : retirer une clé la révoque."
   type        = list(string)
   default     = []
 }

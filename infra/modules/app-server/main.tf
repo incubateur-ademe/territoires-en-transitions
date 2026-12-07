@@ -191,7 +191,6 @@ resource "scaleway_instance_server" "server" {
   user_data = {
     cloud-init = templatefile("${path.module}/cloud-init.yaml.tftpl", {
       server_name           = local.server_name
-      ssh_authorized_keys   = var.ssh_authorized_keys
       coolify_public_key    = trimspace(tls_private_key.server.public_key_openssh)
       sshd_host_private_key = trimspace(tls_private_key.sshd_host.private_key_openssh)
       sshd_host_public_key  = trimspace(tls_private_key.sshd_host.public_key_openssh)
@@ -214,4 +213,49 @@ resource "scaleway_instance_private_nic" "server" {
   private_network_id = var.private_network_id
   ipam_ip_ids        = [scaleway_ipam_ip.server.id]
   zone               = var.zone
+}
+
+# Clés des opérateurs sur tet-ops. Le serveur ignore les changements de
+# user_data : c'est cette ressource qui applique la liste, à la création du
+# serveur puis à chaque changement. Le fichier est réécrit en entier : retirer
+# une clé la révoque.
+#
+# Connexion root à l'IP publique, clé d'hôte vérifiée : l'opérateur qui
+# applique doit être sur le VPN, comme pour terraform_data.ghcr_docker_login
+# (infra/coolify).
+resource "terraform_data" "tet_ops_authorized_keys" {
+  triggers_replace = [
+    var.ssh_authorized_keys,
+    # Serveur recréé ⇒ rejouer.
+    scaleway_instance_server.server.id,
+  ]
+
+  # Port 22 ouvert à la passerelle VPN.
+  depends_on = [scaleway_instance_security_group_rules.server]
+
+  connection {
+    type        = "ssh"
+    user        = "root"
+    host        = scaleway_instance_ip.server.address
+    private_key = tls_private_key.server.private_key_openssh
+    host_key    = trimspace(tls_private_key.sshd_host.public_key_openssh)
+    # Serveur neuf : sshd n'accepte la clé root qu'une fois redémarré en fin de
+    # cloud-init, après les mises à jour de paquets. tet-ops existe déjà.
+    timeout = "15m"
+  }
+
+  provisioner "file" {
+    content     = join("", [for key in var.ssh_authorized_keys : "${key}\n"])
+    destination = "/root/tet-ops-authorized-keys.tmp"
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "set -eu",
+      "install -d -o tet-ops -g tet-ops -m 700 /home/tet-ops/.ssh",
+      "install -o tet-ops -g tet-ops -m 600 /root/tet-ops-authorized-keys.tmp /home/tet-ops/.ssh/authorized_keys.new",
+      "mv -f /home/tet-ops/.ssh/authorized_keys.new /home/tet-ops/.ssh/authorized_keys",
+      "rm -f /root/tet-ops-authorized-keys.tmp",
+    ]
+  }
 }

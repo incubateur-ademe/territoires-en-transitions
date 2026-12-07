@@ -14,10 +14,7 @@ users:
       - sudo
     shell: /bin/bash
     sudo: ALL=(ALL) NOPASSWD:ALL
-    ssh_authorized_keys:
-%{ for key in ssh_authorized_keys ~}
-      - ${key}
-%{ endfor ~}
+    # Clés SSH posées par Terraform (terraform_data.tet_ops_authorized_keys).
 
 # Clé d'hôte sshd imposée par Terraform (cf. tls_private_key.sshd_host) : seule
 # la clé ed25519 existe (genkeytypes ne génère que les types absents), et les
