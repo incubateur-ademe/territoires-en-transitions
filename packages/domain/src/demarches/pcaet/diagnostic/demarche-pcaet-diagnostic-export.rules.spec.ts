@@ -140,7 +140,7 @@ const makeDiagnostic = ({
   indicateurDefinitions = definitions,
   vulnerabilite = makeVulnerabilite(),
 }: {
-  configs?: PcaetDiagnosticIndicateurParentConfig[];
+  configs?: readonly PcaetDiagnosticIndicateurParentConfig[];
   valeurs?: IndicateurValeurAvecMetadonnesDefinition[];
   indicateurDefinitions?: PcaetDiagnosticIndicateur[];
   vulnerabilite?: PcaetDiagnosticVulnerabilite;

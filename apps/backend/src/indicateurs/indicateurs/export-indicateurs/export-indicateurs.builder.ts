@@ -103,7 +103,6 @@ export function buildConsolidatedSheet(
       periods,
       valeursByIndicateurId,
       sourceLabels,
-      withMetaColumns,
     });
   }
 
@@ -122,7 +121,6 @@ function addDescendantRows({
   periods,
   valeursByIndicateurId,
   sourceLabels,
-  withMetaColumns,
 }: {
   worksheet: Worksheet;
   enfants: EnfantRow[];
@@ -132,7 +130,6 @@ function addDescendantRows({
   periods: PeriodsByType;
   valeursByIndicateurId: Map<number, IndicateurValeurs>;
   sourceLabels: Map<string, string>;
-  withMetaColumns: boolean;
 }): void {
   for (const enfant of enfants) {
     addIndicateurRows(
@@ -148,8 +145,7 @@ function addDescendantRows({
       parentTitre,
       periods,
       valeursByIndicateurId,
-      sourceLabels,
-      withMetaColumns
+      sourceLabels
     );
     addDescendantRows({
       worksheet,
@@ -160,7 +156,6 @@ function addDescendantRows({
       periods,
       valeursByIndicateurId,
       sourceLabels,
-      withMetaColumns,
     });
   }
 }
