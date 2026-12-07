@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import './global.css';
 import { PublicEnvScript } from '@tet/api/public-env.script';
+import { MaintenanceBanner } from '@/app/utils/banner/maintenance.banner';
 import RootProviders from './root-providers';
 
 export const dynamic = 'force-dynamic';
@@ -79,6 +80,7 @@ export default async function RootLayout({
             {/* L'utilisation de overflow-hidden ou overflow-auto sur le container
        empêche l'utilisation de la propriété sticky dans l'app, ne pas l'utiliser sur cette div */}
             <div id="main" className="min-h-screen flex flex-col bg-grey-2">
+              <MaintenanceBanner />
               {children}
             </div>
           </RootProviders>
