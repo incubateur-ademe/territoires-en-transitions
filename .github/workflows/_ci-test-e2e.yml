@@ -49,16 +49,19 @@ jobs:
 
       - uses: ./.github/actions/runner/speedup-dpkg
 
-      # Concurrent action steps can truncate event.json while another action reads it.
-      # Keep service and Node setup sequential: https://github.com/actions/runner/pull/4675
-      - name: Start Supabase
+      - name: Start Supabase in background
+        id: start-supabase
+        background: true
         uses: ./.github/actions/database/supabase/start
         with:
           network: ${{ vars.SUPABASE_NETWORK }}
           api-url: ${{ vars.SUPABASE_API_URL }}
+          # Restore + pull run inside this backgrounded step, overlapping the parallel setup group.
           pull: ${{ !env.ACT }}
 
-      - name: Start Redis
+      - name: Start Redis in background
+        id: start-redis
+        background: true
         uses: ./.github/actions/database/redis/start
         with:
           network: ${{ vars.SUPABASE_NETWORK }}
@@ -89,10 +92,10 @@ jobs:
               supabase-jwt-secret: ${{ secrets.SUPABASE_JWT_SECRET }}
               environment: ci
 
-      # This composite uses JavaScript cache actions; keep it outside the shell-only group.
-      - name: Install Playwright deps
-        uses: ./.github/actions/cache/playwright-browsers
+          - name: Install Playwright deps
+            uses: ./.github/actions/cache/playwright-browsers
 
+      # Build in-job so it overlaps the backgrounded Supabase startup instead of gating on a separate build job.
       - name: Restore Next app build cache
         id: next-app-cache
         uses: ./.github/actions/cache/next-app-build
@@ -107,6 +110,9 @@ jobs:
         uses: ./.github/actions/cache/next-app-build
         with:
           mode: save
+
+      - name: Wait for service startup steps
+        wait: [start-supabase, start-redis]
 
       - name: Wait for Mailpit
         id: wait-for-mailpit
