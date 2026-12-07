@@ -288,6 +288,18 @@ Leur lecture conserve aussi l'approximation des textes libres, avec le texte
 source et un avertissement. Électrification conserve ses contrôles de citation
 et ses diagnostics propres.
 
+Les [valeurs et leurs preuves](pipeline/document/document-values.rules.ts)
+partagent aussi un [contrat de réponse](pipeline/document/document-value.schema.ts).
+Chaque quantité doit citer son occurrence exacte, son unité et son année si
+elles sont renseignées, sans omettre d'autre nombre de la cellule. Une absence
+doit citer toute la cellule et ne peut pas effacer un nombre ou Oui/Non. Les
+[références](resolve-import-reference/import-reference-evidence.rules.ts)
+utilisent la destination réelle des liens et refusent les destinations
+contradictoires, illisibles ou les codes partiels. Électrification applique ces
+règles à l'extraction et revérifie les preuves lors de la reprise. Ses règles
+de catalogue, le rattachement aux sections du formulaire et ses diagnostics
+restent propres au profil. Le format des checkpoints reste inchangé.
+
 Dans le pipeline :
 
 - les actions lues par le code entrent dans `progress.actions` dès la

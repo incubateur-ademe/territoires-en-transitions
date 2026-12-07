@@ -1,14 +1,13 @@
 import { tokenUsageSchema } from '@tet/backend/utils/llm/token-usage';
 import { z } from 'zod';
+import { DocumentValues } from '../../pipeline/document/document-values.rules';
+import { documentValueInterpretationSchema } from '../../pipeline/document/document-value.schema';
 import { AiPlanImportProfileEnum } from '../../models/import-profile';
 import { importReportSchema } from '../../models/import-report';
-import { ElectrificationDocumentValues } from './electrification-document-values.rules';
 import {
   electrificationDocumentSourceSchema,
   electrificationExtractionResponseSchema,
 } from './electrification-extraction.schema';
-import { electrificationValueInterpretationSchema } from './electrification-value-interpretation.schema';
-import { ElectrificationValueInterpretationRules } from './electrification-value-interpretation.rules';
 import { electrificationEngagementInterpretationSchema } from './electrification-engagement-interpretation.schema';
 import { electrificationExtractionErrors } from './electrification-extraction.errors';
 import { electrificationFieldInterpretationSchema } from './electrification-field-interpretation.schema';
@@ -25,7 +24,7 @@ export const electrificationExtractionCheckpointSchema = z
     documentKind: z.literal('docx'),
     response: electrificationExtractionResponseSchema,
     sources: z.array(electrificationDocumentSourceSchema).min(1),
-    interpretations: z.array(electrificationValueInterpretationSchema),
+    interpretations: z.array(documentValueInterpretationSchema),
     fieldInterpretations: z.array(electrificationFieldInterpretationSchema),
     warnings: z
       .array(importReportSchema.shape.issues.element)
@@ -58,7 +57,7 @@ export const electrificationExtractionCheckpointSchema = z
             (interpretation.kind !== 'date' ||
               interpretation.status !== 'absent' ||
               (interpretation.value !== null &&
-                ElectrificationDocumentValues.hasAbsenceEvidence(
+                DocumentValues.hasAbsenceEvidence(
                   interpretation.text,
                   interpretation.value
                 )))
@@ -89,10 +88,7 @@ export const electrificationExtractionCheckpointSchema = z
                       cibles.every(({ valeur }) => valeur === null)
                     : description === source.text.trim()
                 )
-              : ElectrificationValueInterpretationRules.hasEvidence(
-                  source.text,
-                  interpretation
-                ) &&
+              : DocumentValues.hasEvidence(source.text, interpretation) &&
                 (interpretation.status !== 'retained' ||
                   response.engagements.some(
                     ({ cibles, description }) =>

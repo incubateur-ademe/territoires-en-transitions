@@ -16,6 +16,22 @@ const DAY_MS = 86_400_000;
 
 /** Dates et périodes explicites ; les approximations et diagnostics restent chez l'appelant. */
 export class DocumentDates {
+  /** L'IA peut isoler une expression, pas inventer une date ni ignorer d'autres nombres. */
+  static fromQuote(
+    text: string,
+    quote: string,
+    boundary: DateBoundary
+  ): string | null {
+    const index = text.indexOf(quote);
+    if (
+      !quote ||
+      index < 0 ||
+      /\d/.test(text.slice(0, index) + text.slice(index + quote.length))
+    )
+      return null;
+    return DocumentDates.parse(quote, boundary)?.date ?? null;
+  }
+
   static parseDateValue(
     text: string,
     { serial = false }: { serial?: boolean } = {}

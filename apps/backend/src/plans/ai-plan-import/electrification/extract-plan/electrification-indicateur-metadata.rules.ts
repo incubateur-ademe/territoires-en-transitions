@@ -1,8 +1,8 @@
-import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
 import { electrificationIndicateursDocument } from '@tet/backend/plans/plans/electrification/config/electrification-indicateurs-document.config';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
+import { DocumentValues } from '../../pipeline/document/document-values.rules';
+import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
 import { ElectrificationIssue } from '../electrification-issue';
-import { ElectrificationDocumentValues as Values } from './electrification-document-values.rules';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 import { ElectrificationDocumentSource as Source } from './electrification-extraction.schema';
 import { ElectrificationValueContext } from './electrification-value-interpretation.schema';
@@ -22,7 +22,7 @@ export class ElectrificationIndicateurMetadataRules {
     const declaredBoolean = annotations.some((annotation) => {
       const alternatives = annotation
         .split('/')
-        .map((value) => Values.boolean(value));
+        .map((value) => DocumentValues.boolean(value));
       return (
         alternatives.length === 2 &&
         alternatives.includes(true) &&

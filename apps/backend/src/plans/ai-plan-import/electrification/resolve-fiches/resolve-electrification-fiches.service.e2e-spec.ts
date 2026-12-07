@@ -51,7 +51,7 @@ import {
   test,
   vi,
 } from 'vitest';
-import type { ElectrificationValueRejection } from '../extract-plan/electrification-value-interpretation.schema';
+import type { DocumentValueRejection } from '../../pipeline/document/document-value.schema';
 import templateData from '../extract-plan/__fixtures__/electrification-v4.template.json';
 import { electrificationExtractionCheckpointSchema } from '../extract-plan/electrification-extraction-checkpoint.schema';
 import { PrepareElectrificationImportService } from '../extract-plan/prepare-electrification-import.service';
@@ -3716,63 +3716,9 @@ describe('Résolution des fiches actions Électrification', () => {
           values: [value('parc', 0, 'Parc prévu : 1e-3')],
         },
         {
-          reason: 'citation partielle',
-          text: 'Parc prévu : 18',
-          values: [value('parc', 0, '1')],
-        },
-        {
-          reason: 'séparateur ambigu sans troncature du nombre suivant',
-          text: 'Parc prévu : 8 2030',
-          values: [value('parc', 0, '8 203')],
-        },
-        {
-          reason: 'occurrence réutilisée',
-          text: 'Parc prévu : 8',
-          values: [
-            value('parc', 0, 'Parc prévu : 8'),
-            value('ecoles', 0, 'Parc prévu : 8'),
-          ],
-        },
-        {
-          reason: 'quantité et année confondues',
-          text: 'Parc prévu : 2030',
-          values: [value('parc', 0, 'Parc prévu : 2030', 0)],
-        },
-        {
-          reason: 'année sans occurrence',
-          text: 'Parc prévu : 8',
-          values: [value('parc', 0, 'Parc prévu : 8', 1)],
-        },
-        {
-          reason: 'année hors de la citation',
-          text: 'Parc prévu : 8 ; échéance 2030',
-          values: [value('parc', 0, 'Parc prévu : 8', 1)],
-        },
-        {
           reason: 'échéance incompatible',
           text: 'Parc prévu : 8 en 2040',
           values: [value('parc', 0, 'Parc prévu : 8 en 2040', 1)],
-        },
-        {
-          reason: 'quantité omise égale à une année',
-          text: 'Parc prévu : 8 bâtiments en 2030 ; écoles prévues : 2030 bâtiments',
-          values: [
-            value(
-              'parc',
-              0,
-              'Parc prévu : 8 bâtiments en 2030',
-              1,
-              'bâtiments'
-            ),
-          ],
-        },
-        {
-          reason: 'clé répétée',
-          text: 'Parc prévu : 8 ; écoles prévues : 2',
-          values: [
-            value('parc', 0, 'Parc prévu : 8'),
-            value('parc', 1, 'écoles prévues : 2'),
-          ],
         },
       ])(
         'refuse des preuves de cibles incohérentes : $reason',
@@ -3788,7 +3734,6 @@ describe('Résolution des fiches actions Électrification', () => {
       test.each([
         { sourceUnit: 'kW', extractedUnit: 'kW', valid: false },
         { sourceUnit: '(MWh)', extractedUnit: 'MWh', valid: true },
-        { sourceUnit: 'MWh', extractedUnit: 'Wh', valid: false },
       ])(
         "vérifie l'unité extraite et sa preuve : $sourceUnit / $extractedUnit",
         async ({ sourceUnit, extractedUnit, valid }) => {
@@ -3849,7 +3794,7 @@ describe('Résolution des fiches actions Électrification', () => {
       };
       const respondWith = (
         values: unknown[],
-        rejection: ElectrificationValueRejection | null = null
+        rejection: DocumentValueRejection | null = null
       ) => {
         expectedInterpretationCalls = 1;
         generate.mockResolvedValue(

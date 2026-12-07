@@ -1,7 +1,7 @@
 import { electrificationIndicateursDocument } from '@tet/backend/plans/plans/electrification/config/electrification-indicateurs-document.config';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
+import { DocumentValues } from '../../pipeline/document/document-values.rules';
 import { ElectrificationIssue } from '../electrification-issue';
-import { ElectrificationDocumentValues as Values } from './electrification-document-values.rules';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 import {
   ElectrificationDocumentSource as Source,
@@ -91,7 +91,7 @@ export class ElectrificationIndicateurObservationsRules {
     const text = source.text.trim();
     const date = text.match(/\s*\((\d{4})\)\s*$/);
     const value = date ? text.slice(0, date.index).trim() : text;
-    const boolean = Values.boolean(value);
+    const boolean = DocumentValues.boolean(value);
     if (boolean !== null) {
       const year = date ? Number(date[1]) : defaultYear;
       if (year === 0 || (date && defaultYear !== null && year !== defaultYear))
@@ -102,7 +102,7 @@ export class ElectrificationIndicateurObservationsRules {
         ? failure([Errors.valueIssue('MISSING_INDICATEUR_YEAR', source)])
         : success({ value: boolean, year, unit: null });
     }
-    if (declaredBoolean && Interpretation.numbers(text).length > 0)
+    if (declaredBoolean && DocumentValues.numbers(text).length > 0)
       return failure([
         Errors.valueIssue('INVALID_ELECTRIFICATION_BOOLEAN', source),
       ]);

@@ -3,16 +3,17 @@ import { sumTokenUsage, TokenUsage } from '@tet/backend/utils/llm/token-usage';
 import { failure, Result } from '@tet/backend/utils/result.type';
 import { ElectrificationConfig } from '@tet/domain/plans';
 import { z } from 'zod';
+import { DocumentValues } from '../../pipeline/document/document-values.rules';
+import {
+  DocumentValueInterpretation,
+  documentValueResponseSchema,
+} from '../../pipeline/document/document-value.schema';
 import { ReadDocument } from '../../pipeline/document/document-page';
 import { ElectrificationIssue } from '../electrification-issue';
 import { ElectrificationExtractionCheckpoint } from './electrification-extraction-checkpoint.schema';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 import { ElectrificationValueInterpretationRules as Rules } from './electrification-value-interpretation.rules';
-import {
-  ElectrificationValueInterpretation,
-  ElectrificationValueRequest,
-  electrificationValueResponseSchema,
-} from './electrification-value-interpretation.schema';
+import { ElectrificationValueRequest } from './electrification-value-interpretation.schema';
 import { ExtractElectrificationPlan } from './extract-electrification-plan';
 import { InterpretElectrificationFields } from './interpret-electrification-fields';
 import {
@@ -173,11 +174,11 @@ export class InterpretElectrificationValues {
     // Les champs ont déjà été lus ; une autre erreur bloquante évite les appels numériques inutiles.
     if (this.getUnrelatedErrors(initial.error, requests).length) return initial;
 
-    const interpretations: ElectrificationValueInterpretation[] = [];
+    const interpretations: DocumentValueInterpretation[] = [];
     for (const request of requests) {
       input.signal?.throwIfAborted();
       const completion = await llm.generateStructured({
-        schema: electrificationValueResponseSchema,
+        schema: documentValueResponseSchema,
         systemInstruction: valueInterpretationSystemInstruction,
         prompt: JSON.stringify({
           kind: request.kind,
@@ -193,7 +194,7 @@ export class InterpretElectrificationValues {
           unit: request.unit,
           year: request.year,
           text: request.source.text,
-          numbers: Rules.numbers(request.source.text),
+          numbers: DocumentValues.numbers(request.source.text),
         }),
         temperature: 0,
         maxOutputTokens: 2048,
@@ -207,7 +208,7 @@ export class InterpretElectrificationValues {
           ),
         ]);
       // Valider aussi au bord de ce composant, indépendamment du fournisseur.
-      const parsed = electrificationValueResponseSchema.safeParse(
+      const parsed = documentValueResponseSchema.safeParse(
         completion.data.data
       );
       if (

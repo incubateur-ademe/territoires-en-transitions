@@ -1,7 +1,6 @@
 import { ElectrificationConfig, StatutEnum } from '@tet/domain/plans';
 import { electrificationEngagementsDocument } from '@tet/backend/plans/plans/electrification/config/electrification-engagements-document.config';
-import type { ElectrificationDocumentSource } from './electrification-extraction.schema';
-import type { ElectrificationValueRejection } from './electrification-value-interpretation.schema';
+import type { DocumentValueRejection } from '../../pipeline/document/document-value.schema';
 import { electrificationFichesErrors } from '../resolve-fiches/electrification-fiches.errors';
 import {
   createIssueFactory,
@@ -9,6 +8,7 @@ import {
 } from '../electrification-issue';
 import { aiPlanImportJobErrorMessages } from '../../ai-plan-import.errors';
 import { ElectrificationImportLocations as Locations } from '../electrification-import-locations';
+import type { ElectrificationDocumentSource } from './electrification-extraction.schema';
 
 export const electrificationExtractionErrors = {
   INVALID_INDICATEUR_TYPE: electrificationFichesErrors.INVALID_INDICATEUR_TYPE,
@@ -353,7 +353,7 @@ export class ElectrificationExtractionErrors {
   }
 
   static rejectedValue(
-    reason: ElectrificationValueRejection['reason'],
+    reason: DocumentValueRejection['reason'],
     source: ElectrificationDocumentSource
   ): ElectrificationIssue {
     const codes = {
@@ -363,7 +363,7 @@ export class ElectrificationExtractionErrors {
       condition: 'CONDITIONAL_ELECTRIFICATION_VALUE',
       instruction: 'INSTRUCTIONS_IN_ELECTRIFICATION_VALUE',
     } as const satisfies Record<
-      ElectrificationValueRejection['reason'],
+      DocumentValueRejection['reason'],
       keyof typeof electrificationExtractionErrors
     >;
     return this.valueIssue(codes[reason], source);

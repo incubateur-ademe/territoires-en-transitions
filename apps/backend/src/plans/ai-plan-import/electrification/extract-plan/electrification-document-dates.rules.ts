@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { electrificationDateInterpretationSchema } from './electrification-field-interpretation.schema';
+import { DocumentValues } from '../../pipeline/document/document-values.rules';
 import {
   DocumentDates,
   DateBoundary,
 } from '../../pipeline/document/document-dates.rules';
-import { ElectrificationDocumentValues as Values } from './electrification-document-values.rules';
+import { electrificationDateInterpretationSchema } from './electrification-field-interpretation.schema';
 import { ElectrificationDocumentSource as Source } from './electrification-extraction.schema';
 import { ElectrificationValueContext } from './electrification-value-interpretation.schema';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
@@ -16,7 +16,7 @@ export class ElectrificationDocumentDates {
     boundary: DateBoundary,
     context?: ElectrificationValueContext
   ): string | null {
-    if (Values.isEmpty(source.text)) return null;
+    if (DocumentValues.isEmpty(source.text)) return null;
     const direct = DocumentDates.parse(source.text, boundary)?.date ?? null;
     const interpretation = context?.fieldInterpretations?.find(
       ({ sourceId, kind, text }) =>
@@ -26,7 +26,7 @@ export class ElectrificationDocumentDates {
       interpretation?.kind === 'date' &&
       interpretation.status === 'absent' &&
       interpretation.value &&
-      Values.hasAbsenceEvidence(source.text, interpretation.value)
+      DocumentValues.hasAbsenceEvidence(source.text, interpretation.value)
     )
       return null;
     const date =
@@ -34,7 +34,7 @@ export class ElectrificationDocumentDates {
       (interpretation?.kind === 'date' &&
       interpretation.status === 'extracted' &&
       interpretation.value
-        ? this.fromQuote(source.text, interpretation.value, boundary)
+        ? DocumentDates.fromQuote(source.text, interpretation.value, boundary)
         : null);
     if (!date) {
       if (
@@ -72,27 +72,11 @@ export class ElectrificationDocumentDates {
     if (
       response.value &&
       (response.status === 'absent'
-        ? Values.hasAbsenceEvidence(text, response.value)
+        ? DocumentValues.hasAbsenceEvidence(text, response.value)
         : response.status === 'extracted' &&
-          this.fromQuote(text, response.value, boundary))
+          DocumentDates.fromQuote(text, response.value, boundary))
     )
       return response;
     return { status: 'unresolved', value: null };
-  }
-
-  /** L'IA peut isoler une expression, pas inventer une date ni ignorer d'autres nombres. */
-  static fromQuote(
-    text: string,
-    quote: string,
-    boundary: DateBoundary
-  ): string | null {
-    const index = text.indexOf(quote);
-    if (
-      !quote ||
-      index < 0 ||
-      /\d/.test(text.slice(0, index) + text.slice(index + quote.length))
-    )
-      return null;
-    return DocumentDates.parse(quote, boundary)?.date ?? null;
   }
 }

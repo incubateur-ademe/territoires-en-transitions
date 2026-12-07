@@ -1,39 +1,24 @@
-import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
-import { z } from 'zod';
-import { escapeRegExp } from 'es-toolkit';
-import { ElectrificationDocumentValues as Values } from './electrification-document-values.rules';
+import { DocumentValues } from '../../pipeline/document/document-values.rules';
 import {
-  ElectrificationInterpretedValue,
+  DocumentInterpretedValue,
+  DocumentValueInterpretation,
+  DocumentValueResponse,
+} from '../../pipeline/document/document-value.schema';
+import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
+import {
   ElectrificationValueContext,
-  ElectrificationValueInterpretation,
   ElectrificationValueRequest,
-  electrificationValueResponseSchema,
 } from './electrification-value-interpretation.schema';
 
-type InterpretedValues =
-  | ElectrificationValueInterpretation
-  | z.infer<typeof electrificationValueResponseSchema>;
+type InterpretedValues = DocumentValueInterpretation | DocumentValueResponse;
 
-const numberLiteralPattern = new RegExp(
-  `(?<![\\p{L}\\p{N}])${Values.NUMBER_LITERAL}(?:[eE][+-]?\\d+)?(?!\\p{N})`,
-  'gu'
-);
 const literalPattern = new RegExp(
-  `^(${Values.NUMBER_LITERAL})(?:\\s+(${Values.UNIT_TOKEN})|\\s*(%))?(?:\\s*\\((\\d{4})\\))?$`,
+  `^(${DocumentValues.NUMBER_LITERAL})(?:\\s+(${DocumentValues.UNIT_TOKEN})|\\s*(%))?(?:\\s*\\((\\d{4})\\))?$`,
   'u'
 );
 
 /** Lit les quantités explicites et vérifie les preuves des interprétations restantes. */
 export class ElectrificationValueInterpretationRules {
-  static numbers(text: string) {
-    return [...text.matchAll(numberLiteralPattern)].map((match, id) => ({
-      id,
-      text: match[0],
-      start: match.index,
-      end: match.index + match[0].length,
-    }));
-  }
-
   static isAbsent(
     source: ElectrificationValueRequest['source'],
     context?: ElectrificationValueContext
@@ -42,33 +27,34 @@ export class ElectrificationValueInterpretationRules {
       ({ sourceId }) => sourceId === source.id
     );
     return (
-      Values.isEmpty(source.text) ||
+      DocumentValues.isEmpty(source.text) ||
       (interpretation?.status === 'absent' &&
-        this.hasEvidence(source.text, interpretation))
+        DocumentValues.hasEvidence(source.text, interpretation))
     );
   }
 
   static read(
     request: ElectrificationValueRequest,
     context?: ElectrificationValueContext
-  ): ElectrificationInterpretedValue[] | null {
+  ): DocumentInterpretedValue[] | null {
     const interpretation = context?.interpretations?.find(
       ({ sourceId }) => sourceId === request.source.id
     );
     if (interpretation) return this.resolve(request, interpretation);
     const text = request.source.text.trim();
-    if (Values.isEmpty(text)) return [];
+    if (DocumentValues.isEmpty(text)) return [];
     // Une seule cible identifiable et un littéral complet n'exigent aucune lecture sémantique.
     const qualitative = request.kind === 'target' && !request.targets.length;
     if (
       qualitative &&
-      (Values.boolean(text) !== null || this.numbers(text).length > 0)
+      (DocumentValues.boolean(text) !== null ||
+        DocumentValues.numbers(text).length > 0)
     )
       return [];
     const literal =
       request.keys.length === 1 ? text.match(literalPattern) : null;
     if (literal) {
-      const value = Values.number(literal[1]);
+      const value = DocumentValues.number(literal[1]);
       if (value === null) return null;
       const result = {
         key: request.keys[0],
@@ -89,7 +75,7 @@ export class ElectrificationValueInterpretationRules {
       const labelled = this.readLabelledTargets(request);
       if (labelled !== null) return labelled;
     }
-    const numbers = this.numbers(text);
+    const numbers = DocumentValues.numbers(text);
     if (
       !request.source.links.length &&
       text.length <= 2000 &&
@@ -102,21 +88,21 @@ export class ElectrificationValueInterpretationRules {
   /** Les libellés et la relation total/sous-ensemble viennent du catalogue publié. */
   private static readLabelledTargets(
     request: Extract<ElectrificationValueRequest, { kind: 'target' }>
-  ): ElectrificationInterpretedValue[] | null {
+  ): DocumentInterpretedValue[] | null {
     const text = request.source.text.trim();
     const included = text.split(/\s+dont\s+/iu);
     const parts = included.length === 2 ? included : text.split(/\s*;\s*/u);
     if (included.length > 2) return null;
-    const result: ElectrificationInterpretedValue[] = [];
+    const result: DocumentInterpretedValue[] = [];
     for (const part of parts) {
       const match = part.match(
         new RegExp(
-          `^(?:([^:;]+):\\s*(${Values.NUMBER_LITERAL})|(${Values.NUMBER_LITERAL})\\s+([^:;]+?))(?:\\s*\\((\\d{4})\\))?$`,
+          `^(?:([^:;]+):\\s*(${DocumentValues.NUMBER_LITERAL})|(${DocumentValues.NUMBER_LITERAL})\\s+([^:;]+?))(?:\\s*\\((\\d{4})\\))?$`,
           'u'
         )
       );
       if (!match) return null;
-      const value = Values.number(match[2] ?? match[3]);
+      const value = DocumentValues.number(match[2] ?? match[3]);
       if (value === null) return null;
       const label = DocumentLabels.normalize(match[1] ?? match[4]);
       const candidates = request.targets.filter((target) => {
@@ -165,66 +151,18 @@ export class ElectrificationValueInterpretationRules {
     return result;
   }
 
-  /** Chaque quantité a son occurrence ; une échéance commune peut être partagée. */
-  static hasEvidence(text: string, response: InterpretedValues): boolean {
-    if (response.status === 'absent')
-      return Values.hasAbsenceEvidence(text, response.quote);
-    if (response.status === 'retained')
-      return !!text.trim() && response.quote === text;
-    if (response.status !== 'extracted' || !response.values.length)
-      return false;
-    const numbers = this.numbers(text);
-    const quantities = new Set<number>();
-    const years = new Set<number>();
-    const keys = new Set<string>();
-    for (const value of response.values) {
-      const number = numbers[value.numberId];
-      const year = value.yearId === null ? null : numbers[value.yearId];
-      if (
-        !number ||
-        (value.yearId !== null && (!year || !/^[1-9]\d{3}$/.test(year.text))) ||
-        keys.has(value.key) ||
-        quantities.has(value.numberId)
-      )
-        return false;
-      const start = text.lastIndexOf(value.quote, number.start);
-      const end = start + value.quote.length;
-      if (
-        start < 0 ||
-        number.end > end ||
-        (year && (year.start < start || year.end > end))
-      )
-        return false;
-      if (
-        value.unit !== null &&
-        !new RegExp(
-          `(?<![\\p{L}])${escapeRegExp(value.unit)}(?![\\p{L}\\p{N}])`,
-          'u'
-        ).test(value.quote)
-      )
-        return false;
-      quantities.add(value.numberId);
-      if (value.yearId !== null) years.add(value.yearId);
-      keys.add(value.key);
-    }
-    return (
-      [...quantities].every((id) => !years.has(id)) &&
-      quantities.size + years.size === numbers.length
-    );
-  }
-
   static resolve(
     request: ElectrificationValueRequest,
     response: InterpretedValues
-  ): ElectrificationInterpretedValue[] | null {
-    if (!this.hasEvidence(request.source.text, response)) return null;
+  ): DocumentInterpretedValue[] | null {
+    if (!DocumentValues.hasEvidence(request.source.text, response)) return null;
     if (response.status === 'absent') return [];
     if (response.status === 'retained')
       return request.kind === 'target' && !request.targets.length ? [] : null;
-    const numbers = this.numbers(request.source.text);
-    const values: ElectrificationInterpretedValue[] = [];
+    const numbers = DocumentValues.numbers(request.source.text);
+    const values: DocumentInterpretedValue[] = [];
     for (const value of response.values) {
-      const number = Values.number(numbers[value.numberId].text);
+      const number = DocumentValues.number(numbers[value.numberId].text);
       if (number === null) return null;
       const result = {
         key: value.key,
@@ -245,7 +183,7 @@ export class ElectrificationValueInterpretationRules {
 
   private static accepts(
     request: ElectrificationValueRequest,
-    value: ElectrificationInterpretedValue
+    value: DocumentInterpretedValue
   ): boolean {
     if (
       !Number.isFinite(value.value) ||
