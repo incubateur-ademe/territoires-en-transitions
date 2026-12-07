@@ -1,3 +1,4 @@
+import { DocumentDates } from '../document/document-dates.rules';
 import { mapProgressValue } from './map-tabular-statut';
 import {
   areCompatibleRoles,
@@ -8,7 +9,6 @@ import {
 import {
   ColumnProfile,
   isPiloteLikeColumn,
-  parseDateValue,
   ReadValue,
   ROLE_SHARE,
   yearOf,
@@ -89,7 +89,7 @@ const classifyAttribute = (
     shareOfBlocks(
       profile,
       (value) =>
-        parseDateValue(value, { serial: true }) !== null ||
+        DocumentDates.parseDateValue(value, { serial: true }) !== null ||
         YEAR_ONLY.test(value)
     ) >= ROLE_SHARE
   ) {

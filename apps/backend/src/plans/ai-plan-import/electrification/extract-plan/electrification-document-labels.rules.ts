@@ -1,4 +1,4 @@
-import { ElectrificationDocumentValues as Values } from './electrification-document-values.rules';
+import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
 import { ElectrificationDocumentSource as Source } from './electrification-extraction.schema';
 import { ElectrificationValueContext } from './electrification-value-interpretation.schema';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
@@ -12,7 +12,9 @@ export class ElectrificationDocumentLabels {
     role: 'section' | 'field' = 'field'
   ): string | null {
     const exact = labels.find(
-      (label) => Values.normalize(label) === Values.normalize(source.text)
+      (label) =>
+        DocumentLabels.normalize(label) ===
+        DocumentLabels.normalize(source.text)
     );
     if (exact) return exact;
     const interpretation = context?.fieldInterpretations?.find(

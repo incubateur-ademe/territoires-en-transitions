@@ -1,3 +1,4 @@
+import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
 import { z } from 'zod';
 import { escapeRegExp } from 'es-toolkit';
 import { ElectrificationDocumentValues as Values } from './electrification-document-values.rules';
@@ -117,7 +118,7 @@ export class ElectrificationValueInterpretationRules {
       if (!match) return null;
       const value = Values.number(match[2] ?? match[3]);
       if (value === null) return null;
-      const label = Values.normalize(match[1] ?? match[4]);
+      const label = DocumentLabels.normalize(match[1] ?? match[4]);
       const candidates = request.targets.filter((target) => {
         const labels = [target.key, ...target.labels];
         const units = [target.unit, ...target.units];
@@ -128,7 +129,7 @@ export class ElectrificationValueInterpretationRules {
         // "100 bornes dont 20 rapides" : l'unité seule identifie le total
         // uniquement si la relation d'inclusion est confirmée ensuite.
         if (included.length === 2 && result.length === 0) names.push(...units);
-        return names.some((name) => Values.normalize(name) === label);
+        return names.some((name) => DocumentLabels.normalize(name) === label);
       });
       // Une unité commune seule ne désigne pas la sous-cible. Le parent est
       // identifiable par la relation publiée, sans supposer l'ordre du catalogue.

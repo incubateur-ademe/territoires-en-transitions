@@ -1,8 +1,8 @@
+import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
 import { ElectrificationImportLocations as Locations } from '../electrification-import-locations';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { ReadDocument } from '../../pipeline/document/document-page';
 import { ElectrificationIssue } from '../electrification-issue';
-import { ElectrificationDocumentValues as Values } from './electrification-document-values.rules';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 import { ElectrificationDocumentSource } from './electrification-extraction.schema';
 
@@ -67,7 +67,7 @@ export class ElectrificationDocumentRules {
   }
 
   private static section(text: string): Section | null {
-    const heading = Values.normalize(text).replace(/^#{1,6}\s*/, '');
+    const heading = DocumentLabels.normalize(text).replace(/^#{1,6}\s*/, '');
     const match = heading.match(
       /^(?:(?:section|partie|tableau)\s+)?([a-z])(?:\s*[.):–—-]\s*|\s+(?=engagement|fiche|action|exemple)|$)/
     );

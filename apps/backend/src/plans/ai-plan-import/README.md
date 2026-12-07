@@ -279,6 +279,15 @@ en erreur (« #REF! ») et les formules sans valeur calculée se lisent vides,
 avec un avertissement. Les champs désactivés par l'utilisateur sont vidés par
 le code.
 
+Les dates explicites des tableurs et du formulaire Électrification utilisent
+le même [lecteur](pipeline/document/document-dates.rules.ts) : dates françaises
+et ISO, années à deux chiffres (20AA), mois, trimestres (`T1` à `T4`), semestres
+(`S1`, `S2`) et années. Une période donne son premier jour en début et son
+dernier jour en fin. Les numéros de série Excel restent réservés aux tableurs.
+Leur lecture conserve aussi l'approximation des textes libres, avec le texte
+source et un avertissement. Électrification conserve ses contrôles de citation
+et ses diagnostics propres.
+
 Dans le pipeline :
 
 - les actions lues par le code entrent dans `progress.actions` dès la

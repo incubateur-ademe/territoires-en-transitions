@@ -1,3 +1,4 @@
+import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
 import { electrificationIndicateursDocument } from '@tet/backend/plans/plans/electrification/config/electrification-indicateurs-document.config';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { ElectrificationIssue } from '../electrification-issue';
@@ -34,7 +35,10 @@ export class ElectrificationIndicateurMetadataRules {
       const label = annotation.slice(0, separator);
       const unitLabel =
         electrificationIndicateursDocument.fields.titre.unitLabel;
-      if (Values.normalize(label) !== Values.normalize(unitLabel)) return null;
+      if (
+        DocumentLabels.normalize(label) !== DocumentLabels.normalize(unitLabel)
+      )
+        return null;
       return annotation.slice(separator + 1).trim() || null;
     });
     const unit = this.checkUnits(source, units);

@@ -1,3 +1,5 @@
+import { DocumentLabels } from '../document/document-labels.rules';
+
 /**
  * Ce qu'une colonne contient : déduit de ses valeurs par `inferSheetLayout`,
  * son libellé ne fait que départager.
@@ -93,17 +95,8 @@ const SYNONYMS: ReadonlyArray<readonly [LabelRole, RegExp]> = [
   ],
 ];
 
-const normalizeLabel = (label: string): string =>
-  label
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[’`]/g, "'")
-    .replace(/\s+/g, ' ')
-    .trim();
-
 const matchOne = (label: string): LabelRole | null => {
-  const normalized = normalizeLabel(label);
+  const normalized = DocumentLabels.normalize(label);
   if (normalized === '') {
     return null;
   }

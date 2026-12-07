@@ -1,3 +1,4 @@
+import { DocumentDates } from '../document/document-dates.rules';
 import { uniq } from 'es-toolkit';
 import { ClassifiedRow } from './classify-grid-rows';
 import { mapTabularStatut } from './map-tabular-statut';
@@ -68,8 +69,6 @@ const AMOUNT =
   /^[-+]?\d[\d\s.,]*(?:(?:k|M|millions?(?:\s+d['’])?)?\s*(?:€|euros?)|\s*k)?(?:\s*(?:HT|TTC))?$/i;
 const THOUSANDS = /k(?:€|\s*euros?)?\s*(?:HT|TTC)?$/i;
 const MILLIONS = /(?:M|millions?(?:\s+d['’])?)\s*(?:€|euros?)/;
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})(?:T[\d:.]+Z?)?$/;
-const FRENCH_DATE = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/;
 const YEAR = /(?:^|\D)((?:19|20)\d{2})(?:\D|$)/;
 const YEARS = /(?:^|\D)((?:19|20)\d{2})(?=\D|$)/g;
 // Sigle, « / » entre deux structures, ou nom d'organisme : un pilote, pas un titre.
@@ -105,38 +104,6 @@ export const parseAmount = (value: string): number | null => {
     : digits.replace(/,/g, '');
   const amount = Number(normalized);
   return Number.isFinite(amount) ? amount * multiplier : null;
-};
-
-// Entre 1954 et 2119 : un nombre de jours depuis le 30/12/1899 qu'Excel
-// garde quand la cellule a perdu son format de date.
-const SERIAL_DATE = /^[2-8]\d{4}$/;
-const EXCEL_EPOCH_MS = Date.UTC(1899, 11, 30);
-const DAY_MS = 86_400_000;
-
-/**
- * La date au format AAAA-MM-JJ, d'une date Excel ou d'un texte JJ/MM/AAAA ;
- * d'un numéro de série Excel aussi quand la colonne se dit colonne de dates.
- */
-export const parseDateValue = (
-  value: string,
-  { serial = false }: { serial?: boolean } = {}
-): string | null => {
-  const text = value.trim();
-  if (serial && SERIAL_DATE.test(text)) {
-    return new Date(EXCEL_EPOCH_MS + Number(text) * DAY_MS)
-      .toISOString()
-      .slice(0, 10);
-  }
-  const iso = ISO_DATE.exec(text);
-  if (iso) {
-    return `${iso[1]}-${iso[2]}-${iso[3]}`;
-  }
-  const french = FRENCH_DATE.exec(text);
-  if (french) {
-    const [, day, month, year] = french;
-    return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-  }
-  return null;
 };
 
 export const yearOf = (text: string): number | null => {
@@ -430,7 +397,7 @@ const profileColumn = (
     runsRatio: filledRows === 0 ? 0 : blocks.length / filledRows,
     numericShare: shareOf((value) => parseAmount(value) !== null),
     crossShare: shareOf(isCrossValue),
-    dateShare: shareOf((value) => parseDateValue(value) !== null),
+    dateShare: shareOf((value) => DocumentDates.parseDateValue(value) !== null),
     numberingShare: shareOf(isNumberingValue),
     organisationShare: shareOf(isOrganisationLike),
     headingShare: shareOf(isNumberedHeading),

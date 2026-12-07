@@ -15,7 +15,7 @@ import {
   TabularPlanSheet,
 } from './build-tabular-actions';
 import { inferSheetLayout } from './infer-sheet-layout';
-import { SheetGrid } from './sheet-grid';
+import { buildTextGrid, SheetGrid } from './sheet-grid';
 
 const planSheet = async (
   buffer: Promise<Buffer>,
@@ -88,6 +88,29 @@ const budgetSheet = (total: number): TestSheet => ({
 });
 
 describe('buildTabularActions', () => {
+  it('lit les périodes et années courtes du parser commun en gardant les périodes en description', () => {
+    const grid = buildTextGrid('Plan', [
+      ['Action', 'Date de début', 'Date de fin'],
+      ['Rénover les écoles du territoire', 'T2 2027', 'S2 2027'],
+      ['Créer une ligne de bus express', '20 oct. 26', '01/01/27'],
+    ]);
+    const { fiches, warnings } = buildTabularActions({
+      grid,
+      layout: inferSheetLayout(grid),
+      axisPrefix: [],
+    });
+
+    expect(
+      fiches.map(({ action }) => [action.dateDebut, action.dateFin])
+    ).toEqual([
+      ['2027-04-01', '2027-12-31'],
+      ['2026-10-20', '2027-01-01'],
+    ]);
+    expect(fiches[0].action.description).toContain('Date de début : T2 2027');
+    expect(fiches[0].action.description).toContain('Date de fin : S2 2027');
+    expect(warnings.join('\n')).toContain('T2 2027');
+  });
+
   it('construit chaque fiche d’un tableau de suivi sans le modèle', async () => {
     const sheet = await planSheet(buildHorizontalHierarchyWorkbook(), 'Suivi');
 
