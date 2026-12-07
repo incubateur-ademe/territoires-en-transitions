@@ -3,7 +3,17 @@ import { describe, expect, it } from 'vitest';
 import {
   listSegmentationOptions,
   resolveSegmentationChoice,
+  toSegmentationLabel,
 } from './type-segmentation.rules';
+
+describe('toSegmentationLabel', () => {
+  it('nomme les segmentations par secteurs et par vecteurs', () => {
+    expect([
+      toSegmentationLabel('secteur'),
+      toSegmentationLabel('vecteur'),
+    ]).toEqual(['Par secteurs', 'Par vecteurs']);
+  });
+});
 
 describe('listSegmentationOptions', () => {
   it('propose les types de l’indicateur dans l’ordre de priorité', () => {
