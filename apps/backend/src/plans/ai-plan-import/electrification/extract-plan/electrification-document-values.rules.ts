@@ -1,17 +1,8 @@
+import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
 import { ElectrificationDocumentSource } from './electrification-extraction.schema';
 
 /** Conversions explicites du formulaire, sans interprétation du texte libre. */
 export class ElectrificationDocumentValues {
-  static normalize(text: string): string {
-    return text
-      .normalize('NFD')
-      .replace(/\p{M}/gu, '')
-      .toLowerCase()
-      .replace(/[’‘]/g, "'")
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
   static text(
     source: ElectrificationDocumentSource,
     placeholder?: string | readonly string[]
@@ -20,7 +11,8 @@ export class ElectrificationDocumentValues {
     return !text ||
       (placeholder !== undefined &&
         (typeof placeholder === 'string' ? [placeholder] : placeholder).some(
-          (value) => this.normalize(text) === this.normalize(value)
+          (value) =>
+            DocumentLabels.normalize(text) === DocumentLabels.normalize(value)
         ))
       ? null
       : text;
@@ -50,7 +42,7 @@ export class ElectrificationDocumentValues {
 
   /** Valeurs booléennes explicites du formulaire, sans interprétation de synonymes. */
   static boolean(text: string): boolean | null {
-    switch (this.normalize(text)) {
+    switch (DocumentLabels.normalize(text)) {
       case 'oui':
         return true;
       case 'non':

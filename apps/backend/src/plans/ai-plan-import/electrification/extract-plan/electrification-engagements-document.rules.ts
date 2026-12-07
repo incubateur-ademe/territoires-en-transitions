@@ -1,3 +1,4 @@
+import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { ElectrificationConfig } from '@tet/domain/plans';
 import { ElectrificationIssue } from '../electrification-issue';
@@ -305,7 +306,7 @@ export class ElectrificationEngagementsDocumentRules {
   }
 
   private static normalize(text: string): string {
-    return Values.normalize(text)
+    return DocumentLabels.normalize(text)
       .replace(/[^\p{L}\p{N}]+/gu, ' ')
       .trim();
   }

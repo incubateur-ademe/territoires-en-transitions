@@ -5,7 +5,6 @@ import {
   isNumberedHeading,
   isOrganisationLike,
   parseAmount,
-  parseDateValue,
   profileColumns,
   readColumnBlocks,
   readGridValues,
@@ -39,18 +38,6 @@ describe('yearsIn', () => {
     expect(yearsIn('2025-2027')).toEqual([2025, 2027]);
     expect(yearsIn('Fin 2026')).toEqual([2026]);
     expect(yearsIn('12 000 €')).toEqual([]);
-  });
-});
-
-describe('parseDateValue', () => {
-  it('lit une date Excel et une date française', () => {
-    expect(parseDateValue('2025-08-08T00:00:00.000Z')).toBe('2025-08-08');
-    expect(parseDateValue('1/9/2025')).toBe('2025-09-01');
-  });
-
-  it('ne lit un numéro de série qu’à la demande', () => {
-    expect(parseDateValue('47727')).toBeNull();
-    expect(parseDateValue('47727', { serial: true })).toBe('2030-09-01');
   });
 });
 

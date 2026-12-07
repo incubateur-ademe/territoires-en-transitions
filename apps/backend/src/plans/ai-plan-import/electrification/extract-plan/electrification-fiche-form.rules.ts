@@ -1,3 +1,4 @@
+import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
 import { ElectrificationDocumentLabels as Labels } from './electrification-document-labels.rules';
 import { ElectrificationDocumentDates as Dates } from './electrification-document-dates.rules';
 import { ElectrificationIndicateursTableAdapter } from './electrification-indicateurs-table.adapter';
@@ -26,7 +27,9 @@ export type ElectrificationFicheFields = Map<
   ElectrificationFicheFieldName,
   { source: Source; value: string | null }
 >;
-const headings = electrificationFichesDocument.headings.map(Values.normalize);
+const headings = electrificationFichesDocument.headings.map(
+  DocumentLabels.normalize
+);
 const noReference = { sourceId: null, value: null };
 type Fiche = Response['fiches'][number];
 
@@ -127,7 +130,10 @@ export class ElectrificationFicheFormRules {
           childSection === 'sousActions'
             ? sousActions.heading
             : indicateurs.heading;
-        if (Values.normalize(cells[0].text) !== Values.normalize(heading)) {
+        if (
+          DocumentLabels.normalize(cells[0].text) !==
+          DocumentLabels.normalize(heading)
+        ) {
           valueContext?.onWarning?.(
             Errors.interpretedLabel(
               {
@@ -230,7 +236,8 @@ export class ElectrificationFicheFormRules {
     if (section === 'fields') {
       const field = fieldDefinitions.find(
         ({ label }) =>
-          Values.normalize(label) === Values.normalize(cells[0]?.text ?? '')
+          DocumentLabels.normalize(label) ===
+          DocumentLabels.normalize(cells[0]?.text ?? '')
       );
       return cells.map((cell) => ({
         ...cell,
@@ -280,14 +287,14 @@ export class ElectrificationFicheFormRules {
       ],
       { fieldInterpretations: context?.fieldInterpretations }
     );
-    switch (Values.normalize(label ?? cells[0].text)) {
-      case Values.normalize(sousActions.heading):
+    switch (DocumentLabels.normalize(label ?? cells[0].text)) {
+      case DocumentLabels.normalize(sousActions.heading):
         return 'sousActions';
-      case Values.normalize(indicateurs.heading):
+      case DocumentLabels.normalize(indicateurs.heading):
         return 'indicateurs';
       default:
         // L'en-tête exact désigne la section même si son titre a été modifié.
-        if (headings.includes(Values.normalize(label ?? cells[0].text)))
+        if (headings.includes(DocumentLabels.normalize(label ?? cells[0].text)))
           return null;
         if (this.isSousActionsHeader(nextRow)) return 'sousActions';
         if (ElectrificationIndicateursTableAdapter.fromHeader(nextRow))

@@ -1,3 +1,5 @@
+import { DocumentDates } from '../document/document-dates.rules';
+import { DocumentLabels } from '../document/document-labels.rules';
 import { Priorite, PrioriteEnum, Statut } from '@tet/domain/plans';
 import { uniq } from 'es-toolkit';
 import { MAX_FICHE_TITLE_LENGTH } from '../../adapters/extracted-action-to-import-action';
@@ -14,7 +16,6 @@ import { aggregateFicheStatut, mapStatutCell } from './map-tabular-statut';
 import { ColumnRole } from './match-column-label';
 import {
   parseAmount,
-  parseDateValue,
   readCellValues,
   readDistinctValues,
   yearsIn,
@@ -357,39 +358,34 @@ const toDate = (
   value: string,
   role: 'dateDebut' | 'dateFin'
 ): { date: string; exact: boolean } | null => {
-  const date = parseDateValue(value, { serial: true });
-  if (date) {
-    return { date, exact: true };
+  const boundary = role === 'dateDebut' ? 'start' : 'end';
+  const parsed = DocumentDates.parse(value, boundary, { serial: true });
+  if (parsed) {
+    return {
+      date: parsed.date,
+      exact: parsed.precision === 'day' || parsed.precision === 'year',
+    };
   }
   const years = yearsIn(value);
   if (years.length === 0) {
     return null;
   }
-  const exact = /^\s*(?:19|20)\d{2}\s*$/.test(value);
   const year = role === 'dateDebut' ? Math.min(...years) : Math.max(...years);
   const month =
     years.length === 1
       ? MONTHS.findIndex((name) =>
           new RegExp(`(?<!\\p{L})${name}(?!\\p{L})`, 'u').test(
-            value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+            DocumentLabels.normalize(value)
           )
         )
       : -1;
-  if (month === -1) {
-    return {
-      date: role === 'dateDebut' ? `${year}-01-01` : `${year}-12-31`,
-      exact,
-    };
-  }
-  const monthNumber = String(month + 1).padStart(2, '0');
-  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  return {
-    date:
-      role === 'dateDebut'
-        ? `${year}-${monthNumber}-01`
-        : `${year}-${monthNumber}-${lastDay}`,
-    exact: false,
-  };
+  const date = DocumentDates.period(
+    year,
+    month === -1 ? 1 : month + 1,
+    month === -1 ? 12 : 1,
+    boundary
+  );
+  return date ? { date, exact: false } : null;
 };
 
 /**
