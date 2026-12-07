@@ -2,7 +2,7 @@ import { electrificationIndicateursDocument } from '@tet/backend/plans/plans/ele
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { ElectrificationConfig } from '@tet/domain/plans';
 import { ImportReferenceRules } from '../../resolve-import-reference/import-reference.rules';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import { ElectrificationDocumentValues as Values } from './electrification-document-values.rules';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 import { ElectrificationExtractionResponse } from './electrification-extraction.schema';
@@ -21,7 +21,7 @@ export class ElectrificationIndicateursDocumentRules {
     cells: ElectrificationIndicateurCells,
     catalogue: ElectrificationConfig,
     context?: ElectrificationValueContext
-  ): Result<Indicateur | null, ElectrificationIssue[]> {
+  ): Result<Indicateur | null, ImportIssue[]> {
     const { identity, definition } = this.readIdentity(cells, catalogue);
     if (
       identity.reference.sourceId === null &&

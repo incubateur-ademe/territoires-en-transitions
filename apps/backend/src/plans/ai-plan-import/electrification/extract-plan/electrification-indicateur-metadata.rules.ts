@@ -2,7 +2,7 @@ import { electrificationIndicateursDocument } from '@tet/backend/plans/plans/ele
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { DocumentValues } from '../../pipeline/document/document-values.rules';
 import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 import { ElectrificationDocumentSource as Source } from './electrification-extraction.schema';
 import { ElectrificationValueContext } from './electrification-value-interpretation.schema';
@@ -12,10 +12,7 @@ export class ElectrificationIndicateurMetadataRules {
   static readTitle(
     source: Source,
     title: string | null
-  ): Result<
-    { declaredBoolean: boolean; unit: string | null },
-    ElectrificationIssue[]
-  > {
+  ): Result<{ declaredBoolean: boolean; unit: string | null }, ImportIssue[]> {
     const annotations = [...(title ?? '').matchAll(/\(([^()]*)\)/g)].map(
       (match) => match[1].trim()
     );
@@ -65,7 +62,7 @@ export class ElectrificationIndicateurMetadataRules {
       canInferFromTitle: boolean;
     },
     context?: ElectrificationValueContext
-  ): Result<string | null, ElectrificationIssue[]> {
+  ): Result<string | null, ImportIssue[]> {
     const unit = this.checkUnits(source, [
       expectedUnit,
       titleUnit,
@@ -83,7 +80,7 @@ export class ElectrificationIndicateurMetadataRules {
   private static checkUnits(
     source: Source,
     units: readonly (string | null)[]
-  ): Result<string | null, ElectrificationIssue[]> {
+  ): Result<string | null, ImportIssue[]> {
     const distinctUnits = [...new Set(units.filter((unit) => unit !== null))];
     if (distinctUnits.length > 1)
       return failure([
@@ -98,7 +95,7 @@ export class ElectrificationIndicateurMetadataRules {
   private static inferFromTitle(
     source: Source,
     context?: ElectrificationValueContext
-  ): Result<string | null, ElectrificationIssue[]> {
+  ): Result<string | null, ImportIssue[]> {
     const interpretation = context?.fieldInterpretations?.find(
       (item) =>
         item.kind === 'unit' &&

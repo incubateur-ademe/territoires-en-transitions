@@ -4,7 +4,7 @@ import { electrificationEngagementsDocument } from '@tet/backend/plans/plans/ele
 import { ElectrificationCatalogueRules } from '@tet/backend/plans/plans/electrification/publish-electrification-data/electrification-catalogue.rules';
 import { DocumentValues } from '../../pipeline/document/document-values.rules';
 import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import { ElectrificationImportLocations as Locations } from '../electrification-import-locations';
 import { ElectrificationEngagementValuesRules } from '../resolve-engagements/electrification-engagement-values.rules';
 import { ElectrificationEngagementsErrors } from '../resolve-engagements/electrification-engagements.errors';
@@ -34,7 +34,7 @@ export class ElectrificationEngagementsDocumentRules {
     table: Table,
     catalogue: ElectrificationConfig,
     valueContext?: ElectrificationValueContext
-  ): Result<Engagement[], ElectrificationIssue[]> {
+  ): Result<Engagement[], ImportIssue[]> {
     const columns = this.getColumns(table[0] ?? []);
     if (!columns) {
       return failure([
@@ -46,7 +46,7 @@ export class ElectrificationEngagementsDocumentRules {
     }
 
     const engagements: Engagement[] = [];
-    const issues: ElectrificationIssue[] = [];
+    const issues: ImportIssue[] = [];
     const selectedCodes = new Set<string>();
     let axe = '';
     for (const row of table.slice(1)) {
@@ -229,7 +229,7 @@ export class ElectrificationEngagementsDocumentRules {
     source: ElectrificationDocumentSource,
     label: string,
     context?: ElectrificationValueContext
-  ): Result<Engagement['cibles'], ElectrificationIssue[]> {
+  ): Result<Engagement['cibles'], ImportIssue[]> {
     const targets: Extract<
       ElectrificationValueRequest,
       { kind: 'target' }

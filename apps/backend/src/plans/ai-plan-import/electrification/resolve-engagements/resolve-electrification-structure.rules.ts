@@ -12,13 +12,13 @@ import {
   ResolvedElectrificationAxe,
   ResolvedElectrificationEngagements,
 } from './electrification-engagements.schema';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 
 export class ResolveElectrificationStructureRules {
   static resolve(
     input: ElectrificationEngagementsInput,
     catalogue: ElectrificationConfig
-  ): Result<ResolvedElectrificationEngagements, ElectrificationIssue[]> {
+  ): Result<ResolvedElectrificationEngagements, ImportIssue[]> {
     const issues = this.validateCatalogue(catalogue);
     if (issues.length) return failure(issues);
     issues.push(...this.validateSources(input));
@@ -207,7 +207,7 @@ export class ResolveElectrificationStructureRules {
   static validateSources(
     input: ElectrificationEngagementsInput,
     additionalSources: ImportSource[] = []
-  ): ElectrificationIssue[] {
+  ): ImportIssue[] {
     const sources = [
       ...input.engagements.flatMap((e) => [
         e.source,
@@ -220,7 +220,7 @@ export class ResolveElectrificationStructureRules {
       ...additionalSources,
     ];
     const sourceKeys = new Set<string>();
-    const issues: ElectrificationIssue[] = [];
+    const issues: ImportIssue[] = [];
     for (const source of sources) {
       if (sourceKeys.has(source.key)) {
         issues.push(this.issue('DUPLICATE_SOURCE_KEY', source.location));
@@ -230,9 +230,7 @@ export class ResolveElectrificationStructureRules {
     return issues;
   }
 
-  static validateCatalogue(
-    catalogue: ElectrificationConfig
-  ): ElectrificationIssue[] {
+  static validateCatalogue(catalogue: ElectrificationConfig): ImportIssue[] {
     return ElectrificationCatalogueRules.asConfigurationIssues(
       ElectrificationCatalogueRules.validateStructure(catalogue)
     );

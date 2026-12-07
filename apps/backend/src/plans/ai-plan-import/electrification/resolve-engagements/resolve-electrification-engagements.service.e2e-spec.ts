@@ -47,7 +47,7 @@ import {
 } from '../../models/engagement-import.schema';
 import { ImportSource } from '../../models/import-source.schema';
 import { ElectrificationEngagementsInput } from './electrification-engagements.schema';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import { ResolveElectrificationEngagementsService } from './resolve-electrification-engagements.service';
 
 class ReadOnlyLlmRepository extends LlmRepository {
@@ -123,7 +123,7 @@ describe('Résolution des engagements Électrification', () => {
   const resolve = () => service.resolve(input, { user: context.user });
   const expectIssue = async (
     code: string,
-    kind: ElectrificationIssue['kind'] = 'document-error',
+    kind: ImportIssue['kind'] = 'document-error',
     message?: string
   ) => {
     const result = await resolve();

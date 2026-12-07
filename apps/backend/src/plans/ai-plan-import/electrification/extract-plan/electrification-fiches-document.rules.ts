@@ -2,7 +2,7 @@ import { mapTabularStatut } from '../../pipeline/analyze-workbook/map-tabular-st
 import { ElectrificationDocumentDates as Dates } from './electrification-document-dates.rules';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { ElectrificationConfig, FicheImportRules } from '@tet/domain/plans';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import { ElectrificationDocumentValues as Values } from './electrification-document-values.rules';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 import {
@@ -24,7 +24,7 @@ export class ElectrificationFichesDocumentRules {
     rows: Source[][],
     catalogue: ElectrificationConfig,
     valueContext?: ElectrificationValueContext
-  ): Result<{ axe: Axe; fiche: Fiche } | null, ElectrificationIssue[]> {
+  ): Result<{ axe: Axe; fiche: Fiche } | null, ImportIssue[]> {
     const form = FormRules.read(rows, catalogue, valueContext);
     if (!form.issues.length && FormRules.isEmpty(form)) return success(null);
 
@@ -65,7 +65,7 @@ export class ElectrificationFichesDocumentRules {
   private static parseAxe(
     fields: ElectrificationFicheFields,
     fallbackSource: Source | undefined
-  ): Result<Axe, ElectrificationIssue[]> {
+  ): Result<Axe, ImportIssue[]> {
     const axe = fields.get('axe');
     if (!axe || axe.value === null) {
       return failure([
@@ -95,7 +95,7 @@ export class ElectrificationFichesDocumentRules {
 
   private static parseSousAxe(
     fields: ElectrificationFicheFields
-  ): Result<Axe['sousAxes'][number] | null, ElectrificationIssue[]> {
+  ): Result<Axe['sousAxes'][number] | null, ImportIssue[]> {
     const field = fields.get('sousAxe');
     if (!field?.value) return success(null);
     const match = field.value.match(
@@ -111,7 +111,7 @@ export class ElectrificationFichesDocumentRules {
   private static parseFields(
     fields: ElectrificationFicheFields,
     context?: ElectrificationValueContext
-  ): Result<Fiche['champs'], ElectrificationIssue[]> {
+  ): Result<Fiche['champs'], ImportIssue[]> {
     const get = (key: ElectrificationFicheFieldName) =>
       fields.get(key)?.value ?? null;
     const champs: Fiche['champs'] = {
@@ -122,7 +122,7 @@ export class ElectrificationFichesDocumentRules {
       structures: Values.names(get('structures')),
       partenaires: Values.names(get('partenaires')),
     };
-    const issues: ElectrificationIssue[] = [];
+    const issues: ImportIssue[] = [];
     const explicitStatut = get('statut');
     champs.statut =
       explicitStatut === null ? null : mapTabularStatut(explicitStatut);

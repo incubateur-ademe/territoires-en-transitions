@@ -1,4 +1,4 @@
-import { ImportReport } from '../models/import-report';
+import { createIssueFactory, ImportIssue } from '../models/import-issue';
 
 export const prepareFicheErrors = {
   MISSING_FICHE_TITLE: {
@@ -24,16 +24,15 @@ export const prepareFicheErrors = {
     message:
       "Seul le lien vers l'action est préparé. Les champs, sous-actions et indicateurs du document ne sont pas appliqués.",
   },
-} as const satisfies Record<
-  string,
-  Pick<ImportReport['issues'][number], 'kind' | 'message'>
->;
+} as const satisfies Record<string, Pick<ImportIssue, 'kind' | 'message'>>;
+
+const issue = createIssueFactory(prepareFicheErrors);
 
 export class PrepareFicheErrors {
   static issue(
     code: keyof typeof prepareFicheErrors,
     location: string
-  ): ImportReport['issues'][number] {
-    return { code, ...prepareFicheErrors[code], location };
+  ): ImportIssue {
+    return { ...issue(code), location };
   }
 }

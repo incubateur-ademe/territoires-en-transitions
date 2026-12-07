@@ -3,7 +3,7 @@ import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { electrificationEngagementsDocument } from '@tet/backend/plans/plans/electrification/config/electrification-engagements-document.config';
 import type { ImportSource } from '../../models/import-source.schema';
 import { ImportReferenceEvidence } from '../../resolve-import-reference/import-reference-evidence.rules';
-import type { ElectrificationIssue } from '../electrification-issue';
+import type { ImportIssue } from '../../models/import-issue';
 import { ElectrificationImportLocations as Locations } from '../electrification-import-locations';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 import {
@@ -17,7 +17,7 @@ import {
 
 type AdaptContext = {
   byId: ReadonlyMap<string, ElectrificationDocumentSource>;
-  issues: ElectrificationIssue[];
+  issues: ImportIssue[];
   axisKeys: Map<string, string>;
 };
 
@@ -26,7 +26,7 @@ export class ElectrificationExtractionRules {
   static adapt(
     response: ElectrificationExtractionResponse,
     sources: ElectrificationDocumentSource[]
-  ): Result<ElectrificationDocumentDraft, ElectrificationIssue[]> {
+  ): Result<ElectrificationDocumentDraft, ImportIssue[]> {
     const parsed = electrificationExtractionResponseSchema.safeParse(response);
     const registry = electrificationDocumentSourceSchema
       .array()
@@ -285,7 +285,7 @@ export class ElectrificationExtractionRules {
   private static resolveReference(
     input: ElectrificationExtractionResponse['fiches'][number]['reference'],
     sources: ReadonlyMap<string, ElectrificationDocumentSource>
-  ): Result<string | null, ElectrificationIssue> {
+  ): Result<string | null, ImportIssue> {
     if (input.sourceId === null)
       return input.value === null
         ? success(null)

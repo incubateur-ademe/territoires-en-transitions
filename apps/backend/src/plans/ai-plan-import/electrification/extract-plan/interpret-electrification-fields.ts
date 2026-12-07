@@ -9,7 +9,7 @@ import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { ElectrificationConfig } from '@tet/domain/plans';
 import { z } from 'zod';
 import { ReadDocument } from '../../pipeline/document/document-page';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import { ElectrificationDocumentDates as Dates } from './electrification-document-dates.rules';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 import {
@@ -57,7 +57,7 @@ export class InterpretElectrificationFields {
         interpretations: ElectrificationFieldInterpretation[];
         tokens: TokenUsage;
       },
-      ElectrificationIssue[]
+      ImportIssue[]
     >
   > {
     const interpretations = [

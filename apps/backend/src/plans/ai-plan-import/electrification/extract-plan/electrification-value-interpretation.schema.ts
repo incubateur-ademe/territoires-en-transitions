@@ -1,5 +1,5 @@
 import type { DocumentValueInterpretation } from '../../pipeline/document/document-value.schema';
-import type { ElectrificationIssue } from '../electrification-issue';
+import type { ImportIssue } from '../../models/import-issue';
 import type {
   ElectrificationFieldInterpretation,
   ElectrificationFieldRequest,
@@ -37,7 +37,7 @@ export type ElectrificationValueRequest = {
 
 /** Contexte de lecture du document et de conservation des décisions de rapprochement. */
 export type ElectrificationValueContext = {
-  onWarning?: (issue: ElectrificationIssue) => void;
+  onWarning?: (issue: ImportIssue) => void;
   fieldInterpretations?: ElectrificationFieldInterpretation[];
   onUnparsedField?: (request: ElectrificationFieldRequest) => void;
   engagementInterpretations?: ElectrificationEngagementInterpretation[];

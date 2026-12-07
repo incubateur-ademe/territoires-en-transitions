@@ -6,7 +6,7 @@ import {
   IndicateurPeriodicite,
 } from '@tet/domain/indicateurs';
 import { ElectrificationImportLocations as Locations } from '../electrification-import-locations';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import { ElectrificationFichesErrors as Errors } from './electrification-fiches.errors';
 import {
   ElectrificationIndicateurInput,
@@ -19,7 +19,7 @@ export class ResolveElectrificationIndicateursRules {
   /** Les fiches qui réutilisent un indicateur catalogue partagent ses objectifs. */
   static validateObjectives(
     indicateurs: PreparedElectrificationIndicateur[]
-  ): ElectrificationIssue[] {
+  ): ImportIssue[] {
     const objectivesByIndicateur = new Map<number, Map<string, number>>();
     for (const indicateur of indicateurs) {
       if (indicateur.mode !== 'catalogue' || indicateur.indicateurId === null)
@@ -47,7 +47,7 @@ export class ResolveElectrificationIndicateursRules {
   static resolveValeurs(
     input: Extract<ElectrificationIndicateurInput, { type: 'quantitatif' }>,
     periodicite: IndicateurPeriodicite
-  ): Result<PreparedElectrificationIndicateurValeur[], ElectrificationIssue[]> {
+  ): Result<PreparedElectrificationIndicateurValeur[], ImportIssue[]> {
     const issue = (code: Parameters<typeof Errors.issue>[0], field: string) =>
       Errors.issue(code, Locations.field(input.source.location, field));
     const valeurs = new Map<string, PreparedElectrificationIndicateurValeur>();

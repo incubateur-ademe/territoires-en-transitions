@@ -20,7 +20,7 @@ import {
   ResolvedElectrificationEngagements,
   resolveElectrificationEngagementsInputSchema,
 } from './electrification-engagements.schema';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import { ElectrificationImportLocations } from '../electrification-import-locations';
 import { ResolveElectrificationStructureRules } from './resolve-electrification-structure.rules';
 import { ElectrificationEngagementValuesRules } from './electrification-engagement-values.rules';
@@ -41,9 +41,7 @@ export class ResolveElectrificationEngagementsService {
   async resolve(
     input: ElectrificationEngagementsInput,
     { user }: ServiceSecondArg
-  ): Promise<
-    Result<ResolvedElectrificationEngagements, ElectrificationIssue[]>
-  > {
+  ): Promise<Result<ResolvedElectrificationEngagements, ImportIssue[]>> {
     const parsed =
       resolveElectrificationEngagementsInputSchema.safeParse(input);
     if (!parsed.success) {

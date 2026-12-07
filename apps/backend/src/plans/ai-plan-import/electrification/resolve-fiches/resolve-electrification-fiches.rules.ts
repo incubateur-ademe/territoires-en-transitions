@@ -4,7 +4,7 @@ import { Lien } from '@tet/domain/collectivites';
 import { ResolvedSousActionImport } from '../../prepare-fiche/prepare-fiche.schema';
 import { ElectrificationConfig } from '@tet/domain/plans';
 import { ResolvedElectrificationAxe } from '../resolve-engagements/electrification-engagements.schema';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import {
   ElectrificationFicheInput,
   ElectrificationFichesInput,
@@ -17,15 +17,13 @@ export class ResolveElectrificationFichesRules {
     return ElectrificationCatalogueRules.isValid(config);
   }
 
-  static validateConfig(config: ElectrificationConfig): ElectrificationIssue[] {
+  static validateConfig(config: ElectrificationConfig): ImportIssue[] {
     return ElectrificationCatalogueRules.asConfigurationIssues(
       ElectrificationCatalogueRules.validateFiches(config)
     );
   }
 
-  static validateSources(
-    input: ElectrificationFichesInput
-  ): ElectrificationIssue[] {
+  static validateSources(input: ElectrificationFichesInput): ImportIssue[] {
     return ResolveElectrificationStructureRules.validateSources(
       input,
       input.fiches.flatMap((f) => [
@@ -67,9 +65,9 @@ export class ResolveElectrificationFichesRules {
   static resolveSousActions(
     fiche: ElectrificationFicheInput,
     defaults: ElectrificationConfig['fiches']['actions'][number] | undefined
-  ): Result<ResolvedSousActionImport[], ElectrificationIssue[]> {
+  ): Result<ResolvedSousActionImport[], ImportIssue[]> {
     const result: ResolvedSousActionImport[] = [];
-    const issues: ElectrificationIssue[] = [];
+    const issues: ImportIssue[] = [];
     for (const item of fiche.sousActions) {
       const reference = item.reference
         ? defaults?.sousActions.find((s) => s.code === item.reference)

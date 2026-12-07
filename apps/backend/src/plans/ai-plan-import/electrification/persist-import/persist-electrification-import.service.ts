@@ -10,7 +10,7 @@ import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { TransactionManager } from '@tet/backend/utils/transaction/transaction-manager.service';
 import { ImportReport } from '../../models/import-report';
 import { PrepareElectrificationImportService } from '../extract-plan/prepare-electrification-import.service';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import { ResolvedElectrificationFiches } from '../resolve-fiches/electrification-fiches.schema';
 import { ElectrificationPersistenceErrors as Errors } from './electrification-persistence.errors';
 import { ElectrificationImportAuthorization } from './electrification-import-authorization';
@@ -48,7 +48,7 @@ export class PersistElectrificationImportService {
   async persist(
     { collectiviteId, nom, checkpoint, catalogueVersion }: PersistInput,
     context: ServiceSecondArg
-  ): Promise<Result<PersistOutput, ElectrificationIssue[]>> {
+  ): Promise<Result<PersistOutput, ImportIssue[]>> {
     if (typeof nom !== 'string' || !nom.trim()) {
       return failure([Errors.issue('INVALID_ELECTRIFICATION_PLAN_NAME')]);
     }
@@ -69,93 +69,102 @@ export class PersistElectrificationImportService {
     );
     if (!adapted.success) return adapted;
     const { input: indicateursInput, locations } = adapted.data;
-    return this.transactions.executeSingle<
-      PersistOutput,
-      ElectrificationIssue[]
-    >(async (tx) => {
-      const transactionContext = { user: context.user, tx };
-      try {
-        const references = await this.indicateurs.lockAndValidate(
-          indicateursInput,
-          transactionContext
-        );
-        if (!references.success)
-          return failure(
-            ElectrificationIndicateursAdapter.toIssues(
-              references.error,
-              locations
-            )
-          );
-        const authorization =
-          await ElectrificationImportAuthorization.forCollectivite(
-            this.eligibility,
-            { collectiviteId },
+    return this.transactions.executeSingle<PersistOutput, ImportIssue[]>(
+      async (tx) => {
+        const transactionContext = { user: context.user, tx };
+        try {
+          const references = await this.indicateurs.lockAndValidate(
+            indicateursInput,
             transactionContext
           );
-        if (!authorization.success)
-          return failure([Errors.issue('ELECTRIFICATION_IMPORT_NOT_ALLOWED')]);
-        const entities = await this.entities.resolveFicheEntities(
-          collectiviteId,
-          ElectrificationPlanAdapter.getEntityInputs(prepared),
-          tx,
-          context.user
-        );
-        if (!entities.success)
-          return failure([Errors.issue('ELECTRIFICATION_PERSISTENCE_FAILED')]);
-        const created = await this.aggregate.create(
-          ElectrificationPlanAdapter.toAggregate(
-            {
-              collectiviteId,
-              nom: nom.trim(),
-              typeId: authorization.data.typeId,
-            },
-            prepared,
-            entities.data
-          ),
-          {
-            ...transactionContext,
-            planCreateAuthorization: authorization.data,
-          }
-        );
-        if (!created.success)
-          return failure([Errors.issue('ELECTRIFICATION_PERSISTENCE_FAILED')]);
-        const indicateurs = await this.indicateurs.persist(
-          indicateursInput,
-          created.data,
-          transactionContext
-        );
-        if (!indicateurs.success)
-          return failure(
-            ElectrificationIndicateursAdapter.toIssues(
-              indicateurs.error,
-              locations
-            )
-          );
-        return success({
-          planId: created.data.planId,
-          createdFicheIds: created.data.createdFicheIds,
-          report: {
-            ...prepared.report,
-            issues: [
-              ...prepared.report.issues,
-              ...ElectrificationIndicateursAdapter.toConflictIssues(
-                indicateurs.data,
+          if (!references.success)
+            return failure(
+              ElectrificationIndicateursAdapter.toIssues(
+                references.error,
                 locations
-              ),
-              ...this.booleanObservations(prepared),
-            ],
-          },
-        });
-      } catch (error) {
-        this.logger.error('Impossible de créer le plan Électrification', error);
-        return failure([Errors.issue('ELECTRIFICATION_PERSISTENCE_FAILED')]);
-      }
-    }, context.tx);
+              )
+            );
+          const authorization =
+            await ElectrificationImportAuthorization.forCollectivite(
+              this.eligibility,
+              { collectiviteId },
+              transactionContext
+            );
+          if (!authorization.success)
+            return failure([
+              Errors.issue('ELECTRIFICATION_IMPORT_NOT_ALLOWED'),
+            ]);
+          const entities = await this.entities.resolveFicheEntities(
+            collectiviteId,
+            ElectrificationPlanAdapter.getEntityInputs(prepared),
+            tx,
+            context.user
+          );
+          if (!entities.success)
+            return failure([
+              Errors.issue('ELECTRIFICATION_PERSISTENCE_FAILED'),
+            ]);
+          const created = await this.aggregate.create(
+            ElectrificationPlanAdapter.toAggregate(
+              {
+                collectiviteId,
+                nom: nom.trim(),
+                typeId: authorization.data.typeId,
+              },
+              prepared,
+              entities.data
+            ),
+            {
+              ...transactionContext,
+              planCreateAuthorization: authorization.data,
+            }
+          );
+          if (!created.success)
+            return failure([
+              Errors.issue('ELECTRIFICATION_PERSISTENCE_FAILED'),
+            ]);
+          const indicateurs = await this.indicateurs.persist(
+            indicateursInput,
+            created.data,
+            transactionContext
+          );
+          if (!indicateurs.success)
+            return failure(
+              ElectrificationIndicateursAdapter.toIssues(
+                indicateurs.error,
+                locations
+              )
+            );
+          return success({
+            planId: created.data.planId,
+            createdFicheIds: created.data.createdFicheIds,
+            report: {
+              ...prepared.report,
+              issues: [
+                ...prepared.report.issues,
+                ...ElectrificationIndicateursAdapter.toConflictIssues(
+                  indicateurs.data,
+                  locations
+                ),
+                ...this.booleanObservations(prepared),
+              ],
+            },
+          });
+        } catch (error) {
+          this.logger.error(
+            'Impossible de créer le plan Électrification',
+            error
+          );
+          return failure([Errors.issue('ELECTRIFICATION_PERSISTENCE_FAILED')]);
+        }
+      },
+      context.tx
+    );
   }
 
   private booleanObservations(
     prepared: ResolvedElectrificationFiches
-  ): ElectrificationIssue[] {
+  ): ImportIssue[] {
     return prepared.fiches.flatMap((fiche) =>
       fiche.mode === 'link'
         ? []

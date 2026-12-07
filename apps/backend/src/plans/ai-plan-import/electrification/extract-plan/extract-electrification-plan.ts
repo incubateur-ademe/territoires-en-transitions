@@ -3,7 +3,7 @@ import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { ElectrificationConfig } from '@tet/domain/plans';
 import { AiPlanImportProfileEnum } from '../../models/import-profile';
 import { ReadDocument } from '../../pipeline/document/document-page';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import { ElectrificationDocumentRules } from './electrification-document.rules';
 import { ElectrificationEngagementsDocumentRules } from './electrification-engagements-document.rules';
 import {
@@ -27,9 +27,9 @@ export class ExtractElectrificationPlan {
     catalogue: ElectrificationConfig;
     signal?: AbortSignal;
     valueContext?: ElectrificationValueContext;
-  }): Result<ElectrificationExtractionCheckpoint, ElectrificationIssue[]> {
+  }): Result<ElectrificationExtractionCheckpoint, ImportIssue[]> {
     signal?.throwIfAborted();
-    const warnings: ElectrificationIssue[] = [];
+    const warnings: ImportIssue[] = [];
     valueContext = {
       ...valueContext,
       onWarning: (issue) => warnings.push(issue),
@@ -41,7 +41,7 @@ export class ExtractElectrificationPlan {
       axes: [],
       fiches: [],
     };
-    const issues: ElectrificationIssue[] = [];
+    const issues: ImportIssue[] = [];
     for (const table of selected.data.tables) {
       if (table.section === 'A') {
         const engagements = ElectrificationEngagementsDocumentRules.parse(

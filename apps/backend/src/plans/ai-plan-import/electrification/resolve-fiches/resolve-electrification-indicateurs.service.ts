@@ -8,7 +8,7 @@ import {
   IndicateurPeriodicite,
 } from '@tet/domain/indicateurs';
 import { ElectrificationConfig, StatutEnum } from '@tet/domain/plans';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import { importReferenceErrors } from '../../resolve-import-reference/import-reference.errors';
 import { ElectrificationImportLocations as Locations } from '../electrification-import-locations';
 import { ImportReferenceRules } from '../../resolve-import-reference/import-reference.rules';
@@ -49,13 +49,13 @@ export class ResolveElectrificationIndicateursService {
     Result<
       {
         indicateurs: PreparedElectrificationIndicateur[];
-        issues: ElectrificationIssue[];
+        issues: ImportIssue[];
       },
-      ElectrificationIssue[]
+      ImportIssue[]
     >
   > {
     const indicateurs: PreparedElectrificationIndicateur[] = [];
-    const issues: ElectrificationIssue[] = [];
+    const issues: ImportIssue[] = [];
     const linkedIds = new Set<number>();
     // Une URL prime même si un code ou un complément désigne le même objet.
     const ordered = [
@@ -115,9 +115,9 @@ export class ResolveElectrificationIndicateursService {
     Result<
       {
         indicateur: PreparedElectrificationIndicateur;
-        issues: ElectrificationIssue[];
+        issues: ImportIssue[];
       },
-      ElectrificationIssue[]
+      ImportIssue[]
     >
   > {
     const issue = (code: Parameters<typeof Errors.issue>[0], field?: string) =>

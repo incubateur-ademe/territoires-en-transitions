@@ -10,7 +10,7 @@ import {
   electrificationIndicateurMetadonnee,
 } from '@tet/backend/plans/plans/electrification/config/electrification-import.config';
 import { ElectrificationConfig } from '@tet/domain/plans';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import {
   PreparedElectrificationIndicateur,
   ResolvedElectrificationFiches,
@@ -32,7 +32,7 @@ export class ElectrificationIndicateursAdapter {
       collectiviteId,
       dateVersion,
     }: { collectiviteId: number; dateVersion: string }
-  ): Result<AdaptedIndicateurs, ElectrificationIssue[]> {
+  ): Result<AdaptedIndicateurs, ImportIssue[]> {
     const locations: SourceLocations = new Map();
     const indicateurs: PersistPlanIndicateurEntry[] = prepared.cibles.map(
       (cible) => {
@@ -93,7 +93,7 @@ export class ElectrificationIndicateursAdapter {
   static toIssues(
     errors: PersistPlanIndicateursError[],
     locations: SourceLocations
-  ): ElectrificationIssue[] {
+  ): ImportIssue[] {
     return errors.map(({ code, sourceKey }) =>
       Errors.issue(
         code === 'REFERENCES_CHANGED'
@@ -107,7 +107,7 @@ export class ElectrificationIndicateursAdapter {
   static toConflictIssues(
     { conflits }: PersistPlanIndicateursOutput,
     locations: SourceLocations
-  ): ElectrificationIssue[] {
+  ): ImportIssue[] {
     return conflits.map(({ sourceKey }) =>
       Errors.issue(
         'EXISTING_INDICATEUR_VALUE_PRESERVED',
@@ -123,7 +123,7 @@ export class ElectrificationIndicateursAdapter {
     >,
     ficheSourceKey: string,
     catalogue: ElectrificationConfig
-  ): Result<PersistPlanIndicateurEntry, ElectrificationIssue[]> {
+  ): Result<PersistPlanIndicateurEntry, ImportIssue[]> {
     const entry = {
       sourceKey: `indicateur:${ficheSourceKey}:${indicateur.source.key}`,
       target: { ficheSourceKey },

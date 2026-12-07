@@ -1,7 +1,7 @@
 import { electrificationIndicateursDocument } from '@tet/backend/plans/plans/electrification/config/electrification-indicateurs-document.config';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { DocumentValues } from '../../pipeline/document/document-values.rules';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 import {
   ElectrificationDocumentSource as Source,
@@ -40,7 +40,7 @@ export class ElectrificationIndicateurObservationsRules {
     cells: ElectrificationIndicateurCells,
     options: ReadOptions,
     context?: ElectrificationValueContext
-  ): Result<Observations, ElectrificationIssue[]> {
+  ): Result<Observations, ImportIssue[]> {
     const resultat = this.readCell(cells.resultat, null, options, context);
     const objectif = this.readCell(
       cells.objectif,
@@ -76,7 +76,7 @@ export class ElectrificationIndicateurObservationsRules {
     defaultYear: number | null,
     { label, unit, declaredBoolean }: ReadOptions,
     context?: ElectrificationValueContext
-  ): Result<Observation, ElectrificationIssue[]> {
+  ): Result<Observation, ImportIssue[]> {
     const request: ElectrificationValueRequest = {
       kind: 'observation',
       valueType: declaredBoolean ? 'booleen' : 'quantitatif',
@@ -134,7 +134,7 @@ export class ElectrificationIndicateurObservationsRules {
     },
     declaredBoolean: boolean,
     resultSource: Source
-  ): Result<Observations, ElectrificationIssue[]> {
+  ): Result<Observations, ImportIssue[]> {
     const resultValue = resultat.value;
     const targetValue = objectif.value;
     const otherTargetValue = supplement?.value ?? null;

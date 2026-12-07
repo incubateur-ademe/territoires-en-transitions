@@ -1,7 +1,7 @@
 import { electrificationEngagementMatching } from '@tet/backend/plans/plans/electrification/config/electrification-engagements-document.config';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { ElectrificationConfig } from '@tet/domain/plans';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import { ElectrificationExtractionCheckpoint } from './electrification-extraction-checkpoint.schema';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 import {
@@ -15,7 +15,7 @@ export class ElectrificationEngagementMatchingRules {
   static interpret(
     request: ElectrificationEngagementMatchRequest,
     response: unknown
-  ): Result<ElectrificationEngagementInterpretation, ElectrificationIssue[]> {
+  ): Result<ElectrificationEngagementInterpretation, ImportIssue[]> {
     const comparison =
       electrificationEngagementComparisonSchema.safeParse(response);
     const candidate = comparison.success
@@ -58,8 +58,8 @@ export class ElectrificationEngagementMatchingRules {
   static report(
     checkpoint: ElectrificationExtractionCheckpoint,
     catalogue: ElectrificationConfig
-  ): Result<ElectrificationIssue[], ElectrificationIssue[]> {
-    const issues: ElectrificationIssue[] = [];
+  ): Result<ImportIssue[], ImportIssue[]> {
+    const issues: ImportIssue[] = [];
     for (const interpretation of checkpoint.engagementInterpretations) {
       const source = checkpoint.sources.find(
         ({ id }) => id === interpretation.sourceId

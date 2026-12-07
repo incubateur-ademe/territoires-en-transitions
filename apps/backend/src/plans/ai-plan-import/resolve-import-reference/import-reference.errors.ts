@@ -1,4 +1,4 @@
-import type { ImportReport } from '../models/import-report';
+import { createIssueFactory, ImportIssue } from '../models/import-issue';
 
 export const importReferenceErrors = {
   INVALID_IMPORT_REFERENCE_URL: {
@@ -38,12 +38,11 @@ export const importReferenceErrors = {
     kind: 'processing-error',
     message: "Le lien n'a pas pu être vérifié. Réessayez plus tard.",
   },
-} as const satisfies Record<
-  string,
-  Pick<ImportReport['issues'][number], 'kind' | 'message'>
->;
+} as const satisfies Record<string, Pick<ImportIssue, 'kind' | 'message'>>;
 
 export type ImportReferenceErrorCode = keyof typeof importReferenceErrors;
+
+const issue = createIssueFactory(importReferenceErrors);
 
 const importReferenceErrorLabels = {
   reference: (reference: string) =>
@@ -56,12 +55,12 @@ export class ImportReferenceErrors {
     code: ImportReferenceErrorCode,
     reference: string,
     expectedOrigin?: string
-  ): ImportReport['issues'][number] {
+  ): ImportIssue {
+    const diagnostic = issue(code);
     return {
-      code,
-      ...importReferenceErrors[code],
+      ...diagnostic,
       message: [
-        importReferenceErrors[code].message,
+        diagnostic.message,
         importReferenceErrorLabels.reference(reference),
         ...(expectedOrigin
           ? [importReferenceErrorLabels.expectedOrigin(expectedOrigin)]

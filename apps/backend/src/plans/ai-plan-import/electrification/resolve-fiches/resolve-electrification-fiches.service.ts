@@ -3,7 +3,7 @@ import { electrificationFichesDocument } from '@tet/backend/plans/plans/electrif
 import { Injectable, Logger } from '@nestjs/common';
 import { ServiceSecondArg } from '@tet/backend/utils/nest/service-second-arg.utils';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
-import { ElectrificationIssue } from '../electrification-issue';
+import { ImportIssue } from '../../models/import-issue';
 import { ElectrificationImportLocations as Locations } from '../electrification-import-locations';
 import { ResolveElectrificationEngagementsService } from '../resolve-engagements/resolve-electrification-engagements.service';
 import { ResolveImportReferenceService } from '../../resolve-import-reference/resolve-import-reference.service';
@@ -39,7 +39,7 @@ export class ResolveElectrificationFichesService {
   async resolve(
     input: ElectrificationFichesInput,
     context: ServiceSecondArg
-  ): Promise<Result<ResolvedElectrificationFiches, ElectrificationIssue[]>> {
+  ): Promise<Result<ResolvedElectrificationFiches, ImportIssue[]>> {
     const parsed = resolveElectrificationFichesInputSchema.safeParse(input);
     if (!parsed.success)
       return failure(
