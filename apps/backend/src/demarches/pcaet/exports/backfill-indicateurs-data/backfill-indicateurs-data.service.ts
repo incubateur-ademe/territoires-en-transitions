@@ -24,9 +24,11 @@ export type BackfillIndicateursDataRow = {
       /**
        * Les données relues valent-elles celles qu'on lirait aujourd'hui en
        * base ? `false` dit que le dépôt a bougé depuis sa soumission : c'est
-       * ce que la reprise préserve.
+       * ce que la reprise préserve. `null` : la base n'a pas pu être lue, la
+       * comparaison n'a pas eu lieu (`liveDataError` en donne la raison).
        */
-      matchesLiveData: boolean;
+      matchesLiveData: boolean | null;
+      liveDataError?: string;
     }
   | { status: 'error'; error: string }
 );
@@ -126,6 +128,8 @@ export class BackfillIndicateursDataService {
     }
 
     const data = await parseDiagnosticXLSX(file.data.buffer);
+    // Une base illisible n'empêche pas la reprise : le classeur fait foi, la
+    // comparaison est seulement indicative.
     const live = await this.buildWorkbooksService.loadIndicateursData({
       demarcheId,
       collectiviteId,
@@ -144,7 +148,14 @@ export class BackfillIndicateursDataService {
         0
       ),
       vulnerabilite: data.vulnerabilite.length,
-      matchesLiveData: live.success && isEqual(live.data, data),
+      ...(live.success
+        ? { matchesLiveData: isEqual(live.data, data) }
+        : {
+            matchesLiveData: null,
+            liveDataError: live.cause
+              ? `${live.error} : ${getErrorMessage(live.cause)}`
+              : live.error,
+          }),
     } as const;
   }
 }
