@@ -93,8 +93,9 @@ Un Postgres conteneurisé, superuser, masquerait cette classe de bug jusqu'à la
 Sur chaque serveur applicatif tournent, déployés par Coolify : `app`, `backend`, `site`,
 `supabase-api` (GoTrue + Storage, [`nonprod/supabase-api/`](nonprod/supabase-api/)) et
 l'agent Alloy. `application_environments` ouvre les applications (preprod et prod),
-`supabase_api_environments` le service `supabase-api` (preprod seule : la prod reste sur
-Supabase Cloud jusqu'à la phase 2 de la bascule).
+`supabase_api_environments` le service `supabase-api` (preprod et prod ; en prod, inutilisé
+par les applications jusqu'à la phase 2 de la bascule). Son compose demande le certificat
+dès le déploiement : l'enregistrement A de `supabase-api.<domaine>` doit exister avant l'apply.
 
 ## Réseau
 
