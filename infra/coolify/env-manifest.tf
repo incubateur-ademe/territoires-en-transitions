@@ -38,19 +38,18 @@ locals {
       axeptio_id                = "65ef34473dcae5d0c7a47699"
       strapi_url                = "https://phenomenal-trust-ee3da2c906.strapiapp.com"
     }
-    # Secrets dans le projet tet-prod, celui du serveur. Phase 1 de la bascule
-    # (doc/plans/2026-05-15-001-…, « Stratégie de bascule ») : applications
-    # sur Coolify, base, auth et fichiers encore sur Supabase Cloud. URL en
-    # https même tant que les domaines sont déclarés en http:// (applications.tf).
+    # Secrets dans le projet tet-prod, celui du serveur. Phase 2 de la bascule
+    # (doc/plans/2026-05-15-001-…, « Stratégie de bascule ») : base, auth et
+    # fichiers sur Scaleway (RDB, supabase-api, Object Storage).
     prod = {
       secret_project_id = local.server_key_project_ids.prod
       env_name          = "prod"
       app_url           = replace(local.application_environments_catalog.prod.domains.app[0], "/^https?:/", "https:")
       backend_url       = replace(local.application_environments_catalog.prod.domains.backend[0], "/^https?:/", "https:")
       site_url          = replace(local.application_environments_catalog.prod.domains.site[0], "/^https?:/", "https:")
-      supabase_url      = "https://rlarzronkgoyvtdkltqy.supabase.co"
-      # Nom en service sur Koyeb, à garder tel quel en phase 2 : en changer
-      # déconnecterait tout le monde, même avec le même JWT secret.
+      supabase_url      = "https://${local.service_environments_catalog.prod.supabase_api_host}"
+      # Nom hérité de Supabase Cloud, gardé tel quel : en changer déconnecterait
+      # tout le monde, même avec le même JWT secret.
       supabase_auth_cookie_name = "__Host-sb-rlarzronkgoyvtdkltqy-auth-token"
       crisp_website_id          = "582ff50a-5ac4-4f38-a8bc-62f51beeef89"
       axeptio_id                = "65ef34473dcae5d0c7a47699"
@@ -384,15 +383,11 @@ locals {
         SUPABASE_URL              = { value = local.coolify_env_settings.prod.supabase_url }
         SUPABASE_AUTH_COOKIE_NAME = { value = local.coolify_env_settings.prod.supabase_auth_cookie_name }
 
-        # Supabase Cloud (pooler Supavisor en mode session, comme Koyeb : la
-        # connexion directe n'est qu'en IPv6). Pas supabase-database-url, que
-        # infra/prod réécrit avec l'URL de la RDB à chaque apply. La phase 2
-        # rebranche cette clé sur supabase-database-url, avec
-        # SUPABASE_DATABASE_SSL_ROOT_CERT = postgres-tls-ca.
-        SUPABASE_DATABASE_URL     = { secret = "supabase-cloud-database-url" }
-        SUPABASE_JWT_SECRET       = { secret = "supabase-jwt-secret" }
-        SUPABASE_SERVICE_ROLE_KEY = { secret = "supabase-service-role-key" }
-        SUPABASE_ANON_KEY         = { secret = "supabase-anon-key" }
+        SUPABASE_DATABASE_URL           = { secret = "supabase-database-url" }
+        SUPABASE_DATABASE_SSL_ROOT_CERT = { secret = "postgres-tls-ca", multiline = true }
+        SUPABASE_JWT_SECRET             = { secret = "supabase-jwt-secret" }
+        SUPABASE_SERVICE_ROLE_KEY       = { secret = "supabase-service-role-key" }
+        SUPABASE_ANON_KEY               = { secret = "supabase-anon-key" }
 
         # Base de stats Koyeb tant que les calculs du data analyst ne tournent
         # pas sur le tier data (tet-stats-pg figée au 2026-11-27). Ensuite :
@@ -481,9 +476,7 @@ locals {
         PCAET_LAUNCHED   = { value = "true" }
       }
 
-      # Phase 2 de la bascule : déclaré avant la fenêtre (supabase_api_environments),
-      # arrêté pendant la restauration, puis servi aux applications. Même
-      # compose et mêmes clés que la preprod.
+      # Même compose et mêmes clés que la preprod.
       supabase-api = {
         GOTRUE_SITE_URL = { value = local.coolify_env_settings.prod.app_url }
         GOTRUE_URI_ALLOW_LIST = { value = join(",", [
@@ -523,15 +516,15 @@ locals {
         BASE_URL = { value = local.git_application_urls["prod/aldo"] }
       })
 
-      # Même base Supabase Cloud que le backend (supabase-cloud-database-url),
-      # rebranchée avec lui en phase 2. TET_API_URL : appelée par les tâches
+      # Même base que le backend. TET_API_URL : appelée par les tâches
       # planifiées et le rappel Crisp (tRPC).
       tools = merge(local.coolify_env_common.tools, {
-        ENV_NAME                 = { value = local.coolify_env_settings.prod.env_name }
-        APP_URL                  = { value = local.coolify_env_settings.prod.app_url }
-        TET_API_URL              = { value = local.coolify_env_settings.prod.backend_url }
-        SUPABASE_DATABASE_URL    = { secret = "supabase-cloud-database-url" }
-        OTEL_RESOURCE_ATTRIBUTES = { value = "deployment.environment.name=prod" }
+        ENV_NAME                        = { value = local.coolify_env_settings.prod.env_name }
+        APP_URL                         = { value = local.coolify_env_settings.prod.app_url }
+        TET_API_URL                     = { value = local.coolify_env_settings.prod.backend_url }
+        SUPABASE_DATABASE_URL           = { secret = "supabase-database-url" }
+        SUPABASE_DATABASE_SSL_ROOT_CERT = { secret = "postgres-tls-ca", multiline = true }
+        OTEL_RESOURCE_ATTRIBUTES        = { value = "deployment.environment.name=prod" }
       })
 
       # Application Git (git-applications.tf). Base et fichiers sur tet-prod
@@ -592,13 +585,18 @@ locals {
   }
 
   # Secrets saisis à la main, dont ce stack crée la coquille (env-secrets.tf) :
-  # ceux des ressources déclarées.
-  coolify_env_manual_secrets = toset(flatten([
+  # ceux des ressources déclarées, plus ceux gardés hors manifeste.
+  coolify_env_manual_secrets = setunion(toset(flatten([
     for id, p in local.coolify_env_pushes : [
       for key, e in p.entries : "${p.env}/${e.secret}"
       if try(e.secret, null) != null && !contains(local.coolify_env_derived_secrets, try(e.secret, ""))
     ]
-  ]))
+  ])), local.coolify_env_retained_secrets)
+
+  # Plus lus par aucune application, mais gardés (prevent_destroy bloquerait
+  # sinon le plan) : l'URL Supabase Cloud sert au retour arrière de la phase 2
+  # tant que Supabase Cloud n'est pas décommissionné (J+14).
+  coolify_env_retained_secrets = ["prod/supabase-cloud-database-url"]
 
   # Secrets dérivés que les ressources déclarées référencent : le stack du
   # tier doit les avoir écrits avant ce stack (env-secrets.tf).
