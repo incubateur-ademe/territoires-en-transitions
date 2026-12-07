@@ -1984,13 +1984,13 @@ describe('Résolution des fiches actions Électrification', () => {
         .mockResolvedValueOnce(
           success({
             data: { value: 'Date de fin prévisionnelle' },
-            tokens: emptyTokenUsage(),
+            tokens: { ...emptyTokenUsage(), promptTokens: 10, totalTokens: 10 },
           })
         )
         .mockResolvedValueOnce(
           success({
             data: { status: 'extracted', value: '20 novembre 2027' },
-            tokens: emptyTokenUsage(),
+            tokens: { ...emptyTokenUsage(), promptTokens: 20, totalTokens: 20 },
           })
         );
       await useForm({ fiches: [rows] });
@@ -1998,6 +1998,11 @@ describe('Résolution des fiches actions Électrification', () => {
       expect(result.checkpoint.response.fiches[0].champs.dateFin).toBe(
         '2027-11-20'
       );
+      expect(result.checkpoint.tokens).toEqual({
+        ...emptyTokenUsage(),
+        promptTokens: 30,
+        totalTokens: 30,
+      });
       expect(result.checkpoint.warnings.map(({ code }) => code)).toEqual(
         expect.arrayContaining([
           'INTERPRETED_ELECTRIFICATION_LABEL',
@@ -2015,6 +2020,37 @@ describe('Résolution des fiches actions Électrification', () => {
         )
       ).toEqual(success(result));
     });
+
+    test.each(['unknown-label', 'provider-failure'] as const)(
+      'bloque une interprétation de champ invalide : %s',
+      async (kind) => {
+        const rows = actionRows();
+        const endRow = rows.find(
+          (row) => row[0].text === 'Date de fin prévisionnelle'
+        );
+        assert(endRow);
+        endRow[0].text = 'Échéance des travaux';
+        expectedInterpretationCalls = 1;
+        generate.mockResolvedValueOnce(
+          kind === 'provider-failure'
+            ? failure({ kind: 'api_error', httpStatus: 503 })
+            : success({
+                data: { value: 'Champ absent des choix proposés' },
+                tokens: emptyTokenUsage(),
+              })
+        );
+        await useForm({ fiches: [rows] });
+        const issues = await expectExtractionIssue(
+          'AI_FIELD_INTERPRETATION_FAILED'
+        );
+        expect(issues).toContainEqual(
+          expect.objectContaining({
+            code: 'AI_FIELD_INTERPRETATION_FAILED',
+            location: expect.stringContaining('Échéance des travaux'),
+          })
+        );
+      }
+    );
 
     test('reconnaît deux colonnes modifiées sans déplacer les valeurs', async () => {
       const rows = actionRows();
@@ -2043,30 +2079,56 @@ describe('Résolution des fiches actions Électrification', () => {
       expect(result.checkpoint.warnings).toHaveLength(2);
     });
 
-    test('refuse une date inventée par l’assistance et conserve la cellule dans le warning', async () => {
-      expectedInterpretationCalls = 1;
-      generate.mockResolvedValue(
-        success({
-          data: { status: 'extracted', value: '20 novembre 2027' },
-          tokens: emptyTokenUsage(),
-        })
-      );
-      await useForm({
-        fiches: [
-          actionRows({
-            'Date de fin prévisionnelle': 'Fin des travaux après 2027',
-          }),
-        ],
-      });
-      const result = await prepared();
-      expect(result.checkpoint.response.fiches[0].champs.dateFin).toBeNull();
-      expect(result.prepared.report.issues).toContainEqual(
-        expect.objectContaining({
-          code: 'OMITTED_ELECTRIFICATION_DATE',
-          message: expect.stringContaining('Fin des travaux après 2027'),
-        })
-      );
-    });
+    test.each([
+      'invented-date',
+      'invalid-response',
+      'provider-failure',
+    ] as const)(
+      'omet une date non justifiée et conserve la cellule dans le warning : %s',
+      async (kind) => {
+        expectedInterpretationCalls = 1;
+        generate.mockResolvedValue(
+          kind === 'provider-failure'
+            ? failure({ kind: 'api_error', httpStatus: 503 })
+            : success({
+                data:
+                  kind === 'invalid-response'
+                    ? { status: 'extracted', value: null }
+                    : { status: 'extracted', value: '20 novembre 2027' },
+                tokens: {
+                  ...emptyTokenUsage(),
+                  promptTokens: 10,
+                  totalTokens: 10,
+                },
+              })
+        );
+        await useForm({
+          fiches: [
+            actionRows({
+              'Date de fin prévisionnelle': 'Fin des travaux après 2027',
+            }),
+          ],
+        });
+        const result = await prepared();
+        expect(result.checkpoint.response.fiches[0].champs.dateFin).toBeNull();
+        expect(result.checkpoint.fieldInterpretations).toContainEqual(
+          expect.objectContaining({
+            kind: 'date',
+            status: 'unresolved',
+            value: null,
+          })
+        );
+        expect(result.checkpoint.tokens.totalTokens).toBe(
+          kind === 'provider-failure' ? 0 : 10
+        );
+        expect(result.prepared.report.issues).toContainEqual(
+          expect.objectContaining({
+            code: 'OMITTED_ELECTRIFICATION_DATE',
+            message: expect.stringContaining('Fin des travaux après 2027'),
+          })
+        );
+      }
+    );
 
     test('distingue les erreurs de deux fiches homonymes par leur axe et affiche la valeur', async () => {
       await useForm({
