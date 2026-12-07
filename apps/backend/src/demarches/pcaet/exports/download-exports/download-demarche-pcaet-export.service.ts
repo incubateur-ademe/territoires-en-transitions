@@ -4,6 +4,7 @@ import { ServiceSecondArg } from '@tet/backend/utils/nest/service-second-arg.uti
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { DocumentStorageService } from '@tet/backend/utils/supabase/document-storage.service';
 import { pcaetDiagnosticExportSchema } from '@tet/domain/demarches';
+import { getErrorMessage } from '@tet/domain/utils';
 import type { Readable } from 'node:stream';
 import { BuildDemarchePcaetWorkbooksService } from '../build-workbooks/build-demarche-pcaet-workbooks.service';
 import { exportDiagnosticXLSX } from '../build-workbooks/export-diagnostic.xlsx';
@@ -181,7 +182,16 @@ export class DownloadDemarchePcaetExportService {
     { demarcheId }: { demarcheId: number },
     row: DemarchePcaetExportSnapshotRow
   ): Promise<Result<Buffer | Readable, DemarchePcaetExportsError>> {
-    const frozen = await this.exportRepository.getData(row.id);
+    let frozen: Awaited<ReturnType<DemarchePcaetExportRepository['getData']>>;
+    try {
+      frozen = await this.exportRepository.getData(row.id);
+    } catch (error) {
+      return this.toFailure(
+        DemarchePcaetExportsErrorEnum.EXPORT_READ_ERROR,
+        `Lecture des données figées (export ${row.id}, démarche PCAET ${demarcheId})`,
+        error
+      );
+    }
     if (frozen === null) {
       return this.streamStoredWorkbook(row);
     }
@@ -194,7 +204,26 @@ export class DownloadDemarchePcaetExportService {
       );
       return failure(DemarchePcaetExportsErrorEnum.EXPORT_READ_ERROR);
     }
-    return success(await exportDiagnosticXLSX(parsed.data));
+    try {
+      return success(await exportDiagnosticXLSX(parsed.data));
+    } catch (error) {
+      return this.toFailure(
+        DemarchePcaetExportsErrorEnum.EXPORT_READ_ERROR,
+        `Rendu des indicateurs figés (export ${row.id}, démarche PCAET ${demarcheId})`,
+        error
+      );
+    }
+  }
+
+  private toFailure(
+    error: DemarchePcaetExportsError,
+    context: string,
+    cause: unknown
+  ): Result<never, DemarchePcaetExportsError> {
+    const normalized =
+      cause instanceof Error ? cause : new Error(getErrorMessage(cause));
+    this.logger.error(`${context} : ${normalized.message}`);
+    return failure(error, normalized);
   }
 
   /** Le classeur des indicateurs du jour, depuis la base. */
@@ -204,12 +233,23 @@ export class DownloadDemarchePcaetExportService {
   }): Promise<Result<Buffer, DemarchePcaetExportsError>> {
     const live = await this.buildWorkbooksService.loadIndicateursData(depot);
     if (!live.success) {
-      return failure(DemarchePcaetExportsErrorEnum.BUILD_EXPORT_ERROR);
+      return failure(
+        DemarchePcaetExportsErrorEnum.BUILD_EXPORT_ERROR,
+        live.cause
+      );
     }
     if (live.data === null) {
       return failure(DemarchePcaetExportsErrorEnum.EXPORT_NOT_FOUND);
     }
-    return success(await exportDiagnosticXLSX(live.data));
+    try {
+      return success(await exportDiagnosticXLSX(live.data));
+    } catch (error) {
+      return this.toFailure(
+        DemarchePcaetExportsErrorEnum.BUILD_EXPORT_ERROR,
+        `Rendu des indicateurs du jour (démarche PCAET ${depot.demarcheId})`,
+        error
+      );
+    }
   }
 
   /** Le plan du jour, la variante choisie avant la sérialisation. */
@@ -222,7 +262,10 @@ export class DownloadDemarchePcaetExportService {
       withoutFichesRestreintes: lectureSeule,
     });
     if (!workbook.success) {
-      return failure(DemarchePcaetExportsErrorEnum.BUILD_EXPORT_ERROR);
+      return failure(
+        DemarchePcaetExportsErrorEnum.BUILD_EXPORT_ERROR,
+        workbook.cause
+      );
     }
     if (workbook.data === null) {
       return failure(DemarchePcaetExportsErrorEnum.EXPORT_NOT_FOUND);

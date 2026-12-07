@@ -83,9 +83,20 @@ const parseIndicateurs = (
       type: match[2] === 'Résultat' ? 'resultat' : 'objectif',
     } as const;
   });
+  const colonnes = new Set<string>();
+  for (const { annee, type } of annees) {
+    const colonne = `${annee}|${type}`;
+    if (colonnes.has(colonne)) {
+      throw new Error(
+        `Colonne en double dans « Indicateurs » : ${annee} ${type}`
+      );
+    }
+    colonnes.add(colonne);
+  }
 
   const places = listIndicateurPlaces();
   return dataRows(worksheet).map(({ number, cells }) => {
+    assertRowWidth('Indicateurs', number, cells, headers.length);
     const [identifiant, nom, categorie, unite] = readTexts(cells, 4);
     const place = places.get(identifiant);
     if (!place) {
@@ -169,6 +180,12 @@ const parseVulnerabilite = (
   );
 
   return dataRows(worksheet).map(({ number, cells }) => {
+    assertRowWidth(
+      'Vulnérabilité',
+      number,
+      cells,
+      VULNERABILITE_HEADERS.length
+    );
     const [
       thematique,
       sousThematique,
@@ -212,6 +229,29 @@ const assertHeaders = (
   if (head.join('|') !== expected.join('|')) {
     throw new Error(
       `En-tête inattendu dans « ${sheet} » : ${headers.join(', ')}`
+    );
+  }
+};
+
+/**
+ * Refuse une cellule renseignée au-delà du dernier en-tête : sa valeur serait
+ * ignorée sans bruit.
+ */
+const assertRowWidth = (
+  sheet: string,
+  number: number,
+  cells: (CellValue | undefined)[],
+  width: number
+) => {
+  const index = cells.findIndex(
+    (cell, i) =>
+      i >= width && cell !== null && cell !== undefined && cell !== ''
+  );
+  if (index !== -1) {
+    throw new Error(
+      `Ligne ${number} de « ${sheet} » : cellule renseignée hors des colonnes (colonne ${
+        index + 1
+      })`
     );
   }
 };

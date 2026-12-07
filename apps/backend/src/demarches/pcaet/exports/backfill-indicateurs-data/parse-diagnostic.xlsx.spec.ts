@@ -112,6 +112,35 @@ describe('parseDiagnosticXLSX', () => {
     ).rejects.toThrow(/niveau « Extrême » inconnu/);
   });
 
+  it('refuse une cellule renseignée au-delà du dernier en-tête', async () => {
+    await expect(
+      parseDiagnosticXLSX(await renderWithCell('Indicateurs', 'AZ2', 'x'))
+    ).rejects.toThrow(/Ligne 2 de « Indicateurs » : cellule renseignée hors/);
+    await expect(
+      parseDiagnosticXLSX(await renderWithCell('Vulnérabilité', 'Z2', 'x'))
+    ).rejects.toThrow(/Ligne 2 de « Vulnérabilité » : cellule renseignée hors/);
+  });
+
+  it('refuse deux colonnes pour la même année et le même type', async () => {
+    const workbook = new Workbook();
+    await workbook.xlsx.load(
+      (await exportDiagnosticXLSX(
+        toPcaetDiagnosticExport(diagnostic)
+      )) as unknown as ArrayBuffer
+    );
+    const header = workbook.getWorksheet('Indicateurs')?.getRow(1);
+    if (!header) throw new Error('Onglet « Indicateurs » absent');
+    const resultats = (header.values as unknown[]).flatMap((value, column) =>
+      typeof value === 'string' && value.endsWith(' Résultat') ? [column] : []
+    );
+    expect(resultats.length).toBeGreaterThan(1);
+    header.getCell(resultats[1]).value = header.getCell(resultats[0]).value;
+
+    await expect(parseDiagnosticXLSX(await toBuffer(workbook))).rejects.toThrow(
+      /Colonne en double dans « Indicateurs »/
+    );
+  });
+
   it('refuse un classeur qui ne suit pas la mise en page', async () => {
     const workbook = new Workbook();
     workbook.addWorksheet('Feuille 1').addRow(['Identifiant']);
