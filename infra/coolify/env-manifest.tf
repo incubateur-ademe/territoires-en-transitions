@@ -368,9 +368,11 @@ locals {
         SUPABASE_AUTH_COOKIE_NAME = { value = local.coolify_env_settings.prod.supabase_auth_cookie_name }
         BACKEND_BROWSER_URL       = { value = local.coolify_env_settings.prod.app_url }
         CRISP_WEBSITE_ID          = { value = local.coolify_env_settings.prod.crisp_website_id }
-        POSTHOG_HOST              = { value = local.coolify_env_posthog_host }
-        SUPABASE_ANON_KEY         = { secret = "supabase-anon-key" }
-        POSTHOG_KEY               = { secret = "posthog-key" }
+        # Fenêtre de maintenance de la phase 2 : retiré à la réouverture.
+        MAINTENANCE_MESSAGE = { value = "Maintenance en cours : Territoires en Transitions est indisponible pendant quelques heures. Vos données sont conservées. Merci de votre patience." }
+        POSTHOG_HOST        = { value = local.coolify_env_posthog_host }
+        SUPABASE_ANON_KEY   = { secret = "supabase-anon-key" }
+        POSTHOG_KEY         = { secret = "posthog-key" }
       }
 
       # Repris du service Koyeb prod-backend/backend, sans ce qui n'est plus lu
@@ -530,9 +532,6 @@ locals {
         TET_API_URL              = { value = local.coolify_env_settings.prod.backend_url }
         SUPABASE_DATABASE_URL    = { secret = "supabase-cloud-database-url" }
         OTEL_RESOURCE_ATTRIBUTES = { value = "deployment.environment.name=prod" }
-        # Tâches planifiées coupées sur Koyeb (service en pause) : elles ne
-        # tournent plus qu'ici.
-        ENABLE_CRON_JOBS = { value = "true" }
       })
 
       # Application Git (git-applications.tf). Base et fichiers sur tet-prod
