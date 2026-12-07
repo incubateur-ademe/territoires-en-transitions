@@ -73,3 +73,20 @@ output "main_project_id" {
   description = "ID du projet Scaleway principal. À reporter dans la variable project_id du stack infra/preview."
   value       = var.main_project_id
 }
+
+output "vpn_client_configs" {
+  description = "tet.conf de chaque poste, par nom de pair, sans sa clé privée (à remplir par l'opérateur) : terraform output -json vpn_client_configs | jq -r '.\"prenom.nom\"'."
+  value = {
+    for name, p in var.vpn_peers : name => <<-EOT
+      [Interface]
+      PrivateKey = <contenu de tet.key>
+      Address = ${p.address}/32
+
+      [Peer]
+      PublicKey = ${var.vpn_public_key}
+      Endpoint = ${module.vpn.endpoint}
+      AllowedIPs = ${module.vpn.client_allowed_ips[name]}
+      PersistentKeepalive = 25
+    EOT
+  }
+}

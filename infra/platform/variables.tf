@@ -87,6 +87,11 @@ variable "vpn_private_key_secret_name" {
   default     = "tet-platform-vpn-private-key"
 }
 
+variable "vpn_public_key" {
+  description = "Clé publique WireGuard de la passerelle (wg pubkey de vpn_private_key_secret_name). Versionnée pour que les postes n'aient pas à lire la clé privée ; à mettre à jour si celle-ci change."
+  type        = string
+}
+
 variable "vpn_peers" {
   description = <<-EOT
     Personnes autorisées sur le VPN, par nom : clé publique WireGuard et adresse

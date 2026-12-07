@@ -8,6 +8,9 @@ database_backups_project_id = "6f1fbb1d-dbe8-4de6-bfdc-42b1a0c61404"
 
 # --- VPN des opérateurs (cf. README « Accès aux serveurs (VPN) ») ---
 
+# wg pubkey de la clé privée tet-platform-vpn-private-key (publique, sans secret).
+vpn_public_key = "g7bMx1H7nH4prX+DBorcFRE/sPr9KW4wzQe4K8GklmA="
+
 # Un pair par opérateur : sa clé publique (wg pubkey) et son adresse dans le
 # tunnel (10.99.0.1 est la passerelle).
 vpn_peers = {

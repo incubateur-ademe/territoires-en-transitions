@@ -267,7 +267,7 @@ passerelle VPN, ajoutée d'office à `ssh_allowed_ips`) : rien à reporter.
 Sur une infra vide, une fois les stacks applicatifs appliqués, réappliquer `platform` : il
 ajoute alors les IP publiques des serveurs aux routes du tunnel. Mettre ensuite à jour
 `AllowedIPs` dans la configuration WireGuard de chaque opérateur
-(`vpn_client_allowed_ips`, une entrée par pair) : sans cela, le tunnel ne relaie pas les IP publiques des
+(`vpn_client_configs`, une entrée par pair) : sans cela, le tunnel ne relaie pas les IP publiques des
 serveurs.
 
 Après le premier apply d'un stack applicatif, récupérer les mots de passe générés
@@ -314,38 +314,47 @@ Manager) : révoquer un serveur compromis ne casse pas les autres.
 wg genkey | scw secret version create \
   "$(scw secret secret create name=tet-platform-vpn-private-key project-id=<projet-principal> -o json | jq -r .id)" \
   data=@/dev/stdin
+
+# Sa clé publique, à reporter dans vpn_public_key de platform/terraform.tfvars
+scw secret version access-by-path secret-name=tet-platform-vpn-private-key secret-path=/ \
+  revision=latest project-id=<projet-principal> -o json | jq -r .data | base64 -d | wg pubkey
 ```
 
 ### Ajouter un opérateur
 
+Le membre de l'équipe n'a besoin d'aucun accès Scaleway : seul un admin de l'infra (droits
+sur le projet `tet` et le state) applique et lui renvoie sa configuration.
+
+**Le membre**
+
 1. Sur son poste : `(umask 077 && wg genkey | tee tet.key | wg pubkey)`. `tet.key` est sa
-   clé privée, lisible par lui seul ; la ligne affichée est la publique.
-2. Dans `platform/terraform.tfvars`, ajouter
-   `"<prenom.nom>" = { public_key = "<publique>", address = "10.99.0.<n>" }` à `vpn_peers`
-   et, s'il doit administrer la passerelle (`ssh tet-ops@10.99.0.1`), sa clé SSH publique à
-   `vpn_ssh_authorized_keys`. Appliquer `platform`, puis ajouter la même clé à
-   `server_ssh_authorized_keys` des stacks `nonprod`, `preview`, `prod` et `data` pour
-   qu'il accède aux serveurs.
+   clé privée, qui ne quitte pas son poste ; la ligne affichée est la publique.
+2. Ouvrir une PR qui ajoute à `vpn_peers` de [`platform/terraform.tfvars`](platform/terraform.tfvars)
+   `"<prenom.nom>" = { public_key = "<publique>", address = "10.99.0.<n>" }`, avec la
+   première adresse libre. S'il doit administrer la passerelle (`ssh tet-ops@10.99.0.1`),
+   ajouter aussi sa clé SSH publique à `vpn_ssh_authorized_keys`.
 
    Accès restreint (ex. le data analyst) : `tiers = ["data"]` dans son entrée. La
    passerelle ne lui relaie que le Private Network et l'IP publique des serveurs de ces
    tiers et jette le reste : ni la prod, ni la preprod (qui porte une copie des données de
-   prod). Sa clé SSH ne va alors que dans les stacks de ses tiers.
-3. Sa configuration (`/etc/wireguard/tet.conf`, ou l'app WireGuard) :
+   prod).
 
-```ini
-[Interface]
-PrivateKey = <contenu de tet.key>
-Address = 10.99.0.<n>/32
+**L'admin**
 
-[Peer]
-# scw secret version access-by-path secret-name=tet-platform-vpn-private-key secret-path=/ \
-#   revision=latest -o json | jq -r .data | base64 -d | wg pubkey
-PublicKey = <publique de la passerelle>
-Endpoint = <terraform -chdir=infra/platform output -raw vpn_endpoint>
-AllowedIPs = <terraform -chdir=infra/platform output -json vpn_client_allowed_ips | jq -r '."<prenom.nom>"'>
-PersistentKeepalive = 25
-```
+3. Merger la PR, appliquer `platform` (la passerelle est remplacée : une à deux minutes de
+   coupure pour tous), puis envoyer au membre sa configuration, sans secret :
+   `terraform -chdir=infra/platform output -json vpn_client_configs | jq -r '."<prenom.nom>"'`.
+
+**Le membre**
+
+4. Remplacer `<contenu de tet.key>` dans cette configuration, l'enregistrer en
+   `/etc/wireguard/tet.conf` (ou l'importer dans l'app WireGuard, cf. ci-dessous), puis
+   `wg-quick up tet`.
+
+L'accès aux serveurs eux-mêmes passe par leur clé root, dans Secret Manager (cf.
+[Se connecter](#se-connecter)) : réservé aux opérateurs qui ont un accès Scaleway. Ajouter
+une clé à `server_ssh_authorized_keys` n'a d'effet qu'à la création d'un serveur
+(cloud-init, `user_data` ignoré ensuite).
 
 Retirer un opérateur : supprimer son entrée de `vpn_peers` et, s'il administrait la
 passerelle, sa clé de `vpn_ssh_authorized_keys` et toute IP de secours qui lui est propre
