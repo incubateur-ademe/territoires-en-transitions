@@ -17,6 +17,7 @@ vpn_peers = {
   "fred.arnoux" = { public_key = "aX23oguuyiHmi8JXSVwaaRmTBGkrd6qeQtgjh1uNlTg=", address = "10.99.0.2" }
   # Data analyst : accès restreint au tier data.
   "baptiste.larrouy" = { public_key = "2TN9K3RrLscZDvtn7qMduAQYOKT/ATUVKLTWwBznKSk=", address = "10.99.0.3", tiers = ["data"] }
+  "gael.servaud"     = { public_key = "JVsbgQqGXC9MnD8agLiznXzlLlJDDmW4nVLUM24X/Uc=", address = "10.99.0.4" }
 }
 
 # Clés SSH publiques des opérateurs qui administrent la passerelle
