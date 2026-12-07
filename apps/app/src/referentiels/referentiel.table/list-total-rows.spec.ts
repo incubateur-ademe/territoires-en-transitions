@@ -3,6 +3,7 @@ import {
   ColumnFiltersState,
   createColumnHelper,
   ExpandedState,
+  Row,
   useTable,
 } from '@tanstack/react-table';
 import { ActionTypeEnum, ReferentielLabel } from '@tet/domain/referentiels';
@@ -133,12 +134,12 @@ const totalRowIds = ({
       filterFromLeafRows: true,
     })
   );
+  const isHidden = (row: Row<ReferentielTableFeatures, ActionListItem>) =>
+    hideTaches && row.original.actionType === ActionTypeEnum.TACHE;
   const displayedRows = result.current
     .getRowModel()
-    .rows.filter(
-      (row) => !hideTaches || row.original.actionType !== ActionTypeEnum.TACHE
-    );
-  return listTotalRows(displayedRows).map((row) => row.id);
+    .rows.filter((row) => !isHidden(row));
+  return listTotalRows(displayedRows, isHidden).map((row) => row.id);
 };
 
 describe('listTotalRows', () => {
@@ -174,13 +175,23 @@ describe('listTotalRows', () => {
     ).toEqual(['te_1.1.1', 'te_1.2.1']);
   });
 
-  it('prend en entier une ligne repliée, comme elle est affichée', () => {
+  it('descend sous une ligne repliée comme si elle était dépliée', () => {
     expect(
       totalRowIds({
         columnFilters: [{ id: 'statut', value: ['fait'] }],
         expanded: { te_1: true },
       })
-    ).toEqual(['te_1.1', 'te_1.2']);
+    ).toEqual(['te_1.1.1', 'te_1.2.1.1']);
+  });
+
+  // TET-8411 : axes repliés + filtre volet CAE, le total comptait les mesures ECI.
+  it("ne compte pas les mesures hors volet d'un axe replié", () => {
+    expect(
+      totalRowIds({
+        columnFilters: [{ id: 'labels', value: ['te_cae'] }],
+        expanded: {},
+      })
+    ).toEqual(['te_1.1']);
   });
 
   it('ne descend pas sous une ligne dont le statut propre prévaut sur ses enfants', () => {
