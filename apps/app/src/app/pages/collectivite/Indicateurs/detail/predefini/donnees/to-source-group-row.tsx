@@ -25,9 +25,9 @@ const toWarnings = (
   detailSums: Partial<Record<IndicateurValeurField, IncoherentDetail>>
 ): IndicateurValeurWarnings =>
   Object.fromEntries(
-    Object.entries(detailSums).map(([field, { sum, isComplete }]) => [
+    Object.entries(detailSums).map(([field, { sum }]) => [
       field,
-      toIncoherentDetailWarning({ detailSum: sum, canRevert: isComplete }),
+      toIncoherentDetailWarning({ detailSum: sum, canRevert: true }),
     ])
   );
 

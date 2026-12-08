@@ -26,7 +26,7 @@ export type SousIndicateurDatedValeur = Readonly<
   Pick<IndicateurValeur, 'dateValeur' | 'resultat' | 'objectif'>
 >;
 
-export type IncoherentDetail = Readonly<{ sum: number; isComplete: boolean }>;
+export type IncoherentDetail = Readonly<{ sum: number }>;
 
 export type SousIndicateurCell =
   | Readonly<{ status: 'empty' }>
@@ -313,8 +313,8 @@ export const toIncoherentDetailSum = ({
   const isDetailComplete = filledValeurs.length === childrenValeurs.length;
   const isIncoherent =
     filledValeurs.length > 0 &&
-    (valeur < detailSum - SUM_TOLERANCE ||
-      (isDetailComplete && Math.abs(valeur - detailSum) > SUM_TOLERANCE));
+    isDetailComplete &&
+    Math.abs(valeur - detailSum) > SUM_TOLERANCE;
   return isIncoherent ? detailSum : null;
 };
 
@@ -332,15 +332,7 @@ const toEnteredCell = ({
   return {
     status: 'entered',
     valeur,
-    incoherentDetail:
-      detailSum === null
-        ? null
-        : {
-            sum: detailSum,
-            isComplete: childrenValeurs.every(
-              (childValeur) => childValeur !== null
-            ),
-          },
+    incoherentDetail: detailSum === null ? null : { sum: detailSum },
   };
 };
 

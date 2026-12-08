@@ -292,7 +292,7 @@ describe('buildSousIndicateursTableData', () => {
       expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toEqual({
         status: 'entered',
         valeur: 100,
-        incoherentDetail: { sum: 90, isComplete: true },
+        incoherentDetail: { sum: 90 },
       });
     });
 
@@ -307,7 +307,7 @@ describe('buildSousIndicateursTableData', () => {
       expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toEqual({
         status: 'entered',
         valeur: 80,
-        incoherentDetail: { sum: 90, isComplete: true },
+        incoherentDetail: { sum: 90 },
       });
     });
 
@@ -996,7 +996,8 @@ describe('buildSousIndicateursTableData : parent sans total', () => {
 
 describe('toIncoherentDetailSum', () => {
   it.each([
-    { valeur: 80, childrenValeurs: [90, null], expected: 90 },
+    { valeur: 80, childrenValeurs: [90, null], expected: null },
+    { valeur: 80, childrenValeurs: [90, 5], expected: 95 },
     { valeur: 100, childrenValeurs: [60, 30], expected: 90 },
     { valeur: 100, childrenValeurs: [60, null], expected: null },
     { valeur: 100, childrenValeurs: [60, 40], expected: null },
@@ -1036,7 +1037,7 @@ describe('buildSousIndicateursTableData : segmentation de la racine', () => {
     expect(build('secteur').totalCells[0].resultat).toEqual({
       status: 'entered',
       valeur: 100,
-      incoherentDetail: { sum: 60, isComplete: true },
+      incoherentDetail: { sum: 60 },
     });
   });
 
@@ -1050,7 +1051,7 @@ describe('buildSousIndicateursTableData : segmentation de la racine', () => {
     expect(build(undefined).totalCells[0].resultat).toEqual({
       status: 'entered',
       valeur: 100,
-      incoherentDetail: { sum: 60, isComplete: true },
+      incoherentDetail: { sum: 60 },
     });
   });
 
@@ -1058,7 +1059,7 @@ describe('buildSousIndicateursTableData : segmentation de la racine', () => {
     expect(build('vecteur').totalCells[0].resultat).toEqual({
       status: 'entered',
       valeur: 100,
-      incoherentDetail: { sum: 40, isComplete: true },
+      incoherentDetail: { sum: 40 },
     });
   });
 });
@@ -1092,7 +1093,7 @@ describe('buildSousIndicateursTableData : parent intermédiaire à deux segmenta
     expect(intermediaire?.cells[0].resultat).toEqual({
       status: 'entered',
       valeur: 100,
-      incoherentDetail: { sum: 60, isComplete: true },
+      incoherentDetail: { sum: 60 },
     });
   });
 

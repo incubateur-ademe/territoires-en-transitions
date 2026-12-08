@@ -117,9 +117,7 @@ const toWarnings = ({
           field,
           toIncoherentDetailWarning({
             detailSum: cell.incoherentDetail.sum,
-            canRevert:
-              detailWarning === 'with-revert' &&
-              cell.incoherentDetail.isComplete,
+            canRevert: detailWarning === 'with-revert',
           }),
         ],
       ];

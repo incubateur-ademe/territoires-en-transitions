@@ -327,7 +327,7 @@ describe('listIncoherentDetailSums', () => {
         periodicite: 'annuelle',
       })
     ).toEqual({
-      resultat: { sum: 90, isComplete: true },
+      resultat: { sum: 90 },
     });
   });
 
