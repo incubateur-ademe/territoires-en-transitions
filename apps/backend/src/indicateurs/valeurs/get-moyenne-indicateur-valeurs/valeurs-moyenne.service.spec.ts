@@ -183,3 +183,32 @@ describe('ValeursMoyenneService.getMoyenneCollectivites', () => {
     expect(result).toEqual(failure('DATABASE_ERROR', cause));
   });
 });
+
+describe('ValeursMoyenneService.getMoyennesCollectivites', () => {
+  const batchOptions = { collectiviteId, indicateurIds: [10, 11] };
+
+  it('retourne une liste vide pour une collectivité sans type', async () => {
+    const { service } = toServiceWithMocks({ typeCollectiviteRows: [] });
+
+    const result = await service.getMoyennesCollectivites(batchOptions, user);
+
+    expect(result).toEqual(success([]));
+  });
+
+  it('refuse un utilisateur sans droit de lecture', async () => {
+    const { service } = toServiceWithMocks({
+      permission: failure('UNAUTHORIZED'),
+    });
+
+    const result = await service.getMoyennesCollectivites(batchOptions, user);
+
+    expect(result).toEqual(
+      failure(
+        'UNAUTHORIZED',
+        new Error(
+          `Droits insuffisants, l'utilisateur ${user.id} n'a pas l'autorisation indicateurs.indicateurs.read sur la ressource ${ResourceType.COLLECTIVITE} ${collectiviteId}`
+        )
+      )
+    );
+  });
+});
