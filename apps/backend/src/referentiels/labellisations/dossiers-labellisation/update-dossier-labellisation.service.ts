@@ -54,6 +54,11 @@ export class UpdateDossierLabellisationService {
     if (sujet !== 'cot' && etoiles === null) {
       return failure(DossiersLabellisationErrorEnum.ETOILES_REQUIRED);
     }
+    if (sujet === 'labellisation_cot' && etoiles === '1') {
+      return failure(
+        DossiersLabellisationErrorEnum.PREMIERE_ETOILE_NOT_ALLOWED_WITH_COT
+      );
+    }
 
     await this.db
       .update(labellisationDemandeTable)

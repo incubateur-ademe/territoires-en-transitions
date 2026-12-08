@@ -14,7 +14,6 @@ import {
   getExpectedDocuments,
   ObjetPreuveEnum,
   SujetDemande,
-  SujetDemandeEnum,
 } from '@tet/domain/referentiels';
 import {
   createContext,
@@ -27,7 +26,11 @@ import {
 } from 'react';
 import { Parcours } from './checklist-view-model';
 import { parcoursToChecklist } from './parcours-to-checklist';
-import { SujetCotVise, toSujetVise } from './sujet-vise';
+import {
+  SujetCotVise,
+  toSujetCotViseParDefaut,
+  toSujetVise,
+} from './sujet-vise';
 import { useEtoileVisee } from './use-etoile-visee';
 
 export type ChecklistContextValue = {
@@ -65,11 +68,16 @@ const ChecklistParcoursProvider = ({
   children: ReactNode;
 }): ReactElement => {
   const { etoileVisee, selectEtoileVisee } = useEtoileVisee(referentielId);
-  const [sujetCotVise, selectSujetCotVise] = useState<SujetCotVise>(
-    SujetDemandeEnum.LABELLISATION_COT
-  );
+  const [sujetCotChoisi, selectSujetCotVise] = useState<SujetCotVise>();
   const cycle = useCycleLabellisation(referentielId, etoileVisee);
-  const sujetVise = toSujetVise({ isCOT: cycle.isCOT, sujetCotVise });
+  const etoile = cycle.parcours?.etoiles ?? EtoileEnum.PREMIERE_ETOILE;
+  const sujetEnvoye =
+    cycle.parcours?.status === 'demande_envoyee'
+      ? cycle.parcours.demande?.sujet ?? null
+      : null;
+  const sujetCotVise =
+    sujetCotChoisi ?? toSujetCotViseParDefaut({ etoile, sujetEnvoye });
+  const sujetVise = toSujetVise({ isCOT: cycle.isCOT, sujetCotVise, etoile });
   const { hasCollectivitePermission } = useCurrentCollectivite();
   const canMutateLabellisationDocuments = hasCollectivitePermission(
     'referentiels.labellisations.mutate_documents'
@@ -85,7 +93,7 @@ const ChecklistParcoursProvider = ({
     sujet: sujetVise,
     isCot: cycle.isCOT,
     premiereEtoileObtenue,
-    etoile: parcours?.etoileObjectif ?? EtoileEnum.PREMIERE_ETOILE,
+    etoile,
   });
   const showActeEngagement = expectedDocuments.includes(
     ObjetPreuveEnum.ACTE_ENGAGEMENT

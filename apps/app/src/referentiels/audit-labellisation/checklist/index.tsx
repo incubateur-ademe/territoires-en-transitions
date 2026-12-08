@@ -73,6 +73,11 @@ export const ChecklistView = ({
         <p className="m-0 text-xs text-grey-7">
           {appLabels.premiereEtoileSansAudit}
         </p>
+        <VisibleWhen condition={cycle.isCOT}>
+          <p className="m-0 mt-1 text-xs font-medium text-grey-7">
+            {appLabels.premiereEtoileSansAuditCot}
+          </p>
+        </VisibleWhen>
         <Spacer height={1} />
       </VisibleWhen>
       <LabellisationChecklistTable
