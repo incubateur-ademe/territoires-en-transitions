@@ -7,6 +7,7 @@ import {
   listSousIndicateurIdsInTableOrder,
   toIncoherentDetailSum,
   type SousIndicateurCell,
+  type SousIndicateurDatedValeur,
   type SousIndicateurNode,
   type SousIndicateursTableData,
 } from './sous-indicateurs-table.rules';
@@ -223,6 +224,51 @@ describe('buildSousIndicateursTableData', () => {
           ],
         ]),
       });
+
+    it('ne traite pas comme saisie la valeur calculée automatiquement d’un parent et signale les sous-indicateurs manquants', () => {
+      const data = toTableData({
+        valeursByIndicateurId: new Map<
+          number,
+          readonly SousIndicateurDatedValeur[]
+        >([
+          ...toLeafValeurs({ ordures: 60, recyclables: null }),
+          [
+            2,
+            [
+              {
+                dateValeur: DATE,
+                resultat: 60,
+                objectif: null,
+                calculAuto: true,
+              },
+            ],
+          ],
+        ]),
+        totalsByIndicateurId: new Map([
+          [
+            2,
+            [
+              {
+                dateValeur: DATE,
+                resultat: {
+                  status: 'incomplete',
+                  filledCount: 1,
+                  expectedCount: 2,
+                },
+                objectif: { status: 'no-sous-indicateur' },
+              },
+            ],
+          ],
+        ]),
+      });
+
+      expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toEqual({
+        status: 'incomplete',
+        filledCount: 1,
+        expectedCount: 2,
+        missingLabels: ['Recyclables'],
+      });
+    });
 
     it('prend le pas sur le total calculé des sous-indicateurs', () => {
       const data = toMenagersData({
