@@ -1,5 +1,6 @@
 import type { SaveSousIndicateurValeur } from '@/app/indicateurs/sous-indicateurs/data/use-save-sous-indicateur-valeur';
 import type {
+  SousIndicateurCell,
   SousIndicateurRowCell,
   SousIndicateursTableData,
 } from '@/app/indicateurs/sous-indicateurs/sous-indicateurs-table.rules';
@@ -8,10 +9,12 @@ import {
   IndicateurPeriodiciteEnum,
 } from '@tet/domain/indicateurs';
 import { appLabels } from '@/app/labels/catalog';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   hasValeursOnPeriode,
   toSousIndicateurTable,
+  type DetailWarning,
 } from './to-sous-indicateur-table-rows';
 
 const EMPTY = { status: 'empty' } as const;
@@ -29,6 +32,7 @@ const toRowCell = ({
 });
 
 const toData = (cells: SousIndicateurRowCell[]): SousIndicateursTableData => ({
+  rootId: 99,
   columns: cells.map(({ dateValeur }) => ({ dateValeur })),
   totalCells: [],
   rows: [
@@ -61,34 +65,45 @@ describe('hasValeursOnPeriode', () => {
     ).toBe(true);
   });
 
-  describe('ligne qui a des enfants', () => {
-    const cells = [toRowCell({ dateValeur: '2022-01-01', resultat: 7 })];
+  it('compte un total saisi à la main même quand aucun sous-indicateur n’a de valeur sur la période', () => {
+    const base = toData([
+      toRowCell({ dateValeur: '2022-01-01', resultat: null }),
+    ]);
     const data: SousIndicateursTableData = {
-      ...toData(cells),
-      rows: toData(cells).rows.map((row) => ({ ...row, isExpandable: true })),
+      ...base,
+      totalCells: [
+        {
+          dateValeur: '2022-01-01',
+          resultat: { status: 'entered', valeur: 100, incoherentDetail: null },
+          objectif: EMPTY,
+        },
+      ],
     };
-    const periode = IndicateurPeriodes.fromYear(2022);
 
-    it('ignore sa valeur par défaut, puisqu’elle est un total calculé', () => {
-      expect(
-        hasValeursOnPeriode({
-          data,
-          periode,
-          periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
-        })
-      ).toBe(false);
-    });
+    expect(
+      hasValeursOnPeriode({
+        data,
+        periode: IndicateurPeriodes.fromYear(2022),
+        periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
+      })
+    ).toBe(true);
+  });
 
-    it('compte sa valeur quand elle est une valeur propre', () => {
-      expect(
-        hasValeursOnPeriode({
-          data,
-          periode,
-          periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
-          withOwnValeursOnParentRows: true,
-        })
-      ).toBe(true);
-    });
+  it('compte la valeur d’une ligne qui a des enfants', () => {
+    const cells = [toRowCell({ dateValeur: '2022-01-01', resultat: 7 })];
+    const base = toData(cells);
+    const data: SousIndicateursTableData = {
+      ...base,
+      rows: base.rows.map((row) => ({ ...row, isExpandable: true })),
+    };
+
+    expect(
+      hasValeursOnPeriode({
+        data,
+        periode: IndicateurPeriodes.fromYear(2022),
+        periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
+      })
+    ).toBe(true);
   });
 });
 
@@ -103,6 +118,7 @@ describe('toSousIndicateurTable', () => {
     const { rows } = toSousIndicateurTable({
       data,
       hasTotalRow: false,
+      detailWarning: 'with-revert',
       visibleRows: data.rows,
       periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
       collectiviteId: 1,
@@ -123,34 +139,49 @@ describe('toSousIndicateurTable', () => {
   });
 });
 
-describe('toSousIndicateurTable : valeurs propres d’une ligne qui a des enfants', () => {
+describe('toSousIndicateurTable : valeurs d’une ligne qui a des enfants', () => {
   const periode = IndicateurPeriodes.fromYear(2022);
-  const toParentData = (
-    acceptsOwnValeurs: boolean
-  ): SousIndicateursTableData => {
-    const base = toData([toRowCell({ dateValeur: '2022-01-01', resultat: 7 })]);
+  const DATE = '2022-01-01';
+
+  const toParentData = ({
+    acceptsOwnValeurs = true,
+    resultat = { status: 'value', valeur: 7 },
+    totalResultat = EMPTY,
+  }: {
+    acceptsOwnValeurs?: boolean;
+    resultat?: SousIndicateurCell;
+    totalResultat?: SousIndicateurCell;
+  } = {}): SousIndicateursTableData => {
+    const base = toData([toRowCell({ dateValeur: DATE, resultat: 7 })]);
     return {
       ...base,
+      totalCells: [
+        { dateValeur: DATE, resultat: totalResultat, objectif: EMPTY },
+      ],
       rows: base.rows.map((row) => ({
         ...row,
         isExpandable: true,
         acceptsOwnValeurs,
+        cells: [{ dateValeur: DATE, resultat, objectif: EMPTY }],
       })),
     };
   };
 
-  const toParentRow = ({
+  const toTable = ({
     data,
-    parentValeursAreComputed,
+    hasTotalRow = false,
     saveValeur = vi.fn().mockResolvedValue(true),
+    detailWarning = 'with-revert',
   }: {
     data: SousIndicateursTableData;
-    parentValeursAreComputed?: boolean;
+    hasTotalRow?: boolean;
     saveValeur?: SaveSousIndicateurValeur;
+    detailWarning?: DetailWarning;
   }) =>
     toSousIndicateurTable({
       data,
-      hasTotalRow: false,
+      hasTotalRow,
+      detailWarning,
       visibleRows: data.rows,
       periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
       collectiviteId: 1,
@@ -162,25 +193,15 @@ describe('toSousIndicateurTable : valeurs propres d’une ligne qui a des enfant
       onNameEditingEnd: vi.fn(),
       isExpanded: () => false,
       onToggle: vi.fn(),
-      parentValeursAreComputed,
-    }).rows[0];
+    }).rows;
 
-  it('garde une ligne qui a des enfants en lecture seule par défaut, comme un total calculé', () => {
-    const row = toParentRow({ data: toParentData(true) });
-
-    expect(row.cellOf(periode).kind).toBe('contenu');
-  });
-
-  it("permet de saisir les valeurs propres d'une ligne qui a des enfants quand son indicateur en accepte", async () => {
+  it("permet de saisir la valeur d'une ligne qui a des enfants", async () => {
     const saveValeur = vi.fn().mockResolvedValue(true);
-    const row = toParentRow({
-      data: toParentData(true),
-      parentValeursAreComputed: false,
-      saveValeur,
-    });
+    const [row] = toTable({ data: toParentData(), saveValeur });
 
     expect(row.cellOf(periode)).toMatchObject({
       kind: 'valeurs',
+      resultat: 7,
       isReadonly: false,
     });
     await row.onSave(periode, 'resultat', 9);
@@ -189,13 +210,185 @@ describe('toSousIndicateurTable : valeurs propres d’une ligne qui a des enfant
     );
   });
 
-  it('garde en lecture seule une ligne qui regroupe sans accepter de valeur, même quand les valeurs des parents ne sont pas calculées', () => {
-    const row = toParentRow({
-      data: toParentData(false),
-      parentValeursAreComputed: false,
-    });
+  it('garde en lecture seule une ligne qui regroupe sans accepter de valeur', () => {
+    const [row] = toTable({ data: toParentData({ acceptsOwnValeurs: false }) });
 
     expect(row.cellOf(periode).kind).toBe('contenu');
+  });
+
+  it('laisse saisir une ligne dont le total calculé est incomplet', () => {
+    const [row] = toTable({
+      data: toParentData({
+        resultat: {
+          status: 'incomplete',
+          filledCount: 1,
+          expectedCount: 2,
+          missingLabels: ['Verre'],
+        },
+      }),
+    });
+
+    expect(row.cellOf(periode)).toMatchObject({
+      kind: 'valeurs',
+      resultat: null,
+      isReadonly: false,
+    });
+  });
+
+  it('signale un total saisi qui ne correspond pas au détail', () => {
+    const [row] = toTable({
+      data: toParentData({
+        resultat: {
+          status: 'entered',
+          valeur: 80,
+          incoherentDetail: { sum: 90, isComplete: true },
+        },
+      }),
+    });
+
+    expect(row.cellOf(periode)).toMatchObject({
+      kind: 'valeurs',
+      resultat: 80,
+      warnings: {
+        resultat: {
+          message: 'La somme des sous-indicateurs contredit ce total',
+          sumLabel: appLabels.indicateurTotalSaisiSomme({ detailSum: 90 }),
+          revertLabel: appLabels.indicateurTotalSaisiRevenirSomme({
+            detailSum: 90,
+          }),
+        },
+      },
+    });
+  });
+
+  it('ne signale rien quand le total saisi est cohérent', () => {
+    const [row] = toTable({
+      data: toParentData({
+        resultat: { status: 'entered', valeur: 100, incoherentDetail: null },
+      }),
+    });
+
+    expect(row.cellOf(periode)).toMatchObject({ warnings: {} });
+  });
+
+  it("signale l'incohérence sans proposer de revenir à la somme quand aucun total calculé ne peut la remplacer", () => {
+    const [row] = toTable({
+      data: toParentData({
+        resultat: {
+          status: 'entered',
+          valeur: 80,
+          incoherentDetail: { sum: 90, isComplete: true },
+        },
+      }),
+      detailWarning: 'without-revert',
+    });
+
+    expect(row.cellOf(periode)).toMatchObject({
+      warnings: {
+        resultat: {
+          message: 'La somme des sous-indicateurs contredit ce total',
+          sumLabel: appLabels.indicateurTotalSaisiSomme({ detailSum: 90 }),
+        },
+      },
+    });
+    expect(
+      (row.cellOf(periode) as { warnings: Record<string, object> }).warnings
+        .resultat
+    ).not.toHaveProperty('revertLabel');
+  });
+
+  it('ne propose pas de revenir à une somme impossible quand il manque des valeurs dans le détail', () => {
+    const [row] = toTable({
+      data: toParentData({
+        resultat: {
+          status: 'entered',
+          valeur: 80,
+          incoherentDetail: { sum: 90, isComplete: false },
+        },
+      }),
+    });
+
+    const { resultat } = (
+      row.cellOf(periode) as { warnings: Record<string, object> }
+    ).warnings;
+    expect(resultat).toMatchObject({
+      message: 'La somme des sous-indicateurs contredit ce total',
+      sumLabel: appLabels.indicateurTotalSaisiSomme({ detailSum: 90 }),
+    });
+    expect(resultat).not.toHaveProperty('revertLabel');
+  });
+
+  it("ne signale rien pour les valeurs d'une source qui n'est pas saisie par la collectivité", () => {
+    const [row] = toTable({
+      data: toParentData({
+        resultat: {
+          status: 'entered',
+          valeur: 80,
+          incoherentDetail: { sum: 90, isComplete: true },
+        },
+      }),
+      detailWarning: 'none',
+    });
+
+    expect(
+      (row.cellOf(periode) as { warnings: Record<string, object> }).warnings
+    ).toEqual({});
+  });
+
+  it("permet de saisir la ligne de total de l'indicateur", async () => {
+    const saveValeur = vi.fn().mockResolvedValue(true);
+    const [totalRow] = toTable({
+      data: toParentData({ totalResultat: { status: 'value', valeur: 55 } }),
+      hasTotalRow: true,
+      saveValeur,
+    });
+
+    expect(totalRow.cellOf(periode)).toMatchObject({
+      kind: 'valeurs',
+      resultat: 55,
+      isReadonly: false,
+    });
+    await totalRow.onSave(periode, 'resultat', 60);
+    expect(saveValeur).toHaveBeenCalledWith(
+      expect.objectContaining({
+        indicateurId: 99,
+        field: 'resultat',
+        value: 60,
+      })
+    );
+  });
+});
+
+describe('toSousIndicateurTable : ouverture d’un sous-indicateur', () => {
+  const data = toData([
+    toRowCell({ dateValeur: '2022-01-01', resultat: null }),
+  ]);
+
+  it('propose d’ouvrir un sous-indicateur qui n’a pas d’enfants', () => {
+    const [row] = toSousIndicateurTable({
+      data,
+      hasTotalRow: false,
+      detailWarning: 'with-revert',
+      visibleRows: data.rows,
+      periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
+      collectiviteId: 1,
+      isReadonly: true,
+      saveValeur: vi.fn(),
+      requestDetachSousIndicateur: undefined,
+      renameSousIndicateur: undefined,
+      focusedNameIndicateurId: null,
+      onNameEditingEnd: vi.fn(),
+      isExpanded: () => false,
+      onToggle: vi.fn(),
+    }).rows;
+
+    render(<>{row.title}</>);
+
+    expect(
+      screen.getByRole('link', {
+        name: appLabels.indicateurSousIndicateurOuvrir({ label: 'Verre' }),
+      })
+    ).toHaveProperty('href', expect.stringContaining('/indicateurs/perso/1'));
   });
 });
 
@@ -207,6 +400,7 @@ describe('toSousIndicateurTable : case sans valeur', () => {
     toSousIndicateurTable({
       data,
       hasTotalRow: false,
+      detailWarning: 'with-revert',
       visibleRows: data.rows,
       periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
       collectiviteId: 1,

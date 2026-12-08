@@ -72,6 +72,14 @@ const toValeurByDateFromValeurs = ({
     })
   );
 
+const overrideWithOwnValeurs = ({
+  computed,
+  own,
+}: {
+  computed: ValeurByDate;
+  own: ValeurByDate;
+}): ValeurByDate => new Map([...computed, ...own]);
+
 const listDates = (valeurByDates: readonly ValeurByDate[]): string[] =>
   uniq(
     valeurByDates.flatMap((valeurByDate) => [...valeurByDate.keys()])
@@ -170,15 +178,19 @@ const toNodeValeurByDate = ({
   source: SousIndicateursSource;
   field: ChartField;
 }): ValeurByDate => {
-  if (usesOwnValeurs({ node, source })) {
-    return toValeurByDateFromValeurs({
-      valeurs: source.valeursByIndicateurId.get(node.id) ?? [],
-      field,
-    });
-  }
-  return toValeurByDateFromTotals({
-    totals: source.totalsByIndicateurId.get(node.id) ?? [],
+  const own = toValeurByDateFromValeurs({
+    valeurs: source.valeursByIndicateurId.get(node.id) ?? [],
     field,
+  });
+  if (usesOwnValeurs({ node, source })) {
+    return own;
+  }
+  return overrideWithOwnValeurs({
+    computed: toValeurByDateFromTotals({
+      totals: source.totalsByIndicateurId.get(node.id) ?? [],
+      field,
+    }),
+    own,
   });
 };
 
@@ -188,14 +200,19 @@ const toNodeObservedDates = ({
 }: {
   node: SousIndicateurNode;
   source: SousIndicateursSource;
-}): string[] =>
-  usesOwnValeurs({ node, source })
-    ? (source.valeursByIndicateurId.get(node.id) ?? []).map(
-        ({ dateValeur }) => dateValeur
-      )
-    : (source.totalsByIndicateurId.get(node.id) ?? []).map(
-        ({ dateValeur }) => dateValeur
-      );
+}): string[] => {
+  const ownDates = (source.valeursByIndicateurId.get(node.id) ?? []).map(
+    ({ dateValeur }) => dateValeur
+  );
+  return usesOwnValeurs({ node, source })
+    ? ownDates
+    : [
+        ...(source.totalsByIndicateurId.get(node.id) ?? []).map(
+          ({ dateValeur }) => dateValeur
+        ),
+        ...ownDates,
+      ];
+};
 
 const toNodeValeurs =
   (source: SousIndicateursSource) =>
@@ -250,14 +267,14 @@ const buildStackedData = ({
     .map(toNodeValeurs(source))
     .filter(hasResultat);
   const rootTotals = listRootTotals({ rootId, source });
-  const resultatTotal = toValeurByDateFromTotals({
-    totals: rootTotals,
-    field: 'resultat',
-  });
-  const objectifTotal = toValeurByDateFromTotals({
-    totals: rootTotals,
-    field: 'objectif',
-  });
+  const rootOwnValeurs = source.valeursByIndicateurId.get(rootId) ?? [];
+  const toRootTotal = (field: ChartField): ValeurByDate =>
+    overrideWithOwnValeurs({
+      computed: toValeurByDateFromTotals({ totals: rootTotals, field }),
+      own: toValeurByDateFromValeurs({ valeurs: rootOwnValeurs, field }),
+    });
+  const resultatTotal = toRootTotal('resultat');
+  const objectifTotal = toRootTotal('objectif');
   const traceableDates = listDates([
     ...childEntries.map(({ resultatByDate }) => resultatByDate),
     resultatTotal,
@@ -271,6 +288,7 @@ const buildStackedData = ({
     observedDates: [
       ...childEntries.flatMap(({ observedDates }) => observedDates),
       ...rootTotals.map(({ dateValeur }) => dateValeur),
+      ...rootOwnValeurs.map(({ dateValeur }) => dateValeur),
     ],
   });
   return {

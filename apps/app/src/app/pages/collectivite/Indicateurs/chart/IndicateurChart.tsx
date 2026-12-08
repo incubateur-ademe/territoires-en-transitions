@@ -26,6 +26,7 @@ import { SourceType } from '../types';
 import { LAYERS } from './layer-parameters';
 import { useResizeGraphOnContainerSizeUpdate } from '@/app/ui/charts/echarts/use-resize-graph-on-container-size-update';
 import { prepareReferenceObjectifsDataset } from './prepare-reference-objectifs-dataset';
+import { toTimeAxisMax } from './chart-time-axis-max.rules';
 import { makeSegmentSeries } from './make-segment-series';
 
 type ChartVariant = 'thumbnail' | 'modal' | 'detail' | 'export';
@@ -353,7 +354,10 @@ const PreparedChart = memo(
         },
         titre: title,
         unite: data.unite,
-        timeAxis: makeIndicateurPeriodTimeAxis(periodicite),
+        timeAxis: {
+          ...makeIndicateurPeriodTimeAxis(periodicite),
+          max: toTimeAxisMax({ ...data.valeurs, references }),
+        },
         disableToolbox: variant !== 'modal',
         hideMinMaxLabel:
           (Array.isArray(dataset[0]?.source) ? dataset[0].source.length : 0) <=
