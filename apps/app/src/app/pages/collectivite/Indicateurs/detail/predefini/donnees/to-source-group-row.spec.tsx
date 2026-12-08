@@ -154,7 +154,7 @@ describe('toSourceGroupRow : ligne de la collectivité', () => {
     });
   });
 
-  it('ne propose pas de revenir à la somme quand le détail est incomplet', () => {
+  it('garde la valeur saisie sur le parent sans rien signaler quand le détail est incomplet', () => {
     const cell = toCollectiviteCell(
       toTableData({
         parentTotal: { status: 'incomplete', filledCount: 1, expectedCount: 2 },
@@ -163,13 +163,10 @@ describe('toSourceGroupRow : ligne de la collectivité', () => {
       })
     );
 
-    expect(cell).toMatchObject({
-      resultat: 50,
-      warnings: { resultat: { message: expect.any(String) } },
-    });
+    expect(cell).toMatchObject({ resultat: 50 });
     expect(
-      (cell as { warnings: Record<string, object> }).warnings.resultat
-    ).not.toHaveProperty('revertLabel');
+      (cell as { warnings?: Record<string, object> }).warnings?.resultat
+    ).toBeUndefined();
   });
 
   it('enregistre la valeur saisie sur le parent par le chemin de la ligne total', async () => {

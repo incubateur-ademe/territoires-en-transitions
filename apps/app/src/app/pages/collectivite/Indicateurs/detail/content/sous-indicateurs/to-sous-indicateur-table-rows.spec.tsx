@@ -347,7 +347,7 @@ describe('toSousIndicateurTable : valeurs d’une ligne qui a des enfants', () =
         resultat: {
           status: 'entered',
           valeur: 80,
-          incoherentDetail: { sum: 90, isComplete: true },
+          incoherentDetail: { sum: 90 },
         },
       }),
     });
@@ -383,7 +383,7 @@ describe('toSousIndicateurTable : valeurs d’une ligne qui a des enfants', () =
         resultat: {
           status: 'entered',
           valeur: 80,
-          incoherentDetail: { sum: 90, isComplete: true },
+          incoherentDetail: { sum: 90 },
         },
       }),
       detailWarning: 'without-revert',
@@ -403,34 +403,13 @@ describe('toSousIndicateurTable : valeurs d’une ligne qui a des enfants', () =
     ).not.toHaveProperty('revertLabel');
   });
 
-  it('ne propose pas de revenir à une somme impossible quand il manque des valeurs dans le détail', () => {
-    const [row] = toTable({
-      data: toParentData({
-        resultat: {
-          status: 'entered',
-          valeur: 80,
-          incoherentDetail: { sum: 90, isComplete: false },
-        },
-      }),
-    });
-
-    const { resultat } = (
-      row.cellOf(periode) as { warnings: Record<string, object> }
-    ).warnings;
-    expect(resultat).toMatchObject({
-      message: 'La somme des sous-indicateurs contredit ce total',
-      sumLabel: appLabels.indicateurTotalSaisiSomme({ detailSum: 90 }),
-    });
-    expect(resultat).not.toHaveProperty('revertLabel');
-  });
-
   it("ne signale rien pour les valeurs d'une source qui n'est pas saisie par la collectivité", () => {
     const [row] = toTable({
       data: toParentData({
         resultat: {
           status: 'entered',
           valeur: 80,
-          incoherentDetail: { sum: 90, isComplete: true },
+          incoherentDetail: { sum: 90 },
         },
       }),
       detailWarning: 'none',

@@ -270,18 +270,6 @@ export const listIncoherentDetailSums = ({
         toValeurOnPeriode({ row, field, periode, periodicite })
       );
       const detailSum = toIncoherentDetailSum({ valeur, childrenValeurs });
-      return detailSum === null
-        ? []
-        : [
-            [
-              field,
-              {
-                sum: detailSum,
-                isComplete: childrenValeurs.every(
-                  (childValeur) => childValeur !== null
-                ),
-              },
-            ] as const,
-          ];
+      return detailSum === null ? [] : [[field, { sum: detailSum }] as const];
     })
   );
