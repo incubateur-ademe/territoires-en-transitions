@@ -328,7 +328,6 @@ describe('listIncoherentDetailSums', () => {
       })
     ).toEqual({
       resultat: { sum: 90, isComplete: true },
-      objectif: { sum: 90, isComplete: false },
     });
   });
 

@@ -253,7 +253,7 @@ describe('buildSousIndicateursTableData', () => {
       });
     });
 
-    it('signale un total saisi inférieur à la somme déjà saisie dans le détail', () => {
+    it('ne signale rien quand le total saisi est inférieur à la somme déjà saisie d’un détail encore incomplet', () => {
       const data = toMenagersData({
         saisi: 80,
         ordures: 90,
@@ -263,7 +263,7 @@ describe('buildSousIndicateursTableData', () => {
       expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toEqual({
         status: 'entered',
         valeur: 80,
-        incoherentDetail: { sum: 90, isComplete: false },
+        incoherentDetail: null,
       });
     });
 
@@ -299,7 +299,7 @@ describe('buildSousIndicateursTableData', () => {
     it('signale un total saisi incohérent même quand aucun total calculé n’est fourni pour ce parent', () => {
       const data = toTableData({
         valeursByIndicateurId: new Map([
-          ...toLeafValeurs({ ordures: 90, recyclables: null }),
+          ...toLeafValeurs({ ordures: 60, recyclables: 30 }),
           [2, [{ dateValeur: DATE, resultat: 80, objectif: null }]],
         ]),
       });
@@ -307,7 +307,7 @@ describe('buildSousIndicateursTableData', () => {
       expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toEqual({
         status: 'entered',
         valeur: 80,
-        incoherentDetail: { sum: 90, isComplete: false },
+        incoherentDetail: { sum: 90, isComplete: true },
       });
     });
 
