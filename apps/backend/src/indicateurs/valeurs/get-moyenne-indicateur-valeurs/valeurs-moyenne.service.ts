@@ -16,6 +16,7 @@ import {
   asc,
   countDistinct,
   eq,
+  inArray,
   isNotNull,
   max,
   notInArray,
@@ -30,6 +31,7 @@ import { ResourceType } from '@tet/domain/users';
 import { ReadValeursError } from '../read-valeurs.errors';
 import { indicateurValeurTable } from '../indicateur-valeur.table';
 import { GetMoyenneCollectivitesRequest } from './get-moyenne-collectivites.request';
+import { GetMoyennesCollectivitesRequest } from './get-moyennes-collectivites.request';
 import { ValeursMoyenneDTO } from './valeurs-moyenne.dto';
 
 @Injectable()
@@ -49,7 +51,26 @@ export default class ValeursMoyenneService {
     options: GetMoyenneCollectivitesRequest,
     user?: AuthUser
   ): Promise<Result<ValeursMoyenneDTO | null, ReadValeursError>> {
-    return catchDatabaseFailure(() => this.readMoyenne(options, user));
+    return catchDatabaseFailure(async () => {
+      const { indicateurId, ...rest } = options;
+      const result = await this.readMoyennes(
+        { ...rest, indicateurIds: [indicateurId] },
+        user
+      );
+      if (!result.success) return result;
+      return success(result.data?.[0] ?? null);
+    });
+  }
+
+  getMoyennesCollectivites(
+    options: GetMoyennesCollectivitesRequest,
+    user?: AuthUser
+  ): Promise<Result<ValeursMoyenneDTO[], ReadValeursError>> {
+    return catchDatabaseFailure(async () => {
+      const result = await this.readMoyennes(options, user);
+      if (!result.success) return result;
+      return success(result.data ?? []);
+    });
   }
 
   private async checkReadAllowed(
@@ -81,11 +102,11 @@ export default class ValeursMoyenneService {
     });
   }
 
-  private async readMoyenne(
-    options: GetMoyenneCollectivitesRequest,
+  private async readMoyennes(
+    options: GetMoyennesCollectivitesRequest,
     user?: AuthUser
-  ): Promise<Result<ValeursMoyenneDTO | null, ReadValeursError>> {
-    const { collectiviteId, indicateurId } = options;
+  ): Promise<Result<ValeursMoyenneDTO[] | null, ReadValeursError>> {
+    const { collectiviteId, indicateurIds } = options;
 
     if (user) {
       const readPermission = await this.checkReadAllowed(user, collectiviteId);
@@ -93,7 +114,7 @@ export default class ValeursMoyenneService {
     }
 
     this.logger.log(
-      `Récupération des valeurs moyenne d'un indicateur selon ces options : ${JSON.stringify(
+      `Récupération des valeurs moyenne de plusieurs indicateurs selon ces options : ${JSON.stringify(
         options
       )}`
     );
@@ -131,6 +152,7 @@ export default class ValeursMoyenneService {
     const filteredSources = this.databaseService.db.$with('filteredSources').as(
       this.databaseService.db
         .select({
+          indicateurId: iv.indicateurId,
           collectiviteId: iv.collectiviteId,
           dateValeur: iv.dateValeur,
           resultat: iv.resultat,
@@ -160,7 +182,7 @@ export default class ValeursMoyenneService {
               iv.periodicite,
               options.periodicite ?? IndicateurPeriodiciteEnum.ANNUELLE
             ),
-            eq(iv.indicateurId, indicateurId)
+            inArray(iv.indicateurId, indicateurIds)
           )
         )
     );
@@ -170,6 +192,7 @@ export default class ValeursMoyenneService {
     const results = this.databaseService.db.$with('results').as(
       this.databaseService.db
         .select({
+          indicateurId: filteredSources.indicateurId,
           sourceLibelle: filteredSources.sourceLibelle,
           dateValeur: filteredSources.dateValeur,
           valeur: sql`round(avg(${filteredSources.resultat})::numeric, 2)`
@@ -181,17 +204,22 @@ export default class ValeursMoyenneService {
         })
         .from(filteredSources)
         .where(eq(filteredSources.rank, 1))
-        .groupBy(filteredSources.dateValeur, filteredSources.sourceLibelle)
-        .orderBy(asc(filteredSources.dateValeur))
+        .groupBy(
+          filteredSources.indicateurId,
+          filteredSources.dateValeur,
+          filteredSources.sourceLibelle
+        )
     );
 
     // sous-requête pour avoir le nombre de collectivités de l'année la plus renseignée
     const mostCompleted = this.databaseService.db.$with('mostCompleted').as(
       this.databaseService.db
         .select({
+          indicateurId: results.indicateurId,
           total: max(results.nbCollectivites).as('total'),
         })
         .from(results)
+        .groupBy(results.indicateurId)
     );
 
     // exécute la requête complète et filtre les résultats pour conserver que
@@ -200,28 +228,38 @@ export default class ValeursMoyenneService {
     const query = this.databaseService.db
       .with(filteredSources, results, mostCompleted)
       .select({
+        indicateurId: results.indicateurId,
         sourceLibelle: results.sourceLibelle,
         dateValeur: results.dateValeur,
         valeur: results.valeur,
       })
-      //---
-      // équivalent à `from results, mostCompleted`
       .from(results)
-      .leftJoin(mostCompleted, sql`true`)
-      //---
+      .innerJoin(
+        mostCompleted,
+        eq(results.indicateurId, mostCompleted.indicateurId)
+      )
       .where(
         sql`(${results.nbCollectivites}/${mostCompleted.total}::float) > 0.75`
-      );
+      )
+      .orderBy(asc(results.dateValeur));
 
-    const valeurs = await query;
+    const rows = await query;
     this.logger.log(
-      `Récupération de ${valeurs.length} valeurs moyenne d'indicateur`
+      `Récupération de ${rows.length} valeurs moyenne pour ${indicateurIds.length} indicateurs`
     );
 
-    return success({
-      indicateurId,
-      typeCollectivite: typeCollectivite ?? '',
-      valeurs,
-    });
+    return success(
+      indicateurIds.map((indicateurId) => ({
+        indicateurId,
+        typeCollectivite: typeCollectivite ?? '',
+        valeurs: rows
+          .filter((row) => row.indicateurId === indicateurId)
+          .map(({ sourceLibelle, dateValeur, valeur }) => ({
+            sourceLibelle,
+            dateValeur,
+            valeur,
+          })),
+      }))
+    );
   }
 }

@@ -9,6 +9,7 @@ import { deleteValeursPeriodeSchema } from './manage-indicateur-valeurs/delete-v
 import { getIndicateurTotalsInputSchema } from './get-indicateur-totals/get-indicateur-totals.input';
 import { GetIndicateurTotalsService } from './get-indicateur-totals/get-indicateur-totals.service';
 import { getMoyenneCollectivitesRequestSchema } from './get-moyenne-indicateur-valeurs/get-moyenne-collectivites.request';
+import { getMoyennesCollectivitesRequestSchema } from './get-moyenne-indicateur-valeurs/get-moyennes-collectivites.request';
 import { getValeursReferenceRequestSchema } from './get-valeurs-reference/get-valeurs-reference.request';
 import { listIndicateurValeursInputSchema } from './list-indicateur-valeurs/list-indicateur-valeurs.input';
 import { upsertValeurIndicateurSchema } from './write-indicateur-valeurs/upsert-valeur-indicateur.request';
@@ -96,6 +97,15 @@ export class IndicateurValeursRouter {
       .input(getMoyenneCollectivitesRequestSchema)
       .query(async ({ ctx, input }) => {
         const result = await this.valeursMoyenne.getMoyenneCollectivites(
+          input,
+          ctx.user
+        );
+        return this.getReadValeursResultOrThrow(result);
+      }),
+    averages: this.trpc.authedProcedure
+      .input(getMoyennesCollectivitesRequestSchema)
+      .query(async ({ ctx, input }) => {
+        const result = await this.valeursMoyenne.getMoyennesCollectivites(
           input,
           ctx.user
         );
