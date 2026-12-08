@@ -230,14 +230,16 @@ const toSousIndicateurRow = ({
               }
             />
           )}
-          <SousIndicateurOpenLink
-            label={row.label}
-            href={makeCollectiviteIndicateursUrl({
-              collectiviteId,
-              indicateurView: 'perso',
-              indicateurId: row.indicateurId,
-            })}
-          />
+          {row.isExpandable && (
+            <SousIndicateurOpenLink
+              label={row.label}
+              href={makeCollectiviteIndicateursUrl({
+                collectiviteId,
+                indicateurView: 'perso',
+                indicateurId: row.indicateurId,
+              })}
+            />
+          )}
         </>
       }
     >

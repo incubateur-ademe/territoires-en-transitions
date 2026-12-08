@@ -1,5 +1,8 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { DeleteIndicateurInput } from '@tet/backend/indicateurs/indicateurs/mutate-indicateur/mutate-indicateur.input';
+import {
+  DeleteIndicateurInput,
+  ListSousIndicateursBecomingAutonomousInput,
+} from '@tet/backend/indicateurs/indicateurs/mutate-indicateur/mutate-indicateur.input';
 import { PermissionService } from '@tet/backend/users/authorizations/permission.service';
 import { AuthUser } from '@tet/backend/users/models/auth.models';
 import type { ServiceSecondArg } from '@tet/backend/utils/nest/service-second-arg.utils';
@@ -22,7 +25,10 @@ export class DeleteIndicateurService {
   ) {}
 
   async listSousIndicateursBecomingAutonomous(
-    { indicateurId, collectiviteId }: DeleteIndicateurInput,
+    {
+      indicateurId,
+      collectiviteId,
+    }: ListSousIndicateursBecomingAutonomousInput,
     { user, tx }: ServiceSecondArg
   ): Promise<Result<number[], 'UNAUTHORIZED'>> {
     const permissionResult = await this.permissionService.isAllowed(
@@ -53,7 +59,11 @@ export class DeleteIndicateurService {
    * Supprime un indicateur pour une collectivité
    */
   async deleteIndicateurPerso(
-    { indicateurId, collectiviteId }: DeleteIndicateurInput,
+    {
+      indicateurId,
+      collectiviteId,
+      sousIndicateurs = 'conserver',
+    }: DeleteIndicateurInput,
     user: AuthUser
   ): Promise<void> {
     // Vérification des permissions
@@ -73,22 +83,26 @@ export class DeleteIndicateurService {
       unknown
     >(async (tx) => {
       await this.indicateurLockRepository.lockForIndicateurMutation(tx);
-      return success(
-        await this.repository.deleteIndicateurPerso(
+      if (sousIndicateurs === 'supprimer') {
+        await this.repository.deleteDescendantsPerso(
           { indicateurId, collectiviteId },
           tx
-        )
+        );
+      }
+      const isDeleted = await this.repository.deleteIndicateurPerso(
+        { indicateurId, collectiviteId },
+        tx
       );
+      return isDeleted ? success(true) : failure('NOT_FOUND');
     });
 
     if (!transactionResult.success) {
+      if (transactionResult.error === 'NOT_FOUND') {
+        throw new NotFoundException(
+          `Indicateur ${indicateurId} non trouvé pour la collectivité ${collectiviteId}`
+        );
+      }
       throw transactionResult.cause ?? transactionResult.error;
-    }
-
-    if (!transactionResult.data) {
-      throw new NotFoundException(
-        `Indicateur ${indicateurId} non trouvé pour la collectivité ${collectiviteId}`
-      );
     }
 
     this.logger.log(

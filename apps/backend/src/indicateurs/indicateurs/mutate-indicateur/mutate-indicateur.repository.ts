@@ -206,15 +206,14 @@ export class MutateIndicateurRepository {
     return rows.map(({ id }) => ({ id, parentId }));
   }
 
-  async updateDescendantsUnite(
-    {
-      indicateurId,
-      collectiviteId,
-      unite,
-    }: { indicateurId: number; collectiviteId: number; unite: string },
-    tx: Transaction
-  ): Promise<void> {
-    const descendantIdsQuery = sql`(
+  private toDescendantIdsQuery({
+    indicateurId,
+    collectiviteId,
+  }: {
+    indicateurId: number;
+    collectiviteId: number;
+  }) {
+    return sql`(
       WITH RECURSIVE descendants AS (
         SELECT ${indicateurGroupeTable.enfant} AS id
         FROM ${indicateurGroupeTable}
@@ -232,6 +231,37 @@ export class MutateIndicateurRepository {
       )
       SELECT id FROM descendants
     )`;
+  }
+
+  async deleteDescendantsPerso(
+    { indicateurId, collectiviteId }: IndicateurPersoKey,
+    tx: Transaction
+  ): Promise<void> {
+    await tx
+      .delete(indicateurDefinitionTable)
+      .where(
+        and(
+          eq(indicateurDefinitionTable.collectiviteId, collectiviteId),
+          inArray(
+            indicateurDefinitionTable.id,
+            this.toDescendantIdsQuery({ indicateurId, collectiviteId })
+          )
+        )
+      );
+  }
+
+  async updateDescendantsUnite(
+    {
+      indicateurId,
+      collectiviteId,
+      unite,
+    }: { indicateurId: number; collectiviteId: number; unite: string },
+    tx: Transaction
+  ): Promise<void> {
+    const descendantIdsQuery = this.toDescendantIdsQuery({
+      indicateurId,
+      collectiviteId,
+    });
 
     await tx
       .update(indicateurDefinitionTable)
