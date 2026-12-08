@@ -16,7 +16,7 @@ import {
   type IndicateurPeriodicite,
   type Segmentation,
 } from '@tet/domain/indicateurs';
-import { uniqBy } from 'es-toolkit';
+import { sortBy, uniqBy } from 'es-toolkit';
 
 const MOYENNE_SOURCE_ID = 'moyenne';
 const EMPTY_CELL: SousIndicateurCell = { status: 'empty' };
@@ -62,6 +62,21 @@ export const filterRowsBySegmentation = ({
   );
 };
 
+const LEADING_SOURCE_IDS: readonly string[] = [
+  COLLECTIVITE_SOURCE_ID,
+  'pcaet-collectivite',
+  'snbc3',
+  'snbc',
+];
+
+const toSourceRank = (sourceId: string): number => {
+  if (sourceId === MOYENNE_SOURCE_ID) {
+    return LEADING_SOURCE_IDS.length + 1;
+  }
+  const leadingRank = LEADING_SOURCE_IDS.indexOf(sourceId);
+  return leadingRank === -1 ? LEADING_SOURCE_IDS.length : leadingRank;
+};
+
 export const listSourceGroups = ({
   parentSources,
   childrenOpenData,
@@ -93,23 +108,26 @@ export const listSourceGroups = ({
     ({ sourceId }) => sourceId === COLLECTIVITE_SOURCE_ID
   );
 
-  return [
-    {
-      key: parentCollectivite?.key ?? COLLECTIVITE_SOURCE_ID,
-      sourceId: COLLECTIVITE_SOURCE_ID,
-      label: labels.collectivite,
-    },
-    ...parentOtherSources.map(({ key, sourceId, label }) => ({
-      key,
-      sourceId,
-      label,
-    })),
-    ...childOnlySources.map(({ sourceId, label }) => ({
-      key: sourceId,
-      sourceId,
-      label,
-    })),
-  ];
+  return sortBy(
+    [
+      {
+        key: parentCollectivite?.key ?? COLLECTIVITE_SOURCE_ID,
+        sourceId: COLLECTIVITE_SOURCE_ID,
+        label: labels.collectivite,
+      },
+      ...parentOtherSources.map(({ key, sourceId, label }) => ({
+        key,
+        sourceId,
+        label,
+      })),
+      ...childOnlySources.map(({ sourceId, label }) => ({
+        key: sourceId,
+        sourceId,
+        label,
+      })),
+    ],
+    [({ sourceId }) => toSourceRank(sourceId)]
+  );
 };
 
 const toValueCell = (valeur: number | null): SousIndicateurCell =>
