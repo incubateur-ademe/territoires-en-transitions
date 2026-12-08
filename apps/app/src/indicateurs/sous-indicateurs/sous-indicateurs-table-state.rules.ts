@@ -98,10 +98,11 @@ export const toValeursByIndicateurId = (
     indicateurs.map(({ definition, sources }) => [
       definition.id,
       (sources[COLLECTIVITE_SOURCE_ID]?.valeurs ?? []).map(
-        ({ dateValeur, resultat, objectif }) => ({
+        ({ dateValeur, resultat, objectif, calculAuto }) => ({
           dateValeur,
           resultat: resultat ?? null,
           objectif: objectif ?? null,
+          calculAuto: calculAuto ?? false,
         })
       ),
     ])

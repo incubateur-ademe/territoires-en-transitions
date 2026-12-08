@@ -23,8 +23,13 @@ export type SousIndicateurNode = Readonly<{
 }>;
 
 export type SousIndicateurDatedValeur = Readonly<
-  Pick<IndicateurValeur, 'dateValeur' | 'resultat' | 'objectif'>
+  Pick<IndicateurValeur, 'dateValeur' | 'resultat' | 'objectif'> & {
+    calculAuto?: boolean;
+  }
 >;
+
+const isManualValeur = ({ calculAuto }: SousIndicateurDatedValeur): boolean =>
+  !calculAuto;
 
 export type IncoherentDetail = Readonly<{ sum: number }>;
 
@@ -355,7 +360,7 @@ const toCellsByDateOfNode = ({
     listMissingLabels: toMissingLabelsLister({ parent: node, context }),
   });
   const enteredCellsByDate = toCellsByDateFromValeurs(
-    context.valeursByIndicateurId.get(node.id) ?? []
+    (context.valeursByIndicateurId.get(node.id) ?? []).filter(isManualValeur)
   );
   const childrenCellsByDate = listChildNodes({
     enfantIds: node.enfantIds,
