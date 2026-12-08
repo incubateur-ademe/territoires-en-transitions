@@ -11,6 +11,11 @@ export const CORRELATION_ID_HEADER = 'x-correlation-id';
 @Injectable()
 export class ContextStoreService {
   private readonly globalStore = new AsyncLocalStorage<ApplicationContext>();
+  // Hors du contexte lui-même : `getContext` le clone et le logger le sérialise.
+  private readonly requestMemos = new WeakMap<
+    ApplicationContext,
+    Map<string, Promise<unknown>>
+  >();
 
   getContext(): ApplicationContext {
     const context = this.globalStore.getStore();
@@ -27,6 +32,29 @@ export class ContextStoreService {
       // Use Object.assign to modify the original store
       merge(context, obj);
     }
+  }
+
+  /**
+   * Mémoïse `compute` par `key` le temps de la requête HTTP courante. La
+   * promesse est partagée, donc les appels concurrents n'en déclenchent qu'un.
+   * Hors requête (worker, test via `createCaller`), `compute` est appelé à
+   * chaque fois.
+   */
+  memoizeForRequest<T>(key: string, compute: () => Promise<T>): Promise<T> {
+    const store = this.globalStore.getStore();
+    if (!store) {
+      return compute();
+    }
+    const memo = this.requestMemos.get(store) ?? new Map();
+    this.requestMemos.set(store, memo);
+    let value = memo.get(key) as Promise<T> | undefined;
+    if (!value) {
+      value = compute();
+      memo.set(key, value);
+      // Une erreur de lecture ne doit pas rester en cache pour la requête.
+      value.catch(() => memo.delete(key));
+    }
+    return value;
   }
 
   autoSetContextFromPayload(payload: any) {
