@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BlockObjectResponse } from '@notionhq/client';
+import { TRPCClientError } from '@trpc/client';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   CrispSessionMessage,
@@ -327,10 +328,7 @@ describe('NotionBugCreatorService', () => {
     });
 
     test('log un warn et retourne la première source si plusieurs data sources', async () => {
-      const warnSpy = vi.spyOn(
-        (service as any)['logger'],
-        'warn'
-      );
+      const warnSpy = vi.spyOn((service as any)['logger'], 'warn');
       vi.spyOn(internals.notion.databases, 'retrieve').mockResolvedValue({
         object: 'database',
         id: 'db-id',
@@ -377,9 +375,11 @@ describe('NotionBugCreatorService', () => {
         has_more: false,
         next_cursor: null,
       } as any);
-      vi.spyOn(internals.notion.dataSources, 'listTemplates').mockResolvedValue({
-        templates: [],
-      } as any);
+      vi.spyOn(internals.notion.dataSources, 'listTemplates').mockResolvedValue(
+        {
+          templates: [],
+        } as any
+      );
       vi.spyOn(internals.notion.pages, 'create').mockResolvedValue({
         object: 'page',
         id: 'new-page-id',
@@ -431,6 +431,37 @@ describe('NotionBugCreatorService', () => {
       expect(internals.notion.pages.create).not.toHaveBeenCalled();
     });
 
+    test("retourne le ticket existant sans chercher l'utilisateur", async () => {
+      const existingPage = {
+        object: 'page',
+        id: 'existing-page-id',
+        url: 'https://notion.so/existing',
+      };
+      vi.spyOn(internals.notion.dataSources, 'query').mockResolvedValue({
+        results: [existingPage],
+        has_more: false,
+        next_cursor: null,
+      } as any);
+      const userQuery = vi
+        .fn()
+        .mockRejectedValue(new Error('Backend indisponible'));
+      vi.spyOn(internals.trpcClientService, 'getClient').mockReturnValue({
+        users: {
+          users: { getWithRolesAndPermissionsByEmail: { query: userQuery } },
+        },
+      } as any);
+
+      const result = await service.createTicketFromCrispSession(
+        crispSessionSample,
+        [],
+        null,
+        false
+      );
+
+      expect(result).toEqual({ ticket: existingPage, created: false });
+      expect(userQuery).not.toHaveBeenCalled();
+    });
+
     test('crée un ticket Bug et retourne created: true', async () => {
       const result = await service.createTicketFromCrispSession(
         crispSessionSample,
@@ -440,13 +471,74 @@ describe('NotionBugCreatorService', () => {
       );
 
       expect(result.created).toBe(true);
-      expect(result.ticket).toMatchObject({ object: 'page', id: 'new-page-id' });
+      expect(result.ticket).toMatchObject({
+        object: 'page',
+        id: 'new-page-id',
+      });
       expect(internals.notion.pages.create).toHaveBeenCalledWith(
         expect.objectContaining({
           parent: { type: 'data_source_id', data_source_id: 'data-source-id' },
           template: expect.objectContaining({ template_id: 'bugTemplateId' }),
         })
       );
+    });
+
+    test("crée le ticket sans collectivité si le contact n'a pas de compte sur la plateforme", async () => {
+      vi.spyOn(internals.trpcClientService, 'getClient').mockReturnValue({
+        users: {
+          users: {
+            getWithRolesAndPermissionsByEmail: {
+              query: vi.fn().mockRejectedValue(
+                new TRPCClientError(
+                  'Utilisateur inconnu@exemple.fr non trouvé',
+                  {
+                    result: {
+                      error: {
+                        code: -32004,
+                        message: 'Utilisateur inconnu@exemple.fr non trouvé',
+                        data: { code: 'NOT_FOUND', httpStatus: 404 },
+                      },
+                    },
+                  }
+                )
+              ),
+            },
+          },
+        },
+      } as any);
+
+      const result = await service.createTicketFromCrispSession(
+        crispSessionSample,
+        [],
+        null,
+        false
+      );
+
+      expect(result.created).toBe(true);
+    });
+
+    test("propage les autres erreurs de la recherche d'utilisateur", async () => {
+      vi.spyOn(internals.trpcClientService, 'getClient').mockReturnValue({
+        users: {
+          users: {
+            getWithRolesAndPermissionsByEmail: {
+              query: vi
+                .fn()
+                .mockRejectedValue(new Error('Backend indisponible')),
+            },
+          },
+        },
+      } as any);
+
+      await expect(
+        service.createTicketFromCrispSession(
+          crispSessionSample,
+          [],
+          null,
+          false
+        )
+      ).rejects.toThrow('Backend indisponible');
+      expect(internals.notion.pages.create).not.toHaveBeenCalled();
     });
 
     test('utilise le template Support si isSupport=true', async () => {
@@ -459,7 +551,9 @@ describe('NotionBugCreatorService', () => {
 
       expect(internals.notion.pages.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          template: expect.objectContaining({ template_id: 'supportTemplateId' }),
+          template: expect.objectContaining({
+            template_id: 'supportTemplateId',
+          }),
         })
       );
     });
@@ -528,7 +622,11 @@ describe('NotionBugCreatorService', () => {
             type: 'table_row',
             table_row: {
               cells: [
-                [expect.objectContaining({ text: { content: expect.any(String) } })],
+                [
+                  expect.objectContaining({
+                    text: { content: expect.any(String) },
+                  }),
+                ],
                 [expect.objectContaining({ text: { content: 'Mathieu' } })],
                 [expect.objectContaining({ text: { content: 'Bonjour' } })],
               ],
@@ -682,7 +780,12 @@ describe('NotionBugCreatorService', () => {
         table_row: {
           cells: [
             [{ type: 'text', text: { content: 'Conversation Crisp' } }],
-            [{ type: 'text', text: { content: 'https://crisp.example/session' } }],
+            [
+              {
+                type: 'text',
+                text: { content: 'https://crisp.example/session' },
+              },
+            ],
           ],
         },
       });

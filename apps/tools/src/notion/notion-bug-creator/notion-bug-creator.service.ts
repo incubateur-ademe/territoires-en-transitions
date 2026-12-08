@@ -14,6 +14,7 @@ import {
   isFullDataSource,
   isFullPage,
 } from '@notionhq/client';
+import { TRPCClientError } from '@trpc/client';
 import { DateTime } from 'luxon';
 import slugify from 'slugify';
 import ConfigurationService from '../../config/configuration.service';
@@ -580,6 +581,84 @@ export class NotionBugCreatorService {
     return blocks;
   }
 
+  /**
+   * L'email de la session Crisp est celui du contact, qui n'a pas forcément
+   * de compte sur la plateforme : dans ce cas on crée le ticket sans
+   * collectivité plutôt que d'échouer.
+   */
+  private async findUserWithPermissionsByEmail(email: string) {
+    try {
+      return await this.trpcClientService
+        .getClient()
+        .users.users.getWithRolesAndPermissionsByEmail.query({ email });
+    } catch (error) {
+      if (
+        error instanceof TRPCClientError &&
+        error.data?.code === 'NOT_FOUND'
+      ) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Déduit la collectivité du ticket à partir du compte plateforme du contact
+   * Crisp : l'ID n'est retenu que si le contact n'a accès qu'à une collectivité.
+   */
+  private async getCollectiviteInfosFromSession(
+    session: CrispSession
+  ): Promise<{
+    collectiviteId: number | null;
+    collectivitesString: string | null;
+  }> {
+    const userEmail = session.meta.email;
+    let collectiviteId: number | null = null;
+    let collectivitesString: string | null = null;
+    if (userEmail) {
+      this.logger.log(
+        `Looking for platform user of session ${session.session_id}`
+      );
+      const userWithPermissions = await this.findUserWithPermissionsByEmail(
+        userEmail
+      );
+      if (!userWithPermissions) {
+        this.logger.warn(
+          `No platform user found for session ${session.session_id}, creating ticket without collectivite`
+        );
+      }
+
+      collectivitesString =
+        (userWithPermissions &&
+          userWithPermissions.collectivites
+            .map(
+              (collectiviteAccess) =>
+                `${collectiviteAccess.collectiviteId} (${collectiviteAccess.collectiviteNom})`
+            )
+            .join(', ')) ||
+        null;
+      if (userWithPermissions?.collectivites.length === 1) {
+        collectiviteId = userWithPermissions.collectivites[0].collectiviteId;
+        this.logger.log(
+          `Only one permission, extracted collectivite id ${collectiviteId}`
+        );
+      } else if (
+        userWithPermissions &&
+        userWithPermissions.collectivites.length > 1
+      ) {
+        this.logger.log(
+          `Permissions: ${JSON.stringify(userWithPermissions.collectivites)}`
+        );
+        this.logger.log(
+          `Multiple permissions, too risky to guess the right collectivite id`
+        );
+      }
+    } else {
+      this.logger.warn(`No email found in session, skipping user lookup`);
+    }
+    return { collectiviteId, collectivitesString };
+  }
+
   async createTicketFromCrispSession(
     session: CrispSession,
     messages: CrispSessionMessage[],
@@ -606,41 +685,6 @@ export class NotionBugCreatorService {
       ),
     });
 
-    const userEmail = session.meta.email;
-    let collectiviteId: number | null = null;
-    let collectivitesString: string | null = null;
-    if (userEmail) {
-      this.logger.log(`Looking for user with email ${userEmail}`);
-      const userWithPermissions = await this.trpcClientService
-        .getClient()
-        .users.users.getWithRolesAndPermissionsByEmail.query({
-          email: userEmail,
-        });
-
-      collectivitesString =
-        userWithPermissions.collectivites
-          .map(
-            (collectiviteAccess) =>
-              `${collectiviteAccess.collectiviteId} (${collectiviteAccess.collectiviteNom})`
-          )
-          .join(', ') || null;
-      if (userWithPermissions.collectivites.length === 1) {
-        collectiviteId = userWithPermissions.collectivites[0].collectiviteId;
-        this.logger.log(
-          `Only one permission, extracted collectivite id ${collectiviteId}`
-        );
-      } else if (userWithPermissions.collectivites.length > 1) {
-        this.logger.log(
-          `Permissions: ${JSON.stringify(userWithPermissions.collectivites)}`
-        );
-        this.logger.log(
-          `Multiple permissions, too risky to guess the right collectivite id`
-        );
-      }
-    } else {
-      this.logger.warn(`No email found in session, skipping user lookup`);
-    }
-
     if (checkExistingTicket && existingTickets.results.length > 0) {
       const existingTicketResult = existingTickets.results[0];
       if (!isFullPage(existingTicketResult)) {
@@ -654,6 +698,9 @@ export class NotionBugCreatorService {
 
       return { ticket: existingTicketResult, created: false };
     } else {
+      const { collectiviteId, collectivitesString } =
+        await this.getCollectiviteInfosFromSession(session);
+
       await this.warnIfTemplateIdsMissing(dataSourceId, [
         this.configurationService.get('NOTION_BUG_TEMPLATE_ID'),
         this.configurationService.get('NOTION_SUPPORT_TEMPLATE_ID'),
