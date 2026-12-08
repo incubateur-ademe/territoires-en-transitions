@@ -156,6 +156,19 @@ export class GetIndicateursObjectifsService {
       return definitionsResult;
     }
 
+    const pilotesResult = await this.repository.listPiloteUserIds(
+      indicateurIds,
+      collectiviteId,
+      tx
+    );
+    if (!pilotesResult.success) {
+      return pilotesResult;
+    }
+    const pilotesParIndicateur = groupBy(
+      pilotesResult.data,
+      (pilote) => pilote.indicateurId
+    );
+
     const valeursResult = canReadValeurs
       ? await this.repository.listValeurs(indicateurIds, collectiviteId, tx)
       : success([]);
@@ -195,6 +208,9 @@ export class GetIndicateursObjectifsService {
               sources,
               departDepot: depotIndicateur?.departDepot ?? null,
               hasTrajectoireSnbc: hasTrajectoireSnbc(valeurs),
+              piloteUserIds: (pilotesParIndicateur[definition.id] ?? []).map(
+                ({ userId }) => userId
+              ),
             };
           }),
         ordrePlanResult.data

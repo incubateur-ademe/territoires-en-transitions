@@ -864,6 +864,28 @@ export const plansLabels = {
   indicateursObjectifsAfficherPlan: "Liés au plan d'action",
   indicateursObjectifsDeplacer: "Déplacer l'indicateur",
   indicateursObjectifsResultatsCollectivite: 'Résultats de la collectivité',
+  indicateursObjectifsRaccourcis: 'Raccourcis',
+  indicateursObjectifsRaccourciEnRetard: 'En retard ou en recul',
+  indicateursObjectifsRaccourciEnRetardDescription:
+    'Ne tiennent pas le rythme vers l’objectif de l’horizon choisi',
+  indicateursObjectifsRaccourciMesIndicateurs: 'Mes indicateurs',
+  indicateursObjectifsRaccourciMesIndicateursDescription:
+    'Indicateurs dont je suis pilote',
+  indicateursObjectifsRaccourciMesActions: 'Liés à mes actions',
+  indicateursObjectifsRaccourciMesActionsDescription:
+    'Indicateurs des actions dont je suis pilote',
+  indicateursObjectifsRaccourciObjectifAtteint: 'Objectif atteint',
+  indicateursObjectifsRaccourciObjectifAtteintDescription:
+    'Objectif atteint ou dépassé à l’horizon choisi',
+  indicateursObjectifsRaccourciAMettreAJour: 'À mettre à jour',
+  indicateursObjectifsRaccourciAMettreAJourDescription: (annee: number) =>
+    `Aucun résultat depuis ${annee}`,
+  indicateursObjectifsRaccourciSansObjectif: 'Sans objectif',
+  indicateursObjectifsRaccourciSansObjectifDescription:
+    'Aucun objectif chiffré saisi',
+  indicateursObjectifsRaccourciFavoris: 'Favoris',
+  indicateursObjectifsRaccourciFavorisDescription:
+    'Indicateurs favoris de la collectivité',
   indicateursObjectifsResultatsDepot: 'Dépôt PCAET',
   indicateursObjectifsSurvolReference: 'Année de référence',
   indicateursObjectifsSurvolReferenceSource: (source: string): string =>
