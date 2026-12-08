@@ -9,6 +9,7 @@ const specificErrors = [
   'DECISION_NOT_ALLOWED',
   'ETOILES_REQUIRED',
   'ETOILES_NOT_ALLOWED_FOR_COT',
+  'PREMIERE_ETOILE_NOT_ALLOWED_WITH_COT',
   'NOT_AUDITEUR',
   'AUDITEUR_EMAIL_NOT_FOUND',
   'LABELLISATION_ALREADY_EXISTS',
@@ -40,6 +41,11 @@ export const dossiersLabellisationErrorConfig: TrpcErrorHandlerConfig<SpecificEr
       ETOILES_NOT_ALLOWED_FOR_COT: {
         code: 'BAD_REQUEST',
         message: "Un audit COT seul ne porte pas d'étoile.",
+      },
+      PREMIERE_ETOILE_NOT_ALLOWED_WITH_COT: {
+        code: 'BAD_REQUEST',
+        message:
+          "La première étoile s'obtient sans audit : choisir « Labellisation » ou une étoile supérieure.",
       },
       NOT_AUDITEUR: {
         code: 'BAD_REQUEST',
