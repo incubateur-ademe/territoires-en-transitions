@@ -2,6 +2,7 @@ import { electrificationIndicateursDocument } from '@tet/backend/plans/plans/ele
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { DocumentValues } from '../../pipeline/document/document-values.rules';
 import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
+import { DocumentFieldInterpretationRules } from '../../pipeline/document/document-field-interpretation.rules';
 import { ImportIssue } from '../../models/import-issue';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 import { ElectrificationDocumentSource as Source } from './electrification-extraction.schema';
@@ -96,16 +97,11 @@ export class ElectrificationIndicateurMetadataRules {
     source: Source,
     context?: ElectrificationValueContext
   ): Result<string | null, ImportIssue[]> {
-    const interpretation = context?.fieldInterpretations?.find(
-      (item) =>
-        item.kind === 'unit' &&
-        item.sourceId === source.id &&
-        item.text === source.text
+    const interpretation = DocumentFieldInterpretationRules.readUnit(
+      { kind: 'unit', source },
+      context
     );
-    if (!interpretation) {
-      context?.onUnparsedField?.({ kind: 'unit', source });
-      return success(null);
-    }
+    if (!interpretation) return success(null);
     if (interpretation.value === null)
       return failure([Errors.valueIssue('MISSING_INDICATEUR_UNIT', source)]);
     context?.onWarning?.(Errors.interpretedUnit(source, interpretation.value));

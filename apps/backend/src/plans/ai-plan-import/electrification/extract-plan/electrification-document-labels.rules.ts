@@ -1,4 +1,4 @@
-import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
+import { DocumentFieldInterpretationRules } from '../../pipeline/document/document-field-interpretation.rules';
 import { ElectrificationDocumentSource as Source } from './electrification-extraction.schema';
 import { ElectrificationValueContext } from './electrification-value-interpretation.schema';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
@@ -11,31 +11,12 @@ export class ElectrificationDocumentLabels {
     context?: ElectrificationValueContext,
     role: 'section' | 'field' = 'field'
   ): string | null {
-    const exact = labels.find(
-      (label) =>
-        DocumentLabels.normalize(label) ===
-        DocumentLabels.normalize(source.text)
+    const reading = DocumentFieldInterpretationRules.readLabel(
+      { kind: 'label', role, source, labels },
+      context
     );
-    if (exact) return exact;
-    const interpretation = context?.fieldInterpretations?.find(
-      ({ sourceId, kind, text }) =>
-        sourceId === source.id && kind === 'label' && text === source.text
-    );
-    const label =
-      interpretation?.value && labels.includes(interpretation.value)
-        ? interpretation.value
-        : null;
-    if (label) {
-      context?.onWarning?.(Errors.interpretedLabel(source, label));
-      return label;
-    }
-    if (
-      !interpretation &&
-      source.text.trim() &&
-      source.text.length <= 500 &&
-      !source.links.length
-    )
-      context?.onUnparsedField?.({ kind: 'label', role, source, labels });
-    return null;
+    if (reading?.interpreted)
+      context?.onWarning?.(Errors.interpretedLabel(source, reading.value));
+    return reading?.value ?? null;
   }
 }
