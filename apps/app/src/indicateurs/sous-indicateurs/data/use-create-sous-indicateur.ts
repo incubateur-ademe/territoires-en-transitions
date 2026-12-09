@@ -2,7 +2,7 @@ import { appLabels } from '@/app/labels/catalog';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTRPC } from '@tet/api';
 import { useCollectiviteId } from '@tet/api/collectivites';
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { invalidateIndicateurValeursQueries } from '../../valeurs/invalidate-indicateur-valeurs-queries';
 
 export type CreateSousIndicateur = (
@@ -18,6 +18,7 @@ export const useCreateSousIndicateur = (): CreateSousIndicateur => {
   const collectiviteId = useCollectiviteId();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
+  const isCreatingRef = useRef(false);
   const { mutate } = useMutation(
     trpc.indicateurs.indicateurs.create.mutationOptions({
       meta: {
@@ -40,11 +41,21 @@ export const useCreateSousIndicateur = (): CreateSousIndicateur => {
   );
 
   return useCallback(
-    ({ parentId, titre, titreSecondSousIndicateur }, options) =>
+    ({ parentId, titre, titreSecondSousIndicateur }, options) => {
+      if (isCreatingRef.current) {
+        return;
+      }
+      isCreatingRef.current = true;
       mutate(
         { collectiviteId, parentId, titre, titreSecondSousIndicateur },
-        { onSuccess: (indicateurId) => options?.onCreated(indicateurId) }
-      ),
+        {
+          onSuccess: (indicateurId) => options?.onCreated(indicateurId),
+          onSettled: () => {
+            isCreatingRef.current = false;
+          },
+        }
+      );
+    },
     [mutate, collectiviteId]
   );
 };

@@ -185,7 +185,9 @@ const ReadyTable = ({
             canMutateStructure ? (
               <CreateSousIndicateurButton
                 parentId={indicateurId}
-                childCount={data.rows.filter((row) => row.depth === 0).length}
+                siblingLabels={data.rows
+                  .filter((row) => row.depth === 0)
+                  .map((row) => row.label)}
                 onCreated={newSousIndicateur.onCreated}
               />
             ) : undefined
