@@ -1,5 +1,6 @@
 'use client';
 
+import { INDICATEUR_TITRE_MAX_LENGTH } from '@/app/indicateurs/indicateurs/indicateur-titre.rules';
 import { appLabels } from '@/app/labels/catalog';
 import { Input } from '@tet/ui';
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
@@ -81,6 +82,7 @@ export const SousIndicateurNameEditor = ({
         className="min-w-0"
         autoFocus
         aria-label={appLabels.indicateurSousIndicateurNom}
+        maxLength={INDICATEUR_TITRE_MAX_LENGTH}
         value={draft}
         onChange={(event) => setDraft(event.currentTarget.value)}
         onFocus={(event) => event.currentTarget.select()}

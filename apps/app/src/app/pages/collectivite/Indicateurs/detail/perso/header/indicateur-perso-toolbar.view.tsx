@@ -1,3 +1,4 @@
+import { toSousIndicateurLabels } from '@/app/indicateurs/sous-indicateurs/sous-indicateur-provisional-numero.rules';
 import { PermissionOperation } from '@tet/domain/users';
 import { IndicateurChartInfo } from '../../../data/use-indicateur-chart';
 import { useIndicateurData } from '../../context/indicateur-data.context';
@@ -30,7 +31,7 @@ export const IndicateurPersoToolbar = ({
             variant="primary"
             size="xs"
             parentId={indicateur.id}
-            childCount={indicateur.enfants.length}
+            siblingLabels={toSousIndicateurLabels(indicateur.enfants)}
             onCreated={onCreated}
           />
         ) : undefined

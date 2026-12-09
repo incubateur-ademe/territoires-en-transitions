@@ -1,3 +1,4 @@
+import { toSousIndicateurLabels } from '@/app/indicateurs/sous-indicateurs/sous-indicateur-provisional-numero.rules';
 import { toSousIndicateursCapabilities } from '@/app/indicateurs/sous-indicateurs/sous-indicateurs-capabilities.rules';
 import { isIndicateurPerso } from '@tet/domain/indicateurs';
 import { Divider } from '@tet/ui';
@@ -100,7 +101,7 @@ export const IndicateurDonnees = () => {
               canMutateIndicateur && isPerso ? (
                 <CreateSousIndicateurButton
                   parentId={indicateur.id}
-                  childCount={0}
+                  siblingLabels={toSousIndicateurLabels(indicateur.enfants)}
                   onCreated={newSousIndicateur.onCreated}
                 />
               ) : undefined
