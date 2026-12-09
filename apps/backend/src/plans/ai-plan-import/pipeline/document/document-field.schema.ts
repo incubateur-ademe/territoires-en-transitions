@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import type { DateBoundary } from './document-dates.rules';
+import type { DocumentLink } from './document-page';
 
 export const documentDateInterpretationSchema = z
   .strictObject({
@@ -44,3 +46,19 @@ export const documentFieldInterpretationSchema = z.discriminatedUnion('kind', [
 export type DocumentFieldInterpretation = z.infer<
   typeof documentFieldInterpretationSchema
 >;
+
+export type DocumentFieldRequest = {
+  source: { id: string; text: string; links: DocumentLink[] };
+} & (
+  | { kind: 'label'; role: 'section' | 'field'; labels: readonly string[] }
+  | { kind: 'date'; boundary: DateBoundary }
+  | { kind: 'unit' }
+);
+
+/** Décisions conservées et demandes de lecture des champs du document. */
+export type DocumentFieldContext<
+  Request extends DocumentFieldRequest = DocumentFieldRequest
+> = {
+  fieldInterpretations?: DocumentFieldInterpretation[];
+  onUnparsedField?: (request: Request) => void;
+};

@@ -1,8 +1,5 @@
-import { DocumentValues } from '../../pipeline/document/document-values.rules';
-import {
-  DocumentDates,
-  DateBoundary,
-} from '../../pipeline/document/document-dates.rules';
+import { DateBoundary } from '../../pipeline/document/document-dates.rules';
+import { DocumentFieldInterpretationRules } from '../../pipeline/document/document-field-interpretation.rules';
 import { ElectrificationDocumentSource as Source } from './electrification-extraction.schema';
 import { ElectrificationValueContext } from './electrification-value-interpretation.schema';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
@@ -14,41 +11,19 @@ export class ElectrificationDocumentDates {
     boundary: DateBoundary,
     context?: ElectrificationValueContext
   ): string | null {
-    if (DocumentValues.isEmpty(source.text)) return null;
-    const direct = DocumentDates.parse(source.text, boundary)?.date ?? null;
-    const interpretation = context?.fieldInterpretations?.find(
-      ({ sourceId, kind, text }) =>
-        sourceId === source.id && kind === 'date' && text === source.text
+    const reading = DocumentFieldInterpretationRules.readDate(
+      { kind: 'date', source, boundary },
+      context
     );
-    if (
-      interpretation?.kind === 'date' &&
-      interpretation.status === 'absent' &&
-      interpretation.value &&
-      DocumentValues.hasAbsenceEvidence(source.text, interpretation.value)
-    )
-      return null;
-    const date =
-      direct ??
-      (interpretation?.kind === 'date' &&
-      interpretation.status === 'extracted' &&
-      interpretation.value
-        ? DocumentDates.fromQuote(source.text, interpretation.value, boundary)
-        : null);
-    if (!date) {
-      if (
-        !interpretation &&
-        source.text.length <= 500 &&
-        !source.links.length &&
-        /\p{L}/u.test(source.text) &&
-        (source.text.match(/\d+/g)?.length ?? 0) <= 3
-      )
-        context?.onUnparsedField?.({ kind: 'date', source, boundary });
+    if (reading.status === 'absent') return null;
+    if (reading.status === 'unresolved') {
       context?.onWarning?.(
         Errors.valueIssue('OMITTED_ELECTRIFICATION_DATE', source)
       );
       return null;
     }
-    if (!direct)
+    const date = reading.value;
+    if (reading.interpreted)
       context?.onWarning?.(
         Errors.valueIssue('INTERPRETED_ELECTRIFICATION_DATE', {
           ...source,
