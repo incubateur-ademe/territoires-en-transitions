@@ -1,8 +1,7 @@
 import { electrificationIndicateursDocument } from '@tet/backend/plans/plans/electrification/config/electrification-indicateurs-document.config';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
-import { DocumentValues } from '../../pipeline/document/document-values.rules';
-import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
 import { DocumentFieldInterpretationRules } from '../../pipeline/document/document-field-interpretation.rules';
+import { DocumentIndicateurMetadata } from '../../pipeline/document/document-indicateur-metadata.rules';
 import { ImportIssue } from '../../models/import-issue';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 import { ElectrificationDocumentSource as Source } from './electrification-extraction.schema';
@@ -14,31 +13,10 @@ export class ElectrificationIndicateurMetadataRules {
     source: Source,
     title: string | null
   ): Result<{ declaredBoolean: boolean; unit: string | null }, ImportIssue[]> {
-    const annotations = [...(title ?? '').matchAll(/\(([^()]*)\)/g)].map(
-      (match) => match[1].trim()
+    const { declaredBoolean, units } = DocumentIndicateurMetadata.readTitle(
+      title,
+      electrificationIndicateursDocument.fields.titre.unitLabel
     );
-    const declaredBoolean = annotations.some((annotation) => {
-      const alternatives = annotation
-        .split('/')
-        .map((value) => DocumentValues.boolean(value));
-      return (
-        alternatives.length === 2 &&
-        alternatives.includes(true) &&
-        alternatives.includes(false)
-      );
-    });
-    const units = annotations.map((annotation) => {
-      const separator = annotation.indexOf(':');
-      if (separator < 0) return null;
-      const label = annotation.slice(0, separator);
-      const unitLabel =
-        electrificationIndicateursDocument.fields.titre.unitLabel;
-      if (
-        DocumentLabels.normalize(label) !== DocumentLabels.normalize(unitLabel)
-      )
-        return null;
-      return annotation.slice(separator + 1).trim() || null;
-    });
     const unit = this.checkUnits(source, units);
     if (!unit.success) return unit;
     if (declaredBoolean && unit.data !== null)
@@ -82,15 +60,15 @@ export class ElectrificationIndicateurMetadataRules {
     source: Source,
     units: readonly (string | null)[]
   ): Result<string | null, ImportIssue[]> {
-    const distinctUnits = [...new Set(units.filter((unit) => unit !== null))];
-    if (distinctUnits.length > 1)
+    const unit = DocumentIndicateurMetadata.resolveUnit(units);
+    if (!unit.success)
       return failure([
         Errors.valueIssue('CONFLICTING_INDICATEUR_UNITS', {
-          text: distinctUnits.join(' / '),
+          text: unit.error.join(' / '),
           location: source.location,
         }),
       ]);
-    return success(distinctUnits[0] ?? null);
+    return unit;
   }
 
   private static inferFromTitle(

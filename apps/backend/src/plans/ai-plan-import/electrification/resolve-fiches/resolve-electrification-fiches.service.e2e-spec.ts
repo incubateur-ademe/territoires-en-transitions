@@ -2646,7 +2646,10 @@ describe('Résolution des fiches actions Électrification', () => {
         1,
         [
           { text: '' },
-          { text: 'Nombre de kWh consommés ( UNITÉ : kWh )', columnSpan: 2 },
+          {
+            text: 'Nombre de kWh consommés ( UNITÉ : kWh ) (unité : kWh)',
+            columnSpan: 2,
+          },
           { text: '0 (2025)' },
           { text: '10' },
         ],
