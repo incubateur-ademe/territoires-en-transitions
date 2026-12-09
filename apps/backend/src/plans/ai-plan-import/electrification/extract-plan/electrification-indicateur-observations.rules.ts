@@ -8,7 +8,7 @@ import {
   ElectrificationExtractionResponse,
 } from './electrification-extraction.schema';
 import { ElectrificationIndicateurCells } from './electrification-indicateur-cells.types';
-import { ElectrificationValueInterpretationRules as Interpretation } from './electrification-value-interpretation.rules';
+import { DocumentValueInterpretationRules as Interpretation } from '../../pipeline/document/document-value-interpretation.rules';
 import {
   ElectrificationValueContext,
   ElectrificationValueRequest,

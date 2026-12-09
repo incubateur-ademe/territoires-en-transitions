@@ -9,7 +9,6 @@ import { ReadDocument } from '../../pipeline/document/document-page';
 import { ImportIssue } from '../../models/import-issue';
 import { ElectrificationExtractionCheckpoint } from './electrification-extraction-checkpoint.schema';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
-import { ElectrificationValueInterpretationRules as Rules } from './electrification-value-interpretation.rules';
 import { ElectrificationValueRequest } from './electrification-value-interpretation.schema';
 import { ExtractElectrificationPlan } from './extract-electrification-plan';
 import { InterpretElectrificationFields } from './interpret-electrification-fields';
@@ -165,13 +164,6 @@ export class InterpretElectrificationValues {
           ),
         ]);
       const { response } = completion.data;
-      if (!response.rejection && Rules.resolve(request, response) === null)
-        return failure([
-          Errors.issue(
-            'INVALID_ELECTRIFICATION_VALUE_INTERPRETATION',
-            request.source.location
-          ),
-        ]);
       if (
         response.rejection &&
         (request.kind === 'observation' ||

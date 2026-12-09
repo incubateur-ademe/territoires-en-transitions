@@ -9,7 +9,7 @@ import { ElectrificationExtractionResponse } from './electrification-extraction.
 import { ElectrificationIndicateurCells } from './electrification-indicateur-cells.types';
 import { ElectrificationIndicateurObservationsRules as Observations } from './electrification-indicateur-observations.rules';
 import { ElectrificationIndicateurMetadataRules as Metadata } from './electrification-indicateur-metadata.rules';
-import { ElectrificationValueInterpretationRules as Interpretation } from './electrification-value-interpretation.rules';
+import { DocumentValueInterpretationRules as Interpretation } from '../../pipeline/document/document-value-interpretation.rules';
 import { ElectrificationValueContext } from './electrification-value-interpretation.schema';
 
 type Indicateur =

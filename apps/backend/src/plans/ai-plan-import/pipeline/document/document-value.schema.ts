@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { DocumentLink } from './document-page';
 
 const interpretedValueSchema = z.strictObject({
   key: z.string().min(1),
@@ -72,7 +73,7 @@ export type DocumentValueResponse = z.infer<typeof documentValueResponseSchema>;
 
 /** Données de la cellule et contraintes fournies par le profil appelant. */
 export type DocumentValueRequest = {
-  source: { text: string };
+  source: { id: string; text: string; links: DocumentLink[] };
   label: string;
   unit: string | null;
   year: number | null;
@@ -95,3 +96,11 @@ export type DocumentValueRequest = {
       keys: ['valeur'];
     }
 );
+
+/** Décisions conservées et demandes de lecture sémantique du document. */
+export type DocumentValueContext<
+  Request extends DocumentValueRequest = DocumentValueRequest
+> = {
+  interpretations?: DocumentValueInterpretation[];
+  onUnparsedValue?: (request: Request) => void;
+};
