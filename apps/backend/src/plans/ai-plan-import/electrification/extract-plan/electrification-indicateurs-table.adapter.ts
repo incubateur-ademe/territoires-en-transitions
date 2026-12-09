@@ -6,7 +6,7 @@ import {
 } from '@tet/backend/plans/plans/electrification/config/electrification-document-formats.config';
 import { electrificationIndicateursDocument } from '@tet/backend/plans/plans/electrification/config/electrification-indicateurs-document.config';
 import { ElectrificationImportLocations as Locations } from '../electrification-import-locations';
-import { ElectrificationDocumentValues as Values } from './electrification-document-values.rules';
+import { DocumentValues as Values } from '../../pipeline/document/document-values.rules';
 import { ElectrificationDocumentSource as Source } from './electrification-extraction.schema';
 import { ElectrificationIndicateurCells } from './electrification-indicateur-cells.types';
 
