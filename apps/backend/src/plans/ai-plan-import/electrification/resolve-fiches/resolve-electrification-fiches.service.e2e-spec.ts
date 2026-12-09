@@ -2429,13 +2429,13 @@ describe('Résolution des fiches actions Électrification', () => {
       await expectExtractionIssue('INVALID_ELECTRIFICATION_STATUS');
     });
 
-    test('copie les champs renseignés et les paragraphes sans interprétation ni budget', async () => {
+    test('copie les champs, noms composés et paragraphes sans interprétation ni budget', async () => {
       const rows = actionRows({
         "Description de l'action":
           'Première partie.\nDeuxième partie avec un montant de 123 euros.',
         "Objectif(s) de l'action": 'Réduire les émissions de 25 %.',
         'Structure pilote (facultatif)':
-          'Direction du patrimoine; Service énergie',
+          'Direction du patrimoine, bâtiments / énergie; Service énergie\nPôle climat',
         'Partenaire(s) (parties prenantes) (facultatif)': 'Agence locale',
         'Date de début prévisionnelle': '01/01/2026',
         'Date de fin prévisionnelle': '31/12/2030',
@@ -2451,7 +2451,11 @@ describe('Résolution des fiches actions Électrification', () => {
         description:
           'Première partie.\nDeuxième partie avec un montant de 123 euros.',
         objectifs: 'Réduire les émissions de 25 %.',
-        structures: ['Direction du patrimoine', 'Service énergie'],
+        structures: [
+          'Direction du patrimoine, bâtiments / énergie',
+          'Service énergie',
+          'Pôle climat',
+        ],
         partenaires: ['Agence locale'],
         dateDebut: '2026-01-01',
         dateFin: '2030-12-31',
@@ -2987,64 +2991,85 @@ describe('Résolution des fiches actions Électrification', () => {
       }
     );
 
-    test('utilise la destination du lien Word et conserve la fiche existante à l’identique', async () => {
-      const [existing] = await db.db
-        .insert(ficheActionTable)
-        .values({
-          collectiviteId: context.collectiviteId,
-          titre: 'Titre conservé',
-          description: 'Description conservée',
-        })
-        .returning();
-      expectedCounts[1] = 1;
-      await useForm({
-        fiches: [
-          actionRows({
-            "Code de l'action de référence ou URL de l'action (facultatif)": {
-              text: 'Fiche existante',
-              target: `https://app.territoiresentransitions.fr/collectivite/${context.collectiviteId}/plans/fiches/${existing.id}`,
-            },
-          }),
-        ],
-      });
-      const result = await prepared();
-      expect(result.prepared.fiches[0]).toMatchObject({
-        mode: 'link',
-        ficheId: existing.id,
-      });
-      expect(result.checkpoint.response.fiches[0]).not.toHaveProperty(
-        'ficheId'
-      );
-      expect(
+    test.each([
+      {
+        name: 'libellé renseigné',
+        linkText: 'Fiche existante',
+        value: 'Fiche existante',
+      },
+      {
+        name: "texte d'aide",
+        linkText: field(
+          template.sections[1].rows,
+          "Code de l'action de référence ou URL de l'action (facultatif)"
+        ).text,
+        value: null,
+      },
+    ])(
+      'utilise la destination du lien Word et conserve la fiche existante : $name',
+      async ({ linkText, value }) => {
+        const [existing] = await db.db
+          .insert(ficheActionTable)
+          .values({
+            collectiviteId: context.collectiviteId,
+            titre: 'Titre conservé',
+            description: 'Description conservée',
+          })
+          .returning();
+        expectedCounts[1] = 1;
+        await useForm({
+          fiches: [
+            actionRows({
+              "Code de l'action de référence ou URL de l'action (facultatif)": {
+                text: linkText,
+                target: `https://app.territoiresentransitions.fr/collectivite/${context.collectiviteId}/plans/fiches/${existing.id}`,
+              },
+            }),
+          ],
+        });
+        const result = await prepared();
+        expect(result.prepared.fiches[0]).toMatchObject({
+          mode: 'link',
+          ficheId: existing.id,
+        });
+        expect(result.checkpoint.response.fiches[0].reference).toEqual({
+          sourceId: expect.any(String),
+          value,
+        });
+        expect(result.checkpoint.response.fiches[0]).not.toHaveProperty(
+          'ficheId'
+        );
+        expect(
+          await db.db
+            .select()
+            .from(ficheActionTable)
+            .where(eq(ficheActionTable.id, existing.id))
+        ).toEqual([existing]);
         await db.db
-          .select()
-          .from(ficheActionTable)
-          .where(eq(ficheActionTable.id, existing.id))
-      ).toEqual([existing]);
-      await db.db
-        .delete(ficheActionTable)
-        .where(eq(ficheActionTable.id, existing.id));
-      expectedCounts[1] = 0;
-      const resumed = await prepareService.prepare(
-        {
-          catalogueVersion: config.version,
-          collectiviteId: context.collectiviteId,
-          resumeFrom: result.checkpoint,
-        },
-        { user: context.user }
-      );
-      assert(!resumed.success, JSON.stringify(resumed));
-      expect(resumed.error).toContainEqual(
-        expect.objectContaining({
-          code: 'FICHE_REFERENCE_UNAVAILABLE',
-          location:
-            'Action "Action du document" > Code de l\'action de référence ou URL de l\'action (facultatif)',
-          message: expect.stringContaining(
-            `https://app.territoiresentransitions.fr/collectivite/${context.collectiviteId}/plans/fiches/${existing.id}`
-          ),
-        })
-      );
-    });
+          .delete(ficheActionTable)
+          .where(eq(ficheActionTable.id, existing.id));
+        expectedCounts[1] = 0;
+        const resumed = await prepareService.prepare(
+          {
+            catalogueVersion: config.version,
+            collectiviteId: context.collectiviteId,
+            resumeFrom: result.checkpoint,
+          },
+          { user: context.user }
+        );
+        assert(!resumed.success, JSON.stringify(resumed));
+        expect(resumed.error).toContainEqual(
+          expect.objectContaining({
+            code: 'FICHE_REFERENCE_UNAVAILABLE',
+            location:
+              'Action "Action du document" > Code de l\'action de référence ou URL de l\'action (facultatif)',
+            message: expect.stringContaining(
+              `https://app.territoiresentransitions.fr/collectivite/${context.collectiviteId}/plans/fiches/${existing.id}`
+            ),
+          })
+        );
+      }
+    );
 
     test('conserve un checkpoint lorsque la référence documentaire est inconnue', async () => {
       await useForm({

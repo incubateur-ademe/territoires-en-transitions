@@ -1,5 +1,6 @@
 import { escapeRegExp } from 'es-toolkit';
 import { DocumentLabels } from './document-labels.rules';
+import type { DocumentTableCell } from './document-page';
 import type {
   DocumentValueInterpretation,
   DocumentValueResponse,
@@ -16,6 +17,42 @@ export class DocumentValues {
 
   /** Grammaire d'une unité : `%` seul, ou un symbole/lettre suivi de son suffixe. */
   static readonly UNIT_TOKEN = '%|[\\p{L}€°][\\p{L}\\d%²³/._-]*';
+
+  /** Écarte seulement le vide et les textes d'aide fournis par l'appelant. */
+  static text(
+    source: Pick<DocumentTableCell, 'text'>,
+    placeholder?: string | readonly string[]
+  ): string | null {
+    const text = source.text.trim();
+    return !text ||
+      (placeholder !== undefined &&
+        (typeof placeholder === 'string' ? [placeholder] : placeholder).some(
+          (value) =>
+            DocumentLabels.normalize(text) === DocumentLabels.normalize(value)
+        ))
+      ? null
+      : text;
+  }
+
+  /** Un lien conserve sa source même si sa cellule n'a pas de texte utile. */
+  static reference(
+    source: Pick<DocumentTableCell, 'text' | 'links'> & { id: string },
+    placeholder?: string
+  ) {
+    const value = this.text(source, placeholder);
+    if (source.links.length) return { sourceId: source.id, value };
+    return { sourceId: value === null ? null : source.id, value };
+  }
+
+  /** Les séparateurs explicites gardent les noms composés et leur ponctuation. */
+  static names(text: string | null): string[] | null {
+    return text === null
+      ? null
+      : text
+          .split(/[;\n]/)
+          .map((value) => value.trim())
+          .filter(Boolean);
+  }
 
   /** Supprime les séparateurs de milliers et uniformise la décimale en `.`. */
   static numericLiteral(value: string): string {

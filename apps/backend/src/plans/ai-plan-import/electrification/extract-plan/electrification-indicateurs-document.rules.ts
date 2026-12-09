@@ -3,7 +3,7 @@ import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { ElectrificationConfig } from '@tet/domain/plans';
 import { ImportReferenceRules } from '../../resolve-import-reference/import-reference.rules';
 import { ImportIssue } from '../../models/import-issue';
-import { ElectrificationDocumentValues as Values } from './electrification-document-values.rules';
+import { DocumentValues as Values } from '../../pipeline/document/document-values.rules';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 import { ElectrificationExtractionResponse } from './electrification-extraction.schema';
 import { ElectrificationIndicateurCells } from './electrification-indicateur-cells.types';
