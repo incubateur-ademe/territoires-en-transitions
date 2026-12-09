@@ -1,6 +1,9 @@
 import { electrificationIndicateursDocument } from '@tet/backend/plans/plans/electrification/config/electrification-indicateurs-document.config';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
-import { DocumentValues } from '../../pipeline/document/document-values.rules';
+import {
+  DocumentObservation,
+  DocumentObservations,
+} from '../../pipeline/document/document-observations.rules';
 import { ImportIssue } from '../../models/import-issue';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 import {
@@ -23,11 +26,6 @@ type Observations =
       Extract<Indicateur, { type: 'quantitatif' }>,
       IdentityFields | 'unite' | 'periodicite'
     > & { units: (string | null)[] });
-type Observation = {
-  value: number | boolean | null;
-  year: number | null;
-  unit: string | null;
-};
 type ReadOptions = {
   label: string;
   unit: string | null;
@@ -76,7 +74,7 @@ export class ElectrificationIndicateurObservationsRules {
     defaultYear: number | null,
     { label, unit, declaredBoolean }: ReadOptions,
     context?: ElectrificationValueContext
-  ): Result<Observation, ImportIssue[]> {
+  ): Result<DocumentObservation, ImportIssue[]> {
     const request: ElectrificationValueRequest = {
       kind: 'observation',
       valueType: declaredBoolean ? 'booleen' : 'quantitatif',
@@ -86,40 +84,14 @@ export class ElectrificationIndicateurObservationsRules {
       year: defaultYear,
       keys: ['valeur'],
     };
-    if (Interpretation.isAbsent(source, context))
-      return success({ value: null, year: defaultYear, unit: null });
-    const text = source.text.trim();
-    const date = text.match(/\s*\((\d{4})\)\s*$/);
-    const value = date ? text.slice(0, date.index).trim() : text;
-    const boolean = DocumentValues.boolean(value);
-    if (boolean !== null) {
-      const year = date ? Number(date[1]) : defaultYear;
-      if (year === 0 || (date && defaultYear !== null && year !== defaultYear))
-        return failure([
-          Errors.valueIssue('INVALID_ELECTRIFICATION_INDICATEUR', source),
-        ]);
-      return year === null
-        ? failure([Errors.valueIssue('MISSING_INDICATEUR_YEAR', source)])
-        : success({ value: boolean, year, unit: null });
-    }
-    if (declaredBoolean && DocumentValues.numbers(text).length > 0)
-      return failure([
-        Errors.valueIssue('INVALID_ELECTRIFICATION_BOOLEAN', source),
-      ]);
-    const values = Interpretation.read(request, context);
-    if (!values || values.length !== 1)
-      return failure([
-        Errors.valueIssue('INVALID_ELECTRIFICATION_INDICATEUR', source),
-      ]);
-    if (declaredBoolean)
-      return failure([
-        Errors.valueIssue('INVALID_ELECTRIFICATION_BOOLEAN', source),
-      ]);
-    const parsed = values[0];
-    const year = parsed.year ?? defaultYear;
-    return year === null
-      ? failure([Errors.valueIssue('MISSING_INDICATEUR_YEAR', source)])
-      : success({ value: parsed.value, year, unit: parsed.unit });
+    const result = DocumentObservations.read(request, context);
+    if (result.success) return result;
+    const codes = {
+      'invalid-value': 'INVALID_ELECTRIFICATION_INDICATEUR',
+      'invalid-boolean': 'INVALID_ELECTRIFICATION_BOOLEAN',
+      'missing-year': 'MISSING_INDICATEUR_YEAR',
+    } as const;
+    return failure([Errors.valueIssue(codes[result.error], source)]);
   }
 
   private static assemble(
@@ -128,9 +100,9 @@ export class ElectrificationIndicateurObservationsRules {
       objectif,
       supplement,
     }: {
-      resultat: Observation;
-      objectif: Observation;
-      supplement: Observation | null;
+      resultat: DocumentObservation;
+      objectif: DocumentObservation;
+      supplement: DocumentObservation | null;
     },
     declaredBoolean: boolean,
     resultSource: Source

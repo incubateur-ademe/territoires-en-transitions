@@ -4034,18 +4034,37 @@ describe('Résolution des fiches actions Électrification', () => {
         expect(result.checkpoint.tokens).toEqual(emptyTokenUsage());
       });
 
-      test('ne demande pas au modèle de transformer un nombre en Oui/Non', async () => {
-        const rows = actionRows();
-        rows.splice(23, 1, [
-          { text: '' },
-          { text: 'Jalon atteint (Oui/Non)', columnSpan: 2 },
-          { text: observationText },
-          { text: 'Oui' },
-        ]);
-        await useForm({ fiches: [rows] });
+      test.each([
+        {
+          resultat: observationText,
+          objectif: 'Oui',
+          code: 'INVALID_ELECTRIFICATION_BOOLEAN',
+        },
+        {
+          resultat: 'Non',
+          objectif: 'Oui',
+          code: 'MISSING_INDICATEUR_YEAR',
+        },
+        {
+          resultat: 'Non (2025)',
+          objectif: 'Oui (2031)',
+          code: 'INVALID_ELECTRIFICATION_INDICATEUR',
+        },
+      ])(
+        'refuse une observation Oui/Non incompatible sans modèle : $code',
+        async ({ resultat, objectif, code }) => {
+          const rows = actionRows();
+          rows.splice(23, 1, [
+            { text: '' },
+            { text: 'Jalon atteint (Oui/Non)', columnSpan: 2 },
+            { text: resultat },
+            { text: objectif },
+          ]);
+          await useForm({ fiches: [rows] });
 
-        await expectExtractionIssue('INVALID_ELECTRIFICATION_BOOLEAN');
-      });
+          await expectExtractionIssue(code);
+        }
+      );
 
       test.each([
         {
