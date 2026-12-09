@@ -1,0 +1,1 @@
+export const INDICATEUR_TITRE_MAX_LENGTH = 300;

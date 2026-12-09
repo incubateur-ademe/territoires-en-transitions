@@ -1,4 +1,5 @@
 import { makeCollectiviteIndicateursUrl } from '@/app/app/paths';
+import { INDICATEUR_TITRE_MAX_LENGTH } from '@/app/indicateurs/indicateurs/indicateur-titre.rules';
 import { useCreateIndicateur } from '@/app/indicateurs/indicateurs/use-create-indicateur';
 import { appLabels } from '@/app/labels/catalog';
 import { INDICATEUR_PERIODICITE_OPTIONS } from '@/app/indicateurs/valeurs/indicateur-period-presentation';
@@ -29,7 +30,7 @@ const validationSchema = z.object({
   titre: z
     .string()
     .min(1, appLabels.indicateurValidationTitreRequis)
-    .max(300, appLabels.indicateurValidationTitreMax),
+    .max(INDICATEUR_TITRE_MAX_LENGTH, appLabels.indicateurValidationTitreMax),
   unite: z.string().optional(),
   commentaire: z.string().optional(),
   periodicite: z.enum(indicateurPeriodiciteValues),

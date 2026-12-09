@@ -101,6 +101,12 @@ export type SousIndicateursSource = Readonly<{
 const EMPTY_CELL: SousIndicateurCell = { status: 'empty' };
 const SUM_TOLERANCE = 1e-6;
 
+export const toSousIndicateurLabel = ({
+  titre,
+  titreCourt,
+}: Pick<IndicateurDetaille, 'titre' | 'titreCourt'>): string =>
+  titreCourt || titre;
+
 export const toSousIndicateurNode = ({
   id,
   titre,
@@ -114,7 +120,7 @@ export const toSousIndicateurNode = ({
     enfants: readonly Pick<IndicateurDetaille['enfants'][number], 'id'>[];
   }>): SousIndicateurNode => ({
   id,
-  label: titreCourt || titre,
+  label: toSousIndicateurLabel({ titre, titreCourt }),
   enfantIds: enfants.map((enfant) => enfant.id),
   sansValeurUtilisateur,
   categoryNames: categories?.map(({ nom }) => nom),
