@@ -1,14 +1,12 @@
-import { DocumentValues } from '../../pipeline/document/document-values.rules';
+import { DocumentValues } from './document-values.rules';
 import {
   DocumentInterpretedValue,
+  DocumentValueContext,
   DocumentValueInterpretation,
+  DocumentValueRequest,
   DocumentValueResponse,
-} from '../../pipeline/document/document-value.schema';
-import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
-import {
-  ElectrificationValueContext,
-  ElectrificationValueRequest,
-} from './electrification-value-interpretation.schema';
+} from './document-value.schema';
+import { DocumentLabels } from './document-labels.rules';
 
 type InterpretedValues = DocumentValueInterpretation | DocumentValueResponse;
 
@@ -18,10 +16,10 @@ const literalPattern = new RegExp(
 );
 
 /** Lit les quantités explicites et vérifie les preuves des interprétations restantes. */
-export class ElectrificationValueInterpretationRules {
+export class DocumentValueInterpretationRules {
   static isAbsent(
-    source: ElectrificationValueRequest['source'],
-    context?: ElectrificationValueContext
+    source: DocumentValueRequest['source'],
+    context?: Pick<DocumentValueContext, 'interpretations'>
   ): boolean {
     const interpretation = context?.interpretations?.find(
       ({ sourceId }) => sourceId === source.id
@@ -33,9 +31,9 @@ export class ElectrificationValueInterpretationRules {
     );
   }
 
-  static read(
-    request: ElectrificationValueRequest,
-    context?: ElectrificationValueContext
+  static read<Request extends DocumentValueRequest>(
+    request: Request,
+    context?: DocumentValueContext<Request>
   ): DocumentInterpretedValue[] | null {
     const interpretation = context?.interpretations?.find(
       ({ sourceId }) => sourceId === request.source.id
@@ -87,7 +85,7 @@ export class ElectrificationValueInterpretationRules {
 
   /** Les libellés et la relation total/sous-ensemble viennent du catalogue publié. */
   private static readLabelledTargets(
-    request: Extract<ElectrificationValueRequest, { kind: 'target' }>
+    request: Extract<DocumentValueRequest, { kind: 'target' }>
   ): DocumentInterpretedValue[] | null {
     const text = request.source.text.trim();
     const included = text.split(/\s+dont\s+/iu);
@@ -152,7 +150,7 @@ export class ElectrificationValueInterpretationRules {
   }
 
   static resolve(
-    request: ElectrificationValueRequest,
+    request: DocumentValueRequest,
     response: InterpretedValues
   ): DocumentInterpretedValue[] | null {
     if (!DocumentValues.hasEvidence(request.source.text, response)) return null;
@@ -182,7 +180,7 @@ export class ElectrificationValueInterpretationRules {
   }
 
   private static accepts(
-    request: ElectrificationValueRequest,
+    request: DocumentValueRequest,
     value: DocumentInterpretedValue
   ): boolean {
     if (

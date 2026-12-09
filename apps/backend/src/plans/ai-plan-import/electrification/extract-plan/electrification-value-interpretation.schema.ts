@@ -1,5 +1,5 @@
 import type {
-  DocumentValueInterpretation,
+  DocumentValueContext,
   DocumentValueRequest,
 } from '../../pipeline/document/document-value.schema';
 import type { ImportIssue } from '../../models/import-issue';
@@ -16,14 +16,13 @@ export type ElectrificationValueRequest = DocumentValueRequest & {
 };
 
 /** Contexte de lecture du document et de conservation des décisions de rapprochement. */
-export type ElectrificationValueContext = {
-  onWarning?: (issue: ImportIssue) => void;
-  fieldInterpretations?: DocumentFieldInterpretation[];
-  onUnparsedField?: (request: ElectrificationFieldRequest) => void;
-  engagementInterpretations?: ElectrificationEngagementInterpretation[];
-  onUnmatchedEngagement?: (
-    request: ElectrificationEngagementMatchRequest
-  ) => void;
-  interpretations?: DocumentValueInterpretation[];
-  onUnparsedValue?: (request: ElectrificationValueRequest) => void;
-};
+export type ElectrificationValueContext =
+  DocumentValueContext<ElectrificationValueRequest> & {
+    onWarning?: (issue: ImportIssue) => void;
+    fieldInterpretations?: DocumentFieldInterpretation[];
+    onUnparsedField?: (request: ElectrificationFieldRequest) => void;
+    engagementInterpretations?: ElectrificationEngagementInterpretation[];
+    onUnmatchedEngagement?: (
+      request: ElectrificationEngagementMatchRequest
+    ) => void;
+  };

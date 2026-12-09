@@ -888,7 +888,7 @@ interprétation structurée avec les nombres, unités et années littéralement
 présents, ainsi que leurs citations exactes. Il ne choisit aucun identifiant
 TeT et ne reformule pas les descriptions.
 
-Les [contrôles d'interprétation](https://github.com/incubateur-ademe/territoires-en-transitions/blob/feat/electrification-plan-import/apps/backend/src/plans/ai-plan-import/electrification/extract-plan/electrification-value-interpretation.rules.ts)
+Les [contrôles d'interprétation](../../apps/backend/src/plans/ai-plan-import/pipeline/document/document-value-interpretation.rules.ts)
 vérifient la cellule source, les citations, les emplacements attendus et la
 conservation des nombres, puis l'interprétation repasse dans le même
 parser et les mêmes validateurs. Une plage, une information manquante, une
