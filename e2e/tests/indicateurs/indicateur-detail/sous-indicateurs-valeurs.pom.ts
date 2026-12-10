@@ -4,7 +4,7 @@ import { IndicateurValeursPom } from './indicateur-valeurs.pom';
 
 type ChampValeur = 'Résultat' | 'Objectif';
 
-const TOTAL_ROW_TITLE = 'Total (somme)';
+const TOTAL_ROW_TITLE = 'Total (données de la collectivité)';
 const COLLECTIVITE_GROUP_ROW_TITLE = 'Données de la collectivité';
 
 export class SousIndicateursValeursPom {
