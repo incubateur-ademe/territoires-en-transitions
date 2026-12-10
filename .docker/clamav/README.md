@@ -14,7 +14,7 @@ Deux modes, réglés par `FICHIER_SCAN_MODE` :
 - **`audit`** (par défaut) : les verdicts sont consignés, rien n'est supprimé, et les utilisateurs ne voient aucune différence.
 - **`enforce`** : un fichier infecté est supprimé du stockage. Ses lignes métier (bibliothèque, preuves, annexes) sont conservées. Les administrateurs de la collectivité reçoivent un email, et le même contenu ne peut plus être redéposé. Le balayage supprime aussi les infectés consignés pendant l'audit.
 
-Chaque suppression est loguée en `error` (Sentry). Un fichier n'est jamais supprimé sans verdict positif : une erreur d'analyse le laisse en place.
+Chaque suppression est loguée en `error` (PostHog Logs). Un fichier n'est jamais supprimé sans verdict positif : une erreur d'analyse le laisse en place.
 
 clamd n'a **aucune authentification**. Son port 3310 ne doit être joignable que depuis un réseau privé.
 

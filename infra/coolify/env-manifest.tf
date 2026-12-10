@@ -112,7 +112,7 @@ locals {
     }
 
     # Repris du service Koyeb <env>-tools-autom-api/tools, sans ce qui n'est
-    # plus lu (SENTRY_DSN, MATTERMOST_*, GITHUB_WEBHOOK_SECRET, NOTION_BUG_*_ID
+    # plus lu (MATTERMOST_*, GITHUB_WEBHOOK_SECRET, NOTION_BUG_*_ID
     # hors support, CALENDLY_SESSIONS_DEMO). Référence :
     # apps/tools/src/config/configuration.model.ts.
     #
@@ -374,7 +374,7 @@ locals {
       }
 
       # Repris du service Koyeb prod-backend/backend, sans ce qui n'est plus lu
-      # (DATABASE_URL, SENTRY_DSN) ni les valeurs par défaut du schéma.
+      # (DATABASE_URL) ni les valeurs par défaut du schéma.
       backend = {
         ENV_NAME                  = { value = local.coolify_env_settings.prod.env_name }
         APP_URL                   = { value = local.coolify_env_settings.prod.app_url }

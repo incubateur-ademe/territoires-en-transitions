@@ -11,7 +11,7 @@ import {
 } from '@tet/backend/utils/log/custom-logger.service';
 import { AllExceptionsFilter } from '@tet/backend/utils/nest/all-exceptions.filter';
 import { CustomZodValidationPipe } from '@tet/backend/utils/nest/custom-zod-validation.pipe';
-import { json, NextFunction, Request, Response } from 'express';
+import { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
@@ -46,7 +46,6 @@ async function bootstrap() {
     new AllExceptionsFilter(contextStoreService, httpAdapter)
   );
 
-  app.use(json({ limit: '10mb' })); // Sentry payload can be large
   // TOOLS_PORT prime sur PORT : en dev multi-apps (worktrees), PORT est
   // ambigu — backend et tools le lisent tous les deux dans un env partagé.
   const port = process.env.TOOLS_PORT || process.env.PORT || 8081;
