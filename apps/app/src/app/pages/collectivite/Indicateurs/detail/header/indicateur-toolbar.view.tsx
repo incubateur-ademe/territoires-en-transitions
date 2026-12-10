@@ -15,7 +15,6 @@ type Props = {
   chartInfo?: IndicateurChartInfo;
   hasCollectivitePermission: (permission: PermissionOperation) => boolean;
   canDelete: boolean;
-  startAction?: ReactNode;
   renderPngExport?: (params: { onDone: () => void }) => ReactNode;
 };
 
@@ -23,7 +22,6 @@ const IndicateurToolbar = ({
   chartInfo,
   hasCollectivitePermission,
   canDelete,
-  startAction,
   renderPngExport,
 }: Props) => {
   const [currentModal, setCurrentModal] = useState<ModalType>('none');
@@ -68,7 +66,6 @@ const IndicateurToolbar = ({
   return (
     <>
       <div className="flex items-center gap-2">
-        {startAction}
         <Tooltip
           label={
             estFavori

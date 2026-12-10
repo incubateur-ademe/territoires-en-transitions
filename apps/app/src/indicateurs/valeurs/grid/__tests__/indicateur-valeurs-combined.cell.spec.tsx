@@ -93,6 +93,17 @@ describe('IndicateurValeursCombinedCell : cellule vide', () => {
     );
   });
 
+  it('affiche aussi une icône plus pour une période à venir, le libellé restant réservé aux lecteurs d’écran', () => {
+    renderEmptyCell({ isFuture: true });
+
+    const button = screen.getByRole('button', { name: ADD_OBJECTIF });
+
+    expect(button.querySelector('[class*="add-line"]')).not.toBeNull();
+    expect(within(button).getByText(ADD_OBJECTIF).className).toContain(
+      'sr-only'
+    );
+  });
+
   it("n'ouvre que l'objectif pour une période à venir", () => {
     renderEmptyCell({ isFuture: true });
 

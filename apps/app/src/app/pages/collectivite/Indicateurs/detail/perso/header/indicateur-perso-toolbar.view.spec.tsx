@@ -6,8 +6,6 @@ import type { IndicateurChartInfo } from '../../../data/use-indicateur-chart';
 import { toIndicateurActions } from '../../../table/to-indicateur-actions.fixture';
 import { IndicateurActionsProvider } from '../../context/indicateur-actions.context';
 import { IndicateurDataProvider } from '../../context/indicateur-data.context';
-import { IndicateurNouveauSousIndicateurProvider } from '../../context/indicateur-nouveau-sous-indicateur.context';
-import { IndicateurSousIndicateursTableProvider } from '../../context/indicateur-sous-indicateurs-table.context';
 import { IndicateurPersoToolbar } from './indicateur-perso-toolbar.view';
 
 vi.mock('../../../chart/indicateur-chart.png-export', () => ({
@@ -43,77 +41,35 @@ const toIndicateur = ({
   } as IndicateurDetaille);
 
 const renderToolbar = ({
-  canMutateIndicateur = true,
   enfants = [],
   hasValeurPropre = false,
 }: {
-  canMutateIndicateur?: boolean;
   enfants?: { id: number; titre: string }[];
   hasValeurPropre?: boolean;
 } = {}) => {
-  const createSousIndicateur = vi.fn();
-  const onCreated = vi.fn();
   render(
     <IndicateurDataProvider
       value={{
         indicateur: toIndicateur({ enfants }),
-        canMutateIndicateur,
+        canMutateIndicateur: true,
         canMutateValeur: true,
       }}
     >
       <IndicateurActionsProvider value={toIndicateurActions()}>
-        <IndicateurSousIndicateursTableProvider
-          value={
-            {
-              useCreateSousIndicateur: () => createSousIndicateur,
-            } as never
-          }
-        >
-          <IndicateurNouveauSousIndicateurProvider
-            value={{ id: null, onCreated, onNameEditingEnd: vi.fn() }}
-          >
-            <IndicateurPersoToolbar
-              chartInfo={{ hasValeur: hasValeurPropre } as IndicateurChartInfo}
-              hasCollectivitePermission={() => true}
-            />
-          </IndicateurNouveauSousIndicateurProvider>
-        </IndicateurSousIndicateursTableProvider>
+        <IndicateurPersoToolbar
+          chartInfo={{ hasValeur: hasValeurPropre } as IndicateurChartInfo}
+          hasCollectivitePermission={() => true}
+        />
       </IndicateurActionsProvider>
     </IndicateurDataProvider>
   );
-  return { createSousIndicateur, onCreated };
 };
 
 const CREER = { name: appLabels.indicateurCreerSousIndicateur };
 
 describe('IndicateurPersoToolbar : création d un sous-indicateur', () => {
-  it("crée un sous-indicateur nommé à la suite des enfants directs et transmet l'identifiant créé pour le focus", () => {
-    const { createSousIndicateur, onCreated } = renderToolbar({
-      enfants: [
-        { id: 11, titre: 'Ménagers' },
-        { id: 12, titre: 'Verre' },
-      ],
-    });
-
-    fireEvent.click(screen.getByRole('button', CREER));
-
-    expect(createSousIndicateur).toHaveBeenCalledWith(
-      { parentId: 10, titre: 'Sous-indicateur 3' },
-      { onCreated }
-    );
-  });
-
-  it('a la même taille que les boutons favori et menu du bandeau', () => {
+  it('ne propose pas de créer un sous-indicateur dans le bandeau du titre', () => {
     renderToolbar();
-
-    const { className } = screen.getByRole('button', CREER);
-
-    expect(className).toContain('text-xs');
-    expect(className).not.toContain('text-sm');
-  });
-
-  it("ne propose pas la création sans le droit de modifier l'indicateur", () => {
-    renderToolbar({ canMutateIndicateur: false });
 
     expect(screen.queryByRole('button', CREER)).toBeNull();
   });

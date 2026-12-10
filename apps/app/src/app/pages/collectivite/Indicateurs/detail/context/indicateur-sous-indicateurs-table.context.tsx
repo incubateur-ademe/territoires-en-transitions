@@ -5,6 +5,7 @@ import type { SousIndicateursQueryOptions } from '@/app/indicateurs/sous-indicat
 import type { RenameSousIndicateur } from '@/app/indicateurs/sous-indicateurs/data/use-rename-sous-indicateur';
 import type { CreateSousIndicateur } from '@/app/indicateurs/sous-indicateurs/data/use-create-sous-indicateur';
 import type { DetachSousIndicateur } from '@/app/indicateurs/sous-indicateurs/data/use-detach-sous-indicateur';
+import type { DeleteSousIndicateur } from '@/app/indicateurs/sous-indicateurs/data/use-delete-sous-indicateur';
 import type { DeleteSousIndicateursPeriode } from '@/app/indicateurs/sous-indicateurs/data/use-delete-sous-indicateurs-periode';
 import type { SaveSousIndicateurValeur } from '@/app/indicateurs/sous-indicateurs/data/use-save-sous-indicateur-valeur';
 import type { DeclareIndicateursPeriodes } from '@/app/indicateurs/valeurs/use-declare-indicateur-periodes';
@@ -26,6 +27,7 @@ export type IndicateurSousIndicateursTableValue = {
   useDeclareSousIndicateursPeriodes: () => DeclareIndicateursPeriodes;
   useDeleteSousIndicateursPeriode: () => DeleteSousIndicateursPeriode;
   useDetachSousIndicateur: () => DetachSousIndicateur;
+  useDeleteSousIndicateur: () => DeleteSousIndicateur;
   useCreateSousIndicateur: () => CreateSousIndicateur;
   useRenameSousIndicateur: () => RenameSousIndicateur;
   useSousIndicateursOpenData: (

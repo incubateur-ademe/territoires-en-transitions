@@ -117,16 +117,47 @@ test.describe("Sous-indicateurs d'un indicateur personnalisé", () => {
     await nom.fill('Papier');
     await nom.press('Enter');
 
-    await expect(
-      page.getByRole('button', { name: 'Renommer Papier' })
-    ).toBeVisible();
+    const renameButton = page.getByRole('button', {
+      name: 'Renommer Papier',
+    });
+    await expect(renameButton).toBeVisible();
 
+    await renameButton.hover();
     await page.getByRole('button', { name: 'Dissocier Papier' }).click();
     await page.getByRole('button', { name: 'Confirmer' }).click();
 
     await expect(
       page.getByRole('button', { name: 'Renommer Papier' })
     ).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Renommer Ménagers' })
+    ).toBeVisible();
+  });
+
+  test('Supprimer un sous-indicateur depuis sa ligne le retire du tableau après confirmation', async ({
+    page,
+    indicateurDetailPom,
+  }) => {
+    await indicateurDetailPom.goto(collectiviteId, parentId);
+
+    await page
+      .getByRole('button', { name: 'Créer un sous-indicateur' })
+      .first()
+      .click();
+    const nom = page.getByRole('textbox', { name: 'Nom du sous-indicateur' });
+    await nom.fill('Papier');
+    await nom.press('Enter');
+
+    const renameButton = page.getByRole('button', {
+      name: 'Renommer Papier',
+    });
+    await expect(renameButton).toBeVisible();
+
+    await renameButton.hover();
+    await page.getByRole('button', { name: 'Supprimer Papier' }).click();
+    await page.getByRole('button', { name: 'Supprimer', exact: true }).click();
+
+    await expect(renameButton).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Renommer Ménagers' })
     ).toBeVisible();
@@ -214,5 +245,36 @@ test.describe("Sous-indicateurs d'un indicateur personnalisé", () => {
       page.getByRole('textbox', { name: 'Nom du sous-indicateur' })
     ).toBeFocused();
     expect(createRequestUrls).toHaveLength(1);
+  });
+
+  test("Les lignes dépliées le restent au retour d'un sous-indicateur", async ({
+    page,
+    indicateurs,
+    indicateurDetailPom,
+  }) => {
+    const recyclablesId = await indicateurs.create(owner, {
+      collectiviteId,
+      titre: 'Recyclables',
+      parentId: enfantIds[0],
+    });
+    await indicateurDetailPom.goto(collectiviteId, parentId);
+
+    await page.getByRole('button', { name: 'Déplier Ménagers' }).click();
+    const recyclables = page.getByRole('rowheader', {
+      name: /Recyclables niveau 2/,
+    });
+    await expect(recyclables).toBeVisible();
+
+    await recyclables.hover();
+    await page.getByRole('link', { name: 'Ouvrir Recyclables' }).click();
+    await expect(page).toHaveURL(
+      new RegExp(`/indicateurs/perso/${recyclablesId}$`)
+    );
+    await page.goBack();
+
+    await expect(recyclables).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Replier Ménagers' })
+    ).toHaveAttribute('aria-expanded', 'true');
   });
 });
