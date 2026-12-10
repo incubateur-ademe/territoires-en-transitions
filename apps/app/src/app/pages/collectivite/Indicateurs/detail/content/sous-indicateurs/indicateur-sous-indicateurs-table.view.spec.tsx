@@ -267,7 +267,7 @@ const expandAll = () => {
   expand('Verre');
 };
 
-const TOTAL_ROW_NAME = appLabels.indicateurSousIndicateursTotalSomme;
+const TOTAL_ROW_NAME = 'Total (données de la collectivité)';
 const COMPLETE_TOTAL_CELLS = toResultatCells(308, 321);
 const RESULTAT = 'Résultat';
 const OBJECTIF = 'Objectif';

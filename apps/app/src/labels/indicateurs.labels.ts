@@ -24,7 +24,8 @@ export const indicateursLabels = {
     `Supprimer la période ${periode}`,
   indicateurValeurAbsente: 'Non renseigné',
   indicateurSousIndicateursTotal: 'Total',
-  indicateurSousIndicateursTotalSomme: 'Total (somme)',
+  indicateurSousIndicateursTotalDonneesCollectivite:
+    'Total (données de la collectivité)',
   indicateurSegmentationSecteur: 'Par secteurs',
   indicateurSegmentationVecteur: 'Par énergie',
   indicateurSegmentationVecteurFiliere: 'Indicateurs vecteur par filière',

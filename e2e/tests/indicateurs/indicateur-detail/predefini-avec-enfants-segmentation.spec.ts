@@ -19,11 +19,6 @@ const chooseSegmentation = async (
   await page.getByText(to, { exact: true }).click();
 };
 
-const expandCollectiviteGroup = (page: Page) =>
-  page
-    .getByRole('button', { name: 'Déplier Données de la collectivité' })
-    .click();
-
 test.describe('Segmentation du tableau d’un indicateur prédéfini avec sous-indicateurs', () => {
   let collectiviteId: number;
 
@@ -50,7 +45,7 @@ test.describe('Segmentation du tableau d’un indicateur prédéfini avec sous-i
   }) => {
     const pom = new SousIndicateursValeursPom(page);
     await pom.gotoPredefini(collectiviteId, PARENT);
-    await expandCollectiviteGroup(page);
+    await pom.expandCollectiviteGroup();
     await expect(pom.row(SECTEUR_ENFANT)).toBeVisible();
     await expect(pom.row(VECTEUR_ENFANT)).toHaveCount(0);
 
@@ -58,7 +53,7 @@ test.describe('Segmentation du tableau d’un indicateur prédéfini avec sous-i
       from: 'Par secteurs',
       to: 'Par énergie',
     });
-    await expandCollectiviteGroup(page);
+    await pom.expandCollectiviteGroup();
 
     await expect(pom.row(VECTEUR_ENFANT)).toBeVisible();
     await expect(pom.row(SECTEUR_ENFANT)).toHaveCount(0);
@@ -67,7 +62,7 @@ test.describe('Segmentation du tableau d’un indicateur prédéfini avec sous-i
       from: 'Par énergie',
       to: 'Par secteurs',
     });
-    await expandCollectiviteGroup(page);
+    await pom.expandCollectiviteGroup();
 
     await expect(pom.row(SECTEUR_ENFANT)).toBeVisible();
     await expect(pom.row(VECTEUR_ENFANT)).toHaveCount(0);

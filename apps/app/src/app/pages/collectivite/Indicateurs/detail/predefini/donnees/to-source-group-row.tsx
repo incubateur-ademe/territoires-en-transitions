@@ -12,7 +12,10 @@ import type {
   IndicateurValeurWarnings,
 } from '@/app/indicateurs/valeurs/grid/types';
 import type { PeriodeTableRow } from '@/app/indicateurs/valeurs/periodes-table/periodes-table.types';
-import type { IndicateurPeriodicite } from '@tet/domain/indicateurs';
+import {
+  COLLECTIVITE_SOURCE_ID,
+  type IndicateurPeriodicite,
+} from '@tet/domain/indicateurs';
 import type { SourceType } from '../../../types';
 import type { ValeursPropresSource } from './to-valeurs-propres-table';
 import {
@@ -63,9 +66,11 @@ export const toSourceGroupRow = ({
       onToggle={onToggle}
     />
   );
+  const hasExternalSourceName =
+    parentSource !== undefined && group.sourceId !== COLLECTIVITE_SOURCE_ID;
   return {
     key: toGroupRowKey(group.key),
-    title: parentSource ? (
+    title: hasExternalSourceName ? (
       <CellSourceName
         source={parentSource.source.source}
         type={parentSource.source.resultats ? 'resultat' : 'objectif'}

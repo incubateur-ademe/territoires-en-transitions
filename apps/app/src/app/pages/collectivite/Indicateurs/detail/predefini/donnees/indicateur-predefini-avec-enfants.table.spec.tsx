@@ -249,16 +249,19 @@ describe('IndicateurPredefiniAvecEnfantsTable', () => {
   it('affiche une ligne par source, la collectivité en premier, sans sous-indicateur tant que rien n’est déplié', () => {
     renderTable({ segmentation: undefined });
 
-    expect(toRowHeaders()).toEqual([appLabels.sourceCollectivite, 'Atmo']);
+    expect(toRowHeaders()).toEqual([
+      appLabels.indicateurSousIndicateursTotalDonneesCollectivite,
+      'Atmo',
+    ]);
   });
 
   it('déplie sous une source les seuls sous-indicateurs du type de segmentation choisi', () => {
     renderTable({ segmentation: 'secteur' });
 
-    expandSource(appLabels.sourceCollectivite);
+    expandSource(appLabels.indicateurSousIndicateursTotalDonneesCollectivite);
 
     expect(toRowHeaders()).toEqual([
-      appLabels.sourceCollectivite,
+      appLabels.indicateurSousIndicateursTotalDonneesCollectivite,
       `Résidentiel ${SOUS_NIVEAU}`,
       'Atmo',
     ]);
@@ -267,10 +270,10 @@ describe('IndicateurPredefiniAvecEnfantsTable', () => {
   it('déplie les sous-indicateurs de la segmentation par défaut quand aucune n’est choisie', () => {
     renderTable({ segmentation: undefined });
 
-    expandSource(appLabels.sourceCollectivite);
+    expandSource(appLabels.indicateurSousIndicateursTotalDonneesCollectivite);
 
     expect(toRowHeaders()).toEqual([
-      appLabels.sourceCollectivite,
+      appLabels.indicateurSousIndicateursTotalDonneesCollectivite,
       `Résidentiel ${SOUS_NIVEAU}`,
       'Atmo',
     ]);
@@ -279,10 +282,10 @@ describe('IndicateurPredefiniAvecEnfantsTable', () => {
   it('déplie les sous-indicateurs de la segmentation vecteur quand elle est choisie', () => {
     renderTable({ segmentation: 'vecteur' });
 
-    expandSource(appLabels.sourceCollectivite);
+    expandSource(appLabels.indicateurSousIndicateursTotalDonneesCollectivite);
 
     expect(toRowHeaders()).toEqual([
-      appLabels.sourceCollectivite,
+      appLabels.indicateurSousIndicateursTotalDonneesCollectivite,
       `Électricité ${SOUS_NIVEAU}`,
       'Atmo',
     ]);
@@ -294,10 +297,10 @@ describe('IndicateurPredefiniAvecEnfantsTable', () => {
       childCategories: SANS_SEGMENTATION,
     });
 
-    expandSource(appLabels.sourceCollectivite);
+    expandSource(appLabels.indicateurSousIndicateursTotalDonneesCollectivite);
 
     expect(toRowHeaders()).toEqual([
-      appLabels.sourceCollectivite,
+      appLabels.indicateurSousIndicateursTotalDonneesCollectivite,
       `Résidentiel ${SOUS_NIVEAU}`,
       `Électricité ${SOUS_NIVEAU}`,
       'Atmo',
@@ -323,7 +326,7 @@ describe('IndicateurPredefiniAvecEnfantsTable', () => {
   it('laisse saisir la valeur d’un sous-indicateur sous la collectivité, pas sous une autre source', () => {
     renderTable({ segmentation: 'secteur' });
 
-    expandSource(appLabels.sourceCollectivite);
+    expandSource(appLabels.indicateurSousIndicateursTotalDonneesCollectivite);
     const collectiviteCell = within(getRowOf(/^Résidentiel/));
     expect(
       collectiviteCell.getByRole('button', {
@@ -351,7 +354,9 @@ describe('IndicateurPredefiniAvecEnfantsTable', () => {
     });
 
     expect(
-      within(getRowOf(appLabels.sourceCollectivite)).getByText('100')
+      within(
+        getRowOf(appLabels.indicateurSousIndicateursTotalDonneesCollectivite)
+      ).getByText('100')
     ).toBeDefined();
   });
 
@@ -469,9 +474,9 @@ describe('IndicateurPredefiniAvecEnfantsTable', () => {
     renderTable({ segmentation: 'secteur' });
 
     expect(
-      within(getRowOf(appLabels.sourceCollectivite)).getByText(
-        'La somme des sous-indicateurs contredit ce total'
-      )
+      within(
+        getRowOf(appLabels.indicateurSousIndicateursTotalDonneesCollectivite)
+      ).getByText('La somme des sous-indicateurs contredit ce total')
     ).toBeDefined();
   });
 
@@ -485,9 +490,9 @@ describe('IndicateurPredefiniAvecEnfantsTable', () => {
       screen.queryByText('La somme des sous-indicateurs contredit ce total')
     ).toBeNull();
     expect(
-      within(getRowOf(appLabels.sourceCollectivite)).queryByText(
-        /contredit ce total/
-      )
+      within(
+        getRowOf(appLabels.indicateurSousIndicateursTotalDonneesCollectivite)
+      ).queryByText(/contredit ce total/)
     ).toBeNull();
   });
 

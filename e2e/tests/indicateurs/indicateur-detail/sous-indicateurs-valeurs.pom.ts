@@ -4,8 +4,7 @@ import { IndicateurValeursPom } from './indicateur-valeurs.pom';
 
 type ChampValeur = 'Résultat' | 'Objectif';
 
-const TOTAL_ROW_TITLE = 'Total (somme)';
-const COLLECTIVITE_GROUP_ROW_TITLE = 'Données de la collectivité';
+const TOTAL_ROW_TITLE = 'Total (données de la collectivité)';
 
 export class SousIndicateursValeursPom {
   private readonly valeurs: IndicateurValeursPom;
@@ -27,7 +26,20 @@ export class SousIndicateursValeursPom {
   }
 
   collectiviteGroupRow() {
-    return this.row(COLLECTIVITE_GROUP_ROW_TITLE);
+    return this.row(TOTAL_ROW_TITLE);
+  }
+
+  async expandCollectiviteGroup() {
+    const expand = this.page.getByRole('button', {
+      name: `Déplier ${TOTAL_ROW_TITLE}`,
+    });
+    const collapse = this.page.getByRole('button', {
+      name: `Replier ${TOTAL_ROW_TITLE}`,
+    });
+    await expect(expand.or(collapse)).toBeVisible();
+    if (await expand.isVisible()) {
+      await expand.click();
+    }
   }
 
   async gotoPredefini(collectiviteId: number, identifiantReferentiel: string) {

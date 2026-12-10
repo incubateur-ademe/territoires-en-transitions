@@ -284,7 +284,7 @@ const toTotalRow = (params: TotalRowParams): PeriodeTableRow => ({
   title: (
     <SousIndicateurRowHeaderCell color={SOUS_INDICATEURS_TOTAL_COLOR} isBold>
       <span className="text-primary-9">
-        {appLabels.indicateurSousIndicateursTotalSomme}
+        {appLabels.indicateurSousIndicateursTotalDonneesCollectivite}
       </span>
     </SousIndicateurRowHeaderCell>
   ),

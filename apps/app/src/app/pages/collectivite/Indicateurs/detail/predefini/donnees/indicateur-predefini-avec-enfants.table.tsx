@@ -120,7 +120,7 @@ const ReadyTable = ({
     })),
     childrenOpenData: openData.values(),
     labels: {
-      collectivite: appLabels.sourceCollectivite,
+      collectivite: appLabels.indicateurSousIndicateursTotalDonneesCollectivite,
       moyenne: appLabels.sourceMoyenne,
     },
   });
