@@ -82,6 +82,42 @@ test.describe("Total d'un indicateur personnalisé avec sous-indicateurs", () =>
     totalRowOf: (pom) => pom.totalRow(),
   });
 
+  test('Sans total saisi, la somme des objectifs est affichée quand tous les sous-indicateurs en ont un', async ({
+    page,
+  }) => {
+    await upsertValeur({ indicateurId: menagersId, objectif: 20 });
+    await upsertValeur({ indicateurId: verreId, objectif: 30 });
+    const pom = new SousIndicateursValeursPom(page);
+    await page.goto(
+      `/collectivite/${collectiviteId}/indicateurs/perso/${parentId}`
+    );
+
+    await expect(
+      pom.valueButton(pom.totalRow(), YEAR, 'Objectif')
+    ).toContainText('50');
+    await expect(
+      pom.cell(pom.totalRow(), YEAR).getByText(/Objectif manquant/)
+    ).toHaveCount(0);
+  });
+
+  test("Un objectif saisi sur le total, différent de la somme d'un détail complet, est conservé avec un avertissement", async ({
+    page,
+  }) => {
+    await upsertValeur({ indicateurId: parentId, objectif: 100 });
+    await upsertValeur({ indicateurId: menagersId, objectif: 20 });
+    await upsertValeur({ indicateurId: verreId, objectif: 30 });
+    const pom = new SousIndicateursValeursPom(page);
+    await page.goto(
+      `/collectivite/${collectiviteId}/indicateurs/perso/${parentId}`
+    );
+
+    const cell = pom.cell(pom.totalRow(), YEAR);
+    await expect(
+      pom.valueButton(pom.totalRow(), YEAR, 'Objectif')
+    ).toContainText('100');
+    await expect(cell.getByText(SUM_MISMATCH_WARNING)).toHaveCount(1);
+  });
+
   test("Une date qui n'a que des objectifs laisse le résultat du total vide, sans le signaler incomplet", async ({
     page,
   }) => {
