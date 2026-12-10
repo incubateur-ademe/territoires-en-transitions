@@ -115,25 +115,35 @@ describe('IndicateurPredefiniAvecEnfantsDonnees', () => {
     expect(screen.queryByRole('group', { name: 'segmentation' })).toBeNull();
   });
 
-  it('place le choix secteur ou vecteur juste au-dessus du tableau, après le graphique', () => {
+  it('place le choix de segmentation au-dessus du graphique', () => {
     renderDonnees(['secteur', 'vecteur']);
 
-    const chart = screen.getByRole('img', { name: 'graphique' });
     const segmentation = screen.getByRole('group', { name: 'segmentation' });
+    const chart = screen.getByRole('img', { name: 'graphique' });
     const table = screen.getByRole('table', { name: 'tableau' });
 
     expect(
-      chart.compareDocumentPosition(segmentation) &
+      segmentation.compareDocumentPosition(chart) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
     expect(
-      segmentation.compareDocumentPosition(table) &
-        Node.DOCUMENT_POSITION_FOLLOWING
+      chart.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
   });
 
-  it('ne place aucun sélecteur au-dessus du graphique', () => {
+  it('propose le filtre de sources au-dessus du graphique quand plusieurs sources sont disponibles', () => {
     renderDonnees(['secteur', 'vecteur'], ['collectivite', 'insee']);
+
+    const sources = screen.getByRole('group', { name: 'sources' });
+    const chart = screen.getByRole('img', { name: 'graphique' });
+
+    expect(
+      sources.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it('ne propose pas le filtre de sources quand une seule source est disponible', () => {
+    renderDonnees(['secteur', 'vecteur'], ['collectivite']);
 
     expect(screen.queryByRole('group', { name: 'sources' })).toBeNull();
   });
