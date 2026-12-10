@@ -2,6 +2,7 @@ import { makeCollectiviteIndicateursUrl } from '@/app/app/paths';
 import type { RenameSousIndicateur } from '@/app/indicateurs/sous-indicateurs/data/use-rename-sous-indicateur';
 import { SOUS_INDICATEURS_TOTAL_COLOR } from '@/app/indicateurs/sous-indicateurs/sous-indicateurs-colors';
 import {
+  countDescendantRows,
   hasValeur,
   type SousIndicateurCell,
   type SousIndicateurPeriodCells,
@@ -28,6 +29,7 @@ import {
   type IndicateurPeriodicite,
 } from '@tet/domain/indicateurs';
 import { uniqBy } from 'es-toolkit';
+import { SousIndicateurDeleteButton } from './sous-indicateur-delete.button';
 import { SousIndicateurDetachButton } from './sous-indicateur-detach.button';
 import { SousIndicateurOpenLink } from './sous-indicateur-open.link';
 import { SousIndicateurNameEditor } from './sous-indicateur-name.editor';
@@ -39,6 +41,8 @@ import {
 import { SousIndicateurRowHeaderCell } from './sous-indicateur-row-header.cell';
 
 export type DetachTarget = Readonly<{ indicateurId: number; label: string }>;
+
+export type DeleteTarget = DetachTarget & Readonly<{ enfantsCount: number }>;
 
 const INDENTATION_REM_PER_DEPTH = 1.5;
 
@@ -233,7 +237,7 @@ const toContentCell = ({
   isBold,
 });
 
-export type TotalRowParams = Readonly<{
+type TotalRowParams = Readonly<{
   data: SousIndicateursTableData;
   periodicite: IndicateurPeriodicite;
   isReadonly: boolean;
@@ -299,6 +303,8 @@ const toSousIndicateurRow = ({
   detailWarning,
   saveValeur,
   onRequestDetach,
+  onRequestDelete,
+  enfantsCount,
   renameSousIndicateur,
   isNameFocused,
   onNameEditingEnd,
@@ -313,6 +319,8 @@ const toSousIndicateurRow = ({
   detailWarning: DetailWarning;
   saveValeur: SaveSousIndicateurValeur;
   onRequestDetach: ((target: DetachTarget) => void) | undefined;
+  onRequestDelete: ((target: DeleteTarget) => void) | undefined;
+  enfantsCount: number;
   renameSousIndicateur: RenameSousIndicateur | undefined;
   isNameFocused: boolean;
   onNameEditingEnd: () => void;
@@ -341,6 +349,14 @@ const toSousIndicateurRow = ({
         }
         actions={
           <>
+            <SousIndicateurOpenLink
+              label={row.label}
+              href={makeCollectiviteIndicateursUrl({
+                collectiviteId,
+                indicateurView: 'perso',
+                indicateurId: row.indicateurId,
+              })}
+            />
             {onRequestDetach && (
               <SousIndicateurDetachButton
                 label={row.label}
@@ -352,14 +368,18 @@ const toSousIndicateurRow = ({
                 }
               />
             )}
-            <SousIndicateurOpenLink
-              label={row.label}
-              href={makeCollectiviteIndicateursUrl({
-                collectiviteId,
-                indicateurView: 'perso',
-                indicateurId: row.indicateurId,
-              })}
-            />
+            {onRequestDelete && (
+              <SousIndicateurDeleteButton
+                label={row.label}
+                onDelete={() =>
+                  onRequestDelete({
+                    indicateurId: row.indicateurId,
+                    label: row.label,
+                    enfantsCount,
+                  })
+                }
+              />
+            )}
           </>
         }
       >
@@ -427,6 +447,7 @@ export const toSousIndicateurTable = ({
   isReadonly,
   saveValeur,
   requestDetachSousIndicateur,
+  requestDeleteSousIndicateur,
   renameSousIndicateur,
   focusedNameIndicateurId,
   onNameEditingEnd,
@@ -443,6 +464,7 @@ export const toSousIndicateurTable = ({
   isReadonly: boolean;
   saveValeur: SaveSousIndicateurValeur;
   requestDetachSousIndicateur: ((target: DetachTarget) => void) | undefined;
+  requestDeleteSousIndicateur: ((target: DeleteTarget) => void) | undefined;
   renameSousIndicateur: RenameSousIndicateur | undefined;
   focusedNameIndicateurId: number | null;
   onNameEditingEnd: () => void;
@@ -477,6 +499,11 @@ export const toSousIndicateurTable = ({
         detailWarning,
         saveValeur,
         onRequestDetach: requestDetachSousIndicateur,
+        onRequestDelete: requestDeleteSousIndicateur,
+        enfantsCount: countDescendantRows({
+          rows: data.rows,
+          rowKey: row.rowKey,
+        }),
         renameSousIndicateur,
         isNameFocused: row.indicateurId === focusedNameIndicateurId,
         onNameEditingEnd,

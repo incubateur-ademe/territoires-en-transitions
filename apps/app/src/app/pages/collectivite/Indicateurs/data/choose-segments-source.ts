@@ -7,7 +7,7 @@ type RankedSource = Readonly<{ source: string; ordreAffichage: number | null }>;
 type SourceWithValeurs = RankedSource &
   Readonly<{ valeurs: readonly Readonly<{ valeur?: number | null }>[] }>;
 
-export type EnfantSourcesChoice = Readonly<{
+type EnfantSourcesChoice = Readonly<{
   segmentations: readonly string[];
   sources: readonly RankedSource[];
 }>;

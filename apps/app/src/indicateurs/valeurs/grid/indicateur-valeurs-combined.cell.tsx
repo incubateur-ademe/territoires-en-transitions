@@ -113,41 +113,24 @@ export const IndicateurValeursCombinedCell = ({
   if (empty && readonly)
     return <div className="text-center text-sm text-grey-7">{emptyLabel}</div>;
   const showAddButton = empty && !isEditing;
-  const addDonneeLabel = appLabels.indicateurChampValeur(
-    appLabels.indicateurAjouterDonnee,
+  const addLabel = appLabels.indicateurChampValeur(
+    isFuture
+      ? appLabels.indicateurAjouterObjectif
+      : appLabels.indicateurAjouterDonnee,
     periodeLabel
   );
   const addButton = showAddButton ? (
     <div className="absolute inset-0 flex items-center justify-center gap-1">
-      {isFuture ? (
-        <Button
-          className="whitespace-nowrap"
-          size="xs"
-          variant="white"
-          title={appLabels.indicateurChampValeur(
-            appLabels.indicateurAjouterObjectif,
-            periodeLabel
-          )}
-          aria-label={appLabels.indicateurChampValeur(
-            appLabels.indicateurAjouterObjectif,
-            periodeLabel
-          )}
-          onClick={() => openField('objectif')}
-        >
-          {appLabels.indicateurAjouterObjectif}
-        </Button>
-      ) : (
-        <Button
-          className="h-10 w-full justify-center whitespace-nowrap border-transparent"
-          size="xs"
-          variant="white"
-          title={addDonneeLabel}
-          onClick={openBoth}
-        >
-          <Icon icon="add-line" size="xs" aria-hidden />
-          <span className="sr-only">{addDonneeLabel}</span>
-        </Button>
-      )}
+      <Button
+        className="h-8 w-full justify-center whitespace-nowrap border-transparent"
+        size="xs"
+        variant="white"
+        title={addLabel}
+        onClick={isFuture ? () => openField('objectif') : openBoth}
+      >
+        <Icon icon="add-line" size="xs" aria-hidden />
+        <span className="sr-only">{addLabel}</span>
+      </Button>
     </div>
   ) : null;
   const visibleTypes = INDICATEUR_VALEUR_FIELDS.filter((type) => {
