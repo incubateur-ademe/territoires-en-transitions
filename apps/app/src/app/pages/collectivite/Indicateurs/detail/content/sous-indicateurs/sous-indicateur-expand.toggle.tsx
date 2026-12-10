@@ -1,8 +1,8 @@
 'use client';
 
 import { appLabels } from '@/app/labels/catalog';
-import { Button } from '@tet/ui';
 import type { JSX } from 'react';
+import { SousIndicateurRowActionButton } from './sous-indicateur-row-action.button';
 
 type Props = {
   label: string;
@@ -19,14 +19,11 @@ export const SousIndicateurExpandToggle = ({
     ? appLabels.indicateurSousIndicateurReplier({ label })
     : appLabels.indicateurSousIndicateurDeplier({ label });
   return (
-    <Button
-      variant="unstyled"
-      size="xs"
-      className="rounded hover:bg-grey-3"
+    <SousIndicateurRowActionButton
       icon={isExpanded ? 'arrow-down-s-line' : 'arrow-right-s-line'}
-      title={actionLabel}
-      aria-label={actionLabel}
-      aria-expanded={isExpanded}
+      label={actionLabel}
+      tooltip={actionLabel}
+      isExpanded={isExpanded}
       onClick={onToggle}
     />
   );

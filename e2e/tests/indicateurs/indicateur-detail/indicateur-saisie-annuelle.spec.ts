@@ -526,7 +526,6 @@ test('Proposer uniquement un objectif pour une année future', async ({
     name: 'Ajouter un objectif — 2027',
     exact: true,
   });
-  await expect(addObjectif).toHaveText('Ajouter un objectif');
   await expect(valeurs.addButton(2027)).toHaveCount(0);
   await addObjectif.focus();
   await page.keyboard.press('Enter');

@@ -561,6 +561,7 @@ export const makeCollectiviteActionUrl = ({
     .concat(planId ? `?planId=${planId}` : '');
 
 export const OPEN_AXES_KEY_SEARCH_PARAMETER = 'openAxes';
+export const OPEN_SOUS_INDICATEURS_KEY_SEARCH_PARAMETER = 'openSousIndicateurs';
 export const PLAN_DISPLAY_OPTIONS_PARAMETER = 'options';
 /** Panneau de vérification des secteurs ouvert sur la page du plan. */
 export const PLAN_SECTEURS_PARAMETER = 'secteurs';

@@ -533,3 +533,11 @@ export const findLatestResultatDate = ({
         date > latest ? date : latest
       );
 };
+
+export const countDescendantRows = ({
+  rows,
+  rowKey,
+}: {
+  rows: readonly Pick<SousIndicateurTableRow, 'rowKey'>[];
+  rowKey: string;
+}): number => rows.filter((row) => row.rowKey.startsWith(`${rowKey}/`)).length;
