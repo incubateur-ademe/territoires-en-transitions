@@ -94,12 +94,12 @@ describe('filterRowsBySegmentation', () => {
 describe('listSourceGroups', () => {
   const labels = { collectivite: 'Collectivité', moyenne: 'Moyenne' };
 
-  it('place la collectivité en premier puis les sources du parent dans leur ordre', () => {
+  it('place la collectivité en premier puis les sources du parent', () => {
     const groups = listSourceGroups({
       parentSources: [
         { key: 'k-atmo', sourceId: 'atmo', label: 'Atmo' },
         { key: 'k-collectivite', sourceId: 'collectivite', label: 'x' },
-        { key: 'k-snbc3', sourceId: 'snbc3', label: 'SNBC3' },
+        { key: 'k-insee', sourceId: 'insee', label: 'INSEE' },
       ],
       childrenOpenData: [],
       labels,
@@ -117,10 +117,43 @@ describe('listSourceGroups', () => {
         label: 'Atmo',
       },
       {
-        key: 'k-snbc3',
-        sourceId: 'snbc3',
-        label: 'SNBC3',
+        key: 'k-insee',
+        sourceId: 'insee',
+        label: 'INSEE',
       },
+    ]);
+  });
+
+  it('ordonne les sources : collectivité, PCAET collectivité, SNBC3, SNBC, autres sources, puis la moyenne', () => {
+    const groups = listSourceGroups({
+      parentSources: [
+        { key: 'k-snbc', sourceId: 'snbc', label: 'SNBC' },
+        { key: 'k-atmo', sourceId: 'atmo', label: 'Atmo' },
+        { key: 'k-collectivite', sourceId: 'collectivite', label: 'x' },
+        { key: 'k-snbc3', sourceId: 'snbc3', label: 'SNBC3' },
+        {
+          key: 'k-pcaet',
+          sourceId: 'pcaet-collectivite',
+          label: 'PCAET collectivité',
+        },
+      ],
+      childrenOpenData: [
+        {
+          sources: [{ id: 'insee', label: 'INSEE', valeurs: [] }],
+          moyenne: { valeurs: [{ dateValeur: '2020-01-01', valeur: 1 }] },
+        },
+      ],
+      labels,
+    });
+
+    expect(groups.map(({ sourceId }) => sourceId)).toEqual([
+      'collectivite',
+      'pcaet-collectivite',
+      'snbc3',
+      'snbc',
+      'atmo',
+      'insee',
+      'moyenne',
     ]);
   });
 
