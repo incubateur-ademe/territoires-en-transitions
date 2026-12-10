@@ -138,7 +138,7 @@ export const IndicateurValeursCombinedCell = ({
         </Button>
       ) : (
         <Button
-          className="h-10 w-full justify-center whitespace-nowrap border-transparent"
+          className="h-8 w-full justify-center whitespace-nowrap border-transparent"
           size="xs"
           variant="white"
           title={addDonneeLabel}

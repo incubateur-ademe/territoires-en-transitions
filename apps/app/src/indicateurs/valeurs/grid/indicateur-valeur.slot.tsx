@@ -133,7 +133,7 @@ export const IndicateurValeurSlot = ({
           size="xs"
           variant="white"
           className={cn(
-            'h-10 min-w-full justify-center font-normal !border-transparent whitespace-nowrap',
+            'h-8 min-w-full justify-center font-normal !border-transparent whitespace-nowrap',
             isEditing && 'invisible'
           )}
           title={fieldLabel}
@@ -164,7 +164,7 @@ export const IndicateurValeurSlot = ({
                 periodeLabel={periodeLabel}
                 edit={edit}
                 inputType="text"
-                containerClassname="h-10 min-w-0 flex-1"
+                containerClassname="h-8 min-w-0 flex-1"
                 className="min-w-0 w-full text-center"
                 displaySize="sm"
                 onBlur={(event) => {
