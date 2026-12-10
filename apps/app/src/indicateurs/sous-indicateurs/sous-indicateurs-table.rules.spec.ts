@@ -7,6 +7,7 @@ import {
   listSousIndicateurIdsInTableOrder,
   toIncoherentDetailSum,
   type SousIndicateurCell,
+  type SousIndicateurDatedValeur,
   type SousIndicateurNode,
   type SousIndicateursTableData,
 } from './sous-indicateurs-table.rules';
@@ -224,6 +225,51 @@ describe('buildSousIndicateursTableData', () => {
         ]),
       });
 
+    it('ne traite pas comme saisie la valeur calculée automatiquement d’un parent et signale les sous-indicateurs manquants', () => {
+      const data = toTableData({
+        valeursByIndicateurId: new Map<
+          number,
+          readonly SousIndicateurDatedValeur[]
+        >([
+          ...toLeafValeurs({ ordures: 60, recyclables: null }),
+          [
+            2,
+            [
+              {
+                dateValeur: DATE,
+                resultat: 60,
+                objectif: null,
+                calculAuto: true,
+              },
+            ],
+          ],
+        ]),
+        totalsByIndicateurId: new Map([
+          [
+            2,
+            [
+              {
+                dateValeur: DATE,
+                resultat: {
+                  status: 'incomplete',
+                  filledCount: 1,
+                  expectedCount: 2,
+                },
+                objectif: { status: 'no-sous-indicateur' },
+              },
+            ],
+          ],
+        ]),
+      });
+
+      expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toEqual({
+        status: 'incomplete',
+        filledCount: 1,
+        expectedCount: 2,
+        missingLabels: ['Recyclables'],
+      });
+    });
+
     it('prend le pas sur le total calculé des sous-indicateurs', () => {
       const data = toMenagersData({
         saisi: 80,
@@ -253,7 +299,7 @@ describe('buildSousIndicateursTableData', () => {
       });
     });
 
-    it('signale un total saisi inférieur à la somme déjà saisie dans le détail', () => {
+    it('ne signale rien quand le total saisi est inférieur à la somme déjà saisie d’un détail encore incomplet', () => {
       const data = toMenagersData({
         saisi: 80,
         ordures: 90,
@@ -263,7 +309,7 @@ describe('buildSousIndicateursTableData', () => {
       expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toEqual({
         status: 'entered',
         valeur: 80,
-        incoherentDetail: { sum: 90, isComplete: false },
+        incoherentDetail: null,
       });
     });
 
@@ -292,14 +338,14 @@ describe('buildSousIndicateursTableData', () => {
       expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toEqual({
         status: 'entered',
         valeur: 100,
-        incoherentDetail: { sum: 90, isComplete: true },
+        incoherentDetail: { sum: 90 },
       });
     });
 
     it('signale un total saisi incohérent même quand aucun total calculé n’est fourni pour ce parent', () => {
       const data = toTableData({
         valeursByIndicateurId: new Map([
-          ...toLeafValeurs({ ordures: 90, recyclables: null }),
+          ...toLeafValeurs({ ordures: 60, recyclables: 30 }),
           [2, [{ dateValeur: DATE, resultat: 80, objectif: null }]],
         ]),
       });
@@ -307,7 +353,7 @@ describe('buildSousIndicateursTableData', () => {
       expect(toCellsOfRow(data, 'Ménagers')?.[0].resultat).toEqual({
         status: 'entered',
         valeur: 80,
-        incoherentDetail: { sum: 90, isComplete: false },
+        incoherentDetail: { sum: 90 },
       });
     });
 
@@ -996,7 +1042,8 @@ describe('buildSousIndicateursTableData : parent sans total', () => {
 
 describe('toIncoherentDetailSum', () => {
   it.each([
-    { valeur: 80, childrenValeurs: [90, null], expected: 90 },
+    { valeur: 80, childrenValeurs: [90, null], expected: null },
+    { valeur: 80, childrenValeurs: [90, 5], expected: 95 },
     { valeur: 100, childrenValeurs: [60, 30], expected: 90 },
     { valeur: 100, childrenValeurs: [60, null], expected: null },
     { valeur: 100, childrenValeurs: [60, 40], expected: null },
@@ -1008,4 +1055,97 @@ describe('toIncoherentDetailSum', () => {
       expect(toIncoherentDetailSum({ valeur, childrenValeurs })).toBe(expected);
     }
   );
+});
+
+describe('buildSousIndicateursTableData : segmentation de la racine', () => {
+  const nodes = [
+    { id: 1, label: 'Parent', enfantIds: [2, 3] },
+    { id: 2, label: 'Secteur', enfantIds: [], categoryNames: ['secteur'] },
+    { id: 3, label: 'Vecteur', enfantIds: [], categoryNames: ['vecteur'] },
+  ];
+  const at2022 = (resultat: number) => [
+    { dateValeur: '2022-01-01', resultat, objectif: null },
+  ];
+  const build = (rootSegmentation: 'secteur' | 'vecteur' | undefined) =>
+    buildSousIndicateursTableData({
+      rootId: 1,
+      rootSegmentation,
+      nodesById: new Map(nodes.map((node) => [node.id, node])),
+      valeursByIndicateurId: new Map([
+        [1, at2022(100)],
+        [2, at2022(60)],
+        [3, at2022(40)],
+      ]),
+      totalsByIndicateurId: new Map(),
+    });
+
+  it('compare la valeur saisie sur la racine aux seuls enfants de la segmentation', () => {
+    expect(build('secteur').totalCells[0].resultat).toEqual({
+      status: 'entered',
+      valeur: 100,
+      incoherentDetail: { sum: 60 },
+    });
+  });
+
+  it('garde toutes les lignes quelle que soit la segmentation', () => {
+    expect(
+      build('secteur').rows.map(({ indicateurId }) => indicateurId)
+    ).toEqual([2, 3]);
+  });
+
+  it('compare la valeur saisie aux enfants de la segmentation par défaut quand aucune n’est choisie', () => {
+    expect(build(undefined).totalCells[0].resultat).toEqual({
+      status: 'entered',
+      valeur: 100,
+      incoherentDetail: { sum: 60 },
+    });
+  });
+
+  it('compare la valeur saisie aux enfants de la segmentation choisie', () => {
+    expect(build('vecteur').totalCells[0].resultat).toEqual({
+      status: 'entered',
+      valeur: 100,
+      incoherentDetail: { sum: 40 },
+    });
+  });
+});
+
+describe('buildSousIndicateursTableData : parent intermédiaire à deux segmentations', () => {
+  const nodes = [
+    { id: 1, label: 'Racine', enfantIds: [2] },
+    { id: 2, label: 'Intermédiaire', enfantIds: [3, 4] },
+    { id: 3, label: 'Secteur', enfantIds: [], categoryNames: ['secteur'] },
+    { id: 4, label: 'Vecteur', enfantIds: [], categoryNames: ['vecteur'] },
+  ];
+  const at2022 = (resultat: number) => [
+    { dateValeur: '2022-01-01', resultat, objectif: null },
+  ];
+  const data = buildSousIndicateursTableData({
+    rootId: 1,
+    nodesById: new Map(nodes.map((node) => [node.id, node])),
+    valeursByIndicateurId: new Map([
+      [2, at2022(100)],
+      [3, at2022(60)],
+      [4, at2022(40)],
+    ]),
+    totalsByIndicateurId: new Map(),
+  });
+
+  it('compare la valeur saisie du parent intermédiaire aux enfants de sa segmentation par défaut, comme le total serveur', () => {
+    const intermediaire = data.rows.find(
+      ({ indicateurId }) => indicateurId === 2
+    );
+
+    expect(intermediaire?.cells[0].resultat).toEqual({
+      status: 'entered',
+      valeur: 100,
+      incoherentDetail: { sum: 60 },
+    });
+  });
+
+  it('garde les lignes des enfants de toutes les segmentations', () => {
+    expect(data.rows.map(({ indicateurId }) => indicateurId)).toEqual([
+      2, 3, 4,
+    ]);
+  });
 });

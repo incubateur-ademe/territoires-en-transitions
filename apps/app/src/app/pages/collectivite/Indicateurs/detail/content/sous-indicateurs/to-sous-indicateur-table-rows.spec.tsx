@@ -14,6 +14,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   hasValeursOnPeriode,
   toSousIndicateurTable,
+  toTotalRowAccessors,
   type DetailWarning,
 } from './to-sous-indicateur-table-rows';
 
@@ -33,6 +34,7 @@ const toRowCell = ({
 
 const toData = (cells: SousIndicateurRowCell[]): SousIndicateursTableData => ({
   rootId: 99,
+  segmentation: undefined,
   columns: cells.map(({ dateValeur }) => ({ dateValeur })),
   totalCells: [],
   rows: [
@@ -47,6 +49,110 @@ const toData = (cells: SousIndicateurRowCell[]): SousIndicateursTableData => ({
       cells,
     },
   ],
+});
+
+describe('toTotalRowAccessors : enregistrement', () => {
+  const periode = IndicateurPeriodes.fromYear(2022);
+
+  const save = async (totalCells: SousIndicateurRowCell[]) => {
+    const saveValeur = vi.fn().mockResolvedValue(true);
+    const data: SousIndicateursTableData = {
+      ...toData([]),
+      totalCells,
+    };
+    await toTotalRowAccessors({
+      data,
+      periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
+      isReadonly: false,
+      detailWarning: 'with-revert',
+      saveValeur,
+    }).onSave(periode, 'resultat', 90);
+    return saveValeur;
+  };
+
+  it('modifie la valeur saisie du parent à sa propre date plutôt que de créer une valeur à la date de la somme calculée', async () => {
+    const saveValeur = await save([
+      {
+        dateValeur: '2022-01-01',
+        resultat: { status: 'value', valeur: 100 },
+        objectif: EMPTY,
+      },
+      {
+        dateValeur: '2022-06-30',
+        resultat: { status: 'entered', valeur: 80, incoherentDetail: null },
+        objectif: EMPTY,
+      },
+    ]);
+
+    expect(saveValeur).toHaveBeenCalledWith(
+      expect.objectContaining({ dateValeur: '2022-06-30', value: 90 })
+    );
+  });
+
+  it('affiche la valeur saisie du parent, celle qu’on modifie, plutôt que la somme calculée à une autre date de la période', () => {
+    const data: SousIndicateursTableData = {
+      ...toData([]),
+      totalCells: [
+        {
+          dateValeur: '2022-01-01',
+          resultat: { status: 'value', valeur: 100 },
+          objectif: EMPTY,
+        },
+        {
+          dateValeur: '2022-06-30',
+          resultat: { status: 'entered', valeur: 80, incoherentDetail: null },
+          objectif: EMPTY,
+        },
+      ],
+    };
+
+    expect(
+      toTotalRowAccessors({
+        data,
+        periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
+        isReadonly: false,
+        detailWarning: 'with-revert',
+        saveValeur: vi.fn(),
+      }).cellOf(periode)
+    ).toMatchObject({ kind: 'valeurs', resultat: 80 });
+  });
+
+  it('affiche la somme calculée quand le parent n’a aucune valeur saisie sur la période', () => {
+    const data: SousIndicateursTableData = {
+      ...toData([]),
+      totalCells: [
+        {
+          dateValeur: '2022-01-01',
+          resultat: { status: 'value', valeur: 100 },
+          objectif: EMPTY,
+        },
+      ],
+    };
+
+    expect(
+      toTotalRowAccessors({
+        data,
+        periodicite: IndicateurPeriodiciteEnum.ANNUELLE,
+        isReadonly: false,
+        detailWarning: 'with-revert',
+        saveValeur: vi.fn(),
+      }).cellOf(periode)
+    ).toMatchObject({ kind: 'valeurs', resultat: 100 });
+  });
+
+  it('enregistre sans date quand le parent n’a aucune valeur saisie sur la période', async () => {
+    const saveValeur = await save([
+      {
+        dateValeur: '2022-01-01',
+        resultat: { status: 'value', valeur: 100 },
+        objectif: EMPTY,
+      },
+    ]);
+
+    expect(saveValeur).toHaveBeenCalledWith(
+      expect.objectContaining({ dateValeur: '2022-01-01', value: 90 })
+    );
+  });
 });
 
 describe('hasValeursOnPeriode', () => {
@@ -241,7 +347,7 @@ describe('toSousIndicateurTable : valeurs d’une ligne qui a des enfants', () =
         resultat: {
           status: 'entered',
           valeur: 80,
-          incoherentDetail: { sum: 90, isComplete: true },
+          incoherentDetail: { sum: 90 },
         },
       }),
     });
@@ -277,7 +383,7 @@ describe('toSousIndicateurTable : valeurs d’une ligne qui a des enfants', () =
         resultat: {
           status: 'entered',
           valeur: 80,
-          incoherentDetail: { sum: 90, isComplete: true },
+          incoherentDetail: { sum: 90 },
         },
       }),
       detailWarning: 'without-revert',
@@ -297,34 +403,13 @@ describe('toSousIndicateurTable : valeurs d’une ligne qui a des enfants', () =
     ).not.toHaveProperty('revertLabel');
   });
 
-  it('ne propose pas de revenir à une somme impossible quand il manque des valeurs dans le détail', () => {
-    const [row] = toTable({
-      data: toParentData({
-        resultat: {
-          status: 'entered',
-          valeur: 80,
-          incoherentDetail: { sum: 90, isComplete: false },
-        },
-      }),
-    });
-
-    const { resultat } = (
-      row.cellOf(periode) as { warnings: Record<string, object> }
-    ).warnings;
-    expect(resultat).toMatchObject({
-      message: 'La somme des sous-indicateurs contredit ce total',
-      sumLabel: appLabels.indicateurTotalSaisiSomme({ detailSum: 90 }),
-    });
-    expect(resultat).not.toHaveProperty('revertLabel');
-  });
-
   it("ne signale rien pour les valeurs d'une source qui n'est pas saisie par la collectivité", () => {
     const [row] = toTable({
       data: toParentData({
         resultat: {
           status: 'entered',
           valeur: 80,
-          incoherentDetail: { sum: 90, isComplete: true },
+          incoherentDetail: { sum: 90 },
         },
       }),
       detailWarning: 'none',

@@ -1,5 +1,6 @@
 'use client';
 
+import { findFreeProvisionalNumero } from '@/app/indicateurs/sous-indicateurs/sous-indicateur-provisional-numero.rules';
 import { appLabels } from '@/app/labels/catalog';
 import { Button } from '@tet/ui';
 import type { JSX } from 'react';
@@ -7,15 +8,36 @@ import { useIndicateurSousIndicateursTable } from '../../context/indicateur-sous
 
 type Props = {
   parentId: number;
-  childCount: number;
+  siblingLabels: readonly string[];
   onCreated?: (indicateurId: number) => void;
   variant?: 'primary' | 'outlined';
   size?: 'xs' | 'sm';
 };
 
+const toProvisionalLabel = (numero: number): string =>
+  appLabels.indicateurSousIndicateurNomProvisoire({ numero });
+
+const toCreateInput = ({
+  parentId,
+  siblingLabels,
+}: Pick<Props, 'parentId' | 'siblingLabels'>) => {
+  const numero = findFreeProvisionalNumero({
+    siblingLabels,
+    toProvisionalLabel,
+  });
+  const isFirstSousIndicateur = siblingLabels.length === 0;
+  return {
+    parentId,
+    titre: toProvisionalLabel(numero),
+    ...(isFirstSousIndicateur && {
+      titreSecondSousIndicateur: toProvisionalLabel(numero + 1),
+    }),
+  };
+};
+
 export const CreateSousIndicateurButton = ({
   parentId,
-  childCount,
+  siblingLabels,
   onCreated,
   variant = 'outlined',
   size = 'sm',
@@ -30,18 +52,7 @@ export const CreateSousIndicateurButton = ({
       icon="add-line"
       onClick={() =>
         createSousIndicateur(
-          {
-            parentId,
-            titre: appLabels.indicateurSousIndicateurNomProvisoire({
-              numero: childCount + 1,
-            }),
-            ...(childCount === 0 && {
-              titreSecondSousIndicateur:
-                appLabels.indicateurSousIndicateurNomProvisoire({
-                  numero: childCount + 2,
-                }),
-            }),
-          },
+          toCreateInput({ parentId, siblingLabels }),
           onCreated ? { onCreated } : undefined
         )
       }

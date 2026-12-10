@@ -180,4 +180,39 @@ test.describe("Sous-indicateurs d'un indicateur personnalisé", () => {
       )
     ).toHaveLength(0);
   });
+
+  test("Cliquer plusieurs fois de suite sur créer ne crée qu'un seul sous-indicateur", async ({
+    page,
+    indicateurDetailPom,
+  }) => {
+    const createRequestUrls: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('indicateurs.indicateurs.create')) {
+        createRequestUrls.push(request.url());
+      }
+    });
+    await indicateurDetailPom.goto(collectiviteId, parentId);
+    let releaseCreate = () => {};
+    const createGate = new Promise<void>((resolve) => {
+      releaseCreate = resolve;
+    });
+    await page.route(/indicateurs\.indicateurs\.create/, async (route) => {
+      await createGate;
+      await route.continue();
+    });
+
+    const create = page
+      .getByRole('button', { name: 'Créer un sous-indicateur' })
+      .first();
+    await create.click();
+    await create.click();
+    await create.click();
+    expect(createRequestUrls).toHaveLength(1);
+
+    releaseCreate();
+    await expect(
+      page.getByRole('textbox', { name: 'Nom du sous-indicateur' })
+    ).toBeFocused();
+    expect(createRequestUrls).toHaveLength(1);
+  });
 });

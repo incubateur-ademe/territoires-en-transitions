@@ -1,30 +1,91 @@
+import type { Segmentation } from '@tet/domain/indicateurs';
 import { describe, expect, it } from 'vitest';
-import { listSegmentationOptions } from './type-segmentation.rules';
+import {
+  listSegmentationOptions,
+  resolveSegmentationChoice,
+  toSegmentationLabel,
+} from './type-segmentation.rules';
+
+describe('toSegmentationLabel', () => {
+  it('nomme les segmentations par secteurs et par vecteurs', () => {
+    expect([
+      toSegmentationLabel('secteur'),
+      toSegmentationLabel('vecteur'),
+    ]).toEqual(['Par secteurs', 'Par vecteurs']);
+  });
+});
 
 describe('listSegmentationOptions', () => {
-  it('ne propose que les types demandés que l’indicateur possède, dans l’ordre demandé', () => {
+  it('propose les types de l’indicateur dans l’ordre de priorité', () => {
     expect(
-      listSegmentationOptions({
-        typesSegmentation: ['vecteur_filiere', 'vecteur', 'secteur', 'autre'],
-        allowedTypes: ['secteur', 'vecteur'],
+      listSegmentationOptions(['filiere', 'secteur', 'autre', 'vecteur'])
+    ).toEqual(['secteur', 'vecteur', 'filiere', 'autre']);
+  });
+});
+
+describe('resolveSegmentationChoice', () => {
+  const PRODUCTION_ENR: Segmentation[] = [
+    'autre',
+    'filiere',
+    'vecteur',
+    'vecteur_filiere',
+  ];
+
+  it('laisse choisir parmi les quatre segmentations de la production d’énergie renouvelable et prend vecteur_filiere par défaut', () => {
+    expect(
+      resolveSegmentationChoice({
+        typesSegmentation: PRODUCTION_ENR,
+        segmentation: undefined,
       })
-    ).toEqual(['secteur', 'vecteur']);
+    ).toEqual({
+      options: ['vecteur_filiere', 'vecteur', 'filiere', 'autre'],
+      canChoose: true,
+      segmentation: 'vecteur_filiere',
+    });
   });
 
-  it("ne propose pas un type demandé que l'indicateur n'a pas", () => {
+  it('garde la segmentation choisie quand l’indicateur la propose', () => {
     expect(
-      listSegmentationOptions({
-        typesSegmentation: ['secteur', 'autre'],
-        allowedTypes: ['secteur', 'vecteur'],
-      })
-    ).toEqual(['secteur']);
+      resolveSegmentationChoice({
+        typesSegmentation: PRODUCTION_ENR,
+        segmentation: 'vecteur',
+      }).segmentation
+    ).toBe('vecteur');
   });
 
-  it('propose tous les types de l’indicateur quand aucune restriction n’est demandée', () => {
+  it('retombe sur la segmentation par défaut quand la segmentation choisie n’existe pas', () => {
     expect(
-      listSegmentationOptions({
-        typesSegmentation: ['filiere', 'secteur', 'autre'],
+      resolveSegmentationChoice({
+        typesSegmentation: ['secteur', 'vecteur'],
+        segmentation: 'filiere',
+      }).segmentation
+    ).toBe('secteur');
+  });
+
+  it('ne propose aucun choix mais garde l’unique segmentation du graphique quand l’indicateur n’en a qu’une', () => {
+    expect(
+      resolveSegmentationChoice({
+        typesSegmentation: ['autre'],
+        segmentation: undefined,
       })
-    ).toEqual(['secteur', 'filiere', 'autre']);
+    ).toEqual({ options: ['autre'], canChoose: false, segmentation: 'autre' });
+  });
+
+  it('garde la seule segmentation qui a des valeurs, même si l’indicateur en compte d’autres', () => {
+    expect(
+      resolveSegmentationChoice({
+        typesSegmentation: ['vecteur'],
+        segmentation: 'vecteur',
+      }).segmentation
+    ).toBe('vecteur');
+  });
+
+  it('ne rend aucune segmentation quand l’indicateur n’en propose aucune', () => {
+    expect(
+      resolveSegmentationChoice({
+        typesSegmentation: [],
+        segmentation: undefined,
+      })
+    ).toEqual({ options: [], canChoose: false, segmentation: undefined });
   });
 });

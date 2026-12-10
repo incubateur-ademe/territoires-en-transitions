@@ -20,6 +20,7 @@ const toValeursIndicateurs = (
       dateValeur: string;
       resultat?: number | null;
       objectif?: number | null;
+      calculAuto?: boolean | null;
     }[];
   }[]
 ): ValeursIndicateurs =>
@@ -237,12 +238,40 @@ describe('toValeursByIndicateurId', () => {
         [
           2,
           [
-            { dateValeur: '2022-01-01', resultat: 5, objectif: null },
-            { dateValeur: '2023-01-01', resultat: null, objectif: 8 },
+            {
+              dateValeur: '2022-01-01',
+              resultat: 5,
+              objectif: null,
+              calculAuto: false,
+            },
+            {
+              dateValeur: '2023-01-01',
+              resultat: null,
+              objectif: 8,
+              calculAuto: false,
+            },
           ],
         ],
       ])
     );
+  });
+
+  it('conserve le drapeau de calcul automatique des valeurs de la collectivité', () => {
+    const indicateurs = toValeursIndicateurs([
+      {
+        id: 2,
+        valeurs: [{ dateValeur: '2022-01-01', resultat: 5, calculAuto: true }],
+      },
+    ]);
+
+    expect(toValeursByIndicateurId(indicateurs).get(2)).toEqual([
+      {
+        dateValeur: '2022-01-01',
+        resultat: 5,
+        objectif: null,
+        calculAuto: true,
+      },
+    ]);
   });
 
   it('renvoie une liste vide pour un indicateur sans valeur de la collectivité', () => {

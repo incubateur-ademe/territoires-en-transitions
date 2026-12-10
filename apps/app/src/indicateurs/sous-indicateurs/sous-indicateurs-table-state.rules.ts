@@ -1,6 +1,7 @@
 import {
   COLLECTIVITE_SOURCE_ID,
   type IndicateurTotalAtDate,
+  type Segmentation,
 } from '@tet/domain/indicateurs';
 import type { ListIndicateurValeurOuput } from '../valeurs/use-list-indicateur-valeurs';
 import {
@@ -10,6 +11,7 @@ import {
   type SousIndicateursSource,
   type SousIndicateursTableData,
 } from './sous-indicateurs-table.rules';
+import { toNodesById } from './sous-indicateurs-segmentation.rules';
 
 export type SousIndicateursNotReadyState =
   | Readonly<{ status: 'loading' }>
@@ -45,6 +47,7 @@ export type ValeursIndicateurs = ListIndicateurValeurOuput['indicateurs'];
 
 export type SousIndicateursOutcomes = Readonly<{
   collectiviteId: number;
+  rootSegmentation?: Segmentation;
   nodes: QueryOutcome<readonly SousIndicateurNode[]>;
   valeurs: QueryOutcome<ValeursIndicateurs>;
   totals: QueryOutcome<readonly ParentTotals[]>;
@@ -95,10 +98,11 @@ export const toValeursByIndicateurId = (
     indicateurs.map(({ definition, sources }) => [
       definition.id,
       (sources[COLLECTIVITE_SOURCE_ID]?.valeurs ?? []).map(
-        ({ dateValeur, resultat, objectif }) => ({
+        ({ dateValeur, resultat, objectif, calculAuto }) => ({
           dateValeur,
           resultat: resultat ?? null,
           objectif: objectif ?? null,
+          calculAuto: calculAuto ?? false,
         })
       ),
     ])
@@ -107,6 +111,7 @@ export const toValeursByIndicateurId = (
 export const toSousIndicateursSourceState = ({
   indicateurId,
   collectiviteId,
+  rootSegmentation,
   nodes,
   valeurs,
   totals,
@@ -135,7 +140,8 @@ export const toSousIndicateursSourceState = ({
     status: 'ready',
     collectiviteId,
     source: {
-      nodesById: new Map(nodes.data.map((node) => [node.id, node])),
+      rootSegmentation,
+      nodesById: toNodesById(nodes.data),
       valeursByIndicateurId: toValeursByIndicateurId(resolvedValeurs.data),
       totalsByIndicateurId: new Map(
         totals.data.map((parentTotals) => [

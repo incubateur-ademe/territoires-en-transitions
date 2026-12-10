@@ -2,14 +2,15 @@ import { Injectable } from '@nestjs/common';
 import type { Transaction } from '@tet/backend/utils/database/transaction.utils';
 import type { ServiceSecondArg } from '@tet/backend/utils/nest/service-second-arg.utils';
 import { failure, success, type Result } from '@tet/backend/utils/result.type';
-import {
-  CommonErrorEnum,
-  type CommonError,
-} from '@tet/backend/utils/trpc/common-errors';
+import { CommonErrorEnum } from '@tet/backend/utils/trpc/common-errors';
 import {
   buildSousIndicateurSeries,
   calculateIndicateurTotalsByDate,
   COLLECTIVITE_SOURCE_ID,
+  filterRattachesOfSegmentation,
+  listSegmentationsOfEnfants,
+  pickDefaultSegmentation,
+  type Segmentation,
   type IndicateurTotalAtDate,
   type SousIndicateurRattache,
   type SousIndicateurSerie,
@@ -17,13 +18,9 @@ import {
 import { groupBy, mapValues } from 'es-toolkit';
 import { IndicateurValeursReadAccessService } from '../indicateur-valeurs-read-access.service';
 import { IndicateurValeursRepository } from '../indicateur-valeurs.repository';
+import type { GetIndicateurTotalsError } from './get-indicateur-totals.errors';
 import { GetIndicateurTotalsInput } from './get-indicateur-totals.input';
 import { GetIndicateurTotalsRepository } from './get-indicateur-totals.repository';
-
-export type GetIndicateurTotalsError = Extract<
-  CommonError,
-  'UNAUTHORIZED' | 'NOT_FOUND' | 'DATABASE_ERROR'
->;
 
 @Injectable()
 export class GetIndicateurTotalsService {
@@ -34,7 +31,7 @@ export class GetIndicateurTotalsService {
   ) {}
 
   async getIndicateurTotals(
-    { collectiviteId, indicateurId }: GetIndicateurTotalsInput,
+    { collectiviteId, indicateurId, segmentation }: GetIndicateurTotalsInput,
     { user, tx }: ServiceSecondArg
   ): Promise<
     Result<readonly IndicateurTotalAtDate[], GetIndicateurTotalsError>
@@ -64,10 +61,21 @@ export class GetIndicateurTotalsService {
       return success([]);
     }
 
-    const seriesResult = await this.listSeries({
+    const scopedResult = await this.scopeToSegmentation({
       collectiviteId,
       indicateurId,
       rattaches,
+      segmentation,
+      tx,
+    });
+    if (!scopedResult.success) {
+      return scopedResult;
+    }
+
+    const seriesResult = await this.listSeries({
+      collectiviteId,
+      indicateurId,
+      rattaches: scopedResult.data,
       tx,
     });
     if (!seriesResult.success) {
@@ -81,6 +89,56 @@ export class GetIndicateurTotalsService {
         precision: parent.precision,
         parentConfidentiel: parent.confidentiel,
         sousIndicateurs: seriesResult.data,
+      })
+    );
+  }
+
+  private async scopeToSegmentation({
+    collectiviteId,
+    indicateurId,
+    rattaches,
+    segmentation,
+    tx,
+  }: {
+    collectiviteId: number;
+    indicateurId: number;
+    rattaches: readonly SousIndicateurRattache[];
+    segmentation?: Segmentation;
+    tx?: Transaction;
+  }): Promise<
+    Result<
+      SousIndicateurRattache[],
+      'SEGMENTATION_UNAVAILABLE' | 'DATABASE_ERROR'
+    >
+  > {
+    const categoriesResult =
+      await this.repository.listCategoryNamesByIndicateurId(
+        { indicateurIds: rattaches.map(({ id }) => id), collectiviteId },
+        tx
+      );
+    if (!categoriesResult.success) {
+      return categoriesResult;
+    }
+    const categoryNamesById = categoriesResult.data;
+    const availableSegmentations = listSegmentationsOfEnfants(
+      rattaches
+        .filter(({ parentId }) => parentId === indicateurId)
+        .map(({ id }) => ({ categoryNames: categoryNamesById[id] ?? [] }))
+    );
+    const scopedSegmentation =
+      segmentation ?? pickDefaultSegmentation(availableSegmentations);
+    const isScopedSegmentationAvailable =
+      scopedSegmentation !== undefined &&
+      availableSegmentations.includes(scopedSegmentation);
+    if (!isScopedSegmentationAvailable) {
+      return failure('SEGMENTATION_UNAVAILABLE');
+    }
+    return success(
+      filterRattachesOfSegmentation({
+        parentId: indicateurId,
+        rattaches,
+        categoryNamesById,
+        segmentation: scopedSegmentation,
       })
     );
   }

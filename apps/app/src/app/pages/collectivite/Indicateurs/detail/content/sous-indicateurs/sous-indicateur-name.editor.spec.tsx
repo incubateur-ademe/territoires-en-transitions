@@ -86,4 +86,14 @@ describe('SousIndicateurNameEditor', () => {
     expect(onRename).toHaveBeenCalledTimes(1);
     expect(onRename).toHaveBeenCalledWith('Papier');
   });
+
+  it('limite le nom à 300 caractères, comme à la création', () => {
+    renderEditor({ shouldEdit: true });
+
+    expect(
+      screen
+        .getByRole('textbox', { name: appLabels.indicateurSousIndicateurNom })
+        .getAttribute('maxlength')
+    ).toBe('300');
+  });
 });

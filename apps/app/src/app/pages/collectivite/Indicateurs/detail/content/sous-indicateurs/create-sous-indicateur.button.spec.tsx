@@ -7,7 +7,14 @@ import {
 } from '../../context/indicateur-sous-indicateurs-table.context';
 import { CreateSousIndicateurButton } from './create-sous-indicateur.button';
 
-const renderButton = ({ childCount }: { childCount: number }) => {
+const provisionalLabel = (numero: number) =>
+  appLabels.indicateurSousIndicateurNomProvisoire({ numero });
+
+const renderButton = ({
+  siblingLabels,
+}: {
+  siblingLabels: readonly string[];
+}) => {
   const createSousIndicateur = vi.fn();
   const value = {
     useCreateSousIndicateur: () => createSousIndicateur,
@@ -15,7 +22,7 @@ const renderButton = ({ childCount }: { childCount: number }) => {
 
   render(
     <IndicateurSousIndicateursTableProvider value={value}>
-      <CreateSousIndicateurButton parentId={7} childCount={childCount} />
+      <CreateSousIndicateurButton parentId={7} siblingLabels={siblingLabels} />
     </IndicateurSousIndicateursTableProvider>
   );
   fireEvent.click(
@@ -28,7 +35,7 @@ const renderButton = ({ childCount }: { childCount: number }) => {
 
 describe('CreateSousIndicateurButton', () => {
   it('crée deux sous-indicateurs d’un coup quand le parent n’en a aucun', () => {
-    const createSousIndicateur = renderButton({ childCount: 0 });
+    const createSousIndicateur = renderButton({ siblingLabels: [] });
 
     expect(createSousIndicateur).toHaveBeenCalledWith(
       {
@@ -42,13 +49,26 @@ describe('CreateSousIndicateurButton', () => {
   });
 
   it('ajoute un seul sous-indicateur quand le parent en a déjà deux', () => {
-    const createSousIndicateur = renderButton({ childCount: 2 });
+    const createSousIndicateur = renderButton({
+      siblingLabels: [provisionalLabel(1), provisionalLabel(2)],
+    });
 
     expect(createSousIndicateur).toHaveBeenCalledWith(
       {
         parentId: 7,
         titre: appLabels.indicateurSousIndicateurNomProvisoire({ numero: 3 }),
       },
+      undefined
+    );
+  });
+
+  it('saute le numéro déjà porté par un frère, par exemple après une dissociation', () => {
+    const createSousIndicateur = renderButton({
+      siblingLabels: [provisionalLabel(2)],
+    });
+
+    expect(createSousIndicateur).toHaveBeenCalledWith(
+      { parentId: 7, titre: provisionalLabel(3) },
       undefined
     );
   });
