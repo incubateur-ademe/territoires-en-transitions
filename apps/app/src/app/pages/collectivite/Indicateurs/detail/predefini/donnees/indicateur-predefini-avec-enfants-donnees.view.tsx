@@ -1,6 +1,7 @@
 import { Divider } from '@tet/ui';
 import { IndicateurCommentaireInput } from '../../content/donnees/indicateur-commentaire.input';
 import { IndicateurDonneesCard } from '../../content/donnees/indicateur-donnees.card';
+import { IndicateurSourcesSelect } from '../../content/donnees/indicateur-sources.select';
 import { TypeSegmentationSelect } from '../../content/donnees/type-segmentation.select';
 import { IndicateurPersonnalisationSection } from '../../content/donnees/indicateur-personnalisation.view';
 import IndicateurDetailChart from '../../../Indicateur/detail/indicateur-detail.chart';
@@ -17,9 +18,27 @@ export const IndicateurPredefiniAvecEnfantsDonnees = () => {
   const { chartInfo } = useIndicateurChart();
   const { canChoose, segmentation } = useSegmentationChoice(chartInfo);
   const { commentaire } = indicateur;
+  const { sourceFilter } = chartInfo;
+  const canFilterSources = sourceFilter.availableOptions.length > 1;
 
   return (
     <IndicateurDonneesCard>
+      {(canFilterSources || canChoose) && (
+        <div className="flex flex-row gap-4">
+          {canFilterSources && (
+            <IndicateurSourcesSelect sourceFilter={sourceFilter} />
+          )}
+          {canChoose && (
+            <div className="w-fit">
+              <TypeSegmentationSelect
+                chartInfo={chartInfo}
+                selected={segmentation}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
       <IndicateurPersonnalisationSection />
 
       <div className="mb-6">
@@ -28,15 +47,6 @@ export const IndicateurPredefiniAvecEnfantsDonnees = () => {
 
       <div className="flex flex-col gap-7">
         <Divider color="primary" className="mb-6" />
-
-        {canChoose && (
-          <div className="w-fit">
-            <TypeSegmentationSelect
-              chartInfo={chartInfo}
-              selected={segmentation}
-            />
-          </div>
-        )}
 
         <IndicateurPredefiniAvecEnfantsTable
           isReadonly={!canMutateValeur}
