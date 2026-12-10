@@ -9,6 +9,7 @@ import {
 import { SousIndicateursValeursPom } from './sous-indicateurs-valeurs.pom';
 
 const FUTURE_YEAR = 2040;
+const MAX_COMPACT_ROW_HEIGHT = 60;
 
 test.describe("Total d'un indicateur personnalisé avec sous-indicateurs", () => {
   let owner: UserFixture;
@@ -80,6 +81,20 @@ test.describe("Total d'un indicateur personnalisé avec sous-indicateurs", () =>
       await expect(pom.totalRow()).toBeVisible();
     },
     totalRowOf: (pom) => pom.totalRow(),
+  });
+
+  test('Une ligne de sous-indicateur qui porte des valeurs reste compacte', async ({
+    page,
+  }) => {
+    await upsertValeur({ indicateurId: menagersId, resultat: 5, objectif: 8 });
+    const pom = new SousIndicateursValeursPom(page);
+    await page.goto(
+      `/collectivite/${collectiviteId}/indicateurs/perso/${parentId}`
+    );
+
+    const box = await pom.row('Ménagers').boundingBox();
+
+    expect(box?.height).toBeLessThan(MAX_COMPACT_ROW_HEIGHT);
   });
 
   test('Sans total saisi, la somme des objectifs est affichée quand tous les sous-indicateurs en ont un', async ({
