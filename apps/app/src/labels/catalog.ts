@@ -1310,6 +1310,8 @@ export const appLabels = {
   labellisationEnCoursTooltip: 'Labellisation en cours',
   premiereEtoileSansAudit:
     "Obtenir la première étoile (1er niveau de labellisation) ne nécessite pas d'audit et sera validé rapidement et directement par l'ADEME ! Les étoiles supérieures sont conditionnées à un audit réalisé par une personne experte mandatée par l'ADEME.",
+  premiereEtoileSansAuditCot:
+    "La première étoile se demande seule, sans audit COT. Pour l'audit COT, désactivez « Avec labellisation ».",
 
   nouvelleVueChecklistTitre: 'Nouvelle vue de la checklist disponible',
   nouvelleVueChecklistDescription:

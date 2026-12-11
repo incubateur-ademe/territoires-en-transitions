@@ -66,9 +66,7 @@ export const useCycleLabellisation = (
     ? hasMutatePermission &&
       canRequestAuditOrLabellisation(
         parcours,
-        isCOT
-          ? SujetDemandeEnum.LABELLISATION_COT
-          : SujetDemandeEnum.LABELLISATION,
+        SujetDemandeEnum.LABELLISATION,
         1
       ).canRequest
     : false;

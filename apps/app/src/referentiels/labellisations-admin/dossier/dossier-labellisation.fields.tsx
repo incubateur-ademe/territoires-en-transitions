@@ -26,6 +26,28 @@ import {
 } from '../data/use-dossiers-labellisation';
 import { formatEtoile } from '../labellisations-admin.utils';
 
+/** La 1ère étoile s'obtient sans audit : elle n'accompagne jamais un audit COT. */
+const listEtoilesPourSujet = (
+  sujet: SujetDemande | null
+): readonly EtoileAsString[] =>
+  sujet === 'labellisation_cot'
+    ? etoileAsStringEnumValues.filter((etoile) => etoile !== '1')
+    : etoileAsStringEnumValues;
+
+/** Un audit COT seul ne porte pas d'étoile ; une labellisation en exige une. */
+const toEtoilesPourSujet = (
+  sujet: SujetDemande,
+  etoiles: EtoileAsString | null
+): EtoileAsString | null => {
+  if (sujet === 'cot') {
+    return null;
+  }
+  const etoilesPossibles = listEtoilesPourSujet(sujet);
+  return etoiles && etoilesPossibles.includes(etoiles)
+    ? etoiles
+    : etoilesPossibles[0] ?? null;
+};
+
 type DemandeItemProps = {
   dossier: DossierLabellisation;
   isReadOnly: boolean;
@@ -51,11 +73,10 @@ export const DemandeSujetItem = ({ dossier, isReadOnly }: DemandeItemProps) => {
           onChange={(value) => {
             const sujet = value as SujetDemande | undefined;
             if (!sujet) return;
-            // Un audit COT seul ne porte pas d'étoile ; une labellisation en exige une
             updateDemande({
               auditId: dossier.auditId,
               sujet,
-              etoiles: sujet === 'cot' ? null : dossier.etoiles ?? '1',
+              etoiles: toEtoilesPourSujet(sujet, dossier.etoiles),
             });
           }}
         />
@@ -92,7 +113,7 @@ export const DemandeEtoileItem = ({
           inlineEdit
           openState={openState}
           dataTest="referentiels.labellisations-admin.demande-etoile"
-          options={etoileAsStringEnumValues.map((value) => ({
+          options={listEtoilesPourSujet(sujet).map((value) => ({
             value,
             label: formatEtoile(value),
           }))}

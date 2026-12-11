@@ -12,8 +12,9 @@ type SujetLabellisation =
   | typeof SujetDemandeEnum.LABELLISATION
   | typeof SujetDemandeEnum.LABELLISATION_COT;
 
+/** La 1ère étoile s'obtient sans audit, donc jamais avec un audit COT. */
 export type DemandeVisee =
-  | { kind: 'premiere-etoile'; sujet: SujetLabellisation }
+  | { kind: 'premiere-etoile' }
   | { kind: 'audit-labellisation'; sujet: SujetLabellisation; etoile: Etoile }
   | { kind: 'audit-cot' };
 
@@ -31,7 +32,7 @@ export const toDemandeVisee = ({
     return { kind: 'audit-cot' };
   }
   if (etoile === EtoileEnum.PREMIERE_ETOILE) {
-    return { kind: 'premiere-etoile', sujet: sujetVise };
+    return { kind: 'premiere-etoile' };
   }
   return { kind: 'audit-labellisation', sujet: sujetVise, etoile };
 };
@@ -50,10 +51,10 @@ export const toSendDemandeInput = (
       sujet: SujetDemandeEnum.COT,
       etoiles: null,
     }))
-    .with({ kind: 'premiere-etoile' }, ({ sujet }) => ({
+    .with({ kind: 'premiere-etoile' }, () => ({
       collectiviteId,
       referentiel,
-      sujet,
+      sujet: SujetDemandeEnum.LABELLISATION,
       etoiles: EtoileEnum.PREMIERE_ETOILE,
     }))
     .with({ kind: 'audit-labellisation' }, ({ sujet, etoile }) => ({

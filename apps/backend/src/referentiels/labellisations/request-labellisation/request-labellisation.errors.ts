@@ -34,6 +34,11 @@ export const requestLabellisationErrorConfig: TrpcErrorHandlerConfig<SpecificErr
         message:
           'Un audit COT ne peut être demandé par une collectivité non COT.',
       },
+      PREMIERE_ETOILE_NOT_ALLOWED_WITH_COT: {
+        code: 'BAD_REQUEST',
+        message:
+          "La première étoile s'obtient sans audit : elle ne peut pas être demandée avec un audit COT.",
+      },
       REFERENTIEL_NOT_COMPLETED: {
         code: 'BAD_REQUEST',
         message:

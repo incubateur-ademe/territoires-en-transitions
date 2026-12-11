@@ -83,6 +83,16 @@ describe('canRequestAuditOrLabellisation — sujet et étoile demandée', () => 
         RequestLabellisationRulesErrorsEnum.MISSING_ETOILE_FOR_LABELLISATION,
     });
   });
+
+  it("refuse la 1ère étoile avec un audit COT, car elle s'obtient sans audit", () => {
+    expect(
+      canRequestAuditOrLabellisation(parcoursCot, 'labellisation_cot', 1)
+    ).toEqual({
+      canRequest: false,
+      reason:
+        RequestLabellisationRulesErrorsEnum.PREMIERE_ETOILE_NOT_ALLOWED_WITH_COT,
+    });
+  });
 });
 
 describe('canRequestAuditOrLabellisation — état du parcours', () => {
@@ -182,21 +192,6 @@ describe('canRequestAuditOrLabellisation — pieces attendues par etoile demande
   });
 
   it("dispense la première étoile d'une collectivité COT de tout document", () => {
-    expect(
-      canRequestAuditOrLabellisation(
-        {
-          ...baseParcours,
-          isCot: true,
-          conditionFichiers: { preuveNombre: 0 },
-          preuvesObjets: [],
-        },
-        'labellisation_cot',
-        1
-      )
-    ).toEqual({ canRequest: true, reason: null });
-  });
-
-  it('dispense aussi la première étoile demandée sans mention du COT', () => {
     expect(
       canRequestAuditOrLabellisation(
         {
