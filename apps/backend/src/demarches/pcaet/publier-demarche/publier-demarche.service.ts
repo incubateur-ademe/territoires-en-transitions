@@ -10,6 +10,7 @@ import {
 } from '@tet/domain/demarches';
 import { GenerateDemarchePcaetExportsService } from '../exports/generate-exports/generate-demarche-pcaet-exports.service';
 import { ArchiverDemarchePcaetService } from '../archiver-demarche/archiver-demarche.service';
+import { NotifyDemarchePublieeService } from '../notifications/notify-demarche-publiee/notify-demarche-publiee.service';
 import { DemarchePcaetSuivantRepository } from '../shared/demarche-pcaet-suivant.repository';
 import { DemarchePcaetTransitionService } from '../shared/demarche-pcaet-transition.service';
 import {
@@ -32,7 +33,8 @@ export class PublierDemarchePcaetService {
     private readonly archiverService: ArchiverDemarchePcaetService,
     private readonly suivantRepository: DemarchePcaetSuivantRepository,
     private readonly generateExportsService: GenerateDemarchePcaetExportsService,
-    private readonly trackingService: DemarchePcaetTrackingService
+    private readonly trackingService: DemarchePcaetTrackingService,
+    private readonly notifyDemarchePublieeService: NotifyDemarchePublieeService
   ) {}
 
   /**
@@ -110,6 +112,16 @@ export class PublierDemarchePcaetService {
         if (!archivage.success) {
           return archivage;
         }
+
+        // Dans la transaction : une publication annulée n'annonce rien.
+        await this.notifyDemarchePublieeService.creerNotifications(
+          {
+            demarcheId: publication.data.id,
+            collectiviteId: publication.data.collectiviteId,
+            createdBy: user.id,
+          },
+          transaction
+        );
 
         // Une date d'adoption antérieure à celle d'un PCAET déjà publié fait de
         // ce dépôt le précédent : c'est lui que la passe vient d'archiver.
