@@ -110,11 +110,13 @@ fi
 # code de sortie reste celui du script.
 drop_build_db() {
   "${PSQL[@]}" "$STATS_DB_URL" -v role="$BUILD_DB" <<'SQL' || echo "✗ Nettoyage de la base de travail en échec" >&2
+-- GRANT … TO CURRENT_USER est refusé (« special role specifier ») : le nom en clair.
+SELECT current_user AS admin \gset
 ALTER ROLE :"role" NOLOGIN;
-GRANT :"role" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
+GRANT :"role" TO :"admin" WITH INHERIT TRUE, SET TRUE;
 SELECT count(pg_terminate_backend(pid)) AS _terminated FROM pg_stat_activity WHERE usename = :'role' \gset
 DROP DATABASE IF EXISTS :"role";
-REVOKE :"role" FROM CURRENT_USER;
+REVOKE :"role" FROM :"admin";
 SQL
 }
 trap 'drop_build_db; rm -rf "$WORK"' EXIT
@@ -124,19 +126,20 @@ echo "→ Base de travail ${BUILD_DB} recréée…"
 # de supprimer l'ancienne base et de lui donner la nouvelle, puis le rend.
 "${PSQL[@]}" "$STATS_DB_URL" -v role="$BUILD_DB" -v pw="$BUILD_PASSWORD" \
   -v until="$(date -u -d '+6 hours' '+%Y-%m-%d %H:%M:%S+00')" <<'SQL'
+SELECT current_user AS admin \gset
 SELECT format('CREATE ROLE %I', :'role')
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'role') \gexec
 ALTER ROLE :"role" WITH LOGIN NOCREATEDB NOCREATEROLE PASSWORD :'pw' VALID UNTIL :'until';
 SELECT format('REVOKE %I FROM %I', r.rolname, :'role')
 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
 WHERE m.member = (SELECT oid FROM pg_roles WHERE rolname = :'role') \gexec
-GRANT :"role" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
+GRANT :"role" TO :"admin" WITH INHERIT TRUE, SET TRUE;
 -- Pas de DROP … WITH (FORCE) : il exige de pouvoir couper aussi l'autovacuum.
 SELECT count(pg_terminate_backend(pid)) AS _terminated FROM pg_stat_activity WHERE usename = :'role' \gset
 DROP DATABASE IF EXISTS :"role";
 CREATE DATABASE :"role" OWNER :"role";
 REVOKE ALL ON DATABASE :"role" FROM PUBLIC;
-REVOKE :"role" FROM CURRENT_USER;
+REVOKE :"role" FROM :"admin";
 SQL
 
 # Définitions : la prod porte des extensions et des fonctions internes de
