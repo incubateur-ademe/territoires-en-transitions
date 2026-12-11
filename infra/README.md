@@ -454,6 +454,7 @@ serveurs : à réserver aux opérateurs Terraform.
 | `tet-platform-vpn-private-key`        | sortie de `wg genkey`        | Clé privée WireGuard de la passerelle (cf. [VPN](#mise-en-place-une-fois))                        |
 | `tet-platform-ghcr-pull`              | `<github-username>\|<pat>`   | PAT GitHub **classic**, scope `read:packages` seul, idéalement sur un machine user                |
 | `tet-data-metabase-smtp`              | `<login>\|<clé>`             | Login et clé SMTP Brevo de Metabase (cf. [Tier data](#tier-data-team--tet---data-))               |
+| `tet-data-prod-anon-reader`           | `<access key>\|<secret key>` | Clé de l'application IAM qui lit `tet-prod-anon`, pour `prod-mirror` (cf. [Export anonymisé](#export-anonymisé-de-la-prod-prod_anon)) |
 
 ```sh
 # Créer le secret s'il n'existe pas (api-token, ghcr-pull)…
@@ -984,11 +985,13 @@ Mise en place, une fois :
 1. Faire créer par un admin de l'organisation deux applications IAM, avec le droit objets
    sur le projet `tet` : l'une dépose (tâche de la prod), l'autre télécharge, avec une clé API
    pour le serveur data et une pour GitHub (previews).
-   Renseigner `prod_anon` dans `data/terraform.tfvars` et appliquer `infra/data` : la
-   bucket policy cantonne chacune à ce bucket et à son sens.
+   Renseigner `prod_anon` dans `data/terraform.tfvars` : la bucket policy cantonne chacune
+   à ce bucket et à son sens.
 2. Déposer la clé de la première dans `prod-anon-s3-*` (prod, ci-dessus).
-3. Dans l'UI de la Team « TeT - Data », application `prod-mirror` : variables
-   `PROD_ANON_AWS_ACCESS_KEY_ID` et `PROD_ANON_AWS_SECRET_ACCESS_KEY` (clé de la seconde), puis Deploy.
+3. Déposer la clé de la seconde dans `tet-data-prod-anon-reader` (format
+   `<access key>|<secret key>`, cf. [Secrets à déposer à la main](#secrets-à-déposer-à-la-main))
+   puis appliquer `infra/data` (bucket, `prod-mirror` et ses variables), et Deploy depuis
+   l'UI de la Team « TeT - Data ».
 
 Le rafraîchissement échoue sans rien changer si l'export manque, s'il perd plus de 10 % des
 tables, ou si une vue dépend de l'ancien miroir : une vue sur `prod_anon.*` se
