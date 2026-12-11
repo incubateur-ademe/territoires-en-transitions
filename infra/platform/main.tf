@@ -162,7 +162,7 @@ module "vpn" {
 
 # --- Stockage des backups ---
 #
-# Bucket des dumps quotidiens de la BDD de prod (infra/coolify/db-backup.tf),
+# Bucket des dumps quotidiens de la BDD de prod (infra/coolify/db-tasks.tf),
 # qui alimentent aussi les restaurations de staging et de preprod.
 #
 # Projet Scaleway dédié (var.database_backups_project_id) : les permissions IAM Object

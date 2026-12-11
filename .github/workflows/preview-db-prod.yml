@@ -15,7 +15,7 @@ name: Base de preview issue de la prod
 
 on:
   # Chaque nuit après l'export anonymisé (tâche de la prod de 22 h UTC,
-  # infra/coolify/db-backup.tf), en même temps que le schéma prod_anon de la
+  # infra/coolify/db-tasks.tf), en même temps que le schéma prod_anon de la
   # base de stats.
   schedule:
     - cron: '0 2 * * *'
