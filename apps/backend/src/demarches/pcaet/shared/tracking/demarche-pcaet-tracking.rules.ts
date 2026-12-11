@@ -5,7 +5,10 @@ import type {
   PcaetPerimetreSaisine,
 } from '@tet/domain/demarches';
 import { objectToSnake } from 'ts-case-convert';
-import type { DemarchePcaetActeur } from './demarche-pcaet-tracking.constants';
+import {
+  DemarchePcaetActeurEnum,
+  type DemarchePcaetActeur,
+} from './demarche-pcaet-tracking.constants';
 
 /**
  * Ce que l'événement dit de la démarche. Seuls l'identité et le statut sont
@@ -62,6 +65,21 @@ export const buildDemarchePcaetEventProperties = (
   acteur: context.acteur,
   instructeur_type: context.instructeurType,
   perimetre_saisine: context.perimetreSaisine,
+});
+
+/**
+ * Les propriétés d'un événement de service instructeur sans démarche pour
+ * sujet (une action sur plusieurs dossiers) : l'acteur et le service, puis
+ * celles de l'événement, en snake_case et sans écraser les premières.
+ */
+export const buildDemarchePcaetServiceEventProperties = (
+  service: { collectiviteId: number; instructeurType: CollectiviteType },
+  properties: Record<string, TrackedEventPropertyValue> = {}
+): DemarchePcaetEventProperties => ({
+  ...(objectToSnake(properties) as DemarchePcaetEventProperties),
+  acteur: DemarchePcaetActeurEnum.INSTRUCTEUR,
+  instructeur_type: service.instructeurType,
+  instructeur_collectivite_id: service.collectiviteId,
 });
 
 /**
