@@ -145,5 +145,5 @@ const addVulnerabiliteWorksheet = (
   }
 };
 
-const formatNiveau = (niveau: DemarchePcaetVulnerabiliteNiveau | null) =>
+export const formatNiveau = (niveau: DemarchePcaetVulnerabiliteNiveau | null) =>
   niveau ? capitalize(DEMARCHE_PCAET_VULNERABILITE_NIVEAU_LABELS[niveau]) : '';

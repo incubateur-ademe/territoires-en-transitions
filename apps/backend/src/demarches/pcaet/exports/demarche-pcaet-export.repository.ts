@@ -60,6 +60,42 @@ export class DemarchePcaetExportRepository {
       .where(eq(demarchePcaetExportTable.demarcheId, demarcheId));
   }
 
+  /**
+   * Les exports figés de plusieurs dépôts, sans leurs données : l'export des
+   * dossiers choisit d'abord la ligne de chacun, puis lit les seules données
+   * retenues (`listData`).
+   */
+  async listByDemarcheIds(
+    demarcheIds: readonly number[],
+    tx?: Transaction
+  ): Promise<DemarchePcaetExportSummary[]> {
+    if (demarcheIds.length === 0) {
+      return [];
+    }
+    return (tx ?? this.databaseService.db)
+      .select(summaryColumns)
+      .from(demarchePcaetExportTable)
+      .where(inArray(demarchePcaetExportTable.demarcheId, [...demarcheIds]));
+  }
+
+  /** Les données figées de ces lignes, en une requête, par identifiant. */
+  async listData(
+    ids: readonly number[],
+    tx?: Transaction
+  ): Promise<Map<number, unknown>> {
+    if (ids.length === 0) {
+      return new Map();
+    }
+    const rows = await (tx ?? this.databaseService.db)
+      .select({
+        id: demarchePcaetExportTable.id,
+        data: demarchePcaetExportTable.data,
+      })
+      .from(demarchePcaetExportTable)
+      .where(inArray(demarchePcaetExportTable.id, [...ids]));
+    return new Map(rows.map(({ id, data }) => [id, data]));
+  }
+
   /** Les données figées d'une ligne, `null` si elle n'en porte pas. */
   async getData(
     id: number,
