@@ -22,9 +22,13 @@
 # Coolify avec le COOLIFY_TOKEN de `preprod-scaleway` (même Team, sans
 # approbation) ; deploy avec celui de `prod-scaleway` (token « read » +
 # « write » + « deploy » de notre Team). Les deux environnements sont
-# restreints à main, et `prod-scaleway` exige l'approbation de l'équipe TeT
-# Admin (réglages GitHub) : ce sont eux qui protègent les tokens, pas ce
-# fichier, qu'une branche peut modifier.
+# restreints à main (réglages GitHub) : ce sont eux qui protègent les tokens,
+# pas ce fichier, qu'une branche peut modifier.
+# Tout compte en écriture peut lancer ce workflow : le job approve, sur
+# l'environnement `prod-approval` (approbation de l'équipe TeT Admin, sans
+# secret), réserve la mise en prod à TeT Admin. Une seule approbation par
+# promotion, que les jobs de déploiement attendent par needs ; ce lien n'est
+# modifiable que par une PR revue sur main.
 # L'environnement `prod` reste sans approbation : les sauvegardes nocturnes
 # s'en servent.
 name: Promotion de la preprod en prod
@@ -161,14 +165,27 @@ jobs:
           echo "tag-$APP=sha256-${digest#sha256:}" >> "$GITHUB_OUTPUT"
           echo "sha-$APP=$sha" >> "$GITHUB_OUTPUT"
 
+  # L'unique approbation de la promotion, une fois les images vérifiées : les
+  # jobs de déploiement en dépendent tous (deploy via deploy-backend).
+  approve:
+    name: Approuve la promotion
+    needs: resolve
+    environment: prod-approval
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Promotion approuvée
+        env:
+          SHA: ${{ needs.resolve.outputs.sha-backend }}
+        run: echo "Promotion du commit $SHA approuvée."
+
   # Le backend d'abord, comme en preprod : son conteneur applique les
   # migrations Sqitch au démarrage (apps/backend/docker-entrypoint.sh). Si elles
   # échouent, app, site et tools ne sont pas promus : la prod reste entière en
   # N-1 (le schéma, lui, a pu avancer : migrations compatibles N-1, ADR 0025).
-  # Deux jobs sur `prod-scaleway` : deux approbations, une par vague.
   deploy-backend:
     name: Promeut ${{ matrix.app }}
-    needs: resolve
+    needs: [resolve, approve]
     environment:
       name: prod-scaleway
       url: ${{ matrix.url }}
