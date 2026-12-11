@@ -19,7 +19,6 @@ groups:
     - storage.buckets
     - storage.objects
     - auth.users
-    - banner_info
 
   stats_group:
     - public.visite
@@ -60,6 +59,7 @@ groups:
     - collectivite_bucket
     - site_contact # Not used anymore
     - dcp
+    - banner_info # modified_by → dcp
     - utilisateur.invitation
     - utilisateur.invitation_personne_tag
     - utilisateur_support
@@ -121,8 +121,8 @@ groups:
     - historique.action_statut
     - historique.justification
     - historique.justification_ajustement
-    - labellisation.preuve_base
     - labellisation.bibliotheque_fichier
+    - labellisation.preuve_base
     - labellisation.action_audit_state
     - preuve_action
     - preuve_audit
