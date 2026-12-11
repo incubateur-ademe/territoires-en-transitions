@@ -40,6 +40,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { DateTime } from 'luxon';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
+  addTestBibliothequeFichier,
   completeTestDossierPcaet,
   createDemarche,
   pickFreeRegionCode,
@@ -47,12 +48,13 @@ import {
 import { pcaetAvisTable } from '../shared/models/pcaet-avis.table';
 import { pcaetDemandeAvisTable } from '../shared/models/pcaet-demande-avis.table';
 import { NotifyAvisRecuService } from './notify-avis-recu/notify-avis-recu.service';
+import { NotifyDemarchePublieeService } from './notify-demarche-publiee/notify-demarche-publiee.service';
 import { NotifyInstructionCloseService } from './notify-instruction-close/notify-instruction-close.service';
 
 /**
  * Le cycle d'un dossier, du point de vue de ce qui part en notification.
  *
- * Les trois évènements s'enchaînent sur un même dossier plutôt que d'être
+ * Les quatre évènements s'enchaînent sur un même dossier plutôt que d'être
  * isolés : c'est ainsi qu'ils se produisent, et c'est le seul moyen de vérifier
  * qu'ils ne se marchent pas dessus.
  *
@@ -88,6 +90,7 @@ describe('Notifications des démarches PCAET', () => {
   let regionAdminId: string;
   let drealCaller: ReturnType<TrpcRouter['createCaller']>;
   let regionCaller: ReturnType<TrpcRouter['createCaller']>;
+  let deposanteCaller: ReturnType<TrpcRouter['createCaller']>;
   const cleanups: Array<() => Promise<void>> = [];
   let ddtNom: string;
   let epciAId: number;
@@ -188,6 +191,7 @@ describe('Notifications des démarches PCAET', () => {
     deposanteId = deposante.collectiviteId;
     demarcheId = deposante.demarche.id;
     deposanteAdminId = deposante.user.id;
+    deposanteCaller = deposante.caller;
 
     const { user: pilote, cleanup: piloteCleanup } = await addTestUser(db, {
       collectiviteId: deposanteId,
@@ -626,6 +630,81 @@ describe('Notifications des démarches PCAET', () => {
     });
   });
 
+  describe('à la publication', () => {
+    beforeAll(async () => {
+      // L'instruction est close depuis l'avis de la DREAL.
+      const deliberation = await addTestBibliothequeFichier(db, {
+        collectiviteId: deposanteId,
+        filename: 'deliberation-adoption.pdf',
+      });
+      await deposanteCaller.demarches.pcaet.documents.add({
+        collectiviteId: deposanteId,
+        demarcheId,
+        documentId: 'pcaet_deliberation_adoption',
+        fichierId: deliberation.id,
+      });
+      await deposanteCaller.demarches.pcaet.publier({
+        collectiviteId: deposanteId,
+        demarcheId,
+        dateAdoption: '2026-01-15',
+      });
+    });
+
+    it("n'écrit qu'à la DREAL et à la DGEC, chacune vers son dossier", async () => {
+      const notifications = await notificationsPour(
+        NotifiedOnEnum['DEMARCHES.PCAET.DEMARCHE_PUBLIEE'],
+        String(demarcheId)
+      );
+
+      expect(
+        notifications
+          .map((n) => ({
+            sendTo: n.sendTo,
+            copieDemandeAvisId: (
+              n.notificationData as { copieDemandeAvisId?: number }
+            ).copieDemandeAvisId,
+          }))
+          .sort((a, b) => a.sendTo.localeCompare(b.sendTo))
+      ).toEqual(
+        [
+          ...membresDrealIds.map((sendTo) => ({
+            sendTo,
+            copieDemandeAvisId: demandeDrealId,
+          })),
+          { sendTo: dgecMembreId, copieDemandeAvisId: demandeDgecId },
+        ].sort((a, b) => a.sendTo.localeCompare(b.sendTo))
+      );
+    });
+
+    it("annonce l'adoption et mène au dossier d'instruction", async () => {
+      const notification = (
+        await notificationsPour(
+          NotifiedOnEnum['DEMARCHES.PCAET.DEMARCHE_PUBLIEE'],
+          String(demarcheId)
+        )
+      ).find((n) => n.sendTo === dgecMembreId);
+      if (!notification) {
+        throw new Error("La DGEC n'a pas été notifiée");
+      }
+
+      const result = await app
+        .get(NotifyDemarchePublieeService)
+        ['getContent'](notification);
+      if (!result.success) {
+        throw new Error(result.error);
+      }
+      const html = await render(result.data.content);
+
+      expect(result.data.subject).toBe(
+        'Agglo test notifications a un PCAET adopté !'
+      );
+      expect(html).toContain('15/01/2026');
+      expect(html).toContain(
+        `/collectivite/${deposanteId}/instruction/${demandeDgecId}`
+      );
+    });
+  });
+
   describe("le message à l'EPCI couvert", () => {
     // Le générateur appelé directement : l'envoi est global, un spec voisin
     // pourrait servir ces notifications avant nous.
@@ -749,8 +828,8 @@ describe('Notifications des démarches PCAET', () => {
       // la DREAL : pilote, administrateur, copie à la DGEC (3). Clôture :
       // pilote, administrateur, copies aux deux agents DREAL (4). Les trois
       // administrateurs d'EPCI couverts reçoivent les deux avis et la clôture
-      // (9).
-      expect(miennes).toHaveLength(25);
+      // (9). Publication : les deux agents DREAL et celui de la DGEC (3).
+      expect(miennes).toHaveLength(28);
       for (const notification of miennes) {
         expect(notification.status).toBe(NotificationStatusEnum.SENT);
         expect(notification.sentToEmail).toBeTruthy();
