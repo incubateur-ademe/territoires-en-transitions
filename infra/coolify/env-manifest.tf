@@ -101,13 +101,13 @@ locals {
       FRESHCLAM_CHECKS                    = { value = "24" }
     }
 
-    # Tâches de db-backup.tf. Export anonymisé (bucket de l'output
+    # Tâches de db-tasks.tf (db-backup en prod, db-restore en preprod). Export anonymisé (bucket de l'output
     # prod_anon_bucket_name de infra/data) : une clé par environnement, d'une
     # application IAM distincte, en prod celle qui dépose, en preprod celle
     # qui lit. Une clé d'écriture sur le serveur nonprod permettrait d'y
     # déposer un faux export. PGSSLMODE : chiffré, sans vérifier le
     # certificat auto-signé de la RDB (réseau privé).
-    db-backup = {
+    db-task = {
       PROD_ANON_BUCKET                = { value = "tet-prod-anon" }
       PROD_ANON_REGION                = { value = "fr-par" }
       PROD_ANON_ENDPOINT_URL          = { value = "https://s3.fr-par.scw.cloud" }
@@ -375,7 +375,7 @@ locals {
 
       # Restauration de l'export anonymisé de la prod (mot de passe de tous
       # les comptes : le hash bcrypt de restore-encrypted-password).
-      db-backup = merge(local.coolify_env_common["db-backup"], {
+      db-restore = merge(local.coolify_env_common["db-task"], {
         TO_DB_URL = { secret = "supabase-database-url" }
       })
     }
@@ -543,7 +543,7 @@ locals {
       # outputs de infra/platform, clé de l'application IAM qui y écrit
       # (backup.sh), sans droit de suppression. Puis export anonymisé
       # (anon-export.sh).
-      db-backup = merge(local.coolify_env_common["db-backup"], {
+      db-backup = merge(local.coolify_env_common["db-task"], {
         FROM_DB_URL                  = { secret = "supabase-cloud-database-url" }
         BACKEND_URL                  = { value = local.coolify_env_settings.prod.backend_url }
         BACKUP_BUCKET                = { value = "tet-database-backups" }
@@ -607,7 +607,7 @@ locals {
       { for k, v in local.alloy_services : k => merge(v, { resource = "services" }) },
       { for k, v in local.git_applications : k => merge(v, { resource = "applications", git = true }) },
       { for k, v in local.tool_applications : k => merge(v, { resource = "applications" }) },
-      { for k, v in local.db_backup_applications : k => merge(v, { resource = "applications" }) },
+      { for k, v in local.db_task_applications : k => merge(v, { resource = "applications" }) },
       ) : id => {
       env               = a.env
       app               = a.app

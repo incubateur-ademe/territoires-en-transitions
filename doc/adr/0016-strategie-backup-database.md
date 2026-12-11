@@ -13,7 +13,7 @@ Révisé le 2026-12-11 : la rétention passe de `cleanup.sh` au cycle de vie du 
 préfixe (§3).
 Révisé le 2026-12-04 : le backup de la prod et la restauration de la preprod quittent
 GitHub Actions pour des tâches planifiées Coolify, sur le réseau privé des RDB Scaleway,
-qui n'ont pas d'endpoint public (`infra/coolify/db-backup.tf`, `infra/README.md`
+qui n'ont pas d'endpoint public (`infra/coolify/db-tasks.tf`, `infra/README.md`
 « Backups de la BDD de prod »). Les dumps ne transitent plus par GitHub. Les mentions de
 `backup-production`, `restore-staging`, `restore-preprod` et de `restore-database.yml`
 ci-dessous décrivent l'état antérieur : ces workflows sont supprimés, et les bases Supabase

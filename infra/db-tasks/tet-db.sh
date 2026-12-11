@@ -2,23 +2,23 @@
 # Lance une tâche de data_layer/backup avec les scripts de main, récupérés à
 # chaque exécution : ils suivent le schéma (restore-config.yml, clean_data.sql)
 # sans redéployer l'image. Appelé par les tâches planifiées Coolify
-# (infra/coolify/db-backup.tf), ou à la main :
+# (infra/coolify/db-tasks.tf), ou à la main :
 #
-#   docker exec <conteneur> tet-db-backup restore
+#   docker exec <conteneur> tet-db restore-prod-anon
 #
-#   backup          (prod) dump de la prod vers le bucket, puis export
+#   backup-and-export-prod-anon   (prod) dump de la prod vers le bucket, puis export
 #                   anonymisé de ce dump (anon-export.sh) : source de
 #                   la preprod, de prod_anon et des previews. Sans dump, pas
 #                   d'export : le bucket garde celui de la veille, que ses
 #                   lecteurs restaurent à nouveau.
-#   restore         (preprod) restauration de cet export, comme les previews
+#   restore-prod-anon             (preprod) restauration de cet export, comme les previews
 set -eu
 
 repository="https://github.com/incubateur-ademe/territoires-en-transitions.git"
 # Une exécution à la fois : toutes partagent /tmp/backups, que la première à
 # finir viderait sous les pieds de l'autre (tâche planifiée et docker exec).
-exec 9>/tmp/tet-db-backup.lock
-flock -n 9 || { echo "✗ tet-db-backup tourne déjà dans ce conteneur" >&2; exit 1; }
+exec 9>/tmp/tet-db.lock
+flock -n 9 || { echo "✗ tet-db tourne déjà dans ce conteneur" >&2; exit 1; }
 
 work="$(mktemp -d)"
 # backup.sh et restore.sh écrivent dans /tmp/backups : à vider, le conteneur
@@ -31,7 +31,7 @@ echo "data_layer/backup à $(git -C "$work" rev-parse --short HEAD)"
 cd "$work/data_layer/backup"
 
 case "${1:-}" in
-backup)
+backup-and-export-prod-anon)
   # L'export se fait ici, sur le serveur de la prod, et non sur celui de la
   # preprod : le tier data et GitHub restaurent ce fichier, ils ne doivent
   # dépendre que d'un tier au moins aussi sûr qu'eux.
@@ -42,10 +42,9 @@ backup)
   bash backup.sh || { echo "✗ Backup en échec : pas d'export anonymisé" >&2; exit 1; }
   bash anon-export.sh "$dump" || { echo "✗ Export anonymisé en échec" >&2; exit 1; }
   ;;
-restore)
-  # Plus de date : l'ancienne commande `restore 2026-12-01` restaurerait sans
-  # le dire le dernier export.
-  [ "$#" -eq 1 ] || { echo "✗ restore ne prend pas de date : la preprod restaure le dernier export. Une autre date : restore.sh <date> depuis un poste d'opérateur." >&2; exit 2; }
+restore-prod-anon)
+  # Pas de date : seul le dernier export est restauré.
+  [ "$#" -eq 1 ] || { echo "✗ restore-prod-anon ne prend pas de date : la preprod restaure le dernier export. Une autre date : restore.sh <date> depuis un poste d'opérateur." >&2; exit 2; }
   # L'export est déjà passé par clean_data.sql ; restore.sh le rejoue
   # (idempotent) et exige donc le hash.
   : "${RESTORE_ENCRYPTED_PASSWORD:?RESTORE_ENCRYPTED_PASSWORD requis : pas de copie sans anonymisation des mots de passe}"
@@ -58,7 +57,7 @@ restore)
   bash restore.sh "$dump"
   ;;
 *)
-  echo "Usage : tet-db-backup backup | restore" >&2
+  echo "Usage : tet-db backup-and-export-prod-anon | restore-prod-anon" >&2
   exit 2
   ;;
 esac

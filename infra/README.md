@@ -205,7 +205,7 @@ credentials Terraform n'ont pas. Un admin crée donc, une fois :
    - `tet-database-backups` : `ObjectStorageFullAccess` limité à ce projet. Le verrou COMPLIANCE empêche quand même toute suppression de version avant
      l'échéance.
 3. **L'application IAM `tet-database-backups`**, pour les dumps de la BDD de prod faits par
-   la tâche `backup-database` de Coolify :
+   la tâche `backup-and-export-prod-anon` de Coolify :
    - une politique limitée à `tet-database-backups`, avec `ObjectStorageBucketsRead`,
      `ObjectStorageObjectsRead` et `ObjectStorageObjectsWrite`. Pas de `ObjectsDelete` :
      le cycle de vie du bucket fait la rétention. Surtout pas `BucketsWrite` : la clé ne
@@ -893,14 +893,19 @@ et les bases des previews sont jetables.
 ## Backups de la BDD de prod
 
 Les RDB n'ont pas d'endpoint public : le backup et la restauration tournent dans Coolify, sur
-le serveur de leur environnement (`coolify/db-backup.tf`). Les dumps ne passent plus par GitHub. Une application `db-backup` par
-environnement, construite sur le serveur depuis `db-backup/Dockerfile.tftpl`, porte une tâche
-planifiée. `tet-db-backup` récupère `data_layer/backup` de main à chaque exécution.
+le serveur de leur environnement (`coolify/db-tasks.tf`). Les dumps ne passent plus par GitHub. Une application par
+environnement, construite sur le serveur depuis `db-tasks/Dockerfile.tftpl`, porte une tâche
+planifiée. `tet-db` récupère `data_layer/backup` de main à chaque exécution.
 
-| Environnement | Tâche              | Heure (UTC) | Ce qu'elle fait                                                                                |
-| ------------- | ------------------ | ----------- | ---------------------------------------------------------------------------------------------- |
-| prod          | `backup-database`  | 22:00       | `backup.sh` vers `tet-database-backups`, puis `anon-export.sh` de ce dump                      |
-| preprod       | `restore-database` | 02:00       | `restore.sh` de l'export anonymisé de la nuit (`tet-prod-anon`), comme les autres copies         |
+Noms : l'application dit ce qu'elle fait à la base de son environnement, la tâche
+l'opération, et la commande est toujours `tet-db <tâche>`. Le tier data restaure le même
+export sous les mêmes noms.
+
+| Où (Team / environnement) | Application  | Tâche                         | Heure (UTC) | Ce qu'elle fait                                                           |
+| ------------------------- | ------------ | ----------------------------- | ----------- | ------------------------------------------------------------------------- |
+| TeT / production          | `db-backup`  | `backup-and-export-prod-anon` | 22:00       | `backup.sh` vers `tet-database-backups`, puis `anon-export.sh` de ce dump |
+| TeT / preprod             | `db-restore` | `restore-prod-anon`           | 02:00       | `restore.sh` de l'export anonymisé de la nuit (`tet-prod-anon`)            |
+| TeT - Data / production   | `db-restore` | `restore-prod-anon`           | 02:00       | même export dans le schéma `prod_anon` de `tet-stats-pg`                  |
 
 Rétention par le cycle de vie du bucket, par préfixe : tous les dumps sous `daily/`
 (14 jours), celui du lundi aussi sous `weekly/` (28 jours), celui du 1er du mois aussi sous
@@ -909,7 +914,7 @@ COMPLIANCE (14 jours). GitHub n'accède plus au backup complet :
 les secrets `STAGING_DB_URL`, `BACKUP_AWS_SECRET_ACCESS_KEY` et les variables `BACKUP_*`
 de l'environnement GitHub `prod` peuvent être supprimés.
 
-Variables : manifeste (`coolify/env-manifest.tf`, entrée `db-backup`). Secrets à déposer
+Variables : manifeste (`coolify/env-manifest.tf`, entrées `db-task`, `db-backup` et `db-restore`). Secrets à déposer
 (`scripts/coolify-env-secret-set.sh <env> <nom>`) :
 
 | Secret                        | Environnements | Valeur                                                        |
@@ -925,19 +930,19 @@ Variables : manifeste (`coolify/env-manifest.tf`, entrée `db-backup`). Secrets 
 La source du dump est `supabase-cloud-database-url` jusqu'à la phase 2 de la bascule, qui la
 rebranche sur `supabase-database-url` avec le backend.
 
-Mise en service, ou après un changement de `db-backup/` :
+Mise en service, ou après un changement de `db-tasks/` :
 
 ```sh
 terraform -chdir=infra/coolify apply
 APP_ID=prod/db-backup infra/scripts/coolify-deploy.sh
-APP_ID=preprod/db-backup infra/scripts/coolify-deploy.sh
+APP_ID=preprod/db-restore infra/scripts/coolify-deploy.sh
 ```
 
 Lancer une tâche à la main, depuis le serveur :
 
 ```sh
-docker exec <conteneur db-backup> tet-db-backup backup
-docker exec <conteneur db-backup> tet-db-backup restore
+docker exec <conteneur db-backup> tet-db backup-and-export-prod-anon
+docker exec <conteneur db-restore> tet-db restore-prod-anon
 ```
 
 La preprod ne restaure que le dernier export. Une autre date se restaure depuis un poste
@@ -957,8 +962,8 @@ emails et noms ([`clean_data_preview.sql`](../data_layer/backup/clean_data_previ
 Seul le serveur de la prod lit le bucket des backups complets.
 
 ```
-prod (22:00) : backup.sh ── backup-<J>.dump ── restore.sh + ───► tet-prod-anon ─┬─ restore-database (02:00) ────► preprod
-                                               clean_data.sql    (prod-anon.dump) ├─ refresh-prod-mirror (02:00) ─► stats.prod_anon
+prod (22:00) : backup.sh ── backup-<J>.dump ── restore.sh + ───► tet-prod-anon ─┬─ restore-prod-anon (02:00) ──► preprod
+                                               clean_data.sql    (prod-anon.dump) ├─ restore-prod-anon (02:00) ──► stats.prod_anon
                                                (base jetable)                     └─ preview-db-prod.yml (02:00) ─► tet-preview-db/db:prod
 ```
 
@@ -972,9 +977,9 @@ prod (22:00) : backup.sh ── backup-<J>.dump ── restore.sh + ───►
    exécute son SQL ; ils n'ont qu'une clé de lecture de l'export.
    Coût : de la place disque (~3 fois le dump) et de la mémoire sur le serveur de la prod,
    la nuit.
-2. [`prod-mirror/refresh-prod-mirror.sh`](data/prod-mirror/refresh-prod-mirror.sh), tâche
-   planifiée de l'application `prod-mirror` du tier data
-   ([`data/prod-mirror.tf`](data/prod-mirror.tf)) : restaure l'export dans une base de
+2. [`db-restore/tet-db.sh`](data/db-restore/tet-db.sh), tâche `restore-prod-anon`
+   de l'application `db-restore` du tier data
+   ([`data/db-restore.tf`](data/db-restore.tf)) : restaure l'export dans une base de
    travail, sous un rôle `prod_mirror_build` sans droit, recréé à chaque exécution (une archive
    pg_dump exécute son SQL : défense en profondeur ; l'admin de la RDB stats recrée les tables
    depuis leur seule liste de colonnes et y copie les données), y construit les tables `<schéma>_<table>` (types de la prod ramenés à des types
@@ -991,7 +996,7 @@ Mise en place, une fois :
    Renseigner `prod_anon` dans `data/terraform.tfvars` et appliquer `infra/data` : la
    bucket policy cantonne chacune à ce bucket et à son sens.
 2. Déposer la clé de la première dans `prod-anon-s3-*` (prod, ci-dessus).
-3. Dans l'UI de la Team « TeT - Data », application `prod-mirror` : variables
+3. Dans l'UI de la Team « TeT - Data », application `db-restore` : variables
    `PROD_ANON_AWS_ACCESS_KEY_ID` et `PROD_ANON_AWS_SECRET_ACCESS_KEY` (clé de la seconde), puis Deploy.
 
 Le rafraîchissement échoue sans rien changer si l'export manque, s'il perd plus de 10 % des

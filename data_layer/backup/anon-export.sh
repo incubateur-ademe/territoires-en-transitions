@@ -1,7 +1,7 @@
 #!/bin/bash
 # Export anonymisé de la prod (prod-anon.dump), la seule copie de la prod que
 # lisent le schéma prod_anon de la base de stats
-# (infra/data/prod-mirror/refresh-prod-mirror.sh) et la base des previews
+# (infra/data/db-restore/tet-db.sh) et la base des previews
 # (.github/workflows/preview-db-prod.yml).
 #
 # Aussi la source de la preprod. Le dump est restauré par
@@ -12,7 +12,7 @@
 #
 #   anon-export.sh backup-AAAA-MM-JJ.dump
 #
-# Lancé par la tâche de la prod (infra/db-backup/tet-db-backup.sh backup), sur
+# Lancé par la tâche de la prod (infra/db-tasks/tet-db.sh backup-and-export-prod-anon), sur
 # le dump qu'elle vient de faire.
 #
 # Variables :

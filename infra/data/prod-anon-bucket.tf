@@ -3,9 +3,9 @@
 #
 #   prod ── prod-anon.dump, chaque nuit ──► ce bucket ◄── lecture ── tet-data-apps (schéma prod_anon)
 #                                                         ◄── lecture ── GitHub (base des previews, preview-db-prod.yml)
-#                                                         ◄── lecture ── tet-nonprod (preprod, infra/coolify/db-backup.tf)
+#                                                         ◄── lecture ── tet-nonprod (preprod, infra/coolify/db-tasks.tf)
 #
-# La tâche de la prod de infra/coolify (db-backup.tf) y dépose prod-anon.dump :
+# La tâche de la prod de infra/coolify (db-tasks.tf) y dépose prod-anon.dump :
 # le backup du soir passé par restore.sh et clean_data.sql, comme la preprod
 # (data_layer/backup/anon-export.sh). Côté prod et non côté preprod : le tier
 # data et GitHub restaurent ce fichier, et une archive pg_dump exécute son SQL. Ni le tier data ni GitHub ne lisent le
