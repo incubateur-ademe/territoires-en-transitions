@@ -78,8 +78,9 @@ locals {
       domains = {
         app     = ["https://app.territoiresentransitions.fr"]
         backend = ["https://api.territoiresentransitions.fr", "https://app.territoiresentransitions.fr/api"]
-        # www seul : l'apex reste proxifié par Cloudflare, qui le redirige vers www.
-        site = ["https://www.territoiresentransitions.fr"]
+        # www d'abord (URL publique) ; Traefik redirige l'apex vers www
+        # (redirect = "www" plus bas), sans règle Cloudflare.
+        site = ["https://www.territoiresentransitions.fr", "https://territoiresentransitions.fr"]
         # Nouveau nom, que Koyeb ne sert pas (tools y est sur un *.koyeb.app) :
         # https:// d'emblée, /queues demande la clé service role en basic auth.
         # Son enregistrement A doit exister avant le premier déploiement, sinon
@@ -128,8 +129,9 @@ resource "coolify_application_docker_image" "app" {
   docker_registry_image_tag = var.application_initial_image_tag
   ports_exposes             = tostring(each.value.port)
   domains                   = join(",", each.value.domains)
-  redirect                  = "both"
-  is_force_https_enabled    = alltrue([for d in each.value.domains : startswith(d, "https://")])
+  # "www" ajouterait www. devant tout hôte qui n'en a pas : prod/site seulement.
+  redirect               = each.key == "prod/site" ? "www" : "both"
+  is_force_https_enabled = alltrue([for d in each.value.domains : startswith(d, "https://")])
   # Chemin conservé tel quel pour app.…/api (cf. ci-dessus).
   is_stripprefix_enabled = false
   # Hors prod, X-Robots-Tag: noindex, nofollow sur tous les domaines : le site
