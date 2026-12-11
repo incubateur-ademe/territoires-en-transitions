@@ -16,7 +16,7 @@
 # deux clés API : une pour le serveur data, une pour GitHub.
 
 variable "prod_anon" {
-  description = "Applications IAM du bucket de l'export anonymisé : writer_application_id dépose (tâche de la prod de infra/coolify), reader_application_id télécharge (serveur data, GitHub pour les previews). Null (défaut) : pas de bucket."
+  description = "Applications IAM du bucket de l'export anonymisé : writer_application_id dépose (tâche de la prod de infra/coolify), reader_application_id télécharge (serveur data, GitHub pour les previews). Déposer d'abord la clé de la lectrice dans le secret tet-data-prod-anon-reader (prod-mirror.tf). Null (défaut) : pas de bucket."
   type = object({
     writer_application_id = string
     reader_application_id = string

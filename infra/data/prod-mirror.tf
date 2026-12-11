@@ -9,9 +9,10 @@
 # planifiée Coolify y lance refresh-prod-mirror. Rien ne redéploie l'image :
 # après un changement de prod-mirror/, la redéployer depuis l'UI de la Team.
 #
-# La clé de lecture du bucket (PROD_ANON_AWS_ACCESS_KEY_ID, PROD_ANON_AWS_SECRET_ACCESS_KEY) n'est pas
-# dans le state : la saisir dans l'UI de l'application, comme les ressources de
-# Windmill.
+# La clé de lecture du bucket (PROD_ANON_AWS_ACCESS_KEY_ID,
+# PROD_ANON_AWS_SECRET_ACCESS_KEY) vient du secret tet-data-prod-anon-reader,
+# déposé à la main, comme tet-data-metabase-smtp (applications.tf) : le plan
+# échoue s'il manque.
 
 resource "coolify_application_dockerfile" "prod_mirror" {
   count = var.prod_anon == null ? 0 : 1
@@ -33,10 +34,24 @@ resource "coolify_application_dockerfile" "prod_mirror" {
   limits_memory        = "2g"
 }
 
+data "scaleway_secret_version" "prod_anon_reader" {
+  count = var.prod_anon == null ? 0 : 1
+
+  secret_name = "tet-data-prod-anon-reader"
+  revision    = "latest"
+}
+
+locals {
+  # Format du secret : <access key>|<secret key>.
+  prod_anon_reader_key = var.prod_anon == null ? [] : split("|", base64decode(data.scaleway_secret_version.prod_anon_reader[0].data))
+}
+
 resource "coolify_environment_variable" "prod_mirror" {
   for_each = var.prod_anon == null ? {} : {
-    STATS_DB_URL     = module.postgres.private_connection_uri
-    PROD_ANON_BUCKET = local.prod_anon_bucket
+    STATS_DB_URL                    = module.postgres.private_connection_uri
+    PROD_ANON_BUCKET                = local.prod_anon_bucket
+    PROD_ANON_AWS_ACCESS_KEY_ID     = local.prod_anon_reader_key[0]
+    PROD_ANON_AWS_SECRET_ACCESS_KEY = local.prod_anon_reader_key[1]
   }
 
   application_uuid = coolify_application_dockerfile.prod_mirror[0].uuid
