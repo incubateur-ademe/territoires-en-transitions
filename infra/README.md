@@ -1089,9 +1089,8 @@ Coolify, reconfigure le proxy : revérifier ensuite les flags ci-dessus.
   preprod Scaleway à chaque commit de `main` dont la Main CI passe (`coolify-deploy.sh`). `cd-prod`
   promeut en prod les images de la preprod.
   Le token Coolify de la CD vit dans les environnements GitHub `preprod-scaleway` et
-  `prod-scaleway`, tous deux restreints à `main`. L'approbation de l'équipe TeT Admin est
-  portée par l'environnement `prod-approval` (sans secret, restreint à `main`), qu'attendent
-  tous les jobs de déploiement de `cd-prod` : une seule approbation par promotion. Ne pas le remettre en secret du repo : n'importe
+  `prod-scaleway`, tous deux restreints à `main`, sans approbation : tout compte en
+  écriture sur le dépôt peut lancer `cd-prod`. Ne pas le remettre en secret du repo : n'importe
   quelle branche pourrait le lire. Un token Coolify vaut pour toute la Team : celui de la
   preprod peut aussi déployer la prod, d'où la restriction à `main` des deux côtés.
 - **Previews** : `preview-build` construit les images d'une PR labellisée pour une preview (code
