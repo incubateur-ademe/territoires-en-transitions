@@ -1,37 +1,17 @@
 import { appLabels } from '@/app/labels/catalog';
 import type { ColorVariant } from '@tet/design-tokens';
 import {
+  COLLECTIVITE_PCAET_OBLIGATION_LABELS,
   type CollectivitePcaetObligation,
   type PcaetDemandeAvisEtat,
   type PcaetStatutInstruction,
 } from '@tet/domain/demarches';
 
-const STATUT_INSTRUCTION_LABELS: Record<PcaetStatutInstruction, string> = {
-  aucun_depot: appLabels.instructionStatutAucunDepot,
-  en_elaboration: appLabels.instructionStatutEnElaboration,
-  depot_hors_plateforme: appLabels.instructionStatutDepotHorsPlateforme,
-  en_instruction: appLabels.instructionStatutEnInstruction,
-  pas_d_avis_depose: appLabels.instructionStatutPasDAvisDepose,
-  instruit: appLabels.instructionStatutInstruit,
-  adopte: appLabels.instructionStatutAdopte,
-  archive: appLabels.instructionStatutArchive,
-};
-
 /**
- * Le libellé d'un statut.
- *
- * Le même pour tous les services, à une exception près : un dossier en
- * instruction se dit « À instruire » au service qui rend l'avis, et reste « En
- * instruction » pour celui qui ne fait que le suivre — comme l'état de saisine
- * sur l'écran du dossier.
+ * Le libellé d'un statut, celui du domaine : le classeur multi-dépôts le
+ * partage, un dossier s'y lit comme à l'écran.
  */
-export const statutInstructionLabel = (
-  statut: PcaetStatutInstruction,
-  { deposeAvis }: { deposeAvis: boolean }
-): string =>
-  statut === 'en_instruction' && deposeAvis
-    ? appLabels.instructionStatutAInstruire
-    : STATUT_INSTRUCTION_LABELS[statut];
+export { statutInstructionLabel } from '@tet/domain/demarches';
 
 /**
  * Les couleurs suivent le sens et non le cycle : ce qui appelle une action est
@@ -54,11 +34,8 @@ export const STATUT_INSTRUCTION_VARIANTS: Record<
   archive: 'grey',
 };
 
-export const OBLIGATION_LABELS: Record<CollectivitePcaetObligation, string> = {
-  obligatoire: appLabels.demarcheObligationObligatoire,
-  volontaire: appLabels.demarcheObligationVolontaire,
-  non_oblige: appLabels.demarcheObligationNonOblige,
-};
+export const OBLIGATION_LABELS: Record<CollectivitePcaetObligation, string> =
+  COLLECTIVITE_PCAET_OBLIGATION_LABELS;
 
 /**
  * Seule l'obligation ressort, en `info` et non en `error` : une exigence
