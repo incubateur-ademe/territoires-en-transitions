@@ -51,6 +51,30 @@ SQL
 while read -r table; do
   [ -z "$table" ] || fail "$table : ni restaurée ni exclue. L'ajouter à un groupe de restore-config.yml (après les tables qu'elle référence), ou à excluded_tables avec sa raison."
 done <<<"$unclassified"
+# restore.sh restaure les tables dans l'ordre de GROUP_ORDER puis de chaque groupe, clés
+# étrangères actives : une table restaurée avant celle qu'elle référence fait échouer la
+# restauration dès que sa colonne est remplie en prod.
+ordered=$(for group in $(sed -n '/^GROUP_ORDER=(/,/^)/p' restore.sh | grep -Eo '[a-z_]+_group'); do
+  yq -r ".groups.${group}[]" restore-config.yml
+done | qualify | paste -sd, -)
+misordered=$(psql -X -At -v ON_ERROR_STOP=1 -d "$DATABASE_URL" -v ordered="$ordered" <<'SQL'
+with t as (select name, min(ord) as ord
+           from unnest(string_to_array(:'ordered', ',')) with ordinality as u(name, ord)
+           group by name)
+select s.name || ' référence ' || d.name
+from pg_constraint k
+join pg_class sc on sc.oid = k.conrelid join pg_namespace sn on sn.oid = sc.relnamespace
+join pg_class dc on dc.oid = k.confrelid join pg_namespace dn on dn.oid = dc.relnamespace
+join t s on s.name = sn.nspname || '.' || sc.relname
+join t d on d.name = dn.nspname || '.' || dc.relname
+where k.contype = 'f' and d.ord > s.ord
+order by 1;
+SQL
+)
+while read -r pair; do
+  [ -z "$pair" ] || fail "$pair, restaurée après elle. La déplacer après celle-ci dans restore-config.yml."
+done <<<"$misordered"
+
 while read -r table; do
   [ "$(psql -X -At -d "$DATABASE_URL" -v t="$table" <<<"select to_regclass(:'t') is not null")" = t ] \
     || fail "$table : dans excluded_tables mais absente de la base. Retirer la ligne."
@@ -79,4 +103,4 @@ if [ "$errors" -gt 0 ]; then
   echo "$errors erreur(s) dans la classification des données personnelles (data_layer/backup/pii-columns.txt)." >&2
   exit 1
 fi
-echo "Tables : toutes classées. Données personnelles : $(wc -l <<<"$found" | tr -d ' ') colonnes classées."
+echo "Tables : toutes classées, dans l'ordre de leurs clés étrangères. Données personnelles : $(wc -l <<<"$found" | tr -d ' ') colonnes classées."
