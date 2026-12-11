@@ -10,6 +10,7 @@ export const notifiedOnValues = [
   'demarches.pcaet.dossier_transmis_pour_avis',
   'demarches.pcaet.avis_recu',
   'demarches.pcaet.instruction_close',
+  'demarches.pcaet.demarche_publiee',
   'collectivites.documents.fichier_infecte_supprime',
 ] as const;
 
