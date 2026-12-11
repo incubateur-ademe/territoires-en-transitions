@@ -23,6 +23,7 @@ import { useDebouncedCallback } from 'use-debounce';
 import { useListCollectivitesSuivies } from './data/use-list-collectivites-suivies';
 import { useListDossiersInstruction } from './data/use-list-dossiers-instruction';
 import { DossiersInstructionTable } from './dossiers-instruction.table';
+import { ExportDossiersIndicateursButton } from './export-dossiers-indicateurs.button';
 import { SearchDossiersCombobox } from './search-dossiers.combobox';
 import { filterTerritoiresDeTest } from './territoires-de-test';
 
@@ -51,6 +52,7 @@ export const DossiersInstructionPage = ({
     sort,
     direction,
     filtres,
+    selection,
     nbFiltresActifs,
     setFiltres,
     recherche,
@@ -189,20 +191,28 @@ export const DossiersInstructionPage = ({
           />
         ) : (
           <>
-            <SearchDossiersCombobox
-              collectivitesSuivies={collectivitesSuivies}
-              recherche={recherche}
-              filtres={filtres}
-              onFiltresChange={setFiltresTracked}
-              onSearch={(valeur) => {
-                if (valeur.trim()) {
-                  trackRecherche();
-                } else {
-                  trackRecherche.cancel();
-                }
-                setRecherche(valeur);
-              }}
-            />
+            <div className="flex flex-wrap items-end gap-4">
+              <div className="min-w-[20rem] grow">
+                <SearchDossiersCombobox
+                  collectivitesSuivies={collectivitesSuivies}
+                  recherche={recherche}
+                  filtres={filtres}
+                  onFiltresChange={setFiltresTracked}
+                  onSearch={(valeur) => {
+                    if (valeur.trim()) {
+                      trackRecherche();
+                    } else {
+                      trackRecherche.cancel();
+                    }
+                    setRecherche(valeur);
+                  }}
+                />
+              </div>
+              <ExportDossiersIndicateursButton
+                selection={selection}
+                disabled={data.total === 0}
+              />
+            </div>
             {/*
               Pendant le rechargement, `data` répond encore à la recherche
               précédente : le bandeau citerait la nouvelle à tort.

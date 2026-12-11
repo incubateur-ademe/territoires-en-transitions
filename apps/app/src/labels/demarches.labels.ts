@@ -798,6 +798,10 @@ export const demarchesLabels = {
     deposeAvis
       ? 'Les instructions dont vous avez la charge apparaîtront ici.'
       : 'Les dépôts PCAET qui vous sont transmis apparaîtront ici.',
+  /** Tous les dossiers filtrés, pas la seule page affichée. */
+  instructionListeExporterIndicateurs: 'Exporter les indicateurs (Excel)',
+  instructionListeExporterIndicateursAide:
+    'Les indicateurs de tous les dossiers filtrés',
   instructionListeColonneCollectivite: 'Collectivité',
   /**
    * « Pilotes » et non « Contact » : les personnes affichées sont les pilotes
