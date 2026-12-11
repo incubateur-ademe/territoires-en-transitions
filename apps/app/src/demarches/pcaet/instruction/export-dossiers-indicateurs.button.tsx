@@ -2,12 +2,14 @@
 
 import { appLabels } from '@/app/labels/catalog';
 import { Button } from '@tet/ui';
+import { useIsPcaetExportEnabled } from '../exports/use-is-pcaet-export-enabled';
 import { useExportDossiersIndicateurs } from './data/use-export-dossiers-indicateurs';
 import type { DossiersInstructionSelection } from './data/use-list-dossiers-instruction';
 
 /**
  * Les indicateurs de tous les dossiers que retiennent les filtres de la liste,
- * en un classeur. L'événement est capturé par le serveur.
+ * en un classeur. L'événement est capturé par le serveur. Derrière le flag
+ * `is-pcaet-export-enabled`, comme les classeurs d'un dépôt.
  */
 export const ExportDossiersIndicateursButton = ({
   selection,
@@ -17,7 +19,12 @@ export const ExportDossiersIndicateursButton = ({
   /** Aucun dossier ne passe les filtres : rien à exporter. */
   disabled: boolean;
 }) => {
+  const isEnabled = useIsPcaetExportEnabled();
   const archive = useExportDossiersIndicateurs(selection);
+
+  if (!isEnabled) {
+    return null;
+  }
 
   if (archive.status === 'downloading') {
     return (
