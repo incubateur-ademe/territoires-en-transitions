@@ -6,7 +6,6 @@ import {
   PLAN_SECTEURS_LISTE,
   usePlanSecteursVue,
 } from '@/app/plans/plans/secteurs-counts/use-plan-secteurs-vue';
-import { useSidePanel } from '@/app/ui/layout/side-panel/side-panel.context';
 import { Alert, Button, Icon, InlineLink } from '@tet/ui';
 import { cn } from '@tet/ui/utils/cn';
 import { useVerifyPlan } from './data/use-verify-plan';
@@ -80,20 +79,21 @@ export const ImportedPlanBanner = ({
   planId,
   isSecteursConcerne,
   secteursARenseigner,
+  isVerificationReady,
   demarcheUrl,
 }: {
   planId: number;
   /** Plan transmis avec une démarche PCAET : ses secteurs sont exigés. */
   isSecteursConcerne: boolean;
   secteursARenseigner: number;
+  /** Démarche et secteurs chargés : sinon, la validation risque un refus. */
+  isVerificationReady: boolean;
   /** Démarche qui tient le plan : le toast de validation y ramène. */
   demarcheUrl?: string;
 }) => {
   const { mutate: verifyPlan, isPending } = useVerifyPlan(planId, {
     demarcheUrl,
   });
-  // Validé, le plan n'a plus rien à vérifier : le panneau des secteurs se ferme.
-  const { setPanel } = useSidePanel();
 
   const steps: BannerStep[] = [
     ...(isSecteursConcerne
@@ -132,13 +132,8 @@ export const ImportedPlanBanner = ({
                 <Button
                   size="sm"
                   icon="check-line"
-                  onClick={() =>
-                    verifyPlan(
-                      { planId },
-                      { onSuccess: () => setPanel({ type: 'close' }) }
-                    )
-                  }
-                  disabled={isPending}
+                  onClick={() => verifyPlan({ planId })}
+                  disabled={!isVerificationReady || isPending}
                   dataTest="plans.imported-plan-banner.valider"
                 >
                   {appLabels.planImporteValider}

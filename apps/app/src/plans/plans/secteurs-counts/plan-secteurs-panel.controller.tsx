@@ -72,5 +72,16 @@ export const PlanSecteursPanelController = ({
       setPanel({ type: 'close' });
     }
   }, [aRenseigner, isOuvert, isPlanAVerifier, setToast, setPanel]);
+
+  // Plan validé depuis le bandeau, qui se démonte alors : c'est ici, toujours
+  // monté, que le panneau se ferme.
+  const previousIsPlanAVerifier = useRef(isPlanAVerifier);
+  useEffect(() => {
+    const wasAVerifier = previousIsPlanAVerifier.current;
+    previousIsPlanAVerifier.current = isPlanAVerifier;
+    if (isOuvert && wasAVerifier && !isPlanAVerifier) {
+      setPanel({ type: 'close' });
+    }
+  }, [isOuvert, isPlanAVerifier, setPanel]);
   return null;
 };

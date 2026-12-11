@@ -13,7 +13,7 @@ export const useListPlanSecteursCounts = (
   const isEnabled = useIsFeatureFlagEnabled('is-fiche-secteurs-enabled');
   const sortedPlanIds = [...new Set(planIds)].sort((a, b) => a - b);
 
-  const { data } = useQuery(
+  const { data, isLoading } = useQuery(
     trpc.plans.fiches.listPlanSecteursCounts.queryOptions(
       { collectiviteId, planIds: sortedPlanIds },
       { enabled: isEnabled && sortedPlanIds.length > 0 }
@@ -22,6 +22,7 @@ export const useListPlanSecteursCounts = (
 
   return {
     isEnabled,
+    isLoading,
     countsByPlanId: new Map(data?.map((counts) => [counts.planId, counts])),
   };
 };
