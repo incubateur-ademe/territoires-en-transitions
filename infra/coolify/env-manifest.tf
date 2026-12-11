@@ -540,8 +540,9 @@ locals {
       # Dump de la base servie : Supabase Cloud jusqu'à la phase 2, qui
       # rebranche cette clé sur supabase-database-url (RDB), avec le backend.
       # BACKEND_URL : version notée à côté du dump. Bucket des dumps complets :
-      # outputs de infra/platform, clé de l'application IAM qui y écrit et
-      # purge (backup.sh, cleanup.sh). Puis export anonymisé (anon-export.sh).
+      # outputs de infra/platform, clé de l'application IAM qui y écrit
+      # (backup.sh), sans droit de suppression. Puis export anonymisé
+      # (anon-export.sh).
       db-backup = merge(local.coolify_env_common["db-backup"], {
         FROM_DB_URL                  = { secret = "supabase-cloud-database-url" }
         BACKEND_URL                  = { value = local.coolify_env_settings.prod.backend_url }

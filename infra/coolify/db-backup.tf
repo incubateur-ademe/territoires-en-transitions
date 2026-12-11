@@ -9,8 +9,8 @@
 # récupère data_layer/backup de main à chaque exécution, comme le faisait le
 # workflow : les scripts suivent le schéma sans redéployer l'image.
 #
-#   prod     dump vers tet-database-backups, rétention (cleanup.sh), puis ce
-#            dump passé par restore.sh et clean_data.sql et exporté vers
+#   prod     dump vers tet-database-backups (rétention par le cycle de vie
+#            du bucket, infra/platform), puis ce dump passé par restore.sh et clean_data.sql et exporté vers
 #            tet-prod-anon (anon-export.sh) :
 #            source de la preprod, du schéma prod_anon de la base de stats
 #            (infra/data/prod-mirror.tf) et de la base des previews
