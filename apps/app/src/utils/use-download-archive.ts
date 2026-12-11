@@ -1,7 +1,11 @@
 import { appLabels } from '@/app/labels/catalog';
 import { isAbortError } from '@/app/utils/is-abort-error';
 import { saveBlob } from '@/app/utils/save-blob';
-import { useApiClient } from '@/app/utils/use-api-client';
+import {
+  ApiError,
+  useApiClient,
+  type JSONValue,
+} from '@/app/utils/use-api-client';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
@@ -18,12 +22,22 @@ export const useDownloadArchive = ({
   mutationKey,
   route,
   params,
+  method = 'GET',
+  errorKeysByStatus,
   onSaved,
   onSettled,
 }: {
   mutationKey: readonly unknown[];
   route: string;
-  params?: Record<string, string | number>;
+  /** En paramètres de requête pour un GET, en corps JSON pour un POST. */
+  params?: Record<string, JSONValue>;
+  /** POST quand les paramètres ne tiennent pas dans l'URL (tableaux, filtres). */
+  method?: 'GET' | 'POST';
+  /**
+   * Le code d'erreur (`appLabels.erreursApi`) d'un statut HTTP, pour qu'un
+   * refus attendu dise sa cause plutôt que le message générique.
+   */
+  errorKeysByStatus?: Partial<Record<number, string>>;
   /** Appelé une fois le fichier enregistré ; ni en échec, ni sur annulation. */
   onSaved?: () => void;
   /** Appelé à la fin du téléchargement, qu'il ait abouti ou non. */
@@ -50,11 +64,10 @@ export const useDownloadArchive = ({
       abortController.current = controller;
 
       try {
-        const { blob, filename } = await apiClient.getAsBlob({
-          route,
-          params,
-          signal: controller.signal,
-        });
+        const { blob, filename } = await apiClient.getAsBlob(
+          { route, params, signal: controller.signal },
+          method
+        );
 
         if (!filename) {
           throw new Error(
@@ -67,7 +80,14 @@ export const useDownloadArchive = ({
         if (isAbortError(error)) {
           return false;
         }
-        throw error;
+        const errorKey =
+          error instanceof ApiError
+            ? errorKeysByStatus?.[error.statusCode]
+            : undefined;
+        // Lu par le toast des mutations, comme le `data.errorKey` de tRPC.
+        throw errorKey && error instanceof ApiError
+          ? Object.assign(error, { data: { errorKey } })
+          : error;
       } finally {
         if (abortController.current === controller) {
           abortController.current = null;

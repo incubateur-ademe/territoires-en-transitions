@@ -474,6 +474,8 @@ export const appLabels = {
       'Les pièces attendues après les avis (délibération d’adoption…) doivent être déposées pour publier la démarche.',
     EXPORT_GENERATION_ERROR:
       'L’export des données n’a pas pu être généré, réessayez.',
+    EXPORT_TROP_DE_DEPOTS:
+      'L’export est limité à 500 dépôts : resserrez les filtres de la liste.',
     DEMARCHE_PCAET_NON_MODIFIABLE:
       'Cette partie du dossier n’est plus modifiable au statut actuel de la démarche.',
     JOB_NOT_RESUMABLE:

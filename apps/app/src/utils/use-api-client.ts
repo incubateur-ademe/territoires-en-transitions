@@ -3,7 +3,7 @@ import { useUserContext } from '@tet/api/users';
 import { isNil } from 'es-toolkit';
 import { getFileNameFromResponse } from './get-filename-from-response';
 
-type JSONValue =
+export type JSONValue =
   | string
   | number
   | boolean
@@ -25,7 +25,7 @@ type ResponseError = {
   path: string;
 };
 
-class ApiError extends Error {
+export class ApiError extends Error {
   statusCode: number;
 
   constructor({ message, status }: ResponseError) {

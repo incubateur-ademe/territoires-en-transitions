@@ -83,6 +83,10 @@ export type NbFiltresActifs = {
   departements: number;
 };
 
+export type DossiersInstructionSelection = ReturnType<
+  typeof useListDossiersInstruction
+>['selection'];
+
 export const useListDossiersInstruction = (serviceId: number) => {
   const trpc = useTRPC();
 
@@ -117,24 +121,28 @@ export const useListDossiersInstruction = (serviceId: number) => {
     history: 'replace',
   });
 
+  /**
+   * Ce qui choisit et ordonne les lignes, pagination exceptée : ce que reprend
+   * l'export des dossiers, pour exporter ce que l'agent voit.
+   */
+  const selection = {
+    collectiviteId: serviceId,
+    sort,
+    direction,
+    statuts,
+    // Un filtre vide n'est pas un filtre : l'omettre laisse le serveur
+    // répondre pour tout le périmètre.
+    obligations: obligations.length > 0 ? obligations : undefined,
+    regionCodes: regions.length > 0 ? regions : undefined,
+    departementCodes: departements.length > 0 ? departements : undefined,
+    collectiviteIds: collectivites.length > 0 ? collectivites : undefined,
+    // Le serveur refuse une recherche vide une fois rognée.
+    recherche: recherche.trim() || undefined,
+  };
+
   const { data, isLoading, isError, isPlaceholderData, refetch } = useQuery(
     trpc.demarches.pcaet.listDossiersInstruction.queryOptions(
-      {
-        collectiviteId: serviceId,
-        page,
-        limit: LIMIT,
-        sort,
-        direction,
-        statuts,
-        // Un filtre vide n'est pas un filtre : l'omettre laisse le serveur
-        // répondre pour tout le périmètre.
-        obligations: obligations.length > 0 ? obligations : undefined,
-        regionCodes: regions.length > 0 ? regions : undefined,
-        departementCodes: departements.length > 0 ? departements : undefined,
-        collectiviteIds: collectivites.length > 0 ? collectivites : undefined,
-        // Le serveur refuse une recherche vide une fois rognée.
-        recherche: recherche.trim() || undefined,
-      },
+      { ...selection, page, limit: LIMIT },
       {
         /**
          * Garder la page précédente le temps du rechargement.
@@ -205,6 +213,7 @@ export const useListDossiersInstruction = (serviceId: number) => {
     sort,
     direction,
     filtres: { statuts, obligations, regions, departements, collectivites },
+    selection,
     nbFiltresActifs: {
       statuts: estDefautStatuts(statuts) ? 0 : statuts.length,
       obligations: obligations.length,
