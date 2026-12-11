@@ -205,14 +205,14 @@ credentials Terraform n'ont pas. Un admin crée donc, une fois :
    - `tet-database-backups` : `ObjectStorageFullAccess` limité à ce projet. Le verrou COMPLIANCE empêche quand même toute suppression de version avant
      l'échéance.
 3. **L'application IAM `tet-database-backups`**, pour les dumps de la BDD de prod faits par
-   GitHub Actions :
+   la tâche `backup-database` de Coolify :
    - une politique limitée à `tet-database-backups`, avec `ObjectStorageBucketsRead`,
-     `ObjectStorageObjectsRead`, `ObjectStorageObjectsWrite` et
-     `ObjectStorageObjectsDelete`. Surtout pas `BucketsWrite` : la clé ne doit toucher ni
-     le cycle de vie, ni le verrou, ni la politique du bucket ;
+     `ObjectStorageObjectsRead` et `ObjectStorageObjectsWrite`. Pas de `ObjectsDelete` :
+     le cycle de vie du bucket fait la rétention. Surtout pas `BucketsWrite` : la clé ne
+     doit toucher ni le cycle de vie, ni le verrou, ni la politique du bucket ;
    - une clé d'API dont le **projet par défaut est `tet-database-backups`** (l'API S3 résout
-     les buckets dans le projet par défaut de la clé). Sa clé va dans
-   l'environnement GitHub `prod` (cf. [Backups de la BDD de prod](#backups-de-la-bdd-de-prod)).
+     les buckets dans le projet par défaut de la clé). Sa clé va dans les secrets Coolify
+   de la prod (cf. [Backups de la BDD de prod](#backups-de-la-bdd-de-prod)).
 4. **Pour `infra/prod`** (bucket de rencontres, [`prod/rencontres.tf`](prod/rencontres.tf)) :
    - le groupe IAM `tet-admin`, avec pour membres **toutes** les identités qui appliquent
      `infra/prod` : ce sont les seules autorisées par les bucket policies de `tet-prod`
@@ -899,11 +899,13 @@ planifiée. `tet-db-backup` récupère `data_layer/backup` de main à chaque ex�
 
 | Environnement | Tâche              | Heure (UTC) | Ce qu'elle fait                                                                                |
 | ------------- | ------------------ | ----------- | ---------------------------------------------------------------------------------------------- |
-| prod          | `backup-database`  | 22:00       | `backup.sh` vers `tet-database-backups`, `cleanup.sh` (rétention), puis `anon-export.sh` de ce dump |
+| prod          | `backup-database`  | 22:00       | `backup.sh` vers `tet-database-backups`, puis `anon-export.sh` de ce dump                      |
 | preprod       | `restore-database` | 02:00       | `restore.sh` de l'export anonymisé de la nuit (`tet-prod-anon`), comme les autres copies         |
 
-Rétention de `cleanup.sh` : tout sur 14 jours, puis 1 par semaine jusqu'à 4 semaines, puis 1
-par mois jusqu'à 12 mois. Object Lock COMPLIANCE (14 jours). GitHub n'accède plus au backup complet :
+Rétention par le cycle de vie du bucket, par préfixe : tous les dumps sous `daily/`
+(14 jours), celui du lundi aussi sous `weekly/` (28 jours), celui du 1er du mois aussi sous
+`monthly/` (365 jours). La clé de la tâche n'a donc pas le droit de supprimer. Object Lock
+COMPLIANCE (14 jours). GitHub n'accède plus au backup complet :
 les secrets `STAGING_DB_URL`, `BACKUP_AWS_SECRET_ACCESS_KEY` et les variables `BACKUP_*`
 de l'environnement GitHub `prod` peuvent être supprimés.
 
@@ -912,7 +914,7 @@ Variables : manifeste (`coolify/env-manifest.tf`, entrée `db-backup`). Secrets 
 
 | Secret                        | Environnements | Valeur                                                        |
 | ----------------------------- | -------------- | ------------------------------------------------------------- |
-| `backup-s3-access-key-id`     | prod           | access key de l'application IAM qui écrit et purge `tet-database-backups` |
+| `backup-s3-access-key-id`     | prod           | access key de l'application IAM qui écrit dans `tet-database-backups` |
 | `backup-s3-secret-access-key` | prod           | secret key de la même application                             |
 | `restore-encrypted-password`  | prod, preprod  | hash bcrypt posé sur tous les comptes restaurés (`$2a$10$…`), le même des deux côtés |
 | `prod-anon-s3-access-key-id`     | prod    | access key de l'application IAM qui dépose dans `tet-prod-anon` |

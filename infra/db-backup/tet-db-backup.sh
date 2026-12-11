@@ -6,8 +6,8 @@
 #
 #   docker exec <conteneur> tet-db-backup restore
 #
-#   backup          (prod) dump de la prod vers le bucket, rétention, puis
-#                   export anonymisé de ce dump (anon-export.sh) : source de
+#   backup          (prod) dump de la prod vers le bucket, puis export
+#                   anonymisé de ce dump (anon-export.sh) : source de
 #                   la preprod, de prod_anon et des previews. Sans dump, pas
 #                   d'export : le bucket garde celui de la veille, que ses
 #                   lecteurs restaurent à nouveau.
@@ -40,10 +40,7 @@ backup)
   # le disque : rien à retélécharger.
   dump="/tmp/backups/backup-$(date -u +%Y-%m-%d).dump"
   bash backup.sh || { echo "✗ Backup en échec : pas d'export anonymisé" >&2; exit 1; }
-  status=0
-  bash cleanup.sh || { status=1; echo "✗ Rétention en échec" >&2; }
-  bash anon-export.sh "$dump" || { status=1; echo "✗ Export anonymisé en échec" >&2; }
-  exit "$status"
+  bash anon-export.sh "$dump" || { echo "✗ Export anonymisé en échec" >&2; exit 1; }
   ;;
 restore)
   # Plus de date : l'ancienne commande `restore 2026-12-01` restaurerait sans
