@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { TrackedEventPropertyValue } from '@tet/backend/utils/tracking/event-tracker.interface';
 import { TrackingService } from '@tet/backend/utils/tracking/tracking.service';
+import type { CollectiviteType } from '@tet/domain/collectivites';
 import { DemarchePcaetRefRepository } from '../demarche-pcaet-ref.repository';
 import type {
   ContexteDemandeAvis,
@@ -12,6 +13,7 @@ import {
 } from './demarche-pcaet-tracking.constants';
 import {
   buildDemarchePcaetEventProperties,
+  buildDemarchePcaetServiceEventProperties,
   daysBetween,
   getDemarchePcaetDistinctId,
   type DemarchePcaetTrackingContext,
@@ -123,6 +125,30 @@ export class DemarchePcaetTrackingService {
       .catch((error) =>
         this.logger.warn(`Événement ${event} non émis : ${error}`)
       );
+  }
+
+  /**
+   * Une action d'un service instructeur sur plusieurs dossiers à la fois —
+   * l'export de sa liste. Aucune démarche n'en est le sujet : le groupe est le
+   * service lui-même.
+   */
+  trackService(
+    event: DemarchePcaetEvent,
+    service: { collectiviteId: number; instructeurType: CollectiviteType },
+    {
+      userId,
+      properties,
+    }: {
+      userId: string;
+      properties?: Record<string, TrackedEventPropertyValue>;
+    }
+  ): void {
+    this.trackingService.capture({
+      distinctId: userId,
+      event,
+      properties: buildDemarchePcaetServiceEventProperties(service, properties),
+      groups: { collectivite: String(service.collectiviteId) },
+    });
   }
 
   /** Lecture d'un dossier par un service instructeur. */

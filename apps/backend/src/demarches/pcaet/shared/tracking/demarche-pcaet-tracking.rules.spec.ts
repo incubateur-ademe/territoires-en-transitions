@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildDemarchePcaetEventProperties,
+  buildDemarchePcaetServiceEventProperties,
   daysBetween,
   getDemarchePcaetDistinctId,
 } from './demarche-pcaet-tracking.rules';
@@ -65,6 +66,37 @@ describe('buildDemarchePcaetEventProperties', () => {
     );
     expect(properties.demarche_obligation).toBeUndefined();
     expect(properties.instructeur_type).toBeUndefined();
+  });
+});
+
+describe('buildDemarchePcaetServiceEventProperties', () => {
+  const service = { collectiviteId: 99, instructeurType: 'dreal' as const };
+
+  it('porte le service et l’acteur, et passe les propriétés de l’événement en snake_case', () => {
+    expect(
+      buildDemarchePcaetServiceEventProperties(service, {
+        nbDepots: 2,
+        nbDepotsProvisoires: 1,
+      })
+    ).toEqual({
+      nb_depots: 2,
+      nb_depots_provisoires: 1,
+      acteur: 'instructeur',
+      instructeur_type: 'dreal',
+      instructeur_collectivite_id: 99,
+    });
+  });
+
+  it('ne laisse pas l’événement écraser les propriétés communes', () => {
+    expect(
+      buildDemarchePcaetServiceEventProperties(service, {
+        acteur: 'collectivite',
+        instructeurCollectiviteId: 1,
+      })
+    ).toMatchObject({
+      acteur: 'instructeur',
+      instructeur_collectivite_id: 99,
+    });
   });
 });
 
