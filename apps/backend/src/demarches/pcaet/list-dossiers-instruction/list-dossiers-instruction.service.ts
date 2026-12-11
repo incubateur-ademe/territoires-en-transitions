@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ServiceSecondArg } from '@tet/backend/utils/nest/service-second-arg.utils';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
+import type { CollectiviteType } from '@tet/domain/collectivites';
 import {
   peutDeposerAvisInstructeur,
   peutDeposerAvisSaisine,
@@ -14,8 +15,11 @@ import {
   ListDossiersInstructionError,
   ListDossiersInstructionErrorEnum,
 } from './list-dossiers-instruction.errors';
-import { ListDossiersInstructionInput } from './list-dossiers-instruction.input';
-import {
+import type {
+  ListDossiersInstructionInput,
+  ListDossiersInstructionSelection,
+} from './list-dossiers-instruction.input';
+import type {
   DossierInstructionLigne,
   ListDossiersInstructionOutput,
 } from './list-dossiers-instruction.output';
@@ -31,6 +35,19 @@ import {
   trieSurLesPilotes,
 } from './list-dossiers-instruction.rules';
 
+/** Voir `ListDossiersInstructionService.selectDossiers`. */
+export type DossiersSelection = {
+  instructeurType: CollectiviteType;
+  /** Tout le périmètre, filtres ignorés. */
+  lignes: DossierInstructionLigne[];
+  /** Les lignes que retiennent les filtres, triées, toutes pages confondues. */
+  retenues: DossierInstructionLigne[];
+  isRechercheApprochee: boolean;
+  countByStatut: ListDossiersInstructionOutput['countByStatut'];
+  stats: ListDossiersInstructionOutput['stats'];
+  perimetreRegions: ListDossiersInstructionOutput['perimetreRegions'];
+};
+
 @Injectable()
 export class ListDossiersInstructionService {
   constructor(
@@ -45,6 +62,61 @@ export class ListDossiersInstructionService {
   ): Promise<
     Result<ListDossiersInstructionOutput, ListDossiersInstructionError>
   > {
+    const selectionResult = await this.selectDossiers(input, { user, tx });
+    if (!selectionResult.success) {
+      return selectionResult;
+    }
+    const {
+      lignes,
+      retenues,
+      isRechercheApprochee,
+      countByStatut,
+      stats,
+      perimetreRegions,
+    } = selectionResult.data;
+
+    // Une page hors plage rend la dernière page garnie, et non un tableau vide
+    // que l'écran expliquerait par « aucun dossier ne correspond à ces filtres »
+    // pendant que la pagination en annonce deux. Cela arrive sans rien faire de
+    // travers : un lien partagé, ou un filtre resserré depuis la page 4.
+    const nbPages = Math.max(1, Math.ceil(retenues.length / input.limit));
+    const page = Math.min(input.page, nbPages);
+    const debut = (page - 1) * input.limit;
+    const affichees = retenues.slice(debut, debut + input.limit);
+
+    return success({
+      // Les pilotes ne se chargent que pour la page affichée : sur un
+      // périmètre national, les demander pour tout le territoire serait une
+      // requête d'un millier de démarches pour vingt-cinq lignes.
+      items: trieSurLesPilotes(input.sort)
+        ? affichees
+        : await this.avecPilotes(affichees, tx),
+      total: retenues.length,
+      isRechercheApprochee,
+      totalPerimetre: lignes.length,
+      page,
+      limit: input.limit,
+      countByStatut,
+      perimetreRegions,
+      perimetreDepartements: listerDepartements(lignes),
+      stats,
+    });
+  }
+
+  /**
+   * Les lignes du suivi que retiennent les filtres, triées, **avant
+   * pagination** : ce que montre l'écran, page après page. L'export des
+   * dossiers part de la même sélection, pour exporter ce que l'agent voit.
+   *
+   * `lignes` garde tout le périmètre, filtres ignorés, et chaque dépôt de Supra
+   * avec tous ses EPCI couverts ; dans `retenues`, un dépôt de Supra ne garde
+   * que les sous-lignes qui passent les filtres. Les pilotes ne sont chargés
+   * que pour un tri qui les demande.
+   */
+  async selectDossiers(
+    input: ListDossiersInstructionSelection,
+    { user, tx }: ServiceSecondArg
+  ): Promise<Result<DossiersSelection, ListDossiersInstructionError>> {
     const permissionResult =
       await this.depotPermissionsService.canListerDemandes(
         input.collectiviteId,
@@ -144,7 +216,6 @@ export class ListDossiersInstructionService {
       const retenue = filtrerLigne(ligne, input, { allowTypos });
       return retenue === null ? [] : [retenue];
     });
-    const isRechercheApprochee = allowTypos && filtrees.length > 0;
 
     // Trier par pilote demande de les connaître avant de paginer. Le coût est
     // assumé — il ne se paie que sur ce tri, et l'agent l'a demandé.
@@ -152,33 +223,14 @@ export class ListDossiersInstructionService {
       ? await this.avecPilotes(filtrees, tx)
       : filtrees;
 
-    const triees = trierDossiers(avantTri, input.sort, input.direction);
-
-    // Une page hors plage rend la dernière page garnie, et non un tableau vide
-    // que l'écran expliquerait par « aucun dossier ne correspond à ces filtres »
-    // pendant que la pagination en annonce deux. Cela arrive sans rien faire de
-    // travers : un lien partagé, ou un filtre resserré depuis la page 4.
-    const nbPages = Math.max(1, Math.ceil(triees.length / input.limit));
-    const page = Math.min(input.page, nbPages);
-    const debut = (page - 1) * input.limit;
-    const affichees = triees.slice(debut, debut + input.limit);
-
     return success({
-      // Les pilotes ne se chargent que pour la page affichée : sur un
-      // périmètre national, les demander pour tout le territoire serait une
-      // requête d'un millier de démarches pour vingt-cinq lignes.
-      items: trieSurLesPilotes(input.sort)
-        ? affichees
-        : await this.avecPilotes(affichees, tx),
-      total: triees.length,
-      isRechercheApprochee,
-      totalPerimetre: lignes.length,
-      page,
-      limit: input.limit,
+      instructeurType,
+      lignes,
+      retenues: trierDossiers(avantTri, input.sort, input.direction),
+      isRechercheApprochee: allowTypos && filtrees.length > 0,
       countByStatut,
-      perimetreRegions,
-      perimetreDepartements: listerDepartements(lignes),
       stats,
+      perimetreRegions,
     });
   }
 

@@ -70,3 +70,14 @@ export const listDossiersInstructionInputSchema = z.object({
 export type ListDossiersInstructionInput = z.infer<
   typeof listDossiersInstructionInputSchema
 >;
+
+/**
+ * Ce qui choisit et ordonne les lignes, sans la pagination : la sélection que
+ * partagent la liste et l'export des dossiers.
+ */
+export const listDossiersInstructionSelectionSchema =
+  listDossiersInstructionInputSchema.omit({ page: true, limit: true });
+
+export type ListDossiersInstructionSelection = z.infer<
+  typeof listDossiersInstructionSelectionSchema
+>;
