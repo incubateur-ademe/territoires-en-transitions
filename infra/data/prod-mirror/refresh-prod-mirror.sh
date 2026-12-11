@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Reconstruit le schéma prod_anon de la base de stats : les données de
-# prod anonymisées, les mêmes que la preprod, à J-1. Source : l'export déposé
+# prod anonymisées, les mêmes que la preprod, du backup de 22:00 UTC. Source : l'export déposé
 # chaque nuit par la tâche de la prod (data_layer/backup/anon-export.sh, restore.sh
 # et clean_data.sql dans une base jetable). Tourne sur le serveur data : aucune
 # connexion vers la prod, seulement vers le bucket d'export et la RDB stats.

@@ -899,8 +899,8 @@ planifiée. `tet-db-backup` récupère `data_layer/backup` de main à chaque ex�
 
 | Environnement | Tâche              | Heure (UTC) | Ce qu'elle fait                                                                                |
 | ------------- | ------------------ | ----------- | ---------------------------------------------------------------------------------------------- |
-| prod          | `backup-database`  | 22:00       | `backup.sh` vers `tet-database-backups`, `cleanup.sh` (rétention), puis `anon-export.sh` du dump de la veille |
-| preprod       | `restore-database` | 21:00       | dump de la veille (D-1) : `restore.sh` anonymisé par `clean_data.sql`                            |
+| prod          | `backup-database`  | 22:00       | `backup.sh` vers `tet-database-backups`, `cleanup.sh` (rétention), puis `anon-export.sh` de ce dump |
+| preprod       | `restore-database` | 02:00       | `restore.sh` de l'export anonymisé de la nuit (`tet-prod-anon`), comme les autres copies         |
 
 Rétention de `cleanup.sh` : tout sur 14 jours, puis 1 par semaine jusqu'à 4 semaines, puis 1
 par mois jusqu'à 12 mois. Object Lock COMPLIANCE (14 jours). GitHub n'accède plus au backup complet :
@@ -914,11 +914,11 @@ Variables : manifeste (`coolify/env-manifest.tf`, entrée `db-backup`). Secrets 
 | ----------------------------- | -------------- | ------------------------------------------------------------- |
 | `backup-s3-access-key-id`     | prod           | access key de l'application IAM qui écrit et purge `tet-database-backups` |
 | `backup-s3-secret-access-key` | prod           | secret key de la même application                             |
-| `backup-s3-access-key-id`     | preprod        | access key d'une autre application IAM, en lecture seule (`ObjectStorageReadOnly` sur le projet `tet-database-backups`) : jamais la clé d'écriture sur le serveur nonprod, qui pourrait y déposer un faux dump |
-| `backup-s3-secret-access-key` | preprod        | secret key de cette application lectrice                      |
 | `restore-encrypted-password`  | prod, preprod  | hash bcrypt posé sur tous les comptes restaurés (`$2a$10$…`), le même des deux côtés |
 | `prod-anon-s3-access-key-id`     | prod    | access key de l'application IAM qui dépose dans `tet-prod-anon` |
 | `prod-anon-s3-secret-access-key` | prod    | secret key de la même application                                       |
+| `prod-anon-s3-access-key-id`     | preprod | access key de l'application IAM qui lit `tet-prod-anon` : jamais celle qui dépose sur le serveur nonprod, qui pourrait y déposer un faux export |
+| `prod-anon-s3-secret-access-key` | preprod | secret key de cette application lectrice                                |
 
 La source du dump est `supabase-cloud-database-url` jusqu'à la phase 2 de la bascule, qui la
 rebranche sur `supabase-database-url` avec le backend.
@@ -931,12 +931,15 @@ APP_ID=prod/db-backup infra/scripts/coolify-deploy.sh
 APP_ID=preprod/db-backup infra/scripts/coolify-deploy.sh
 ```
 
-Lancer une tâche à la main, ou restaurer une autre date, depuis le serveur :
+Lancer une tâche à la main, depuis le serveur :
 
 ```sh
 docker exec <conteneur db-backup> tet-db-backup backup
-docker exec <conteneur db-backup> tet-db-backup restore 2026-12-01   # ou latest
+docker exec <conteneur db-backup> tet-db-backup restore
 ```
+
+La preprod ne restaure que le dernier export. Une autre date se restaure depuis un poste
+d'opérateur, avec `data_layer/backup/restore.sh <date>` et une clé de lecture des backups.
 
 Le bucket a son propre projet, `tet-database-backups` : les permissions IAM Object Storage
 valent pour un projet entier, et les dumps ne sont pas chiffrés. Dans un projet partagé,
@@ -946,26 +949,25 @@ une autre clé pourrait les lire, ou déposer un faux dump que `restore.sh` rest
 
 Une seule anonymisation, chaque nuit, pour toutes les copies de la prod : la preprod, le
 schéma `prod_anon` de `tet-stats-pg` et la base des previews `preview-db-prod-anon`. Toutes
-passent par `restore.sh`, `restore-config.yml` et `clean_data.sql`, et ont donc les mêmes
-données. Seules les previews, publiques et ouvertes à l'inscription, pseudonymisent en plus
+lisent le même export (`restore.sh`, `restore-config.yml` et `clean_data.sql`) et ont donc
+les mêmes données, celles du backup de la veille au soir. Seules les previews, publiques et ouvertes à l'inscription, pseudonymisent en plus
 emails et noms ([`clean_data_preview.sql`](../data_layer/backup/clean_data_preview.sql)).
-Ni le tier data ni GitHub ne lisent le bucket des backups complets.
+Seul le serveur de la prod lit le bucket des backups complets.
 
 ```
-                       nonprod (21:00) : restore.sh ───────────────────► preprod
-backup-<veille>.dump ─┤
-                       prod (22:00, après le backup) : restore.sh + ───► tet-prod-anon ─┬─ refresh-prod-mirror (02:00) ─► stats.prod_anon
-                         clean_data.sql (base jetable)               (prod-anon.dump) └─ preview-db-prod.yml (02:00) ─► tet-preview-db/db:prod
+prod (22:00) : backup.sh ── backup-<J>.dump ── restore.sh + ───► tet-prod-anon ─┬─ restore-database (02:00) ────► preprod
+                                               clean_data.sql    (prod-anon.dump) ├─ refresh-prod-mirror (02:00) ─► stats.prod_anon
+                                               (base jetable)                     └─ preview-db-prod.yml (02:00) ─► tet-preview-db/db:prod
 ```
 
 1. [`anon-export.sh`](../data_layer/backup/anon-export.sh), dans la tâche de la prod, après
-   le backup du soir : le dump de la veille, celui que la preprod a restauré à 21:00, passe
-   par `restore.sh` et `clean_data.sql` dans une base jetable démarrée dans le conteneur,
+   le backup du soir : ce dump, encore sur le disque, passe par `restore.sh` et `clean_data.sql` dans une base jetable démarrée dans le conteneur,
    puis part dans `tet-prod-anon` ([`data/prod-anon-bucket.tf`](data/prod-anon-bucket.tf)).
    Seules les tables de `restore-config.yml` y ont des données ; leur liste est dans
-   `anon_export.tables`. L'export tourne même si le backup échoue. Il se fait côté prod
-   et non côté preprod : le tier data et GitHub restaurent ce fichier, et une archive
-   pg_dump exécute son SQL ; le serveur nonprod n'a qu'une clé de lecture des backups.
+   `anon_export.tables`. Si le backup échoue, pas d'export : le bucket garde celui de la
+   veille, que ses lecteurs restaurent à nouveau. Il se fait côté prod :
+   la preprod, le tier data et GitHub restaurent ce fichier, et une archive pg_dump
+   exécute son SQL ; ils n'ont qu'une clé de lecture de l'export.
    Coût : de la place disque (~3 fois le dump) et de la mémoire sur le serveur de la prod,
    la nuit.
 2. [`prod-mirror/refresh-prod-mirror.sh`](data/prod-mirror/refresh-prod-mirror.sh), tâche

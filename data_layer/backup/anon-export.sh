@@ -4,7 +4,7 @@
 # (infra/data/prod-mirror/refresh-prod-mirror.sh) et la base des previews
 # (.github/workflows/preview-db-prod.yml).
 #
-# Mêmes données que la preprod, par construction : le dump est restauré par
+# Aussi la source de la preprod. Le dump est restauré par
 # restore.sh, avec restore-config.yml et clean_data.sql, dans une base jetable
 # démarrée ici, puis exporté. Seules les tables de restore-config.yml (listées
 # dans anon_export.tables) et sqitch.changes y ont des données : le tier data ne
@@ -13,7 +13,7 @@
 #   anon-export.sh backup-AAAA-MM-JJ.dump
 #
 # Lancé par la tâche de la prod (infra/db-backup/tet-db-backup.sh backup), sur
-# le dump de la veille : celui que la preprod a restauré.
+# le dump qu'elle vient de faire.
 #
 # Variables :
 #   RESTORE_ENCRYPTED_PASSWORD   comme pour la preprod (clean_data.sql)

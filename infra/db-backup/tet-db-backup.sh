@@ -4,15 +4,14 @@
 # sans redéployer l'image. Appelé par les tâches planifiées Coolify
 # (infra/coolify/db-backup.tf), ou à la main :
 #
-#   docker exec <conteneur> tet-db-backup restore 2026-12-01
+#   docker exec <conteneur> tet-db-backup restore
 #
 #   backup          (prod) dump de la prod vers le bucket, rétention, puis
-#                   export anonymisé du dump de la veille (anon-export.sh),
-#                   celui que la preprod vient de restaurer : source de
-#                   prod_anon et des previews. L'export tourne même si le
-#                   backup échoue.
-#   restore [arg]   (preprod) restauration ; arg comme restore.sh, défaut :
-#                   le dump de la veille (UTC)
+#                   export anonymisé de ce dump (anon-export.sh) : source de
+#                   la preprod, de prod_anon et des previews. Sans dump, pas
+#                   d'export : le bucket garde celui de la veille, que ses
+#                   lecteurs restaurent à nouveau.
+#   restore         (preprod) restauration de cet export, comme les previews
 set -eu
 
 repository="https://github.com/incubateur-ademe/territoires-en-transitions.git"
@@ -37,28 +36,32 @@ backup)
   # preprod : le tier data et GitHub restaurent ce fichier, ils ne doivent
   # dépendre que d'un tier au moins aussi sûr qu'eux.
   : "${RESTORE_ENCRYPTED_PASSWORD:?RESTORE_ENCRYPTED_PASSWORD requis : pas de copie sans anonymisation des mots de passe}"
-  # La veille au lancement, celle de la preprod, même si le backup passe minuit.
-  dump="/tmp/backups/backup-$(date -u -d yesterday +%Y-%m-%d).dump"
+  # Le fichier que backup.sh écrit (même date, lue juste avant lui), encore sur
+  # le disque : rien à retélécharger.
+  dump="/tmp/backups/backup-$(date -u +%Y-%m-%d).dump"
+  bash backup.sh || { echo "✗ Backup en échec : pas d'export anonymisé" >&2; exit 1; }
   status=0
-  { bash backup.sh && bash cleanup.sh; } || { status=1; echo "✗ Backup ou rétention en échec" >&2; }
-  mkdir -p /tmp/backups
-  if AWS_CONFIG_FILE="$PWD/aws-config" \
-    AWS_ACCESS_KEY_ID="$BACKUP_AWS_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$BACKUP_AWS_SECRET_ACCESS_KEY" \
-    aws s3 cp "s3://$BACKUP_BUCKET/$(basename "$dump")" "$dump" \
-    --endpoint-url "$BACKUP_ENDPOINT_URL" --region "$BACKUP_REGION" --only-show-errors; then
-    bash anon-export.sh "$dump" || { status=1; echo "✗ Export anonymisé en échec" >&2; }
-  else
-    status=1
-    echo "✗ Dump de la veille introuvable : pas d'export anonymisé" >&2
-  fi
+  bash cleanup.sh || { status=1; echo "✗ Rétention en échec" >&2; }
+  bash anon-export.sh "$dump" || { status=1; echo "✗ Export anonymisé en échec" >&2; }
   exit "$status"
   ;;
 restore)
+  # Plus de date : l'ancienne commande `restore 2026-12-01` restaurerait sans
+  # le dire le dernier export.
+  [ "$#" -eq 1 ] || { echo "✗ restore ne prend pas de date : la preprod restaure le dernier export. Une autre date : restore.sh <date> depuis un poste d'opérateur." >&2; exit 2; }
+  # L'export est déjà passé par clean_data.sql ; restore.sh le rejoue
+  # (idempotent) et exige donc le hash.
   : "${RESTORE_ENCRYPTED_PASSWORD:?RESTORE_ENCRYPTED_PASSWORD requis : pas de copie sans anonymisation des mots de passe}"
-  bash restore.sh "${2:-$(date -u -d yesterday +%Y-%m-%d)}"
+  dump=/tmp/backups/prod-anon.dump
+  mkdir -p /tmp/backups
+  AWS_CONFIG_FILE="$PWD/aws-config" \
+    AWS_ACCESS_KEY_ID="$PROD_ANON_AWS_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$PROD_ANON_AWS_SECRET_ACCESS_KEY" \
+    aws s3 cp "s3://$PROD_ANON_BUCKET/prod-anon.dump" "$dump" \
+    --endpoint-url "$PROD_ANON_ENDPOINT_URL" --region "$PROD_ANON_REGION" --only-show-errors
+  bash restore.sh "$dump"
   ;;
 *)
-  echo "Usage : tet-db-backup backup | restore [YYYY-MM-DD|latest]" >&2
+  echo "Usage : tet-db-backup backup | restore" >&2
   exit 2
   ;;
 esac
