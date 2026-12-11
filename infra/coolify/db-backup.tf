@@ -9,16 +9,15 @@
 # récupère data_layer/backup de main à chaque exécution, comme le faisait le
 # workflow : les scripts suivent le schéma sans redéployer l'image.
 #
-#   prod     dump vers tet-database-backups, rétention (cleanup.sh), puis le
-#            dump de la veille, celui de la preprod, passé par restore.sh et
-#            clean_data.sql et exporté vers tet-prod-anon (anon-export.sh) :
-#            source du schéma prod_anon de la base de stats
+#   prod     dump vers tet-database-backups, rétention (cleanup.sh), puis ce
+#            dump passé par restore.sh et clean_data.sql et exporté vers
+#            tet-prod-anon (anon-export.sh) :
+#            source de la preprod, du schéma prod_anon de la base de stats
 #            (infra/data/prod-mirror.tf) et de la base des previews
 #            (preview-db-prod.yml)
-#   preprod  dump de la veille : restauration anonymisée (clean_data.sql)
+#   preprod  restauration de cet export, à 02:00 comme ses autres lecteurs
 #
-# La tâche preprod tourne avant le backup du soir : elle ne dépend pas de sa
-# réussite, et reprend le décalage d'un jour du workflow (preprod = D-1).
+# Le serveur nonprod ne lit que l'export anonymisé, jamais les dumps complets.
 # L'export se fait côté prod : le tier data et GitHub restaurent ce fichier, et
 # une archive pg_dump exécute son SQL. Le produire sur le serveur nonprod
 # ferait de celui-ci un point d'entrée vers eux. Il reconstruit la base dans
@@ -37,7 +36,7 @@ locals {
     preprod = {
       task      = "restore-database"
       command   = "tet-db-backup restore"
-      frequency = "0 21 * * *"
+      frequency = "0 2 * * *"
       timeout   = 5400
       memory    = "1g"
     }

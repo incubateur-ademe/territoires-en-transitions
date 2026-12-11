@@ -101,19 +101,20 @@ locals {
       FRESHCLAM_CHECKS                    = { value = "24" }
     }
 
-    # Tâches de db-backup.tf. Bucket : outputs de infra/platform. Une clé par
-    # environnement, d'une application IAM distincte : en prod celle qui
-    # écrit et purge (backup.sh, cleanup.sh), en preprod une lectrice seule
-    # (ObjectStorageReadOnly sur le projet des backups). Une clé d'écriture
-    # sur le serveur nonprod permettrait d'y déposer un faux dump. PGSSLMODE : chiffré, sans vérifier le certificat
-    # auto-signé de la RDB (réseau privé).
+    # Tâches de db-backup.tf. Export anonymisé (bucket de l'output
+    # prod_anon_bucket_name de infra/data) : une clé par environnement, d'une
+    # application IAM distincte, en prod celle qui dépose, en preprod celle
+    # qui lit. Une clé d'écriture sur le serveur nonprod permettrait d'y
+    # déposer un faux export. PGSSLMODE : chiffré, sans vérifier le
+    # certificat auto-signé de la RDB (réseau privé).
     db-backup = {
-      BACKUP_BUCKET                = { value = "tet-database-backups" }
-      BACKUP_REGION                = { value = "fr-par" }
-      BACKUP_ENDPOINT_URL          = { value = "https://s3.fr-par.scw.cloud" }
-      BACKUP_AWS_ACCESS_KEY_ID     = { secret = "backup-s3-access-key-id" }
-      BACKUP_AWS_SECRET_ACCESS_KEY = { secret = "backup-s3-secret-access-key" }
-      PGSSLMODE                    = { value = "require" }
+      PROD_ANON_BUCKET                = { value = "tet-prod-anon" }
+      PROD_ANON_REGION                = { value = "fr-par" }
+      PROD_ANON_ENDPOINT_URL          = { value = "https://s3.fr-par.scw.cloud" }
+      PROD_ANON_AWS_ACCESS_KEY_ID     = { secret = "prod-anon-s3-access-key-id" }
+      PROD_ANON_AWS_SECRET_ACCESS_KEY = { secret = "prod-anon-s3-secret-access-key" }
+      RESTORE_ENCRYPTED_PASSWORD      = { secret = "restore-encrypted-password" }
+      PGSSLMODE                       = { value = "require" }
     }
 
     # Variables du compose infra/observability/alloy/docker-compose.yml,
@@ -372,11 +373,10 @@ locals {
 
       clamav = local.coolify_env_common.clamav
 
-      # Restauration du dump de prod de la veille, anonymisée par
-      # clean_data.sql (mot de passe de tous les comptes : ce hash bcrypt).
+      # Restauration de l'export anonymisé de la prod (mot de passe de tous
+      # les comptes : le hash bcrypt de restore-encrypted-password).
       db-backup = merge(local.coolify_env_common["db-backup"], {
-        TO_DB_URL                  = { secret = "supabase-database-url" }
-        RESTORE_ENCRYPTED_PASSWORD = { secret = "restore-encrypted-password" }
+        TO_DB_URL = { secret = "supabase-database-url" }
       })
     }
 
@@ -539,19 +539,17 @@ locals {
 
       # Dump de la base servie : Supabase Cloud jusqu'à la phase 2, qui
       # rebranche cette clé sur supabase-database-url (RDB), avec le backend.
-      # BACKEND_URL : version notée à côté du dump. Puis export anonymisé
-      # (anon-export.sh) : même hash que la preprod, bucket de l'output
-      # prod_anon_bucket_name de infra/data, clé de l'application IAM qui y
-      # dépose.
+      # BACKEND_URL : version notée à côté du dump. Bucket des dumps complets :
+      # outputs de infra/platform, clé de l'application IAM qui y écrit et
+      # purge (backup.sh, cleanup.sh). Puis export anonymisé (anon-export.sh).
       db-backup = merge(local.coolify_env_common["db-backup"], {
-        FROM_DB_URL                     = { secret = "supabase-cloud-database-url" }
-        BACKEND_URL                     = { value = local.coolify_env_settings.prod.backend_url }
-        RESTORE_ENCRYPTED_PASSWORD      = { secret = "restore-encrypted-password" }
-        PROD_ANON_BUCKET                = { value = "tet-prod-anon" }
-        PROD_ANON_REGION                = { value = "fr-par" }
-        PROD_ANON_ENDPOINT_URL          = { value = "https://s3.fr-par.scw.cloud" }
-        PROD_ANON_AWS_ACCESS_KEY_ID     = { secret = "prod-anon-s3-access-key-id" }
-        PROD_ANON_AWS_SECRET_ACCESS_KEY = { secret = "prod-anon-s3-secret-access-key" }
+        FROM_DB_URL                  = { secret = "supabase-cloud-database-url" }
+        BACKEND_URL                  = { value = local.coolify_env_settings.prod.backend_url }
+        BACKUP_BUCKET                = { value = "tet-database-backups" }
+        BACKUP_REGION                = { value = "fr-par" }
+        BACKUP_ENDPOINT_URL          = { value = "https://s3.fr-par.scw.cloud" }
+        BACKUP_AWS_ACCESS_KEY_ID     = { secret = "backup-s3-access-key-id" }
+        BACKUP_AWS_SECRET_ACCESS_KEY = { secret = "backup-s3-secret-access-key" }
       })
 
       aldo = merge(local.coolify_env_common.aldo, {
