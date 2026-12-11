@@ -19,24 +19,26 @@ export function useDemarcheLinkedToPlan({
   const isDemarchePcaetEnabled = useIsDemarchePcaetEnabled();
   const { collectiviteId } = useCurrentCollectivite();
 
-  const { links } = useListDemarchePlanLinks(collectiviteId, {
+  const { links, isLoading } = useListDemarchePlanLinks(collectiviteId, {
     enabled: isDemarchePcaetEnabled && canMutatePlans,
   });
 
   if (!isDemarchePcaetEnabled || !canMutatePlans) {
-    return undefined;
+    return { linkedDemarche: undefined, isLoading: false };
   }
   const planLinks = links.filter((link) => link.planActionId === planId);
   const link =
     planLinks.find((planLink) => isDemarchePcaetEnCours(planLink.status)) ??
     planLinks[0];
-  return link === undefined
-    ? undefined
-    : {
-        ...link,
-        planActionsUrl: makeCollectiviteDemarchePcaetPlanActionsUrl({
-          collectiviteId,
-          demarcheId: link.demarcheId,
-        }),
-      };
+  const linkedDemarche =
+    link === undefined
+      ? undefined
+      : {
+          ...link,
+          planActionsUrl: makeCollectiviteDemarchePcaetPlanActionsUrl({
+            collectiviteId,
+            demarcheId: link.demarcheId,
+          }),
+        };
+  return { linkedDemarche, isLoading };
 }

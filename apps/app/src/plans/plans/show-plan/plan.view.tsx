@@ -112,15 +112,19 @@ const PlanViewContent = ({ tab }: { tab: PlanTab }) => {
   const isSuiviEnabled = useIsPlanSuiviEnabled();
 
   const canMutatePlans = collectivite.hasCollectivitePermission('plans.mutate');
-  const linkedDemarche = useDemarcheLinkedToPlan({
-    planId: plan.id,
-    canMutatePlans,
-  });
+  const { linkedDemarche, isLoading: isLinkedDemarcheLoading } =
+    useDemarcheLinkedToPlan({
+      planId: plan.id,
+      canMutatePlans,
+    });
   const isPlanAVerifier = isPlanPendingVerification(plan);
   const isImportedPlanBannerVisible = canMutatePlans && isPlanAVerifier;
 
-  const { isEnabled: isSecteursEnabled, countsByPlanId } =
-    useListPlanSecteursCounts(collectivite.collectiviteId, [plan.id]);
+  const {
+    isEnabled: isSecteursEnabled,
+    isLoading: isSecteursCountsLoading,
+    countsByPlanId,
+  } = useListPlanSecteursCounts(collectivite.collectiviteId, [plan.id]);
   const secteursCounts = countsByPlanId.get(plan.id);
   const secteursARenseigner = secteursCounts
     ? countPlanSecteursARenseigner(secteursCounts)
@@ -155,6 +159,9 @@ const PlanViewContent = ({ tab }: { tab: PlanTab }) => {
               linkedDemarche !== undefined
             }
             secteursARenseigner={secteursARenseigner}
+            isVerificationReady={
+              !isLinkedDemarcheLoading && !isSecteursCountsLoading
+            }
             demarcheUrl={linkedDemarche?.planActionsUrl}
           />
         </div>

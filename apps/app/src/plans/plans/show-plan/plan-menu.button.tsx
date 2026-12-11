@@ -66,11 +66,11 @@ export const PlanMenuButton = () => {
 
   const canMutatePlan = hasCollectivitePermission('plans.mutate');
   const canExportPlan = hasCollectivitePermission('plans.export');
-  const isRattacheAPcaet =
-    useDemarcheLinkedToPlan({
-      planId: plan.id,
-      canMutatePlans: canMutatePlan,
-    }) !== undefined;
+  const { linkedDemarche } = useDemarcheLinkedToPlan({
+    planId: plan.id,
+    canMutatePlans: canMutatePlan,
+  });
+  const isRattacheAPcaet = linkedDemarche !== undefined;
 
   if (!canMutatePlan && !canExportPlan && !canReadImport) {
     return null;
