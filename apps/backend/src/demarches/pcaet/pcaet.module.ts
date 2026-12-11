@@ -23,6 +23,7 @@ import GetDemarcheUrlService from '@tet/backend/demarches/shared/get-demarche-ur
 import { ListDestinatairesDemarcheService } from './notifications/list-destinataires-demarche.service';
 import { NotifyAvisRecuService } from './notifications/notify-avis-recu/notify-avis-recu.service';
 import { NotifyDossierTransmisService } from './notifications/notify-dossier-transmis/notify-dossier-transmis.service';
+import { NotifyDemarchePublieeService } from './notifications/notify-demarche-publiee/notify-demarche-publiee.service';
 import { NotifyInstructionCloseService } from './notifications/notify-instruction-close/notify-instruction-close.service';
 import { CloreInstructionRepository } from './clore-instruction/clore-instruction.repository';
 import { CloreInstructionRouter } from './clore-instruction/clore-instruction.router';
@@ -312,6 +313,7 @@ import { TrackSnapshotService } from './track-snapshot/track-snapshot.service';
     NotifyAvisRecuService,
     NotifyDossierTransmisService,
     NotifyInstructionCloseService,
+    NotifyDemarchePublieeService,
     ValiderAvisService,
     ValiderAvisRouter,
     DeleteAvisService,
