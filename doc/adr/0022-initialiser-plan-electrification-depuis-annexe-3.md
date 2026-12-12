@@ -4,6 +4,10 @@ Date : 2026-11-03
 
 Dernière mise à jour : 2026-12-03
 
+**Décision du 12 décembre :** la restriction au format Word est remplacée par
+l'[ADR 0027](0027-import-electrification-pdf.md). Les décisions initiales
+ci-dessous restent historiques.
+
 **Décision du 3 décembre :** les règles de lecture des valeurs absentes, dates,
 statuts, libellés et engagements qualitatifs sont remplacées par
 l'[ADR 0026](0026-tolerances-lecture-import-electrification.md).

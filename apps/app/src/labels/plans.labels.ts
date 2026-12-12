@@ -405,9 +405,10 @@ export const plansLabels = {
     'Un résultat qui ne correspond pas à votre fichier ? Écrivez-nous via le live chat avec votre fichier et quelques mots de contexte.',
   importPlanIaFormatsAcceptes:
     'PDF, Word (.docx), Excel (.xlsx) ou CSV, 25 Mo maximum',
-  importElectrificationFormat: 'Annexe 3 de la convention signée sur Word',
+  importElectrificationFormat:
+    'Annexe 3 de la convention signée, Word (.docx) ou PDF',
   importElectrificationFormatErreur:
-    'Utilisez le document de votre convention au format Word (.docx).',
+    'Utilisez le document de votre convention au format Word (.docx) ou PDF.',
   importElectrificationDescription:
     'Importez l’annexe 3 remplie de votre convention Électrification. Le plan sera créé après validation du document. Les sous-actions sont conservées et les actions référencées par un lien TeT sont rattachées sans modifier leurs données. Les budgets et financements ne sont pas importés.',
   importPlanIaProfilIndisponible:

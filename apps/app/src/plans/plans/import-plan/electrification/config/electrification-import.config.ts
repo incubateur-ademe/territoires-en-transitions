@@ -8,7 +8,7 @@ import type { AiImportFormConfig } from '../../ai-import-form.config';
 
 export const electrificationImportConfig = {
   profile: AiPlanImportProfileEnum.ELECTRIFICATION,
-  fileExtensions: ['.docx'],
+  fileExtensions: ['.docx', '.pdf'],
   fileHint: appLabels.importElectrificationFormat,
   formatError: appLabels.importElectrificationFormatErreur,
   description: appLabels.importElectrificationDescription,

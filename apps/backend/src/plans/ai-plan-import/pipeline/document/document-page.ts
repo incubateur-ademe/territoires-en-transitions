@@ -65,6 +65,8 @@ export type DocumentPage = {
   height?: number;
   /** Tous les liens lus, y compris ceux sans texte ou dans une marge retirée. */
   links?: DocumentLink[];
+  /** Fragments PDF avant recomposition des lignes, avec leurs coordonnées et liens. */
+  fragments?: DocumentTableCell[];
 };
 
 export type DocumentKind = 'pdf' | 'docx' | 'xlsx' | 'csv';
@@ -89,7 +91,7 @@ export type ReadDocument = {
    * la lecture et n'entre jamais dans le point de reprise.
    */
   workbook?: SheetGrid[];
-  /** Paragraphes et tableaux Word dans l'ordre du document. */
+  /** Paragraphes et tableaux dans l'ordre du document. */
   blocks?: DocumentBlock[];
 };
 
@@ -97,7 +99,10 @@ export const buildPage = (
   index: number,
   lines: PageLine[],
   extra: Partial<
-    Pick<DocumentPage, 'source' | 'label' | 'width' | 'height' | 'links'>
+    Pick<
+      DocumentPage,
+      'source' | 'label' | 'width' | 'height' | 'links' | 'fragments'
+    >
   > = {}
 ): DocumentPage => {
   const text = lines.map((line) => line.text).join('\n');
@@ -113,6 +118,7 @@ export const buildPage = (
     ...(extra.width !== undefined ? { width: extra.width } : {}),
     ...(extra.height !== undefined ? { height: extra.height } : {}),
     ...(links.length > 0 ? { links } : {}),
+    ...(extra.fragments ? { fragments: extra.fragments } : {}),
   };
 };
 

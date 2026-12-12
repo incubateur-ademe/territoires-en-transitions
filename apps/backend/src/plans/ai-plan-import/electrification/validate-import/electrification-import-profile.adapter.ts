@@ -109,9 +109,9 @@ export class ElectrificationImportProfileAdapter extends BaseImportProfileAdapte
   }
 
   validateSource(mimeType: string): Result<void, AiPlanImportError> {
-    return mimeType === DOCX_MIME
+    return mimeType === DOCX_MIME || mimeType === 'application/pdf'
       ? success(undefined)
-      : failure('ELECTRIFICATION_REQUIRES_DOCX');
+      : failure('ELECTRIFICATION_REQUIRES_DOCX_OR_PDF');
   }
 
   /** Une fermeture du flag ne révoque pas les jobs déjà admis. */

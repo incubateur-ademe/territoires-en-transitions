@@ -117,12 +117,32 @@ export const electrificationExtractionErrors = {
   UNSUPPORTED_ELECTRIFICATION_DOCUMENT: {
     kind: 'document-error',
     message:
-      'Utilisez le canevas Word (.docx) Électrification. Les autres formats ne sont pas pris en charge pour ce profil.',
+      'Utilisez le canevas Électrification au format Word (.docx) ou PDF.',
+  },
+  INCOMPLETE_ELECTRIFICATION_PDF: {
+    kind: 'document-error',
+    message:
+      "Certaines pages du PDF sont vides ou n'ont pas pu être lues. Fournissez un PDF lisible sans pages vides, ou le document Word d'origine.",
+  },
+  AI_ELECTRIFICATION_PDF_LAYOUT_FAILED: {
+    kind: 'processing-error',
+    message:
+      "La lecture des tableaux du PDF n'a pas abouti. Réessayez l'import ou utilisez le document Word d'origine.",
+  },
+  INVALID_ELECTRIFICATION_PDF_LAYOUT: {
+    kind: 'document-error',
+    message:
+      "Les tableaux du PDF ne peuvent pas être reconstitués intégralement. Vérifiez le document ou utilisez le fichier Word d'origine.",
+  },
+  ELECTRIFICATION_PDF_LAYOUT_INTERPRETED: {
+    kind: 'warning',
+    message:
+      'Les tableaux ont été reconstitués à partir du PDF. Vérifiez les engagements, les fiches et les valeurs importés avec votre document.',
   },
   UNSUPPORTED_ELECTRIFICATION_STRUCTURE: {
     kind: 'document-error',
     message:
-      "La structure du formulaire n'est pas reconnue. Conservez les sections et les tableaux du canevas Word.",
+      "La structure du formulaire n'est pas reconnue. Conservez les sections et les tableaux du canevas Électrification.",
   },
   INVALID_ELECTRIFICATION_FIELD: {
     kind: 'document-error',
@@ -274,7 +294,7 @@ export class ElectrificationExtractionErrors {
         expected.length === 1 ? 'Libellé attendu' : 'Libellés possibles'
       } : ${expected
         .map((label) => `"${label}"`)
-        .join(', ')}. Rétablissez le libellé du canevas Word.`,
+        .join(', ')}. Rétablissez le libellé du canevas Électrification.`,
     };
   }
 
@@ -313,7 +333,7 @@ export class ElectrificationExtractionErrors {
       .join('\nou\n');
     return {
       ...this.issue('UNSUPPORTED_ELECTRIFICATION_STRUCTURE', location),
-      message: `En-tête trouvé : ${found}.\nColonnes attendues :\n${headers}.\nRétablissez l'en-tête du canevas Word.`,
+      message: `En-tête trouvé : ${found}.\nColonnes attendues :\n${headers}.\nRétablissez l'en-tête du canevas Électrification.`,
     };
   }
 

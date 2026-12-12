@@ -61,9 +61,10 @@ export const aiPlanImportErrorConfig: TrpcErrorHandlerConfig<AiPlanImportSpecifi
         message:
           'Type de fichier non supporté (PDF, DOCX, CSV ou Excel attendus)',
       },
-      ELECTRIFICATION_REQUIRES_DOCX: {
+      ELECTRIFICATION_REQUIRES_DOCX_OR_PDF: {
         code: 'BAD_REQUEST',
-        message: "L'import Électrification nécessite un document DOCX",
+        message:
+          "L'import Électrification nécessite un document Word (.docx) ou PDF",
       },
       FILE_TOO_LARGE: {
         code: 'PAYLOAD_TOO_LARGE',

@@ -2959,7 +2959,7 @@ describe('Résolution des fiches actions Électrification', () => {
       }
     );
 
-    test.each(['csv', 'xlsx', 'pdf'] as const)(
+    test.each(['csv', 'xlsx'] as const)(
       'refuse le format %s pour ce profil',
       async (format) => {
         // La préparation refuse le type avant de consulter le contenu du document.

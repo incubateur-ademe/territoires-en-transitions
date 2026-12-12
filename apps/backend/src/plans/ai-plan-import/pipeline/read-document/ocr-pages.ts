@@ -186,6 +186,23 @@ const transcribePage = async ({
           source: 'ocr',
           width: page.width,
           height: page.height,
+          // Conserver les cellules transcrites avant le nettoyage des marges
+          // et des césures. Le modèle de mise en page ne pourra pas les réécrire.
+          fragments: lines.flatMap((line) =>
+            /^\s*\|?[\s:|-]+\|?\s*$/.test(line.text)
+              ? []
+              : line.text
+                  .split(/(?<!\\)\|/)
+                  .filter((text) => text.trim())
+                  .map((text) => ({
+                    text: text.trim(),
+                    location: line.locations[0],
+                    links: DocumentLinksRules.textLinks(
+                      text,
+                      line.locations[0]
+                    ),
+                  }))
+          ),
           links: [
             ...(page.links ?? []),
             ...lines.flatMap((line) => line.links),

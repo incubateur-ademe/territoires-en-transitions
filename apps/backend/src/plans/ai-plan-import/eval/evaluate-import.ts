@@ -12,6 +12,7 @@ import { computeLlmCallMetrics } from '../pipeline/compute-import-metrics';
 import { ReadDocument } from '../pipeline/document/document-page';
 import { buildLlmOcrPage } from '../pipeline/read-document/llm-ocr-page';
 import { readDocument } from '../pipeline/read-document/read-document';
+import { readImportSource } from '../pipeline/read-document/read-import-source';
 import { runImportPipeline } from '../pipeline/run-import-pipeline';
 import {
   type ActionLevelDoubt,
@@ -275,20 +276,26 @@ const evaluateElectrification = async (
   reportStep: ReportStep
 ): Promise<number> => {
   reportStep('lecture du document');
-  const document = await readDocument(input);
-  if (!document.success) {
-    print(`✗ Lecture impossible : ${JSON.stringify(document.error)}`);
-    return 1;
-  }
-  print(
-    'Électrification : lecture déterministe et aide IA ciblée si nécessaire, sans résolution des références ni écriture.'
-  );
-  reportStep('extraction Électrification');
   const startedAt = Date.now();
   let contextPromise: Promise<EvalLlmContext> | undefined;
   const interpretations: { request: unknown; response: unknown }[] = [];
   let result: Awaited<ReturnType<typeof InterpretElectrificationValues.run>>;
   try {
+    // Le PDF nécessite le modèle pour sa disposition et éventuellement l'OCR.
+    // La lecture Word conserve l'initialisation différée des appels ciblés.
+    if (input.mimeType === 'application/pdf') contextPromise = createEvalLlm();
+    const document = contextPromise
+      ? await readImportSource((await contextPromise).llm, input)
+      : await readDocument(input);
+    if (!document.success) {
+      print(`✗ Lecture impossible : ${JSON.stringify(document.error)}`);
+      return 1;
+    }
+    printDocumentStats(document.data);
+    print(
+      'Électrification : extraction sans résolution des références ni écriture.'
+    );
+    reportStep('extraction Électrification');
     result = await InterpretElectrificationValues.run({
       document: document.data,
       catalogue: input.catalogue,

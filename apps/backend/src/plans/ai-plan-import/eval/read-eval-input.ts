@@ -35,7 +35,7 @@ const USAGE = `Usage : run-ai-import-eval --file <pdf|docx|xlsx|csv> [--out <jso
   [--action-level fiche|etape]   (réponse à la question du niveau de l'action ; segmente à ce niveau même sans question)
   [--theme-grouping grouped|separate]   (réponse à la question des thèmes que la synthèse réunit, quand elle se pose)
   [--actions-without-fiche all|with-fiche]   (réponse à la question des actions qu'un récapitulatif liste sans fiche, quand elle se pose)
-       --profile annexe-3-electrification --catalogue <json> : DOCX V4, aide IA ciblée si nécessaire, références non résolues
+       --profile annexe-3-electrification --catalogue <json> : canevas DOCX ou PDF, références non résolues
        (appels réels possibles : lancement humain uniquement)
        (incompatible avec --ref, --instructions, --no-verifications, --no-sous-actions, --action-level, --theme-grouping, --actions-without-fiche et --lecture-seule)
        run-ai-import-eval --file <xlsx|csv> --lecture-seule   (aucun appel au modèle)`;
@@ -169,7 +169,8 @@ export const readEvalInput = async (): Promise<EvalInput | EvalExit> => {
   }
   const source = { file: values.file, out: values.out, buffer, mimeType };
   if (profile.data === AiPlanImportProfileEnum.ELECTRIFICATION) {
-    return mimeType === DOCX_MIME && catalogue
+    return (mimeType === DOCX_MIME || mimeType === 'application/pdf') &&
+      catalogue
       ? {
           ...source,
           mode: 'electrification',
@@ -179,7 +180,7 @@ export const readEvalInput = async (): Promise<EvalInput | EvalExit> => {
           mode: 'exit',
           code: 1,
           message:
-            '✗ Le profil Électrification accepte uniquement le canevas officiel V4 au format DOCX.',
+            '✗ Le profil Électrification accepte les canevas officiels au format DOCX ou PDF.',
         };
   }
   if (values['lecture-seule']) {
