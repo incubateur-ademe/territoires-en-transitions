@@ -3,6 +3,7 @@ import { TokenUsage } from '@tet/backend/utils/llm/token-usage';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { z } from 'zod';
 import { ImportIssue } from '../../models/import-issue';
+import { DocumentLinksRules } from '../../pipeline/document/document-links.rules';
 import {
   DocumentBlock,
   DocumentPage,
@@ -62,6 +63,7 @@ export class ReadElectrificationPdf {
       const unattached = (page.links ?? [])
         .filter(
           (link) =>
+            link.kind === 'hyperlink' &&
             !cells.some((cell) =>
               cell.links.some(
                 (known) =>
@@ -180,6 +182,13 @@ export class ReadElectrificationPdf {
             ...(row !== undefined ? { tableIndex, row, col } : {}),
           },
         };
+        // Une URL peut être coupée en fragments natifs : ne pas conserver
+        // une destination tronquée détectée avant la recomposition de sa cellule.
+        cell.links = DocumentLinksRules.withTextLinks(
+          cell.text,
+          cell.location,
+          cell.links.filter((link) => link.kind === 'hyperlink')
+        );
         origins.set(key, cell);
         return cell;
       };

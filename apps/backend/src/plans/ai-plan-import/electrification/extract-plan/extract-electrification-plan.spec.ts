@@ -12,8 +12,55 @@ import {
 } from './__fixtures__/electrification-document.test-fixture';
 import { ExtractElectrificationPlan } from './extract-electrification-plan';
 import { InterpretElectrificationValues } from './interpret-electrification-values';
+import { ReadElectrificationPdf } from './read-electrification-pdf';
+import {
+  buildDocument,
+  buildPage,
+} from '../../pipeline/document/document-page';
+import { DocumentLinksRules } from '../../pipeline/document/document-links.rules';
 
 describe('ExtractElectrificationPlan', () => {
+  it('recompose une URL native coupée en fragments sans conserver de lien tronqué', async () => {
+    const target =
+      'https://app.territoiresentransitions.fr/collectivite/1/plans/fiches/123';
+    const location = { pageIndex: 0, lineIndex: 0 };
+    const document = buildDocument('pdf', [
+      buildPage(0, [{ text: target }], {
+        links: DocumentLinksRules.textLinks(target, location),
+        fragments: [
+          {
+            text: 'https://app.',
+            location: { ...location, rect: [0, 100, 100, 112] },
+            links: DocumentLinksRules.textLinks('https://app.', location),
+          },
+          {
+            text: target.slice('https://app.'.length),
+            location: { ...location, rect: [100, 100, 300, 112] },
+            links: [],
+          },
+        ],
+      }),
+    ]);
+    const repository = new FakeLlmRepository();
+    vi.spyOn(repository, 'complete').mockResolvedValue(
+      success({
+        completed: true,
+        text: JSON.stringify({
+          blocks: [{ type: 'paragraph', fragments: [0, 1] }],
+        }),
+        usage: emptyTokenUsage(),
+      })
+    );
+    const result = await ReadElectrificationPdf.run({
+      document,
+      llm: new LlmService(repository),
+    });
+    assert(result.success, JSON.stringify(result));
+    expect(result.data.document.blocks).toMatchObject([
+      { text: target, links: [{ target, kind: 'text' }] },
+    ]);
+  });
+
   it.each([
     'omis',
     'inventé',
