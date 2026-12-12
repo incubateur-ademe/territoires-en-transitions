@@ -2,6 +2,7 @@ import {
   AI_PLAN_IMPORT_PROFILE_LABELS,
   AiPlanImportProfile,
   AiPlanImportProfileEnum,
+  ElectrificationImportFormatRules,
   OrigineSecteurs,
   SECTEUR_REGLEMENTAIRE_LABELS,
   StatutFigeantJauge,
@@ -405,9 +406,8 @@ export const plansLabels = {
     'Un résultat qui ne correspond pas à votre fichier ? Écrivez-nous via le live chat avec votre fichier et quelques mots de contexte.',
   importPlanIaFormatsAcceptes:
     'PDF, Word (.docx), Excel (.xlsx) ou CSV, 25 Mo maximum',
-  importElectrificationFormat: 'Annexe 3 de la convention signée sur Word',
-  importElectrificationFormatErreur:
-    'Utilisez le document de votre convention au format Word (.docx).',
+  importElectrificationFormat: `Annexe 3 de la convention signée, ${ElectrificationImportFormatRules.label}`,
+  importElectrificationFormatErreur: `Utilisez le document de votre convention au format ${ElectrificationImportFormatRules.label}.`,
   importElectrificationDescription:
     'Importez l’annexe 3 remplie de votre convention Électrification. Le plan sera créé après validation du document. Les sous-actions sont conservées et les actions référencées par un lien TeT sont rattachées sans modifier leurs données. Les budgets et financements ne sont pas importés.',
   importPlanIaProfilIndisponible:

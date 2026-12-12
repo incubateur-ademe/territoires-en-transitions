@@ -58,24 +58,41 @@ et les fiches renseignées de la section B d'une convention Électrification :
 
 ```sh
 make ai-import-eval f=convention.docx args="--profile annexe-3-electrification --catalogue /chemin/absolu/catalogue.json"
+make ai-import-eval f=convention.pdf args="--profile annexe-3-electrification --catalogue /chemin/absolu/catalogue.json"
 ```
 
 Le fichier `--catalogue` contient une publication du catalogue à qualifier ; il
 est obligatoire et validé avant tout appel au modèle. Aucun catalogue intégré
 au code ne sert de valeur par défaut.
 
-Ce profil accepte les canevas officiels V1 et V4 au format DOCX. Il lit
+Ce profil accepte les canevas officiels V1 et V4 au format DOCX ou exportés en PDF. Il lit
 les tableaux et leurs libellés, conserve les sources et références
 documentaires, les homonymes et les sous-actions. Nest et le fournisseur de
-modèle sont initialisés uniquement si une valeur nécessite une interprétation.
-Aucun OCR n'est exécuté. Aucun plan ni indicateur n'est créé.
+modèle sont initialisés uniquement si une interprétation est nécessaire pour un
+DOCX. Pour un PDF, le modèle reconstitue la disposition des tableaux à partir
+des fragments du lecteur commun. Le texte et les destinations des liens restent
+ceux du document. Les pages scannées passent par l'OCR commun, si le fournisseur
+le permet, avec son plafond de pages. Un PDF partiellement illisible, avec des
+pages vides ou une disposition non reconnue est refusé. Fournis alors un PDF
+lisible sans pages vides ou le fichier Word d'origine.
+Aucun plan ni indicateur n'est créé.
 Un autre format ou une structure non reconnue est refusé explicitement ;
-aucun fallback IA ou générique n'est lancé pour ces erreurs.
+aucun fallback vers l'import générique n'est lancé pour ces erreurs.
+
+Le PDF utilise ensuite les mêmes règles de lecture des cellules, de références
+et de valeurs que Word. Le checkpoint conserve `documentKind: "pdf"`, les
+sources et les interprétations ; sa reprise ne relit pas le PDF et ne relance
+ni l'OCR ni la reconstruction. Un avertissement demande de vérifier le résultat
+avec le document : les contrôles de couverture des fragments ne prouvent pas
+que l'OCR et la disposition choisie par le modèle sont corrects. La qualification
+sur des conventions réelles doit être lancée par un humain avec la commande ci-dessus.
 
 Le JSON contient `checkpoint` (extraction typée, sources, versions et tokens),
 `report.issues` (erreurs documentaires ou de traitement) et la durée. Lorsque
 l'extraction réussit, `report.issues` est vide : la CLI ne construit pas les
 avertissements de rapprochement du compte rendu de l'application.
+Un échec de lecture produit aussi ce JSON, avec `stage: "document"` et les
+appels et tokens déjà consommés par l'OCR. L'extraction n'est alors pas lancée.
 `trace.interpretations` conserve les requêtes et réponses structurées de l'aide
 IA, y compris celles précédant un refus. Elle permet de distinguer le critère
 refusé (action ou objectifs) d'une réponse technique invalide. Cette
@@ -85,7 +102,7 @@ Quand aucun appel n'est nécessaire, `provider: "deterministic"`,
 `metrics.calls: 0` et les tokens à zéro identifient une extraction sans modèle.
 Le checkpoint utilise uniquement la version définie dans le champ `schemaVersion`
 de son [schéma](../electrification/extract-plan/electrification-extraction-checkpoint.schema.ts).
-Les formats Word sont reconnus par les en-têtes des tableaux ; ils ne portent
+Les variantes du canevas sont reconnues par les en-têtes des tableaux ; elles ne portent
 pas une seconde version technique dans le checkpoint. `catalogueVersion`
 identifie les correspondances métier.
 `stage: "extraction"` et `referencesResolved: false` indiquent que les codes,

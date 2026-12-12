@@ -77,7 +77,7 @@ export class ExtractElectrificationPlan {
       engagementInterpretations: valueContext?.engagementInterpretations ?? [],
 
       catalogueVersion: catalogue.version,
-      documentKind: 'docx',
+      documentKind: selected.data.documentKind,
       response,
       sources: selected.data.sources,
       interpretations: valueContext?.interpretations ?? [],

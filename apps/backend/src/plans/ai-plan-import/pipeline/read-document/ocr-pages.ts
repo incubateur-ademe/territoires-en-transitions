@@ -186,6 +186,40 @@ const transcribePage = async ({
           source: 'ocr',
           width: page.width,
           height: page.height,
+          // Conserver les cellules transcrites avant le nettoyage des marges
+          // et des césures. Le modèle de mise en page ne pourra pas les réécrire.
+          fragments: lines.flatMap((line, lineIndex) => {
+            const previous = lines[lineIndex - 1]?.text ?? '';
+            const columns = (text: string) =>
+              text
+                .trim()
+                .replace(/^\||\|$/g, '')
+                .split(/(?<!\\)\|/);
+            const separator = columns(line.text);
+            // Un tiret seul reste une donnée. Ne retirer que la délimitation
+            // Markdown d'un tableau dont l'en-tête a le même nombre de colonnes.
+            if (
+              line.text.split(/(?<!\\)\|/).length > 1 &&
+              previous.split(/(?<!\\)\|/).length > 1 &&
+              separator.length === columns(previous).length &&
+              separator.every((cell) => /^\s*:?-{3,}:?\s*$/.test(cell))
+            )
+              return [];
+            const cells = line.text.split(/(?<!\\)\|/);
+            return cells
+              .map((text, col) => {
+                const location = {
+                  ...line.locations[0],
+                  ...(cells.length > 1 ? { col: col + 1 } : {}),
+                };
+                return {
+                  text: text.trim(),
+                  location,
+                  links: DocumentLinksRules.textLinks(text, location),
+                };
+              })
+              .filter((cell) => cell.text);
+          }),
           links: [
             ...(page.links ?? []),
             ...lines.flatMap((line) => line.links),

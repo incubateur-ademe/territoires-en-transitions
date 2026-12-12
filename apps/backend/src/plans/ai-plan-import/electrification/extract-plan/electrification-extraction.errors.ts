@@ -1,4 +1,8 @@
-import { ElectrificationConfig, StatutEnum } from '@tet/domain/plans';
+import {
+  ElectrificationConfig,
+  ElectrificationImportFormatRules,
+  StatutEnum,
+} from '@tet/domain/plans';
 import { electrificationEngagementsDocument } from '@tet/backend/plans/plans/electrification/config/electrification-engagements-document.config';
 import type { DocumentValueRejection } from '../../pipeline/document/document-value.schema';
 import { electrificationFichesErrors } from '../resolve-fiches/electrification-fiches.errors';
@@ -9,6 +13,8 @@ import {
 import { aiPlanImportJobErrorMessages } from '../../ai-plan-import.errors';
 import { ElectrificationImportLocations as Locations } from '../electrification-import-locations';
 import type { ElectrificationDocumentSource } from './electrification-extraction.schema';
+import type { ReadDocumentError } from '../../pipeline/read-document/read-document';
+import { ImportGenerationErrors } from '../../generate-import-draft/generate-import.errors';
 
 export const electrificationExtractionErrors = {
   INVALID_INDICATEUR_TYPE: electrificationFichesErrors.INVALID_INDICATEUR_TYPE,
@@ -116,13 +122,32 @@ export const electrificationExtractionErrors = {
   },
   UNSUPPORTED_ELECTRIFICATION_DOCUMENT: {
     kind: 'document-error',
+    message: `Utilisez le canevas Électrification au format ${ElectrificationImportFormatRules.label}.`,
+  },
+  INCOMPLETE_ELECTRIFICATION_PDF: {
+    kind: 'document-error',
     message:
-      'Utilisez le canevas Word (.docx) Électrification. Les autres formats ne sont pas pris en charge pour ce profil.',
+      "Certaines pages du PDF sont vides ou n'ont pas pu être lues. Fournissez un PDF lisible sans pages vides, ou le document Word d'origine.",
+  },
+  AI_ELECTRIFICATION_PDF_LAYOUT_FAILED: {
+    kind: 'processing-error',
+    message:
+      "La lecture des tableaux du PDF n'a pas abouti. Réessayez l'import ou utilisez le document Word d'origine.",
+  },
+  INVALID_ELECTRIFICATION_PDF_LAYOUT: {
+    kind: 'document-error',
+    message:
+      "Les tableaux du PDF ne peuvent pas être reconstitués intégralement. Vérifiez le document ou utilisez le fichier Word d'origine.",
+  },
+  ELECTRIFICATION_PDF_LAYOUT_INTERPRETED: {
+    kind: 'warning',
+    message:
+      'Les tableaux ont été reconstitués à partir du PDF. Vérifiez les engagements, les fiches et les valeurs importés avec votre document.',
   },
   UNSUPPORTED_ELECTRIFICATION_STRUCTURE: {
     kind: 'document-error',
     message:
-      "La structure du formulaire n'est pas reconnue. Conservez les sections et les tableaux du canevas Word.",
+      "La structure du formulaire n'est pas reconnue. Conservez les sections et les tableaux du canevas Électrification.",
   },
   INVALID_ELECTRIFICATION_FIELD: {
     kind: 'document-error',
@@ -253,6 +278,19 @@ export const electrificationExtractionErrors = {
 export class ElectrificationExtractionErrors {
   static issue = createIssueFactory(electrificationExtractionErrors);
 
+  static fromDocument(error: ReadDocumentError): ImportIssue {
+    return {
+      code: `ELECTRIFICATION_DOCUMENT_${error.kind.toUpperCase()}`,
+      kind:
+        error.kind === 'ocr_failed' || error.kind === 'timeout'
+          ? 'processing-error'
+          : 'document-error',
+      message: `${ImportGenerationErrors.fromDocument(
+        error
+      )}. Réessayez avec un PDF lisible ou le document Word d'origine.`,
+    };
+  }
+
   static invalidDates(
     debut: string | null,
     fin: string | null,
@@ -274,7 +312,7 @@ export class ElectrificationExtractionErrors {
         expected.length === 1 ? 'Libellé attendu' : 'Libellés possibles'
       } : ${expected
         .map((label) => `"${label}"`)
-        .join(', ')}. Rétablissez le libellé du canevas Word.`,
+        .join(', ')}. Rétablissez le libellé du canevas Électrification.`,
     };
   }
 
@@ -313,7 +351,7 @@ export class ElectrificationExtractionErrors {
       .join('\nou\n');
     return {
       ...this.issue('UNSUPPORTED_ELECTRIFICATION_STRUCTURE', location),
-      message: `En-tête trouvé : ${found}.\nColonnes attendues :\n${headers}.\nRétablissez l'en-tête du canevas Word.`,
+      message: `En-tête trouvé : ${found}.\nColonnes attendues :\n${headers}.\nRétablissez l'en-tête du canevas Électrification.`,
     };
   }
 

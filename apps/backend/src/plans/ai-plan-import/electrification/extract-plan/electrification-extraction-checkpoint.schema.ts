@@ -1,4 +1,5 @@
 import { tokenUsageSchema } from '@tet/backend/utils/llm/token-usage';
+import { electrificationImportDocumentKindSchema } from '@tet/domain/plans';
 import { z } from 'zod';
 import { DocumentFieldInterpretationRules } from '../../pipeline/document/document-field-interpretation.rules';
 import { DocumentValueInterpretationRules } from '../../pipeline/document/document-value-interpretation.rules';
@@ -17,12 +18,12 @@ import { documentFieldInterpretationSchema } from '../../pipeline/document/docum
 export const electrificationExtractionCheckpointSchema = z
   .strictObject({
     profile: z.literal(AiPlanImportProfileEnum.ELECTRIFICATION),
-    // Version du contrat persisté, indépendante des formats Word acceptés.
+    // Version du contrat persisté, indépendante des formats documentaires acceptés.
     // Après la première mise en production, incrémenter si la structure ou le
     // sens des données rend la reprise des checkpoints existants incompatible.
     schemaVersion: z.literal(2),
     catalogueVersion: z.string().min(1),
-    documentKind: z.literal('docx'),
+    documentKind: electrificationImportDocumentKindSchema,
     response: electrificationExtractionResponseSchema,
     sources: z.array(electrificationDocumentSourceSchema).min(1),
     interpretations: z.array(documentValueInterpretationSchema),

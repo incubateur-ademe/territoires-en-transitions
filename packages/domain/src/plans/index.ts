@@ -24,6 +24,8 @@ export * from './filters';
 export * from './labels';
 export * from './plans/electrification/config/electrification.config';
 export * from './plans/electrification/config/electrification-fiches.config';
+export * from './plans/electrification/config/electrification-import-format.rules';
+export * from './plans/ai-plan-import-document-formats.config';
 export * from './plans/engagement.schema';
 export * from './plans/flat-axe.schema';
 export * from './plans/generate-report/download-plan-report.queryparams';

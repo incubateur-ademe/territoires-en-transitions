@@ -4,14 +4,18 @@ import ConfigurationService from '@tet/backend/utils/config/configuration.servic
 import { initGoogleCloudCredentials } from '@tet/backend/utils/google-sheets/gcloud.helper';
 import { LlmCallEvent, LlmObserver } from '@tet/backend/utils/llm/llm-observer';
 import { LlmService } from '@tet/backend/utils/llm/llm.service';
+import { failure } from '@tet/backend/utils/result.type';
+import { AI_PLAN_IMPORT_DOCUMENT_FORMATS } from '@tet/domain/plans';
 import { basename } from 'node:path';
 import { InterpretElectrificationValues } from '../electrification/extract-plan/interpret-electrification-values';
+import { ElectrificationExtractionErrors } from '../electrification/extract-plan/electrification-extraction.errors';
 import { AiPlanImportProfileEnum } from '../models/import-profile';
 import { analyzeWorkbook } from '../pipeline/analyze-workbook/analyze-workbook';
 import { computeLlmCallMetrics } from '../pipeline/compute-import-metrics';
 import { ReadDocument } from '../pipeline/document/document-page';
 import { buildLlmOcrPage } from '../pipeline/read-document/llm-ocr-page';
 import { readDocument } from '../pipeline/read-document/read-document';
+import { readImportSource } from '../pipeline/read-document/read-import-source';
 import { runImportPipeline } from '../pipeline/run-import-pipeline';
 import {
   type ActionLevelDoubt,
@@ -275,38 +279,50 @@ const evaluateElectrification = async (
   reportStep: ReportStep
 ): Promise<number> => {
   reportStep('lecture du document');
-  const document = await readDocument(input);
-  if (!document.success) {
-    print(`✗ Lecture impossible : ${JSON.stringify(document.error)}`);
-    return 1;
-  }
-  print(
-    'Électrification : lecture déterministe et aide IA ciblée si nécessaire, sans résolution des références ni écriture.'
-  );
-  reportStep('extraction Électrification');
   const startedAt = Date.now();
   let contextPromise: Promise<EvalLlmContext> | undefined;
   const interpretations: { request: unknown; response: unknown }[] = [];
+  let stage: 'document' | 'extraction' = 'document';
   let result: Awaited<ReturnType<typeof InterpretElectrificationValues.run>>;
   try {
-    result = await InterpretElectrificationValues.run({
-      document: document.data,
-      catalogue: input.catalogue,
-      llm: {
-        generateStructured: async (args) => {
-          contextPromise ??= createEvalLlm();
-          const { llm } = await contextPromise;
-          const completion = await llm.generateStructured(args);
-          interpretations.push({
-            request: JSON.parse(args.prompt),
-            response: completion.success
-              ? completion.data.data
-              : { error: completion.error },
-          });
-          return completion;
+    // Le PDF nécessite le modèle pour sa disposition et éventuellement l'OCR.
+    // La lecture Word conserve l'initialisation différée des appels ciblés.
+    if (input.mimeType === AI_PLAN_IMPORT_DOCUMENT_FORMATS.pdf.mimeType)
+      contextPromise = createEvalLlm();
+    const document = contextPromise
+      ? await readImportSource((await contextPromise).llm, input)
+      : await readDocument(input);
+    if (!document.success) {
+      print(`✗ Lecture impossible : ${JSON.stringify(document.error)}`);
+      result = failure([
+        ElectrificationExtractionErrors.fromDocument(document.error),
+      ]);
+    } else {
+      stage = 'extraction';
+      printDocumentStats(document.data);
+      print(
+        'Électrification : extraction sans résolution des références ni écriture.'
+      );
+      reportStep('extraction Électrification');
+      result = await InterpretElectrificationValues.run({
+        document: document.data,
+        catalogue: input.catalogue,
+        llm: {
+          generateStructured: async (args) => {
+            contextPromise ??= createEvalLlm();
+            const { llm } = await contextPromise;
+            const completion = await llm.generateStructured(args);
+            interpretations.push({
+              request: JSON.parse(args.prompt),
+              response: completion.success
+                ? completion.data.data
+                : { error: completion.error },
+            });
+            return completion;
+          },
         },
-      },
-    });
+      });
+    }
   } finally {
     if (contextPromise) await (await contextPromise).close();
   }
@@ -319,7 +335,7 @@ const evaluateElectrification = async (
     model: context?.model,
     generatedAt: new Date().toISOString(),
     profile: AiPlanImportProfileEnum.ELECTRIFICATION,
-    stage: 'extraction',
+    stage,
     referencesResolved: false,
     status: result.success ? 'done' : 'failed',
     checkpoint: result.success ? result.data : null,

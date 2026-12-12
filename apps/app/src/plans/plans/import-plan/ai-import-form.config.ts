@@ -2,6 +2,7 @@ import { appLabels } from '@/app/labels/catalog';
 import { PCAET_PLAN_TYPE_KEY } from '@tet/domain/demarches';
 import {
   AiPlanImportProfileEnum,
+  AI_PLAN_IMPORT_DOCUMENT_FORMATS,
   type AiPlanImportProfile,
   type PlanType,
 } from '@tet/domain/plans';
@@ -26,7 +27,9 @@ export type AiImportFormConfig = {
 
 export const genericImportConfig: AiImportFormConfig = {
   profile: AiPlanImportProfileEnum.GENERIC,
-  fileExtensions: ['.pdf', '.docx', '.csv', '.xlsx'],
+  fileExtensions: Object.values(AI_PLAN_IMPORT_DOCUMENT_FORMATS).map(
+    ({ extension }) => extension
+  ),
   fileHint: appLabels.importPlanIaFormatsAcceptes,
   formatError: appLabels.importPlanIaFormatNonSupporte,
   description: appLabels.importPlanIaDescription,

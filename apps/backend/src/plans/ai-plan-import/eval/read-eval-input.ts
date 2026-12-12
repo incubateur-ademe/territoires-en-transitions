@@ -1,14 +1,13 @@
 import {
   ElectrificationConfig,
   electrificationConfigSchema,
+  AI_PLAN_IMPORT_DOCUMENT_FORMATS,
+  ElectrificationImportFormatRules,
 } from '@tet/domain/plans';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { parseArgs } from 'node:util';
-import {
-  detectSourceMimeType,
-  DOCX_MIME,
-} from '../enqueue-import/detect-source-mime-type';
+import { detectSourceMimeType } from '../enqueue-import/detect-source-mime-type';
 import {
   AiPlanImportProfileEnum,
   aiPlanImportProfileSchema,
@@ -21,21 +20,24 @@ import {
   themeGroupingSchema,
 } from '../models/import-question';
 
-const DECLARED_MIME_BY_EXTENSION: Record<string, string> = {
-  '.pdf': 'application/pdf',
-  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  '.csv': 'text/csv',
-  '.docx': DOCX_MIME,
-};
+const DECLARED_MIME_BY_EXTENSION: Record<string, string> = Object.fromEntries(
+  Object.values(AI_PLAN_IMPORT_DOCUMENT_FORMATS).map(
+    ({ extension, mimeType }) => [extension, mimeType]
+  )
+);
 
-const USAGE = `Usage : run-ai-import-eval --file <pdf|docx|xlsx|csv> [--out <json>] [--ref <json>]
+const USAGE = `Usage : run-ai-import-eval --file <${Object.keys(
+  AI_PLAN_IMPORT_DOCUMENT_FORMATS
+).join('|')}> [--out <json>] [--ref <json>]
   [--instructions "<consignes>"] [--no-verifications] [--no-sous-actions]
   [--profile generic|pcaet|annexe-3-electrification] [--catalogue <json>]
   [--type-plan "<libellé>"]   (hors PCAET : type du plan donné au modèle, ex. "Plan Mobilité")
   [--action-level fiche|etape]   (réponse à la question du niveau de l'action ; segmente à ce niveau même sans question)
   [--theme-grouping grouped|separate]   (réponse à la question des thèmes que la synthèse réunit, quand elle se pose)
   [--actions-without-fiche all|with-fiche]   (réponse à la question des actions qu'un récapitulatif liste sans fiche, quand elle se pose)
-       --profile annexe-3-electrification --catalogue <json> : DOCX V4, aide IA ciblée si nécessaire, références non résolues
+       --profile annexe-3-electrification --catalogue <json> : canevas ${
+         ElectrificationImportFormatRules.label
+       }, références non résolues
        (appels réels possibles : lancement humain uniquement)
        (incompatible avec --ref, --instructions, --no-verifications, --no-sous-actions, --action-level, --theme-grouping, --actions-without-fiche et --lecture-seule)
        run-ai-import-eval --file <xlsx|csv> --lecture-seule   (aucun appel au modèle)`;
@@ -169,7 +171,8 @@ export const readEvalInput = async (): Promise<EvalInput | EvalExit> => {
   }
   const source = { file: values.file, out: values.out, buffer, mimeType };
   if (profile.data === AiPlanImportProfileEnum.ELECTRIFICATION) {
-    return mimeType === DOCX_MIME && catalogue
+    return ElectrificationImportFormatRules.isMimeTypeSupported(mimeType) &&
+      catalogue
       ? {
           ...source,
           mode: 'electrification',
@@ -178,8 +181,7 @@ export const readEvalInput = async (): Promise<EvalInput | EvalExit> => {
       : {
           mode: 'exit',
           code: 1,
-          message:
-            '✗ Le profil Électrification accepte uniquement le canevas officiel V4 au format DOCX.',
+          message: `✗ Le profil Électrification accepte les canevas officiels au format ${ElectrificationImportFormatRules.label}.`,
         };
   }
   if (values['lecture-seule']) {

@@ -1,4 +1,5 @@
 import { failure, Result, success } from '@tet/backend/utils/result.type';
+import { AI_PLAN_IMPORT_DOCUMENT_FORMATS } from '@tet/domain/plans';
 import {
   buildDocument,
   DocumentBlock,
@@ -173,21 +174,20 @@ export const isTabularMimeType = (mimeType: string): boolean => {
 };
 
 const classifyMimeType = (mimeType: string): DocumentKind | null => {
-  if (mimeType === 'application/pdf') {
+  if (mimeType === AI_PLAN_IMPORT_DOCUMENT_FORMATS.pdf.mimeType) {
     return 'pdf';
   }
-  if (
-    mimeType ===
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-  ) {
+  if (mimeType === AI_PLAN_IMPORT_DOCUMENT_FORMATS.docx.mimeType) {
     return 'docx';
   }
-  if (mimeType === 'text/csv' || mimeType === 'application/csv') {
+  if (
+    mimeType === AI_PLAN_IMPORT_DOCUMENT_FORMATS.csv.mimeType ||
+    mimeType === 'application/csv'
+  ) {
     return 'csv';
   }
   if (
-    mimeType ===
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
+    mimeType === AI_PLAN_IMPORT_DOCUMENT_FORMATS.xlsx.mimeType ||
     mimeType === 'application/vnd.ms-excel'
   ) {
     return 'xlsx';

@@ -1,17 +1,15 @@
 import { inspectOoxmlKind } from './validate-ooxml-archive';
+import {
+  AI_PLAN_IMPORT_DOCUMENT_FORMATS,
+  AiPlanImportSourceMimeType,
+} from '@tet/domain/plans';
 
-const PDF_MIME = 'application/pdf';
-export const XLSX_MIME =
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-export const DOCX_MIME =
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-const CSV_MIME = 'text/csv';
+const PDF_MIME = AI_PLAN_IMPORT_DOCUMENT_FORMATS.pdf.mimeType;
+export const XLSX_MIME = AI_PLAN_IMPORT_DOCUMENT_FORMATS.xlsx.mimeType;
+export const DOCX_MIME = AI_PLAN_IMPORT_DOCUMENT_FORMATS.docx.mimeType;
+const CSV_MIME = AI_PLAN_IMPORT_DOCUMENT_FORMATS.csv.mimeType;
 
-export type SourceMimeType =
-  | typeof PDF_MIME
-  | typeof XLSX_MIME
-  | typeof DOCX_MIME
-  | typeof CSV_MIME;
+export type SourceMimeType = AiPlanImportSourceMimeType;
 
 // '%PDF'
 const PDF_MAGIC_BYTES = [0x25, 0x50, 0x44, 0x46];
@@ -30,7 +28,7 @@ const PLAIN_TEXT_SNIFF_BYTES = 8192;
 // Windows avec Excel installé en application/vnd.ms-excel. Un vrai .xls
 // (binaire OLE2) échoue ensuite au sniff des octets nuls.
 const CSV_DECLARED_MIME_TYPES = [
-  'text/csv',
+  CSV_MIME,
   'application/csv',
   'text/plain',
   'application/vnd.ms-excel',
