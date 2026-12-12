@@ -193,15 +193,15 @@ const transcribePage = async ({
               ? []
               : line.text
                   .split(/(?<!\\)\|/)
-                  .filter((text) => text.trim())
-                  .map((text) => ({
-                    text: text.trim(),
-                    location: line.locations[0],
-                    links: DocumentLinksRules.textLinks(
-                      text,
-                      line.locations[0]
-                    ),
-                  }))
+                  .map((text, col) => {
+                    const location = { ...line.locations[0], col: col + 1 };
+                    return {
+                      text: text.trim(),
+                      location,
+                      links: DocumentLinksRules.textLinks(text, location),
+                    };
+                  })
+                  .filter((cell) => cell.text)
           ),
           links: [
             ...(page.links ?? []),
