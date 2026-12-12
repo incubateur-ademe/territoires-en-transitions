@@ -20,6 +20,81 @@ import {
 import { DocumentLinksRules } from '../../pipeline/document/document-links.rules';
 
 describe('ExtractElectrificationPlan', () => {
+  it.each([false, true])(
+    'rattache une annotation OCR au tableau avant le titre suivant, déplacement vers une autre page : %s',
+    async (moveToAnotherPage) => {
+      const target =
+        'https://app.territoiresentransitions.fr/collectivite/1/plans/fiches/123';
+      const document = buildDocument('pdf', [
+        buildPage(0, [{ text: 'Fiche existante\nC. Exemples' }], {
+          source: 'ocr',
+          fragments: ['Fiche existante', 'C. Exemples'].map(
+            (text, lineIndex) => ({
+              text,
+              links: [],
+              location: { pageIndex: 0, lineIndex },
+            })
+          ),
+          links: [
+            {
+              text: '',
+              target,
+              kind: 'hyperlink',
+              location: { pageIndex: 0, rect: [100, 500, 300, 512] },
+            },
+          ],
+        }),
+        buildPage(1, [{ text: 'Autre fiche' }], {
+          source: 'ocr',
+          fragments: [
+            {
+              text: 'Autre fiche',
+              links: [],
+              location: { pageIndex: 1, lineIndex: 0 },
+            },
+          ],
+        }),
+      ]);
+      const repository = new FakeLlmRepository();
+      vi.spyOn(repository, 'complete').mockResolvedValue(
+        success({
+          completed: true,
+          text: JSON.stringify({
+            blocks: [
+              { type: 'table', rows: [[moveToAnotherPage ? [0] : [0, 2]]] },
+              { type: 'paragraph', fragments: [1] },
+              { type: 'table', rows: [[moveToAnotherPage ? [3, 2] : [3]]] },
+            ],
+          }),
+          usage: emptyTokenUsage(),
+        })
+      );
+      const result = await ReadElectrificationPdf.run({
+        document,
+        llm: new LlmService(repository),
+      });
+      if (moveToAnotherPage) {
+        expect(result).toMatchObject({
+          success: false,
+          error: [{ code: 'INVALID_ELECTRIFICATION_PDF_LAYOUT' }],
+        });
+        return;
+      }
+      assert(result.success, JSON.stringify(result));
+      expect(result.data.document.blocks?.[0]).toMatchObject({
+        type: 'table',
+        rows: [
+          [
+            {
+              text: 'Fiche existante\n',
+              links: [{ target, kind: 'hyperlink' }],
+            },
+          ],
+        ],
+      });
+    }
+  );
+
   it.each(['text', 'ocr'] as const)(
     'conserve un zéro et retire la pagination explicite du PDF %s',
     async (source) => {

@@ -24,7 +24,11 @@ const pages = [
 describe('ocrPages', () => {
   it('remplace les pages transcrites, source ocr', async () => {
     const ocrPage: OcrPageFn = async ({ pageIndex }) =>
-      success(`# Page ${pageIndex + 1}\nContenu transcrit\nAction | | 0 | 5`);
+      success(
+        `# Page ${
+          pageIndex + 1
+        }\nContenu transcrit\nAction | | 0 | 5\n--- | :---: | --- | ---:\n-\n---`
+      );
 
     const result = await ocrPages({
       pages,
@@ -40,7 +44,7 @@ describe('ocrPages', () => {
       expect(result.data.pages[1]).toMatchObject({
         index: 1,
         source: 'ocr',
-        text: '# Page 2\nContenu transcrit\nAction | | 0 | 5',
+        text: '# Page 2\nContenu transcrit\nAction | | 0 | 5\n--- | :---: | --- | ---:\n-\n---',
         fragments: expect.arrayContaining([
           expect.objectContaining({
             text: 'Action',
@@ -54,8 +58,21 @@ describe('ocrPages', () => {
             text: '5',
             location: { pageIndex: 1, lineIndex: 2, col: 4 },
           }),
+          expect.objectContaining({
+            text: '-',
+            location: { pageIndex: 1, lineIndex: 4 },
+          }),
+          expect.objectContaining({
+            text: '---',
+            location: { pageIndex: 1, lineIndex: 5 },
+          }),
         ]),
       });
+      expect(
+        result.data.pages[1].fragments?.some(
+          (fragment) => fragment.location.lineIndex === 3
+        )
+      ).toBe(false);
       expect(result.data.pages[2].source).toBe('ocr');
       expect(result.data.failures).toEqual([]);
     }

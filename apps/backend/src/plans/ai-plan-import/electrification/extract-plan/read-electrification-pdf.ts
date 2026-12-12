@@ -35,6 +35,7 @@ const systemInstruction = `Reconstitue la mise en page de l'annexe 3 Électrific
 Réponds uniquement par des identifiants de fragments : aucun texte, valeur ou lien à inventer ou réécrire. Chaque fragment doit apparaître dans la réponse.
 Respecte l'ordre du document. Les titres A (engagements), B (fiches actions), puis C et suivants (exemples exclus) sont des paragraphes séparés. Les autres paragraphes restent à leur place. Ne transforme jamais une donnée de tableau en paragraphe.
 Reconstitue chaque tableau complet, même s'il continue sur plusieurs pages. En section B, un tableau regroupe TOUS les champs, sous-actions et indicateurs d'une seule fiche. Les coordonnées PDF partent du bas de la page ; pour l'OCR, lineIndex indique la ligne et col la position originale, y compris les décalages dus aux cellules vides.
+Les annotations sans texte d'une page OCR sont fournies après le texte, sans ordre relatif fiable. Rattache-les à un bloc textuel de la même page, selon leurs coordonnées.
 rows contient des lignes, puis des cellules, puis les identifiants des fragments de chaque cellule dans l'ordre de lecture. Une cellule vide est []. Pour une cellule fusionnée, répète exactement la même liste d'identifiants dans chaque case couverte. Ne duplique jamais un fragment dans des cellules différentes. Conserve les en-têtes, les champs facultatifs, les valeurs zéro, les cases non cochées et les cellules sans texte portant un lien.
 Les champs des fiches sont des lignes à deux cellules (libellé, valeur), leurs titres de section des lignes à une seule cellule. Conserve les colonnes d'origine des tableaux d'engagements, de sous-actions et d'indicateurs. Ne reformule pas les libellés, ne corrige pas les données et ne complète pas les blancs.`;
 
@@ -110,7 +111,15 @@ export class ReadElectrificationPdf {
     });
     if (!completion.success)
       return failure([Errors.issue('AI_ELECTRIFICATION_PDF_LAYOUT_FAILED')]);
-    const blocks = this.buildBlocks(completion.data.data, fragments);
+    const blocks = this.buildBlocks(
+      completion.data.data,
+      fragments,
+      new Set(
+        document.pages
+          .filter((page) => page.source === 'ocr')
+          .map((page) => page.index)
+      )
+    );
     return blocks.success
       ? success({
           document: { ...document, blocks: blocks.data },
@@ -121,8 +130,16 @@ export class ReadElectrificationPdf {
 
   private static buildBlocks(
     layout: z.infer<typeof layoutSchema>,
-    fragments: DocumentTableCell[]
+    fragments: DocumentTableCell[],
+    ocrPages: Set<number>
   ): Result<DocumentBlock[], ImportIssue[]> {
+    // Les rectangles des annotations ne sont pas comparables aux lignes OCR.
+    // Leur page reste contrôlable, mais pas leur ordre relatif avec le texte.
+    const ocrAnnotations = new Set(
+      fragments.flatMap((fragment, id) =>
+        !fragment.text && ocrPages.has(fragment.location.pageIndex) ? [id] : []
+      )
+    );
     const used = new Set<number>();
     const owners = new Map<number, string>();
     const blocks: DocumentBlock[] = [];
@@ -135,8 +152,21 @@ export class ReadElectrificationPdf {
     for (const [blockIndex, block] of layout.blocks.entries()) {
       const blockIds =
         block.type === 'paragraph' ? block.fragments : block.rows.flat(2);
-      const start = blockIds.reduce((min, id) => Math.min(min, id), Infinity);
-      const end = blockIds.reduce((max, id) => Math.max(max, id), -1);
+      if (blockIds.some((id) => !fragments[id])) return invalid();
+      const orderedIds = blockIds.filter((id) => !ocrAnnotations.has(id));
+      const pages = new Set(
+        orderedIds.map((id) => fragments[id].location.pageIndex)
+      );
+      if (
+        blockIds.some(
+          (id) =>
+            ocrAnnotations.has(id) &&
+            !pages.has(fragments[id].location.pageIndex)
+        )
+      )
+        return invalid();
+      const start = orderedIds.reduce((min, id) => Math.min(min, id), Infinity);
+      const end = orderedIds.reduce((max, id) => Math.max(max, id), -1);
       // Une donnée ne peut pas être déplacée avant A ou après C pour échapper
       // au parser. L'ordre des cellules dans un tableau reste libre.
       if (start <= previousEnd || end < 0) return invalid();
