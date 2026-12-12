@@ -55,6 +55,10 @@ export type DocumentFieldRequest = {
   | { kind: 'unit' }
 );
 
+export type DocumentFieldStage =
+  | Extract<DocumentFieldRequest, { kind: 'label' }>['role']
+  | Exclude<DocumentFieldRequest['kind'], 'label'>;
+
 /** Décisions conservées et demandes de lecture des champs du document. */
 export type DocumentFieldContext<
   Request extends DocumentFieldRequest = DocumentFieldRequest
