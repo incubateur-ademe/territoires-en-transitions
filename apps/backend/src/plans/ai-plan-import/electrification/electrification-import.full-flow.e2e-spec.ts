@@ -450,7 +450,7 @@ describe(
             success({
               completed: true,
               text: request.images?.length
-                ? pdf.transcription
+                ? `${pdf.transcription}\n1/1`
                 : JSON.stringify(
                     pdf.layout(JSON.parse(request.prompt).fragments)
                   ),
@@ -576,6 +576,55 @@ describe(
           llm: { calls: kind === 'scan' ? 2 : 1 },
         });
         expect(complete).toHaveBeenCalledTimes(kind === 'scan' ? 2 : 1);
+      }
+    );
+
+    test.each(['ocr_failed', 'scanned_too_long'] as const)(
+      'signale la cause de lecture PDF %s sans créer de plan',
+      async (kind) => {
+        llm.capabilities.ocr = true;
+        vi.mocked(llm.complete).mockResolvedValue(
+          failure({ kind: 'truncated' })
+        );
+        const jpeg = await sharp({
+          create: { width: 10, height: 10, channels: 3, background: 'white' },
+        })
+          .jpeg()
+          .toBuffer();
+        const buffer = buildTestPdf(
+          Array.from({ length: kind === 'ocr_failed' ? 1 : 61 }, () => ({
+            kind: 'image' as const,
+            jpeg,
+            width: 10,
+            height: 10,
+          }))
+        );
+        const jobId = await enqueue({
+          buffer,
+          filename: 'scan.pdf',
+          mimeType: 'application/pdf',
+        });
+        await worker.generate(jobId);
+        expect(await status(jobId)).toMatchObject({
+          status: 'failed',
+          report: {
+            issues: [
+              expect.objectContaining({
+                code: `ELECTRIFICATION_DOCUMENT_${kind.toUpperCase()}`,
+                message: expect.stringContaining(
+                  kind === 'ocr_failed'
+                    ? 'pages scannées impossible'
+                    : '61 pages'
+                ),
+              }),
+            ],
+          },
+        });
+        expect(await readAxes()).toEqual([]);
+        expect(await readFiches()).toEqual([]);
+        expect(llm.complete).toHaveBeenCalledTimes(
+          kind === 'ocr_failed' ? 1 : 0
+        );
       }
     );
 

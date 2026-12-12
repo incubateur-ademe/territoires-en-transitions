@@ -188,21 +188,23 @@ const transcribePage = async ({
           height: page.height,
           // Conserver les cellules transcrites avant le nettoyage des marges
           // et des césures. Le modèle de mise en page ne pourra pas les réécrire.
-          fragments: lines.flatMap((line) =>
-            /^\s*\|?[\s:|-]+\|?\s*$/.test(line.text)
-              ? []
-              : line.text
-                  .split(/(?<!\\)\|/)
-                  .map((text, col) => {
-                    const location = { ...line.locations[0], col: col + 1 };
-                    return {
-                      text: text.trim(),
-                      location,
-                      links: DocumentLinksRules.textLinks(text, location),
-                    };
-                  })
-                  .filter((cell) => cell.text)
-          ),
+          fragments: lines.flatMap((line) => {
+            if (/^\s*\|?[\s:|-]+\|?\s*$/.test(line.text)) return [];
+            const cells = line.text.split(/(?<!\\)\|/);
+            return cells
+              .map((text, col) => {
+                const location = {
+                  ...line.locations[0],
+                  ...(cells.length > 1 ? { col: col + 1 } : {}),
+                };
+                return {
+                  text: text.trim(),
+                  location,
+                  links: DocumentLinksRules.textLinks(text, location),
+                };
+              })
+              .filter((cell) => cell.text);
+          }),
           links: [
             ...(page.links ?? []),
             ...lines.flatMap((line) => line.links),

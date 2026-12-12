@@ -86,7 +86,7 @@ export class ReadElectrificationPdf {
       return all.filter(
         (cell) =>
           (cell.text.trim() || cell.links.length) &&
-          !this.isPageNumber(cell, page)
+          !this.isPageNumber(cell, page, document.pages.length)
       );
     });
     if (!fragments.length)
@@ -252,17 +252,40 @@ export class ReadElectrificationPdf {
 
   private static isPageNumber(
     cell: DocumentTableCell,
-    page: DocumentPage
+    page: DocumentPage,
+    pageCount: number
   ): boolean {
+    const text = cell.text.trim().replace(/^#{1,6}\s*/, '');
+    const match = text.match(/^(?:page\s+)?(\d+)(?:\s*(?:\/|sur)\s*(\d+))?$/i);
+    // Un nombre nu peut être une valeur de tableau, même seul dans une marge.
+    if (
+      cell.links.length ||
+      !match ||
+      (!match[2] && !/^page\s/i.test(text)) ||
+      Number(match[1]) !== page.index + 1 ||
+      (match[2] && Number(match[2]) !== pageCount)
+    )
+      return false;
+    const fragments = page.fragments ?? [];
+    if (page.source === 'ocr') {
+      const line = cell.location.lineIndex;
+      if (line === undefined || cell.location.col !== undefined) return false;
+      const lines = fragments.map(
+        (fragment) => fragment.location.lineIndex ?? -1
+      );
+      return (
+        (line === Math.min(...lines) || line === Math.max(...lines)) &&
+        fragments.filter((fragment) => fragment.location.lineIndex === line)
+          .length === 1
+      );
+    }
     const rect = cell.location.rect;
     const height = page.height;
     return (
-      !cell.links.length &&
       !!height &&
       !!rect &&
       (rect[3] < height * 0.08 || rect[1] > height * 0.92) &&
-      /^(?:page\s*)?\d+(?:\s*(?:\/|sur)\s*\d+)?$/i.test(cell.text.trim()) &&
-      !(page.fragments ?? []).some(
+      !fragments.some(
         (other) =>
           other !== cell &&
           other.text.trim() &&

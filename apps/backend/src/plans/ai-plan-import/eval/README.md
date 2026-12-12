@@ -91,6 +91,8 @@ Le JSON contient `checkpoint` (extraction typée, sources, versions et tokens),
 `report.issues` (erreurs documentaires ou de traitement) et la durée. Lorsque
 l'extraction réussit, `report.issues` est vide : la CLI ne construit pas les
 avertissements de rapprochement du compte rendu de l'application.
+Un échec de lecture produit aussi ce JSON, avec `stage: "document"` et les
+appels et tokens déjà consommés par l'OCR. L'extraction n'est alors pas lancée.
 `trace.interpretations` conserve les requêtes et réponses structurées de l'aide
 IA, y compris celles précédant un refus. Elle permet de distinguer le critère
 refusé (action ou objectifs) d'une réponse technique invalide. Cette

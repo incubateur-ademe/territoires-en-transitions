@@ -20,6 +20,52 @@ import {
 import { DocumentLinksRules } from '../../pipeline/document/document-links.rules';
 
 describe('ExtractElectrificationPlan', () => {
+  it.each(['text', 'ocr'] as const)(
+    'conserve un zéro et retire la pagination explicite du PDF %s',
+    async (source) => {
+      const document = buildDocument('pdf', [
+        buildPage(0, [{ text: '0' }], {
+          height: 1000,
+          source,
+          fragments: [
+            {
+              text: '0',
+              links: [],
+              location:
+                source === 'text'
+                  ? { pageIndex: 0, rect: [100, 30, 130, 42] }
+                  : { pageIndex: 0, lineIndex: 0, col: 1 },
+            },
+            {
+              text: '1/1',
+              links: [],
+              location:
+                source === 'text'
+                  ? { pageIndex: 0, rect: [250, 10, 270, 22] }
+                  : { pageIndex: 0, lineIndex: 1 },
+            },
+          ],
+        }),
+      ]);
+      const repository = new FakeLlmRepository();
+      vi.spyOn(repository, 'complete').mockResolvedValue(
+        success({
+          completed: true,
+          text: JSON.stringify({ blocks: [{ type: 'table', rows: [[[0]]] }] }),
+          usage: emptyTokenUsage(),
+        })
+      );
+      const result = await ReadElectrificationPdf.run({
+        document,
+        llm: new LlmService(repository),
+      });
+      assert(result.success, JSON.stringify(result));
+      expect(result.data.document.blocks).toMatchObject([
+        { type: 'table', rows: [[{ text: '0' }]] },
+      ]);
+    }
+  );
+
   it('recompose une URL native coupée en fragments sans conserver de lien tronqué', async () => {
     const target =
       'https://app.territoiresentransitions.fr/collectivite/1/plans/fiches/123';

@@ -239,9 +239,7 @@ export class GenerateElectrificationImportService implements ImportGenerator {
     );
     if (!document.success)
       return failure([
-        ElectrificationExtractionErrors.issue(
-          'INVALID_ELECTRIFICATION_DOCUMENT'
-        ),
+        ElectrificationExtractionErrors.fromDocument(document.error),
       ]);
     telemetry.setDocument(source.data, document.data);
     return success({ document: document.data });

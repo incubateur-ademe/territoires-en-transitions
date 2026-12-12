@@ -9,6 +9,8 @@ import {
 import { aiPlanImportJobErrorMessages } from '../../ai-plan-import.errors';
 import { ElectrificationImportLocations as Locations } from '../electrification-import-locations';
 import type { ElectrificationDocumentSource } from './electrification-extraction.schema';
+import type { ReadDocumentError } from '../../pipeline/read-document/read-document';
+import { ImportGenerationErrors } from '../../generate-import-draft/generate-import.errors';
 
 export const electrificationExtractionErrors = {
   INVALID_INDICATEUR_TYPE: electrificationFichesErrors.INVALID_INDICATEUR_TYPE,
@@ -272,6 +274,19 @@ export const electrificationExtractionErrors = {
 
 export class ElectrificationExtractionErrors {
   static issue = createIssueFactory(electrificationExtractionErrors);
+
+  static fromDocument(error: ReadDocumentError): ImportIssue {
+    return {
+      code: `ELECTRIFICATION_DOCUMENT_${error.kind.toUpperCase()}`,
+      kind:
+        error.kind === 'ocr_failed' || error.kind === 'timeout'
+          ? 'processing-error'
+          : 'document-error',
+      message: `${ImportGenerationErrors.fromDocument(
+        error
+      )}. Réessayez avec un PDF lisible ou le document Word d'origine.`,
+    };
+  }
 
   static invalidDates(
     debut: string | null,

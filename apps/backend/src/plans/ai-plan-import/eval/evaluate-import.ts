@@ -4,8 +4,10 @@ import ConfigurationService from '@tet/backend/utils/config/configuration.servic
 import { initGoogleCloudCredentials } from '@tet/backend/utils/google-sheets/gcloud.helper';
 import { LlmCallEvent, LlmObserver } from '@tet/backend/utils/llm/llm-observer';
 import { LlmService } from '@tet/backend/utils/llm/llm.service';
+import { failure } from '@tet/backend/utils/result.type';
 import { basename } from 'node:path';
 import { InterpretElectrificationValues } from '../electrification/extract-plan/interpret-electrification-values';
+import { ElectrificationExtractionErrors } from '../electrification/extract-plan/electrification-extraction.errors';
 import { AiPlanImportProfileEnum } from '../models/import-profile';
 import { analyzeWorkbook } from '../pipeline/analyze-workbook/analyze-workbook';
 import { computeLlmCallMetrics } from '../pipeline/compute-import-metrics';
@@ -279,6 +281,7 @@ const evaluateElectrification = async (
   const startedAt = Date.now();
   let contextPromise: Promise<EvalLlmContext> | undefined;
   const interpretations: { request: unknown; response: unknown }[] = [];
+  let stage: 'document' | 'extraction' = 'document';
   let result: Awaited<ReturnType<typeof InterpretElectrificationValues.run>>;
   try {
     // Le PDF nécessite le modèle pour sa disposition et éventuellement l'OCR.
@@ -289,31 +292,35 @@ const evaluateElectrification = async (
       : await readDocument(input);
     if (!document.success) {
       print(`✗ Lecture impossible : ${JSON.stringify(document.error)}`);
-      return 1;
-    }
-    printDocumentStats(document.data);
-    print(
-      'Électrification : extraction sans résolution des références ni écriture.'
-    );
-    reportStep('extraction Électrification');
-    result = await InterpretElectrificationValues.run({
-      document: document.data,
-      catalogue: input.catalogue,
-      llm: {
-        generateStructured: async (args) => {
-          contextPromise ??= createEvalLlm();
-          const { llm } = await contextPromise;
-          const completion = await llm.generateStructured(args);
-          interpretations.push({
-            request: JSON.parse(args.prompt),
-            response: completion.success
-              ? completion.data.data
-              : { error: completion.error },
-          });
-          return completion;
+      result = failure([
+        ElectrificationExtractionErrors.fromDocument(document.error),
+      ]);
+    } else {
+      stage = 'extraction';
+      printDocumentStats(document.data);
+      print(
+        'Électrification : extraction sans résolution des références ni écriture.'
+      );
+      reportStep('extraction Électrification');
+      result = await InterpretElectrificationValues.run({
+        document: document.data,
+        catalogue: input.catalogue,
+        llm: {
+          generateStructured: async (args) => {
+            contextPromise ??= createEvalLlm();
+            const { llm } = await contextPromise;
+            const completion = await llm.generateStructured(args);
+            interpretations.push({
+              request: JSON.parse(args.prompt),
+              response: completion.success
+                ? completion.data.data
+                : { error: completion.error },
+            });
+            return completion;
+          },
         },
-      },
-    });
+      });
+    }
   } finally {
     if (contextPromise) await (await contextPromise).close();
   }
@@ -326,7 +333,7 @@ const evaluateElectrification = async (
     model: context?.model,
     generatedAt: new Date().toISOString(),
     profile: AiPlanImportProfileEnum.ELECTRIFICATION,
-    stage: 'extraction',
+    stage,
     referencesResolved: false,
     status: result.success ? 'done' : 'failed',
     checkpoint: result.success ? result.data : null,
