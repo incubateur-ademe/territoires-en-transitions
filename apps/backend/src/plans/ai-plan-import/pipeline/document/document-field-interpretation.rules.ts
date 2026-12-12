@@ -86,6 +86,35 @@ export class DocumentFieldInterpretationRules {
     return interpretation;
   }
 
+  /** Vérifie les sources et les preuves conservées avant une reprise. */
+  static hasValidSources({
+    interpretations,
+    sources,
+  }: {
+    interpretations: readonly DocumentFieldInterpretation[];
+    sources: readonly Pick<DocumentFieldRequest['source'], 'id' | 'text'>[];
+  }): boolean {
+    return (
+      new Set(interpretations.map(({ sourceId }) => sourceId)).size ===
+        interpretations.length &&
+      interpretations.every(
+        (interpretation) =>
+          sources.some(
+            (source) =>
+              source.id === interpretation.sourceId &&
+              source.text === interpretation.text
+          ) &&
+          (interpretation.kind !== 'date' ||
+            interpretation.status !== 'absent' ||
+            (interpretation.value !== null &&
+              DocumentValues.hasAbsenceEvidence(
+                interpretation.text,
+                interpretation.value
+              )))
+      )
+    );
+  }
+
   private static find<Kind extends DocumentFieldInterpretation['kind']>(
     source: DocumentFieldRequest['source'],
     kind: Kind,

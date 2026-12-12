@@ -179,6 +179,29 @@ export class DocumentValueInterpretationRules {
     return values;
   }
 
+  /** Vérifie les sources et les preuves conservées avant une reprise. */
+  static hasValidSources({
+    interpretations,
+    sources,
+  }: {
+    interpretations: readonly DocumentValueInterpretation[];
+    sources: readonly Pick<DocumentValueRequest['source'], 'id' | 'text'>[];
+  }): boolean {
+    return (
+      new Set(interpretations.map(({ sourceId }) => sourceId)).size ===
+        interpretations.length &&
+      interpretations.every((interpretation) => {
+        const source = sources.find(({ id }) => id === interpretation.sourceId);
+        return (
+          source &&
+          (interpretation.status === 'unresolved'
+            ? interpretation.values.length === 0
+            : DocumentValues.hasEvidence(source.text, interpretation))
+        );
+      })
+    );
+  }
+
   private static accepts(
     request: DocumentValueRequest,
     value: DocumentInterpretedValue
