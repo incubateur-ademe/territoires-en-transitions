@@ -89,7 +89,7 @@ fi
 # Note : "pas d'argument" et "latest" sont distincts intentionnellement —
 # "pas d'argument = aujourd'hui" est conservé pour l'usage local
 # (./restore.sh tout court restaure le backup du jour). La tâche preprod
-# passe la date de la veille (infra/db-backup/tet-db-backup.sh), anon-export.sh
+# passe la date de la veille (infra/db-tasks/tet-db.sh), anon-export.sh
 # le chemin du dump déjà téléchargé.
 if [ -z "${1:-}" ]; then
     DATE=$(date -u +%Y-%m-%d)
