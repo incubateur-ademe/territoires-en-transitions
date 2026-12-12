@@ -261,7 +261,7 @@ for (const capability of ['disabled', 'missing'] as const) {
   });
 }
 
-test('importe le DOCX avec le profil Électrification et conserve le rapport après fermeture de son accès', async ({
+test('importe le PDF avec le profil Électrification et conserve le rapport après fermeture de son accès', async ({
   page,
   collectivites,
 }) => {
@@ -306,14 +306,14 @@ test('importe le DOCX avec le profil Électrification et conserve le rapport apr
   await selectElectrification(page);
   await expect(instructions).toHaveCount(0);
   await expect(
-    page.getByText('Annexe 3 de la convention signée sur Word')
+    page.getByText('Annexe 3 de la convention signée, Word (.docx) ou PDF')
   ).toBeVisible();
   await expect(
     page.getByText(/Les budgets et financements ne sont pas importés/)
   ).toBeVisible();
   await expect(page.locator('input[type="file"]')).toHaveAttribute(
     'accept',
-    '.docx'
+    '.docx,.pdf'
   );
   await page.locator('input[type="file"]').setInputFiles({
     name: 'plan.csv',
@@ -323,16 +323,15 @@ test('importe le DOCX avec le profil Électrification et conserve le rapport apr
   await page.getByTestId('ai-import.lancer').click();
   await expect(
     page.getByText(
-      'Utilisez le document de votre convention au format Word (.docx).'
+      'Utilisez le document de votre convention au format Word (.docx) ou PDF.'
     )
   ).toBeVisible();
   await expect(page).not.toHaveURL(/importJobId=/);
   expect(mock.enqueueCalls).toBe(0);
   await page.getByTestId('ai-import.retirer-fichier').click();
   await page.locator('input[type="file"]').setInputFiles({
-    name: 'plan-electrification.docx',
-    mimeType:
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    name: 'plan-electrification.pdf',
+    mimeType: 'application/pdf',
     buffer: Buffer.from('Document synthétique, requête interceptée.'),
   });
   await page.getByTestId('ai-import.lancer').click();
@@ -352,7 +351,7 @@ test('importe le DOCX avec le profil Électrification et conserve le rapport apr
   expect(form.get('withSousActions')).toBe('true');
   expect(form.get('withVerifications')).toBe('false');
   expect(form.get('instructions')).toBeNull();
-  expect(form.get('file')).toHaveProperty('name', 'plan-electrification.docx');
+  expect(form.get('file')).toHaveProperty('name', 'plan-electrification.pdf');
 
   const steps = page
     .getByTestId('plans.import-ia.etapes')

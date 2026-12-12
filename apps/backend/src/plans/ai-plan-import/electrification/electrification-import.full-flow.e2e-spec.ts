@@ -405,7 +405,7 @@ describe(
     });
 
     test.each(['texte', 'scan'] as const)(
-      'importe un PDF %s avec ses sous-actions et valeurs, et reprend le PDF texte sans relire la source',
+      'importe un PDF %s avec les règles de création, de rattachement et de reprise existantes',
       async (kind) => {
         const [existing] =
           kind === 'texte'
@@ -483,6 +483,20 @@ describe(
           expect(job.checkpoint).toMatchObject({
             documentKind: 'pdf',
             tokens: { totalTokens: 12 },
+            response: {
+              fiches: [
+                expect.objectContaining({
+                  sousActions: [
+                    expect.objectContaining({
+                      champs: expect.objectContaining({
+                        titre: 'Préparer les travaux',
+                      }),
+                    }),
+                  ],
+                  indicateurs: [expect.any(Object)],
+                }),
+              ],
+            },
             sources: expect.arrayContaining([
               expect.objectContaining({
                 text: 'Fiche existante',
@@ -524,26 +538,39 @@ describe(
                 ? 'Titre existant conservé'
                 : 'Action PDF synthétique',
             }),
-            expect.objectContaining({
-              titre: 'Préparer les travaux',
-              dateFin: '2028-06-30',
-            }),
           ])
         );
-        if (existing)
+        if (existing) {
           expect(
             await db.db
               .select()
               .from(ficheActionAxeTable)
               .where(eq(ficheActionAxeTable.ficheId, existing.id))
           ).not.toHaveLength(0);
-        expect(await readValeurs()).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({ objectif: 0 }),
-            expect.objectContaining({ resultat: 0, dateValeur: '2026-01-01' }),
-            expect.objectContaining({ objectif: 5, dateValeur: '2030-01-01' }),
-          ])
-        );
+          // Une fiche TeT référencée est rattachée sans modifier ses enfants ni ses indicateurs.
+          expect(fiches).toHaveLength(1);
+          expect(await readValeurs()).toMatchObject([{ objectif: 0 }]);
+        } else {
+          expect(fiches).toContainEqual(
+            expect.objectContaining({
+              titre: 'Préparer les travaux',
+              dateFin: expect.stringContaining('2028-06-30'),
+            })
+          );
+          expect(await readValeurs()).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({ objectif: 0 }),
+              expect.objectContaining({
+                resultat: 0,
+                dateValeur: '2026-01-01',
+              }),
+              expect.objectContaining({
+                objectif: 5,
+                dateValeur: '2030-01-01',
+              }),
+            ])
+          );
+        }
         expect((await readJob(jobId)).stats).toMatchObject({
           document: { kind: 'pdf', ocrPages: kind === 'scan' ? 1 : 0 },
           llm: { calls: kind === 'scan' ? 2 : 1 },
