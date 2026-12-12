@@ -1,4 +1,8 @@
-import { ElectrificationConfig, StatutEnum } from '@tet/domain/plans';
+import {
+  ElectrificationConfig,
+  ElectrificationImportFormatRules,
+  StatutEnum,
+} from '@tet/domain/plans';
 import { electrificationEngagementsDocument } from '@tet/backend/plans/plans/electrification/config/electrification-engagements-document.config';
 import type { DocumentValueRejection } from '../../pipeline/document/document-value.schema';
 import { electrificationFichesErrors } from '../resolve-fiches/electrification-fiches.errors';
@@ -118,8 +122,7 @@ export const electrificationExtractionErrors = {
   },
   UNSUPPORTED_ELECTRIFICATION_DOCUMENT: {
     kind: 'document-error',
-    message:
-      'Utilisez le canevas Électrification au format Word (.docx) ou PDF.',
+    message: `Utilisez le canevas Électrification au format ${ElectrificationImportFormatRules.label}.`,
   },
   INCOMPLETE_ELECTRIFICATION_PDF: {
     kind: 'document-error',

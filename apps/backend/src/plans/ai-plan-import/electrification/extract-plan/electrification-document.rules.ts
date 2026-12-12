@@ -5,6 +5,10 @@ import { ReadDocument } from '../../pipeline/document/document-page';
 import { ImportIssue } from '../../models/import-issue';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 import { ElectrificationDocumentSource } from './electrification-extraction.schema';
+import {
+  electrificationImportDocumentKindSchema,
+  ElectrificationImportDocumentKind,
+} from '@tet/domain/plans';
 
 type Section = 'A' | 'B' | 'excluded';
 type DocumentTable = {
@@ -14,13 +18,18 @@ type DocumentTable = {
 
 /** Sélectionne les tableaux A/B et conserve une source par cellule d'origine. */
 export class ElectrificationDocumentRules {
-  static read(
-    document: ReadDocument
-  ): Result<
-    { sources: ElectrificationDocumentSource[]; tables: DocumentTable[] },
+  static read(document: ReadDocument): Result<
+    {
+      documentKind: ElectrificationImportDocumentKind;
+      sources: ElectrificationDocumentSource[];
+      tables: DocumentTable[];
+    },
     ImportIssue[]
   > {
-    if (document.kind !== 'docx' && document.kind !== 'pdf')
+    const documentKind = electrificationImportDocumentKindSchema.safeParse(
+      document.kind
+    );
+    if (!documentKind.success)
       return failure([Errors.issue('UNSUPPORTED_ELECTRIFICATION_DOCUMENT')]);
     if (!document.blocks?.length)
       return failure([Errors.issue('UNSUPPORTED_ELECTRIFICATION_STRUCTURE')]);
@@ -87,7 +96,11 @@ export class ElectrificationDocumentRules {
       tables.push({ section, rows });
     }
     return tables.some((table) => table.section === 'A')
-      ? success({ sources: [...sources.values()], tables })
+      ? success({
+          documentKind: documentKind.data,
+          sources: [...sources.values()],
+          tables,
+        })
       : failure([Errors.issue('UNSUPPORTED_ELECTRIFICATION_STRUCTURE')]);
   }
 

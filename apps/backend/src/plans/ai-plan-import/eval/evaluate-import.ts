@@ -5,6 +5,7 @@ import { initGoogleCloudCredentials } from '@tet/backend/utils/google-sheets/gcl
 import { LlmCallEvent, LlmObserver } from '@tet/backend/utils/llm/llm-observer';
 import { LlmService } from '@tet/backend/utils/llm/llm.service';
 import { failure } from '@tet/backend/utils/result.type';
+import { AI_PLAN_IMPORT_DOCUMENT_FORMATS } from '@tet/domain/plans';
 import { basename } from 'node:path';
 import { InterpretElectrificationValues } from '../electrification/extract-plan/interpret-electrification-values';
 import { ElectrificationExtractionErrors } from '../electrification/extract-plan/electrification-extraction.errors';
@@ -286,7 +287,8 @@ const evaluateElectrification = async (
   try {
     // Le PDF nécessite le modèle pour sa disposition et éventuellement l'OCR.
     // La lecture Word conserve l'initialisation différée des appels ciblés.
-    if (input.mimeType === 'application/pdf') contextPromise = createEvalLlm();
+    if (input.mimeType === AI_PLAN_IMPORT_DOCUMENT_FORMATS.pdf.mimeType)
+      contextPromise = createEvalLlm();
     const document = contextPromise
       ? await readImportSource((await contextPromise).llm, input)
       : await readDocument(input);

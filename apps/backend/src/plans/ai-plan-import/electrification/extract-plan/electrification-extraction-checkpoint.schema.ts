@@ -1,4 +1,5 @@
 import { tokenUsageSchema } from '@tet/backend/utils/llm/token-usage';
+import { electrificationImportDocumentKindSchema } from '@tet/domain/plans';
 import { z } from 'zod';
 import { DocumentFieldInterpretationRules } from '../../pipeline/document/document-field-interpretation.rules';
 import { DocumentValueInterpretationRules } from '../../pipeline/document/document-value-interpretation.rules';
@@ -22,7 +23,7 @@ export const electrificationExtractionCheckpointSchema = z
     // sens des données rend la reprise des checkpoints existants incompatible.
     schemaVersion: z.literal(2),
     catalogueVersion: z.string().min(1),
-    documentKind: z.enum(['docx', 'pdf']),
+    documentKind: electrificationImportDocumentKindSchema,
     response: electrificationExtractionResponseSchema,
     sources: z.array(electrificationDocumentSourceSchema).min(1),
     interpretations: z.array(documentValueInterpretationSchema),

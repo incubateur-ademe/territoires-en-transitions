@@ -1,4 +1,5 @@
 import { TrpcErrorHandlerConfig } from '@tet/backend/utils/trpc/trpc-error-handler';
+import { ElectrificationImportFormatRules } from '@tet/domain/plans';
 import { AI_PLAN_IMPORT_MAX_JOBS_PER_COLLECTIVITE_PER_DAY } from './ai-plan-import.constants';
 import {
   aiPlanImportErrorMessages,
@@ -61,10 +62,9 @@ export const aiPlanImportErrorConfig: TrpcErrorHandlerConfig<AiPlanImportSpecifi
         message:
           'Type de fichier non supporté (PDF, DOCX, CSV ou Excel attendus)',
       },
-      ELECTRIFICATION_REQUIRES_DOCX_OR_PDF: {
+      UNSUPPORTED_ELECTRIFICATION_FILE_TYPE: {
         code: 'BAD_REQUEST',
-        message:
-          "L'import Électrification nécessite un document Word (.docx) ou PDF",
+        message: `L'import Électrification nécessite un document ${ElectrificationImportFormatRules.label}`,
       },
       FILE_TOO_LARGE: {
         code: 'PAYLOAD_TOO_LARGE',

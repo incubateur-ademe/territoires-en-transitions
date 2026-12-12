@@ -1,4 +1,5 @@
 import type { SheetGrid } from '../analyze-workbook/sheet-grid';
+import type { AiPlanImportDocumentKind } from '@tet/domain/plans';
 
 /** Coordonnées dans la source, avant nettoyage et découpage du texte. */
 export type DocumentLocation = {
@@ -69,7 +70,7 @@ export type DocumentPage = {
   fragments?: DocumentTableCell[];
 };
 
-export type DocumentKind = 'pdf' | 'docx' | 'xlsx' | 'csv';
+export type DocumentKind = AiPlanImportDocumentKind;
 
 /** Un tableur, Excel ou CSV : une page par onglet, une ligne par rangée. */
 export const isTabularKind = (kind: DocumentKind): boolean =>

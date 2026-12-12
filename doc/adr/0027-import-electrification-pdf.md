@@ -16,7 +16,7 @@ sans étendre ce profil à des feuilles de route de structure arbitraire.
 
 ## Décision
 
-- L'admission et le formulaire acceptent DOCX et PDF. La CLI d'évaluation lit les mêmes formats.
+- L'admission et le formulaire acceptent DOCX et PDF. La CLI d'évaluation lit les mêmes formats. Le schéma des types acceptés est défini dans le domaine partagé ; les contrôles d'admission, l'extraction, les checkpoints, les extensions et les libellés en dérivent, à partir des métadonnées communes des formats d'import.
 - Le lecteur commun conserve les fragments PDF natifs, leurs positions et leurs liens avant recomposition. L'OCR commun fournit les cellules transcrites pour les scans, avec les limites déjà appliquées à l'import.
 - Une réponse structurée du modèle reconstitue les paragraphes et tableaux par identifiants de fragments. Le code fournit leur texte et leurs liens. Un fragment inconnu, omis, partagé entre des cellules différentes ou déplacé entre blocs provoque un refus. Les répétitions exactes d'une cellule fusionnée sont conservées. Pour les annotations sans texte des scans, seules la présence et la page du bloc sont contrôlables : leurs rectangles ne donnent pas d'ordre relatif fiable avec les lignes OCR. Le rattachement à la bonne cellule reste à vérifier avec le document.
 - Les données A/B sorties des tableaux sont refusées. Une page vide ou un échec d'OCR bloque l'import pour éviter de créer un plan partiel. Le document Word reste une solution de repli explicite.
