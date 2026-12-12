@@ -1648,6 +1648,36 @@ describe('Résolution des fiches actions Électrification', () => {
       expect(
         electrificationExtractionCheckpointSchema.safeParse(tampered).success
       ).toBe(false);
+      const tamperedDate = structuredClone(result.checkpoint);
+      const absentDate = tamperedDate.fieldInterpretations.find(
+        (item) => item.kind === 'date' && item.status === 'absent'
+      );
+      assert(absentDate?.kind === 'date');
+      absentDate.value = 'Autre cellule';
+      expect(
+        electrificationExtractionCheckpointSchema.safeParse(tamperedDate)
+          .success
+      ).toBe(false);
+
+      for (const key of ['interpretations', 'fieldInterpretations'] as const) {
+        const entries = result.checkpoint[key];
+        expect(
+          electrificationExtractionCheckpointSchema.safeParse({
+            ...result.checkpoint,
+            [key]: [...entries, entries[0]],
+          }).success,
+          `${key} : source dupliquée`
+        ).toBe(false);
+        expect(
+          electrificationExtractionCheckpointSchema.safeParse({
+            ...result.checkpoint,
+            [key]: entries.map((entry, index) =>
+              index === 0 ? { ...entry, sourceId: 'source-inventée' } : entry
+            ),
+          }).success,
+          `${key} : source inexistante`
+        ).toBe(false);
+      }
     });
 
     test.each([

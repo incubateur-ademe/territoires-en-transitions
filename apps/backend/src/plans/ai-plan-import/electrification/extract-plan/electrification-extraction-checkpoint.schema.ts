@@ -1,6 +1,7 @@
 import { tokenUsageSchema } from '@tet/backend/utils/llm/token-usage';
 import { z } from 'zod';
-import { DocumentValues } from '../../pipeline/document/document-values.rules';
+import { DocumentFieldInterpretationRules } from '../../pipeline/document/document-field-interpretation.rules';
+import { DocumentValueInterpretationRules } from '../../pipeline/document/document-value-interpretation.rules';
 import { documentValueInterpretationSchema } from '../../pipeline/document/document-value.schema';
 import { AiPlanImportProfileEnum } from '../../models/import-profile';
 import { importReportSchema } from '../../models/import-report';
@@ -42,26 +43,15 @@ export const electrificationExtractionCheckpointSchema = z
       engagementInterpretations,
       response,
     }) => {
-      const ids = interpretations.map(({ sourceId }) => sourceId);
       return (
-        new Set(ids).size === ids.length &&
-        new Set(fieldInterpretations.map(({ sourceId }) => sourceId)).size ===
-          fieldInterpretations.length &&
-        fieldInterpretations.every(
-          (interpretation) =>
-            sources.some(
-              (source) =>
-                source.id === interpretation.sourceId &&
-                source.text === interpretation.text
-            ) &&
-            (interpretation.kind !== 'date' ||
-              interpretation.status !== 'absent' ||
-              (interpretation.value !== null &&
-                DocumentValues.hasAbsenceEvidence(
-                  interpretation.text,
-                  interpretation.value
-                )))
-        ) &&
+        DocumentValueInterpretationRules.hasValidSources({
+          interpretations,
+          sources,
+        }) &&
+        DocumentFieldInterpretationRules.hasValidSources({
+          interpretations: fieldInterpretations,
+          sources,
+        }) &&
         new Set(engagementInterpretations.map(({ sourceId }) => sourceId))
           .size === engagementInterpretations.length &&
         engagementInterpretations.every(
@@ -75,25 +65,27 @@ export const electrificationExtractionCheckpointSchema = z
             )
         ) &&
         interpretations.every((interpretation) => {
+          if (
+            interpretation.status !== 'unresolved' &&
+            interpretation.status !== 'retained'
+          )
+            return true;
           const source = sources.find(
             ({ id }) => id === interpretation.sourceId
           );
           return (
             source &&
             (interpretation.status === 'unresolved'
-              ? interpretation.values.length === 0 &&
-                response.engagements.some(({ cibles, description }) =>
+              ? response.engagements.some(({ cibles, description }) =>
                   cibles.length
                     ? cibles.some((cible) => cible.source === source.id) &&
                       cibles.every(({ valeur }) => valeur === null)
                     : description === source.text.trim()
                 )
-              : DocumentValues.hasEvidence(source.text, interpretation) &&
-                (interpretation.status !== 'retained' ||
-                  response.engagements.some(
-                    ({ cibles, description }) =>
-                      !cibles.length && description === source.text.trim()
-                  )))
+              : response.engagements.some(
+                  ({ cibles, description }) =>
+                    !cibles.length && description === source.text.trim()
+                ))
           );
         })
       );
