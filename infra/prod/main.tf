@@ -77,15 +77,20 @@ module "postgres" {
   settings = {
     "statement_timeout"                   = "600000"
     "idle_in_transaction_session_timeout" = "120000"
-    # Valeurs posées explicitement sur l'instance par la montée en PG 17
-    # (blue/green). Les déclarer évite que le plan les remette à null, ce qui
-    # peut redémarrer l'instance (max_connections).
-    "effective_cache_size"            = "1300"
-    "maintenance_work_mem"            = "150"
+    # Réglages de mémoire et de parallélisme, calés sur pg_node_type (4 vCPU,
+    # 16 Go) : à revoir avec lui. Les déclarer évite que le plan les remette à
+    # null, ce qui peut redémarrer l'instance (max_connections). Tailles en Mo.
+    "effective_cache_size"            = "12000" # ~75 % de la RAM
+    "maintenance_work_mem"            = "1024"
     "max_connections"                 = "100"
-    "max_parallel_workers"            = "0"
-    "max_parallel_workers_per_gather" = "0"
-    "work_mem"                        = "4"
+    "max_parallel_workers"            = "4"
+    "max_parallel_workers_per_gather" = "2"
+    # Par nœud de tri ou de hachage et par connexion : 16 Mo × 100 connexions
+    # reste loin de la RAM.
+    "work_mem" = "16"
+    # Volume SBS (SSD réseau) : le défaut de 4 suppose des disques rotatifs et
+    # détourne le planificateur des index.
+    "random_page_cost" = "1.1"
   }
 }
 
