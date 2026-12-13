@@ -47,7 +47,7 @@ export function triageArchiveFile({
       folderSegments,
       filename,
       bucketId: file.bucketId,
-      hash: file.hash,
+      key: file.hash,
       filesize: file.filesize,
     },
   };

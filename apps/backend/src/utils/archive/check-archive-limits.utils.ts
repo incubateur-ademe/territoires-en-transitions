@@ -24,18 +24,24 @@ export type ArchiveLimits = {
   maxTotalSizeBytes?: number;
 };
 
+/**
+ * @param generatedFileCount Les fichiers construits à la volée : comptés, sans
+ * taille connue d'avance.
+ */
 export function checkArchiveLimits(
   files: ArchiveFile[],
   {
     maxFileCount = MAX_FILE_COUNT,
     maxTotalSizeBytes = MAX_TOTAL_SIZE_BYTES,
-  }: ArchiveLimits = {}
+  }: ArchiveLimits = {},
+  generatedFileCount = 0
 ): ArchiveLimitsCheck {
-  if (files.length > maxFileCount) {
+  const fileCount = files.length + generatedFileCount;
+  if (fileCount > maxFileCount) {
     return {
       withinLimits: false,
       exceeded: 'fileCount',
-      fileCount: files.length,
+      fileCount,
       limit: maxFileCount,
     };
   }

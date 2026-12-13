@@ -10,7 +10,7 @@ function makeFile(overrides: Partial<ArchiveFile> = {}): ArchiveFile {
     folderSegments: ['mesures', 'axe-1'],
     filename: 'document.pdf',
     bucketId: 'preuves',
-    hash: 'abc123',
+    key: 'abc123',
     filesize: 1024,
     ...overrides,
   };
@@ -24,7 +24,7 @@ describe('prepareArchiveEntries', () => {
       {
         entryPath: 'mesures/axe-1/document.pdf',
         bucketId: 'preuves',
-        hash: 'abc123',
+        key: 'abc123',
         filename: 'document.pdf',
         emplacement: 'mesures/axe-1',
       },
@@ -33,9 +33,9 @@ describe('prepareArchiveEntries', () => {
 
   it('suffixe `(2)`, `(3)`... pour les doublons de chemin', () => {
     const files = [
-      makeFile({ hash: 'a' }),
-      makeFile({ hash: 'b' }),
-      makeFile({ hash: 'c' }),
+      makeFile({ key: 'a' }),
+      makeFile({ key: 'b' }),
+      makeFile({ key: 'c' }),
     ];
 
     const entries = prepareArchiveEntries(files, []);
@@ -49,8 +49,8 @@ describe('prepareArchiveEntries', () => {
 
   it('insère le suffixe avant la dernière extension', () => {
     const files = [
-      makeFile({ filename: 'rapport.tar.gz', hash: 'a' }),
-      makeFile({ filename: 'rapport.tar.gz', hash: 'b' }),
+      makeFile({ filename: 'rapport.tar.gz', key: 'a' }),
+      makeFile({ filename: 'rapport.tar.gz', key: 'b' }),
     ];
 
     const entries = prepareArchiveEntries(files, []);
@@ -60,8 +60,8 @@ describe('prepareArchiveEntries', () => {
 
   it('ajoute le suffixe en fin pour un fichier sans extension', () => {
     const files = [
-      makeFile({ filename: 'README', hash: 'a' }),
-      makeFile({ filename: 'README', hash: 'b' }),
+      makeFile({ filename: 'README', key: 'a' }),
+      makeFile({ filename: 'README', key: 'b' }),
     ];
 
     const entries = prepareArchiveEntries(files, []);
@@ -71,8 +71,8 @@ describe('prepareArchiveEntries', () => {
 
   it('ajoute le suffixe en fin pour un fichier commençant par un point', () => {
     const files = [
-      makeFile({ filename: '.env', hash: 'a' }),
-      makeFile({ filename: '.env', hash: 'b' }),
+      makeFile({ filename: '.env', key: 'a' }),
+      makeFile({ filename: '.env', key: 'b' }),
     ];
 
     const entries = prepareArchiveEntries(files, []);
@@ -82,8 +82,8 @@ describe('prepareArchiveEntries', () => {
 
   it('ne déduplique pas entre dossiers distincts', () => {
     const files = [
-      makeFile({ folderSegments: ['mesures', 'axe-1'], hash: 'a' }),
-      makeFile({ folderSegments: ['mesures', 'axe-2'], hash: 'b' }),
+      makeFile({ folderSegments: ['mesures', 'axe-1'], key: 'a' }),
+      makeFile({ folderSegments: ['mesures', 'axe-2'], key: 'b' }),
     ];
 
     const entries = prepareArchiveEntries(files, []);
@@ -96,9 +96,9 @@ describe('prepareArchiveEntries', () => {
 
   it('ne réattribue pas `document (2).pdf` à un fichier portant déjà ce nom', () => {
     const files = [
-      makeFile({ filename: 'document.pdf', hash: 'a' }),
-      makeFile({ filename: 'document.pdf', hash: 'b' }),
-      makeFile({ filename: 'document (2).pdf', hash: 'c' }),
+      makeFile({ filename: 'document.pdf', key: 'a' }),
+      makeFile({ filename: 'document.pdf', key: 'b' }),
+      makeFile({ filename: 'document (2).pdf', key: 'c' }),
     ];
 
     const entries = prepareArchiveEntries(files, []);
@@ -112,9 +112,9 @@ describe('prepareArchiveEntries', () => {
 
   it('saute une occurrence quand le nom suffixé a été pris plus tôt dans la liste', () => {
     const files = [
-      makeFile({ filename: 'document.pdf', hash: 'a' }),
-      makeFile({ filename: 'document (2).pdf', hash: 'b' }),
-      makeFile({ filename: 'document.pdf', hash: 'c' }),
+      makeFile({ filename: 'document.pdf', key: 'a' }),
+      makeFile({ filename: 'document (2).pdf', key: 'b' }),
+      makeFile({ filename: 'document.pdf', key: 'c' }),
     ];
 
     const entries = prepareArchiveEntries(files, []);
@@ -139,8 +139,8 @@ describe('prepareArchiveEntries', () => {
   it('suffixe après troncature deux fichiers au nom trop long identique', () => {
     const longFilename = `${'a'.repeat(300)}.pdf`;
     const files = [
-      makeFile({ filename: longFilename, hash: 'a'.repeat(64) }),
-      makeFile({ filename: longFilename, hash: 'b'.repeat(64) }),
+      makeFile({ filename: longFilename, key: 'a'.repeat(64) }),
+      makeFile({ filename: longFilename, key: 'b'.repeat(64) }),
     ];
 
     const entries = prepareArchiveEntries(files, []);
@@ -153,8 +153,8 @@ describe('prepareArchiveEntries', () => {
 
   it('suffixe le document utilisateur qui porte un chemin réservé', () => {
     const files = [
-      makeFile({ filename: 'liens.csv', hash: 'a' }),
-      makeFile({ filename: 'autre.pdf', hash: 'b' }),
+      makeFile({ filename: 'liens.csv', key: 'a' }),
+      makeFile({ filename: 'autre.pdf', key: 'b' }),
     ];
 
     const entries = prepareArchiveEntries(files, ['mesures/axe-1/liens.csv']);
@@ -167,8 +167,8 @@ describe('prepareArchiveEntries', () => {
 
   it('réserve le chemin quel que soit le rang du document homonyme', () => {
     const files = [
-      makeFile({ filename: 'autre.pdf', hash: 'a' }),
-      makeFile({ filename: 'liens.csv', hash: 'b' }),
+      makeFile({ filename: 'autre.pdf', key: 'a' }),
+      makeFile({ filename: 'liens.csv', key: 'b' }),
     ];
 
     const entries = prepareArchiveEntries(files, ['mesures/axe-1/liens.csv']);

@@ -9,7 +9,7 @@ const toArchiveFile = (filesize: number): ArchiveFile => ({
   folderSegments: [],
   filename: 'document.pdf',
   bucketId: 'collectivite-1',
-  hash: 'a'.repeat(64),
+  key: 'a'.repeat(64),
   filesize,
 });
 
@@ -31,7 +31,7 @@ describe('triageArchiveFile', () => {
         folderSegments: ['mesures', '1.1.1'],
         filename: 'deliberation.pdf',
         bucketId: 'collectivite-1',
-        hash: 'abc',
+        key: 'abc',
         filesize: 1024,
       },
     });

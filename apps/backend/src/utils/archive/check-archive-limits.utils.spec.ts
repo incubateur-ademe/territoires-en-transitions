@@ -10,7 +10,7 @@ const toArchiveFile = (filesize: number): ArchiveFile => ({
   folderSegments: [],
   filename: 'document.pdf',
   bucketId: 'collectivite-1',
-  hash: 'a'.repeat(64),
+  key: 'a'.repeat(64),
   filesize,
 });
 
@@ -64,6 +64,17 @@ describe('checkArchiveLimits', () => {
       exceeded: 'totalSize',
       totalSize: MAX_TOTAL_SIZE_BYTES + 1,
       limit: 2 * 1024 * 1024 * 1024,
+    });
+  });
+
+  test('compte les fichiers construits à la volée', () => {
+    expect(
+      checkArchiveLimits([toArchiveFile(1)], { maxFileCount: 2 }, 2)
+    ).toEqual({
+      withinLimits: false,
+      exceeded: 'fileCount',
+      fileCount: 3,
+      limit: 2,
     });
   });
 });

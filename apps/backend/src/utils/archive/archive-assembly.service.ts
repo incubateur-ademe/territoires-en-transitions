@@ -14,6 +14,7 @@ import {
 } from '@tet/backend/utils/supabase/document-storage.service';
 import {
   type ArchiveFolderArborescence,
+  type GeneratedArchiveFile,
   type SkippedFile,
 } from './archive-arborescence.types';
 import {
@@ -26,12 +27,14 @@ import {
   listLinksCsvPaths,
 } from './build-archive-manifests.utils';
 import {
+  allocateEntryPaths,
   prepareArchiveEntries,
   type PreparedFileEntry,
 } from './prepare-archive-entries.utils';
 
 const DOWNLOAD_CONCURRENCY = 8;
 const FILE_DOWNLOAD_FAILED = 'Téléchargement échoué';
+const FILE_BUILD_FAILED = 'Génération échouée';
 export const ARCHIVE_ZIP_CONTENT_TYPE = 'application/zip';
 
 const toError = (error: unknown): Error =>
@@ -50,7 +53,10 @@ export type AssembleZipToStorageInput = DocumentLocation & {
 
 type DownloadOutcome =
   | { kind: 'appended' }
-  | { kind: 'failed'; missing: SkippedFile };
+  | { kind: 'failed'; missing: SkippedFile }
+  | { kind: 'interrupted' };
+
+const INTERRUPTED: DownloadOutcome = { kind: 'interrupted' };
 
 export interface AssembleZipInput {
   arborescence: ArchiveFolderArborescence;
@@ -132,19 +138,59 @@ export class ArchiveAssemblyService {
   > {
     const archive = archiver('zip', { store: true });
     const writeOutcome = toSettledError(pipeline(archive, destination));
+    // Le client a annulé ou s'est déconnecté : rien ne sert de lire ou de
+    // construire les fichiers restants.
+    let writeError: Error | undefined;
+    void writeOutcome.then((error) => {
+      writeError = error;
+    });
+    const interruption = (): Error | undefined =>
+      writeError ??
+      (destination.destroyed
+        ? new Error('Destination closed before the archive was complete')
+        : undefined);
 
+    const linksCsvPaths = listLinksCsvPaths(arborescence);
     const preparedEntries = prepareArchiveEntries(
       arborescence.files,
-      listLinksCsvPaths(arborescence)
+      linksCsvPaths
     );
+    const generatedFiles = arborescence.generatedFiles ?? [];
+    const generatedEntryPaths = allocateEntryPaths(generatedFiles, [
+      ...linksCsvPaths,
+      ...preparedEntries.map(({ entryPath }) => entryPath),
+    ]);
 
     try {
       const outcomes = await mapWithConcurrency(
         preparedEntries,
         DOWNLOAD_CONCURRENCY,
-        (entry) => this.downloadAndAppendEntry({ entry, archive, rootFolder }),
+        (entry) =>
+          interruption()
+            ? Promise.resolve(INTERRUPTED)
+            : this.downloadAndAppendEntry({ entry, archive, rootFolder }),
         (processed) => onProgress?.(processed)
       );
+      // Un à la fois : chacun se construit en mémoire, souvent depuis la base.
+      for (const [index, file] of generatedFiles.entries()) {
+        const interrupted = interruption();
+        if (interrupted) {
+          return this.toAssemblyFailure(interrupted, archive);
+        }
+        outcomes.push(
+          await this.buildAndAppendEntry({
+            file,
+            entryPath: generatedEntryPaths[index],
+            archive,
+            rootFolder,
+          })
+        );
+        onProgress?.(preparedEntries.length + index + 1);
+      }
+      const interrupted = interruption();
+      if (interrupted) {
+        return this.toAssemblyFailure(interrupted, archive);
+      }
       const failedDownloads = outcomes.flatMap((outcome) =>
         outcome.kind === 'failed' ? [outcome.missing] : []
       );
@@ -162,9 +208,9 @@ export class ArchiveAssemblyService {
 
       const finalizeOutcome = toSettledError(archive.finalize());
 
-      const writeError = await writeOutcome;
-      if (writeError) {
-        return this.toAssemblyFailure(writeError, archive);
+      const finalWriteError = await writeOutcome;
+      if (finalWriteError) {
+        return this.toAssemblyFailure(finalWriteError, archive);
       }
 
       const finalizeError = await finalizeOutcome;
@@ -198,7 +244,7 @@ export class ArchiveAssemblyService {
   }): Promise<DownloadOutcome> {
     const streamResult = await this.documentStorage.getDocumentStream({
       bucketId: entry.bucketId,
-      key: entry.hash,
+      key: entry.key,
     });
     if (!streamResult.success) {
       return {
@@ -214,6 +260,41 @@ export class ArchiveAssemblyService {
       name: entry.entryPath,
       prefix: rootFolder,
     });
+    return { kind: 'appended' };
+  }
+
+  private async buildAndAppendEntry({
+    file,
+    entryPath,
+    archive,
+    rootFolder,
+  }: {
+    file: GeneratedArchiveFile;
+    entryPath: string;
+    archive: Archiver;
+    rootFolder?: string;
+  }): Promise<DownloadOutcome> {
+    const missing = (raison: string): DownloadOutcome => ({
+      kind: 'failed',
+      missing: {
+        filename: file.filename,
+        emplacement: file.folderSegments.join('/'),
+        raison,
+      },
+    });
+    let built: Awaited<ReturnType<GeneratedArchiveFile['build']>>;
+    try {
+      built = await file.build();
+    } catch (error) {
+      this.logger.error(
+        `Construction de ${entryPath} impossible : ${getErrorMessage(error)}`
+      );
+      return missing(FILE_BUILD_FAILED);
+    }
+    if (!built.success) {
+      return missing(built.error);
+    }
+    archive.append(built.data, { name: entryPath, prefix: rootFolder });
     return { kind: 'appended' };
   }
 }

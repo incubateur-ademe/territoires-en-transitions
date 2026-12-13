@@ -9,7 +9,7 @@ const MAX_KEPT_EXTENSION_LENGTH = 10;
 export interface PreparedFileEntry {
   entryPath: string;
   bucketId: string;
-  hash: string;
+  key: string;
   filename: string;
   emplacement: string;
 }
@@ -18,24 +18,36 @@ export function prepareArchiveEntries(
   files: ArchiveFile[],
   reservedPaths: string[]
 ): PreparedFileEntry[] {
-  const takenPaths = new Set<string>(reservedPaths);
+  const entryPaths = allocateEntryPaths(files, reservedPaths);
+  return files.map((file, index) => ({
+    entryPath: entryPaths[index],
+    bucketId: file.bucketId,
+    key: file.key,
+    filename: file.filename,
+    emplacement: file.folderSegments.join('/'),
+  }));
+}
 
+type ArchiveEntryName = Pick<ArchiveFile, 'folderSegments' | 'filename'>;
+
+/**
+ * Un chemin par fichier, dans l'ordre, sans reprendre un chemin réservé ni
+ * celui d'un fichier précédent : un homonyme est suffixé.
+ */
+export function allocateEntryPaths(
+  files: readonly ArchiveEntryName[],
+  reservedPaths: readonly string[]
+): string[] {
+  const takenPaths = new Set<string>(reservedPaths);
   return files.map((file, index) => {
     const entryPath = toFreeEntryPath(file, index, takenPaths);
     takenPaths.add(entryPath);
-
-    return {
-      entryPath,
-      bucketId: file.bucketId,
-      hash: file.hash,
-      filename: file.filename,
-      emplacement: file.folderSegments.join('/'),
-    };
+    return entryPath;
   });
 }
 
 function toFreeEntryPath(
-  file: ArchiveFile,
+  file: ArchiveEntryName,
   index: number,
   takenPaths: ReadonlySet<string>
 ): string {
