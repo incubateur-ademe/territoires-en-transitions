@@ -40,4 +40,27 @@ describe('buildDemarchePcaetExportFilename', () => {
       })
     ).toBe('PCAET_Syndicat Loire-Allier - -SLA-_Indicateurs_2026-11-16.xlsx');
   });
+
+  it('borne la longueur en raccourcissant la seule collectivité', () => {
+    const filename = buildDemarchePcaetExportFilename({
+      collectiviteNom:
+        "Communauté d'agglomération du Pays de Saint-Omer et de la Morinie",
+      type: 'plan',
+      transition: 'transmettre_pour_avis',
+      date,
+      maxLength: 80,
+    });
+    expect(Array.from(filename)).toHaveLength(80);
+    expect(filename).toMatch(
+      /^PCAET_Communaute d'agglomeration .*_Plan_transmis-pour-avis_2026-11-16\.xlsx$/
+    );
+    expect(
+      buildDemarchePcaetExportFilename({
+        collectiviteNom: 'Métropole',
+        type: 'plan',
+        date,
+        maxLength: 80,
+      })
+    ).toBe('PCAET_Metropole_Plan_2026-11-16.xlsx');
+  });
 });

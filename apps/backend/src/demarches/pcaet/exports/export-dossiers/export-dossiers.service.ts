@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { collectiviteTable } from '@tet/backend/collectivites/shared/models/collectivite.table';
-import { PermissionService } from '@tet/backend/users/authorizations/permission.service';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { mapWithConcurrency } from '@tet/backend/utils/map-with-concurrency';
 import { ServiceSecondArg } from '@tet/backend/utils/nest/service-second-arg.utils';
@@ -13,12 +12,8 @@ import {
   type PcaetDiagnosticExport,
 } from '@tet/domain/demarches';
 import { getErrorMessage } from '@tet/domain/utils';
-import { PermissionOperationEnum } from '@tet/domain/users';
 import { inArray } from 'drizzle-orm';
-import {
-  ListDossiersInstructionService,
-  type DossiersSelection,
-} from '../../list-dossiers-instruction/list-dossiers-instruction.service';
+import type { DossiersSelection } from '../../list-dossiers-instruction/list-dossiers-instruction.service';
 import { listerDepartements } from '../../list-dossiers-instruction/list-dossiers-instruction.rules';
 import type { DemarchePcaetExportSummary } from '../../shared/models/demarche-pcaet-export.table';
 import { DemarchePcaetEventEnum } from '../../shared/tracking/demarche-pcaet-tracking.constants';
@@ -34,9 +29,7 @@ import {
   appendToGroup,
   describeFilters,
   detectWarnings,
-  EXPORT_DOSSIERS_MAX_DEPOTS,
   ExclusionReasonEnum,
-  partitionDossiers,
   resolveDepotSource,
   toBaseOrigin,
   type ExcludedDepot,
@@ -45,6 +38,7 @@ import {
   type DossierToExport,
 } from './export-dossiers.rules';
 import { exportDossiersXLSX } from './export-dossiers.xlsx';
+import { SelectDossiersToExportService } from './select-dossiers-to-export.service';
 
 /** Lectures en base simultanées, pour les dépôts sans export figé. */
 const LIVE_READ_CONCURRENCY = 4;
@@ -74,11 +68,8 @@ type LoadedDepot =
  * Le classeur des indicateurs de tous les dossiers de la liste filtrée d'un
  * service instructeur.
  *
- * - **Sélection** : celle de la liste (`selectDossiers`), toutes pages
- *   confondues.
- * - **Droits** : ceux de la liste, puis, ligne par ligne, la saisine — ce qui
- *   ouvre le dossier à l'écran (`canConsulterDossier`). Le reste va dans
- *   « Périmètre » avec son motif.
+ * - **Sélection et droits** : ceux de `SelectDossiersToExportService` ; les
+ *   dossiers écartés vont dans « Périmètre » avec leur motif.
  * - **Données** : celles figées à la dernière transition (ce que le service a
  *   instruit), lues en une requête ; à défaut, celles de la base, marquées
  *   provisoires tant que le dépôt n'est pas publié.
@@ -89,8 +80,7 @@ export class ExportDossiersService {
 
   constructor(
     private readonly databaseService: DatabaseService,
-    private readonly permissionService: PermissionService,
-    private readonly listDossiersService: ListDossiersInstructionService,
+    private readonly selectService: SelectDossiersToExportService,
     private readonly exportRepository: DemarchePcaetExportRepository,
     private readonly buildWorkbooksService: BuildDemarchePcaetWorkbooksService,
     private readonly trackingService: DemarchePcaetTrackingService
@@ -100,33 +90,11 @@ export class ExportDossiersService {
     input: ExportDossiersInput,
     { user }: ServiceSecondArg
   ): Promise<Result<ExportDossiersFile, ExportDossiersError>> {
-    // Comme `canConsulterDossier` par la saisine : une clé d'API restreinte
-    // doit porter la lecture des dossiers.
-    if (
-      !this.permissionService.isApiKeyAllowed(
-        user,
-        PermissionOperationEnum['DEMARCHES.PCAET.READ']
-      ).success
-    ) {
-      return failure(ExportDossiersErrorEnum.UNAUTHORIZED);
+    const selected = await this.selectService.select(input, { user });
+    if (!selected.success) {
+      return selected;
     }
-
-    const selection = await this.listDossiersService.selectDossiers(input, {
-      user,
-    });
-    if (!selection.success) {
-      return failure(
-        selection.error === 'UNAUTHORIZED'
-          ? ExportDossiersErrorEnum.UNAUTHORIZED
-          : ExportDossiersErrorEnum.EXPORT_DOSSIERS_ERROR,
-        selection.cause
-      );
-    }
-
-    const { toExport, excluded } = partitionDossiers(selection.data.retenues);
-    if (toExport.length > EXPORT_DOSSIERS_MAX_DEPOTS) {
-      return failure(ExportDossiersErrorEnum.TOO_MANY_DEPOTS);
-    }
+    const { selection, toExport, excluded } = selected.data;
 
     let depots: LoadedDepot[];
     let sirens: Map<number, string | null>;
@@ -140,7 +108,7 @@ export class ExportDossiersService {
     }
 
     const couvertesByDemarche = new Map(
-      selection.data.lignes.flatMap((ligne) =>
+      selection.lignes.flatMap((ligne) =>
         ligne.demarcheId === null
           ? []
           : [[ligne.demarcheId, ligne.collectivitesCouvertes] as const]
@@ -168,15 +136,9 @@ export class ExportDossiersService {
     try {
       content = await exportDossiersXLSX({
         date,
-        filters: describeFilters(
-          input,
-          this.buildFilterLabels(selection.data),
-          {
-            deposeAvis: peutDeposerAvisInstructeur(
-              selection.data.instructeurType
-            ),
-          }
-        ),
+        filters: describeFilters(input, this.buildFilterLabels(selection), {
+          deposeAvis: peutDeposerAvisInstructeur(selection.instructeurType),
+        }),
         included,
         excluded: [...excluded, ...unreadDepots],
         warnings: detectWarnings(included),
@@ -189,7 +151,7 @@ export class ExportDossiersService {
       DemarchePcaetEventEnum.DOSSIERS_INDICATEURS_EXPORTES,
       {
         collectiviteId: input.collectiviteId,
-        instructeurType: selection.data.instructeurType,
+        instructeurType: selection.instructeurType,
       },
       {
         userId: user.id,

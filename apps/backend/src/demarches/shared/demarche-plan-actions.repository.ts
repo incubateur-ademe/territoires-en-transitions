@@ -183,6 +183,33 @@ export class DemarchePlanActionsRepository {
   }
 
   /**
+   * Parmi ces démarches, celles qui tiennent au moins un plan abouti : celles
+   * dont `listActivePlanActionIds` ne serait pas vide, en une requête.
+   */
+  async listDemarcheIdsWithActivePlans(
+    demarcheIds: readonly number[],
+    tx?: Transaction
+  ): Promise<Set<number>> {
+    if (demarcheIds.length === 0) {
+      return new Set();
+    }
+    const rows = await (tx ?? this.databaseService.db)
+      .selectDistinct({ demarcheId: demarchePlanActionTable.demarcheId })
+      .from(demarchePlanActionTable)
+      .innerJoin(
+        axeTable,
+        eq(axeTable.id, demarchePlanActionTable.planActionId)
+      )
+      .where(
+        and(
+          inArray(demarchePlanActionTable.demarcheId, [...demarcheIds]),
+          eq(axeTable.status, PlanStatusEnum.ACTIVE)
+        )
+      );
+    return new Set(rows.map(({ demarcheId }) => demarcheId));
+  }
+
+  /**
    * Autres démarches actives tenant déjà l'un de ces plans — tous types de
    * démarches confondus : l'exclusivité porte sur la table partagée `demarche`
    * (les statuts actifs des futurs types s'ajouteront à l'union).
