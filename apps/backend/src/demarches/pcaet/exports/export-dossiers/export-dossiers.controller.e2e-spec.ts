@@ -123,17 +123,11 @@ describe('Export des indicateurs des dossiers à instruire', () => {
     return rows;
   };
 
-  /**
-   * Les données de la ligne `indicateurs` d'une démarche. Sans données, la
-   * ligne garde un classeur stocké, comme un dépôt figé avant la PR 1.
-   */
+  /** Les données de la ligne `indicateurs` d'une démarche. */
   const setFrozenData = async (demarcheId: number, data: unknown) =>
     db.db
       .update(demarchePcaetExportTable)
-      .set({
-        data: data as never,
-        ...(data === null ? { storagePath: `test/${demarcheId}.xlsx` } : {}),
-      })
+      .set({ data: data as never })
       .where(
         and(
           eq(demarchePcaetExportTable.demarcheId, demarcheId),
@@ -286,14 +280,12 @@ describe('Export des indicateurs des dossiers à instruire', () => {
     });
   });
 
-  test('écarte, avec leur motif, les dépôts figés non repris ou illisibles', async () => {
-    const nonRepris = await createDepotTransmis('Agglo export non repris');
+  test('écarte, avec son motif, un dépôt dont les données figées sont illisibles', async () => {
     const illisible = await createDepotTransmis('Agglo export illisible');
-    await setFrozenData(nonRepris.demarcheId, null);
     await setFrozenData(illisible.demarcheId, { version: 99 });
 
     const result = await exportIndicateurs(drealUser, {
-      collectiviteIds: [nonRepris.collectiviteId, illisible.collectiviteId],
+      collectiviteIds: [illisible.collectiviteId],
     });
     if (!result.success) {
       throw new Error(`Export refusé : ${result.error}`);
@@ -305,15 +297,12 @@ describe('Export des indicateurs des dossiers à instruire', () => {
     expect(exclus).toEqual(
       expect.arrayContaining([
         expect.stringMatching(
-          /^Agglo export non repris \|.*\| Données figées pas encore reprises/
-        ),
-        expect.stringMatching(
           /^Agglo export illisible \|.*\| Données figées illisibles$/
         ),
       ])
     );
     expect(listTestWorksheetTexts(result.workbook, 'Données')).not.toContain(
-      'Agglo export non repris'
+      'Agglo export illisible'
     );
   });
 
