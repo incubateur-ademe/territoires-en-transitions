@@ -10,7 +10,7 @@ ssh_allowed_ips = ["51.15.216.229/32"]
 
 # Avant la mise en service réelle de la production, revoir au minimum :
 #   server_instance_type          — dimensionner sur la charge mesurée
-#   pg_node_type / pg_is_ha_cluster — HA à activer
+#   pg_is_ha_cluster              — HA à activer
 #   pg_volume_size_in_gb          — taille réelle de la base + marge
 
 # Destinataires des alertes du Cockpit prod (observability.tf).

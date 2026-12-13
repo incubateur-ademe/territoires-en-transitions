@@ -70,9 +70,9 @@ variable "server_ssh_authorized_keys" {
 # --- Postgres managé (prod) ---
 
 variable "pg_node_type" {
-  description = "Type d'instance RDB de production. Démarre petit : à monter après mesure, avant la bascule du trafic réel."
+  description = "Type d'instance RDB de production. 4 vCPU dédiés et 16 Go : la base (~10 Go) tient en cache. DB-DEV-S (2 Go) ne tenait pas la charge à la bascule. En changer impose de revoir les réglages de mémoire de module.postgres (main.tf)."
   type        = string
-  default     = "DB-DEV-S"
+  default     = "RDB-DEDICATED3-4C-16G"
 }
 
 variable "pg_is_ha_cluster" {
