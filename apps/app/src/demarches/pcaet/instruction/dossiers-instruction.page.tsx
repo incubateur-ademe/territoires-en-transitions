@@ -23,7 +23,7 @@ import { useDebouncedCallback } from 'use-debounce';
 import { useListCollectivitesSuivies } from './data/use-list-collectivites-suivies';
 import { useListDossiersInstruction } from './data/use-list-dossiers-instruction';
 import { DossiersInstructionTable } from './dossiers-instruction.table';
-import { ExportDossiersIndicateursButton } from './export-dossiers-indicateurs.button';
+import { ExportDossiersButtons } from './export-dossiers.buttons';
 import { SearchDossiersCombobox } from './search-dossiers.combobox';
 import { filterTerritoiresDeTest } from './territoires-de-test';
 
@@ -208,7 +208,7 @@ export const DossiersInstructionPage = ({
                   }}
                 />
               </div>
-              <ExportDossiersIndicateursButton
+              <ExportDossiersButtons
                 selection={selection}
                 disabled={data.total === 0}
               />

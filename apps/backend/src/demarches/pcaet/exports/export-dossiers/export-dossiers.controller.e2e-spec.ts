@@ -19,7 +19,12 @@ import type { TrpcRouter } from '@tet/backend/utils/trpc/trpc.router';
 import { CollectiviteRole } from '@tet/domain/users';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { Workbook, type Worksheet } from 'exceljs';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import request from 'supertest';
+import { onTestFinished } from 'vitest';
 import {
   completeTestDossierPcaet,
   listTestWorksheetTexts,
@@ -32,6 +37,7 @@ import { exportDossiersInputSchema } from './export-dossiers.input';
 import { ExportDossiersService } from './export-dossiers.service';
 
 const ROUTE = '/demarches/pcaet/exports/dossiers/indicateurs';
+const PLANS_ROUTE = '/demarches/pcaet/exports/dossiers/plans';
 const VALEUR_APRES_SOUMISSION = 424242;
 
 describe('Export des indicateurs des dossiers à instruire', () => {
@@ -331,26 +337,109 @@ describe('Export des indicateurs des dossiers à instruire', () => {
       email: autreDrealCredentials.email ?? '',
       password: autreDrealCredentials.password,
     });
-    await request(app.getHttpServer())
-      .post(ROUTE)
-      .set('Authorization', `Bearer ${autreToken}`)
-      .send({ collectiviteId: drealId })
-      .expect(403);
-
     const serviceRoleToken = signTestAuthToken(
       { role: AuthRole.SERVICE_ROLE },
       app.get(ConfigurationService).get('SUPABASE_JWT_SECRET')
     );
-    await request(app.getHttpServer())
-      .post(ROUTE)
-      .set('Authorization', `Bearer ${serviceRoleToken}`)
-      .send({ collectiviteId: drealId })
-      .expect(401);
+    // Mêmes refus pour le classeur et pour l'archive des plans.
+    for (const route of [ROUTE, PLANS_ROUTE]) {
+      await request(app.getHttpServer())
+        .post(route)
+        .set('Authorization', `Bearer ${autreToken}`)
+        .send({ collectiviteId: drealId })
+        .expect(403);
 
-    await request(app.getHttpServer())
-      .post(ROUTE)
+      await request(app.getHttpServer())
+        .post(route)
+        .set('Authorization', `Bearer ${serviceRoleToken}`)
+        .send({ collectiviteId: drealId })
+        .expect(401);
+
+      await request(app.getHttpServer())
+        .post(route)
+        .set('Authorization', `Bearer ${drealToken}`)
+        .send({ collectiviteId: 'abc' })
+        .expect(400);
+    }
+  });
+
+  test('archive des plans : le figé depuis le stockage, le plan du jour à défaut, et le manifeste des absents', async () => {
+    const fige = await createDepotTransmis('Agglo zip figé');
+    const duJour = await createDepotTransmis('Agglo zip du jour');
+    const sansPlan = await createDepotTransmis('Agglo zip sans plan');
+    // Sans export figé : le plan se construit sur l'état du jour.
+    await db.db
+      .delete(demarchePcaetExportTable)
+      .where(eq(demarchePcaetExportTable.demarcheId, duJour.demarcheId));
+    // Une transition qui n'a figé aucun plan : rien à reprendre du jour.
+    await db.db
+      .delete(demarchePcaetExportTable)
+      .where(
+        and(
+          eq(demarchePcaetExportTable.demarcheId, sansPlan.demarcheId),
+          eq(demarchePcaetExportTable.type, 'plan')
+        )
+      );
+
+    const drealToken = await getAuthToken({
+      email: drealCredentials.email ?? '',
+      password: drealCredentials.password,
+    });
+    const response = await request(app.getHttpServer())
+      .post(PLANS_ROUTE)
       .set('Authorization', `Bearer ${drealToken}`)
-      .send({ collectiviteId: 'abc' })
-      .expect(400);
+      .send({
+        collectiviteId: drealId,
+        collectiviteIds: [
+          fige.collectiviteId,
+          duJour.collectiviteId,
+          sansPlan.collectiviteId,
+        ],
+      })
+      .responseType('blob')
+      .expect(200);
+    expect(response.headers['content-type']).toContain('application/zip');
+    expect(response.headers['content-disposition']).toMatch(
+      /PCAET_Plans_2-depots_/
+    );
+
+    const directory = await mkdtemp(join(tmpdir(), 'plans-pcaet-e2e-'));
+    onTestFinished(() => rm(directory, { recursive: true, force: true }));
+    const archivePath = join(directory, 'plans.zip');
+    await writeFile(archivePath, response.body);
+    const entries = execFileSync('unzip', ['-Z1', archivePath], {
+      encoding: 'utf-8',
+    })
+      .trim()
+      .split('\n');
+    expect(entries).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(
+          /^PCAET_Agglo zip fige_Plan_transmis-pour-avis_.*\.xlsx$/
+        ),
+        expect.stringMatching(
+          /^PCAET_Agglo zip du jour_Plan_\d{4}-\d{2}-\d{2}\.xlsx$/
+        ),
+        'depots-sans-plan.txt',
+      ])
+    );
+    expect(entries).toHaveLength(3);
+    expect(
+      execFileSync('unzip', ['-p', archivePath, 'depots-sans-plan.txt'], {
+        encoding: 'utf-8',
+      })
+    ).toBe('Agglo zip sans plan — Aucun plan lié à la soumission\n');
+
+    for (const entry of entries.filter((name) => name.endsWith('.xlsx'))) {
+      const workbook = new Workbook();
+      await workbook.xlsx.load(
+        execFileSync('unzip', [
+          '-p',
+          archivePath,
+          entry,
+        ]) as unknown as ArrayBuffer
+      );
+      expect(workbook.worksheets.length).toBeGreaterThan(0);
+    }
   });
 });

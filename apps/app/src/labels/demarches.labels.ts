@@ -802,6 +802,9 @@ export const demarchesLabels = {
   instructionListeExporterIndicateurs: 'Exporter les indicateurs (Excel)',
   instructionListeExporterIndicateursAide:
     'Les indicateurs de tous les dossiers filtrés',
+  instructionListeExporterPlans: 'Exporter les plans (ZIP)',
+  instructionListeExporterPlansAide:
+    'Les plans de tous les dossiers filtrés, un classeur par dépôt',
   instructionListeColonneCollectivite: 'Collectivité',
   /**
    * « Pilotes » et non « Contact » : les personnes affichées sont les pilotes

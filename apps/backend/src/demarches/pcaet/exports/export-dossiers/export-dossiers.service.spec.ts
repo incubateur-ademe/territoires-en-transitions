@@ -13,6 +13,7 @@ import { exportDossiersInputSchema } from './export-dossiers.input';
 import { EXPORT_DOSSIERS_MAX_DEPOTS } from './export-dossiers.rules';
 import { ExportDossiersService } from './export-dossiers.service';
 import { makeLigne } from './export-dossiers.test-fixture';
+import { SelectDossiersToExportService } from './select-dossiers-to-export.service';
 
 const user = buildRequesterUser('00000000-0000-0000-0000-000000000001');
 const input = exportDossiersInputSchema.parse({
@@ -56,11 +57,13 @@ const toServiceWithMocks = ({
         select: () => ({ from: () => ({ where: async () => [] }) }),
       },
     } as unknown as DatabaseService,
-    {
-      isApiKeyAllowed: () =>
-        apiKeyAllowed ? success(undefined) : failure('UNAUTHORIZED'),
-    } as unknown as PermissionService,
-    { selectDossiers } as unknown as ListDossiersInstructionService,
+    new SelectDossiersToExportService(
+      {
+        isApiKeyAllowed: () =>
+          apiKeyAllowed ? success(undefined) : failure('UNAUTHORIZED'),
+      } as unknown as PermissionService,
+      { selectDossiers } as unknown as ListDossiersInstructionService
+    ),
     {
       listByDemarcheIds: async () => [],
       listData: async () => new Map(),

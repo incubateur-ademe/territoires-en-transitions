@@ -140,7 +140,9 @@ import { GenerateDemarchePcaetExportsService } from './exports/generate-exports/
 import { DemarchePcaetExportsRouter } from './exports/download-exports/demarche-pcaet-exports.router';
 import { DownloadDemarchePcaetExportController } from './exports/download-exports/download-demarche-pcaet-export.controller';
 import { ExportDossiersController } from './exports/export-dossiers/export-dossiers.controller';
+import { ExportDossiersPlansService } from './exports/export-dossiers/export-dossiers-plans.service';
 import { ExportDossiersService } from './exports/export-dossiers/export-dossiers.service';
+import { SelectDossiersToExportService } from './exports/export-dossiers/select-dossiers-to-export.service';
 import { DownloadDemarchePcaetExportService } from './exports/download-exports/download-demarche-pcaet-export.service';
 import { ListDemarchePcaetExportsService } from './exports/download-exports/list-demarche-pcaet-exports.service';
 import { ResolveDemarchePcaetExportsService } from './exports/download-exports/resolve-demarche-pcaet-exports.service';
@@ -252,6 +254,8 @@ import { TrackSnapshotService } from './track-snapshot/track-snapshot.service';
     ListDemarchePcaetExportsService,
     DownloadDemarchePcaetExportService,
     ExportDossiersService,
+    ExportDossiersPlansService,
+    SelectDossiersToExportService,
     BackfillIndicateursDataService,
     DemarchePcaetExportsRouter,
     GetDiagnosticService,
