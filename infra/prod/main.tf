@@ -91,6 +91,10 @@ module "postgres" {
     # Volume SBS (SSD réseau) : le défaut de 4 suppose des disques rotatifs et
     # détourne le planificateur des index.
     "random_page_cost" = "1.1"
+    # La requête de liste des fiches (22 sous-requêtes, des milliers de
+    # paramètres) dépasse jit_above_cost : 1,5 s de compilation pour 0,2 s
+    # d'exécution, à chaque appel.
+    "jit" = "off"
   }
 }
 
