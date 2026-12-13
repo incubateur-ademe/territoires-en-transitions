@@ -78,7 +78,7 @@ const DownloadDemarcheExportButtonContent = ({
     <div className="flex flex-col items-end gap-1">
       <Button
         icon="download-line"
-        size="xs"
+        size="sm"
         variant="outlined"
         loading={isDownloading}
         disabled={isDownloading}
