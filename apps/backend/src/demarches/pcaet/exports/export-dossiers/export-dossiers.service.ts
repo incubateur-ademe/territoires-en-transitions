@@ -243,15 +243,9 @@ export class ExportDossiersService {
         if (source.rowId === null) {
           return { type: 'included', ligne, origin, data: DIAGNOSTIC_VIDE };
         }
-        const frozen = dataByRow.get(source.rowId) ?? null;
-        if (frozen === null) {
-          return {
-            type: 'excluded',
-            ligne,
-            reason: ExclusionReasonEnum.DONNEES_NON_REPRISES,
-          };
-        }
-        const parsed = pcaetDiagnosticExportSchema.safeParse(frozen);
+        const parsed = pcaetDiagnosticExportSchema.safeParse(
+          dataByRow.get(source.rowId) ?? null
+        );
         if (!parsed.success) {
           this.logger.error(
             `Données figées illisibles (export ${source.rowId}, démarche PCAET ${ligne.demarcheId}) : ${parsed.error.message}`

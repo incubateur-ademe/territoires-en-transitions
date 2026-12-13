@@ -112,8 +112,6 @@ export const ExclusionReasonEnum = {
   EN_ELABORATION: 'en_elaboration',
   /** Dépôt transmis sans saisir ce service : il ne le lit pas. */
   NON_TRANSMIS: 'non_transmis',
-  /** Figé en classeur avant que les données le soient, pas encore repris. */
-  DONNEES_NON_REPRISES: 'donnees_non_reprises',
   /** Données figées d'une forme inconnue : rien plutôt que des valeurs fausses. */
   DONNEES_ILLISIBLES: 'donnees_illisibles',
   /** Relecture en base en échec : un dépôt manque, l'export sort quand même. */
@@ -126,8 +124,6 @@ export const EXCLUSION_REASON_LABELS: Record<ExclusionReason, string> = {
   aucun_depot: 'Aucun dépôt',
   en_elaboration: 'Dépôt en élaboration, rien de transmis',
   non_transmis: 'Dépôt non transmis à ce service',
-  donnees_non_reprises:
-    'Données figées pas encore reprises : téléchargez le classeur du dossier',
   donnees_illisibles: 'Données figées illisibles',
   lecture_impossible:
     'Lecture des données impossible : téléchargez le classeur du dossier',
@@ -197,8 +193,7 @@ export const partitionDossiers = (
 /**
  * Ce qu'on lit pour un dépôt, d'après ses exports figés. La même règle que le
  * téléchargement d'un dossier (`resolveDemarchePcaetExportSources`) :
- * - dernière transition avec une ligne `indicateurs` : ses données (`null`
- *   tant que la reprise ne les a pas écrites) ;
+ * - dernière transition avec une ligne `indicateurs` : ses données ;
  * - dernière transition sans ligne `indicateurs` : diagnostic vide ;
  * - aucun export figé : la base.
  */
