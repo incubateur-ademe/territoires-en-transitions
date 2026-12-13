@@ -16,7 +16,7 @@ const toArborescence = (
     folderSegments: [],
     filename,
     bucketId: 'collectivite-1',
-    hash: String(index).repeat(64),
+    key: String(index).repeat(64),
     filesize: 4,
   })),
   linkFolders: [],
@@ -88,7 +88,7 @@ describe('ArchiveAssemblyService.assembleZipToStorage', () => {
       expect.objectContaining({
         bucketId: 'preuves-archives',
         key: 'archive-1.zip',
-        })
+      })
     );
   });
 
@@ -155,7 +155,7 @@ describe('ArchiveAssemblyService.assembleZip', () => {
             folderSegments: ['mesures', 'axe-1'],
             filename: 'liens.csv',
             bucketId: 'collectivite-1',
-            hash: '0'.repeat(64),
+            key: '0'.repeat(64),
             filesize: 4,
           },
         ],
@@ -203,5 +203,73 @@ describe('ArchiveAssemblyService.assembleZip', () => {
       success: false,
       error: ArchiveAssemblyErrorEnum.ARCHIVE_ASSEMBLY_FAILED,
     });
+  });
+
+  test('écrit les fichiers construits à la volée, et consigne ceux qui échouent', async () => {
+    const service = new ArchiveAssemblyService(toDocumentStorage());
+    const destination = toCollectingDestination();
+    const built = vi.fn(async () => success(Buffer.from('xlsx')));
+
+    const result = await service.assembleZip({
+      arborescence: {
+        ...toArborescence(['plan.xlsx']),
+        generatedFiles: [
+          // Homonyme d'un fichier stocké : suffixé, pas écrasé.
+          { folderSegments: [], filename: 'plan.xlsx', build: built },
+          {
+            folderSegments: [],
+            filename: 'vide.xlsx',
+            build: async () => failure('Aucun plan lié'),
+          },
+          {
+            folderSegments: [],
+            filename: 'casse.xlsx',
+            build: async () => {
+              throw new Error('base indisponible');
+            },
+          },
+        ],
+      },
+      destination,
+    });
+
+    expect(result).toEqual(success({ totalFiles: 2 }));
+    expect(built).toHaveBeenCalledTimes(1);
+    const zip = Buffer.concat(destination.collected).toString('utf8');
+    expect(zip).toContain('plan (2).xlsx');
+    expect(zip).toContain('/vide.xlsx — Aucun plan lié');
+    expect(zip).toContain('/casse.xlsx — Génération échouée');
+  });
+
+  test('cesse de construire les fichiers restants quand le client se déconnecte', async () => {
+    const service = new ArchiveAssemblyService(toDocumentStorage());
+    const destination = toCollectingDestination();
+    const first = vi.fn(async () => {
+      // Le client coupe pendant la construction du premier fichier.
+      destination.destroy();
+      return success(Buffer.from('xlsx'));
+    });
+    const next = vi.fn(async () => success(Buffer.from('xlsx')));
+
+    const result = await service.assembleZip({
+      arborescence: {
+        files: [],
+        linkFolders: [],
+        skippedFiles: [],
+        generatedFiles: [
+          { folderSegments: [], filename: 'un.xlsx', build: first },
+          { folderSegments: [], filename: 'deux.xlsx', build: next },
+          { folderSegments: [], filename: 'trois.xlsx', build: next },
+        ],
+      },
+      destination,
+    });
+
+    expect(result).toMatchObject({
+      success: false,
+      error: ArchiveAssemblyErrorEnum.ARCHIVE_ASSEMBLY_FAILED,
+    });
+    expect(first).toHaveBeenCalledOnce();
+    expect(next).not.toHaveBeenCalled();
   });
 });
