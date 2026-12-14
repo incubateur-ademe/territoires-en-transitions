@@ -21,13 +21,14 @@ const { colors } = preset.theme.extend;
 // La description n'a pas de colonne : elle s'affiche sous la ligne, sur
 // toute la largeur, pour qu'un texte long ne s'étire pas sur plusieurs pages.
 const columns = [
-  { title: 'Titre', width: 'w-[45%]' },
+  { title: 'Titre', width: 'w-[35%]' },
   { title: 'Statut', width: 'w-[17%]' },
-  { title: 'Personne pilote', width: 'w-[20%]' },
-  { title: 'Date de fin', width: 'w-[18%]' },
+  { title: 'Personne pilote', width: 'w-[18%]' },
+  { title: 'Date de début', width: 'w-[15%]' },
+  { title: 'Date de fin', width: 'w-[15%]' },
 ] as const;
 
-const [titreCol, statutCol, piloteCol, dateFinCol] = columns;
+const [titreCol, statutCol, piloteCol, dateDebutCol, dateFinCol] = columns;
 
 const Cell = ({
   width,
@@ -36,6 +37,19 @@ const Cell = ({
   width: string;
   children?: React.ReactNode;
 }) => <View style={tw(`${width} pr-2`)}>{children}</View>;
+
+const DateDebut = ({ dateDebut }: { dateDebut: string | null }) => {
+  if (!dateDebut) return null;
+
+  return (
+    <Stack gap={1} direction="row" className="items-center">
+      <CalendarIcon />
+      <Paragraph className="text-[0.6rem] text-primary-9">
+        {format(new Date(dateDebut), 'dd/MM/yyyy')}
+      </Paragraph>
+    </Stack>
+  );
+};
 
 const DateFin = ({ sousAction }: { sousAction: FicheWithRelations }) => {
   const { dateFin, ameliorationContinue, statut } = sousAction;
@@ -122,6 +136,10 @@ const SousActionRow = ({
               )}
             </Paragraph>
           )}
+        </Cell>
+
+        <Cell width={dateDebutCol.width}>
+          <DateDebut dateDebut={sousAction.dateDebut} />
         </Cell>
 
         <Cell width={dateFinCol.width}>
