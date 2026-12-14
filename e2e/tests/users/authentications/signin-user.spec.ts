@@ -13,6 +13,26 @@ const finaliserMonInscriptionUrl = /\/finaliser-mon-inscription$/;
 
 const test = testWithCollectivites;
 
+test('affiche les deux modes de connexion sans débordement sur mobile', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto('/login', { waitUntil: 'domcontentloaded' });
+  const dialog = page.getByTestId('SignInPage');
+  const password = dialog.getByRole('tab', { name: /mot de passe/ });
+  const link = dialog.getByRole('tab', { name: /lien de connexion/ });
+  await expect(password).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await expect(password).toBeInViewport({ ratio: 1 });
+  await expect(link).toBeInViewport({ ratio: 1 });
+  await link.click();
+  await expect(link).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.getByLabel('Email de connexion')).toBeInViewport({
+    ratio: 1,
+  });
+});
+
 test.describe('Login avec mot de passe', () => {
   let pom: SigninUserPom;
 
