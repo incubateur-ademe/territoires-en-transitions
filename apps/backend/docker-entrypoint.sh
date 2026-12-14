@@ -53,4 +53,9 @@ if [ "${RUN_MIGRATIONS:-}" = "true" ]; then
   fi
 fi
 
+if [ "${ENV_NAME:-}" = "preview" ] && [ -n "${SUPABASE_DATABASE_URL:-}" ]; then
+  psql "$SUPABASE_DATABASE_URL" -c 'refresh materialized view site_labellisation' ||
+    echo "Preview : site_labellisation non rafraîchie." >&2
+fi
+
 exec node dist/main.js
