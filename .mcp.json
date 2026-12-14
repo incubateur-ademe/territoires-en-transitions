@@ -1,13 +1,13 @@
 {
   "mcpServers": {
-    "staging-db": {
+    "tet-preprod-db": {
       "command": "node_modules/.bin/dotenvx",
       "args": [
         "run",
         "--env-keys-file=.env.keys",
         "--strict",
         "-f",
-        ".env.staging",
+        ".env.preprod",
         "--",
         "docker",
         "run",
