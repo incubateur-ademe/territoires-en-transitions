@@ -1011,4 +1011,6 @@ export const demarchesLabels = {
   pcaetExportVersionPubliee: ({ date }: { date: string }) =>
     `Version publiée le ${date}`,
   pcaetExportDonneesDuJour: 'Données à ce jour',
+  pcaetExportTropDeDepots:
+    'L’export est limité à 500 dépôts : resserrez les filtres de la liste.',
 } as const;

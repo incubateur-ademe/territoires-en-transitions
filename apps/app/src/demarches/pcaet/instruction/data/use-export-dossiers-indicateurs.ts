@@ -13,7 +13,7 @@ export const useExportDossiersIndicateurs = (
   selection: DossiersInstructionSelection
 ): DownloadArchive =>
   useDownloadArchive({
-    mutationKey: ['export-dossiers-indicateurs', selection],
+    mutationKey: ['export-dossiers-indicateurs'],
     route: '/demarches/pcaet/exports/dossiers/indicateurs',
     method: 'POST',
     params: selection,
