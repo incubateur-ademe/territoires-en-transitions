@@ -16,11 +16,11 @@ const isSecretValide = (authorization: string | null): boolean => {
 };
 
 export function POST(request: Request) {
-  if (!rateLimiter.isAllowed()) {
-    return new Response(null, { status: 429 });
-  }
   if (!isSecretValide(request.headers.get('authorization'))) {
     return new Response(null, { status: 401 });
+  }
+  if (!rateLimiter.isAllowed()) {
+    return new Response(null, { status: 429 });
   }
 
   revalidateTag(VUE_NATIONALE_CACHE_TAG, { expire: 0 });
