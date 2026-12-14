@@ -111,6 +111,9 @@ export class ExportDossiersController {
       this.logger.error(
         'Archive des plans interrompue après l’envoi des en-têtes'
       );
+      // Sans cela, la réponse pourrait se terminer proprement et le client
+      // prendrait l'archive tronquée pour complète.
+      response.destroy();
     }
   }
 }

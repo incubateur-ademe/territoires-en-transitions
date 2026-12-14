@@ -13,7 +13,7 @@ export const useExportDossiersPlans = (
   selection: DossiersInstructionSelection
 ): DownloadArchive =>
   useDownloadArchive({
-    mutationKey: ['export-dossiers-plans', selection],
+    mutationKey: ['export-dossiers-plans'],
     route: '/demarches/pcaet/exports/dossiers/plans',
     method: 'POST',
     params: selection,

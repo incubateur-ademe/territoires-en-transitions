@@ -58,7 +58,9 @@ export const buildDemarchePcaetExportFilename = ({
       ].join('_')
     ).replace(FORBIDDEN_FILENAME_CHARS, '-') + '.xlsx';
 
-  const nom = collectiviteNom.trim();
+  // Normalisé d'abord : la troncature compte alors les caractères du nom tel
+  // qu'il paraît dans le fichier, accents combinants déjà retirés.
+  const nom = unaccent(collectiviteNom.trim());
   const filename = toFilename(nom);
   const excess =
     maxLength === undefined ? 0 : Array.from(filename).length - maxLength;

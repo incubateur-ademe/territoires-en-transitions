@@ -63,4 +63,16 @@ describe('buildDemarchePcaetExportFilename', () => {
       })
     ).toBe('PCAET_Metropole_Plan_2026-11-16.xlsx');
   });
+
+  test('tronque un nom saisi avec des accents combinants sans dépasser la limite', () => {
+    const filename = buildDemarchePcaetExportFilename({
+      collectiviteNom: 'Ve\u0301lizy '.repeat(20),
+      type: 'plan',
+      transition: 'transmettre_pour_avis',
+      date,
+      maxLength: 80,
+    });
+    expect(Array.from(filename)).toHaveLength(80);
+    expect(filename).toMatch(/_Plan_transmis-pour-avis_2026-11-16\.xlsx$/);
+  });
 });

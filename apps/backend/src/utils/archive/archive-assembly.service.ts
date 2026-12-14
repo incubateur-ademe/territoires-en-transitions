@@ -172,6 +172,8 @@ export class ArchiveAssemblyService {
         (processed) => onProgress?.(processed)
       );
       // Un à la fois : chacun se construit en mémoire, souvent depuis la base.
+      // `append` n'attend pas que le zip l'ait écrit : face à un client plus
+      // lent que la base, les fichiers construits s'accumulent dans la file.
       for (const [index, file] of generatedFiles.entries()) {
         const interrupted = interruption();
         if (interrupted) {
