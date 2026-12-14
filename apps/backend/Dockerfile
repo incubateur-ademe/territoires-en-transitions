@@ -140,6 +140,7 @@ COPY sqitch.conf ./
 COPY data_layer/seed/imports ./data_layer/seed/imports
 COPY data_layer/sqitch ./data_layer/sqitch
 COPY apps/backend/docker-entrypoint.sh ./
+COPY apps/backend/preview-recette.sql ./
 
 USER node
 
