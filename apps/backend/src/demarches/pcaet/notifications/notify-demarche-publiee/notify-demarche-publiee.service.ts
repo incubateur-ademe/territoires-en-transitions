@@ -8,6 +8,8 @@ import { Transaction } from '@tet/backend/utils/database/transaction.utils';
 import { formatDate } from '@tet/backend/utils/notifications/components/format-date.utils';
 import { GetNotificationContentResult } from '@tet/backend/utils/notifications/models/notification-template.dto';
 import { NotificationsService } from '@tet/backend/utils/notifications/notifications.service';
+import { failure, Result, success } from '@tet/backend/utils/result.type';
+import { CommonErrorEnum } from '@tet/backend/utils/trpc/common-errors';
 import {
   Notification,
   NotificationInsert,
@@ -62,34 +64,25 @@ export class NotifyDemarchePublieeService {
    *
    * Y compris pour un dépôt hors plateforme : les services ont instruit le
    * projet ailleurs, mais l'adoption, elle, est une nouvelle.
+   *
+   * L'échec est rendu, pas avalé : dans la transaction de publication, une
+   * insertion ratée annule la transaction au `COMMIT` sans lever d'erreur. Le
+   * taire ferait passer pour publiée une démarche qui ne l'est pas.
    */
   async creerNotifications(
-    params: { demarcheId: number; collectiviteId: number; createdBy: string },
-    tx?: Transaction
-  ): Promise<void> {
-    try {
-      await this.creer(params, tx);
-    } catch (error) {
-      this.logger.error(
-        `Notifications de publication en échec sur la démarche ${params.demarcheId} : ${error}`
-      );
-    }
-  }
-
-  private async creer(
     {
       demarcheId,
       collectiviteId,
       createdBy,
     }: { demarcheId: number; collectiviteId: number; createdBy: string },
     tx?: Transaction
-  ): Promise<void> {
+  ): Promise<Result<void, typeof CommonErrorEnum.DATABASE_ERROR>> {
     const enCopie = await this.listDestinatairesService.listEnCopie(
       { demarcheId, services: ['dreal', 'dgec'] },
       tx
     );
     if (enCopie.length === 0) {
-      return;
+      return success(undefined);
     }
 
     const notifications = enCopie.map(
@@ -116,7 +109,9 @@ export class NotifyDemarchePublieeService {
       this.logger.error(
         `Notifications de publication de la démarche ${demarcheId} non créées : ${result.error}`
       );
+      return failure(result.error, result.cause);
     }
+    return success(undefined);
   }
 
   private async getContent(

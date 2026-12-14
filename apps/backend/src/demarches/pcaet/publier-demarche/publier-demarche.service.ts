@@ -113,15 +113,20 @@ export class PublierDemarchePcaetService {
           return archivage;
         }
 
-        // Dans la transaction : une publication annulée n'annonce rien.
-        await this.notifyDemarchePublieeService.creerNotifications(
-          {
-            demarcheId: publication.data.id,
-            collectiviteId: publication.data.collectiviteId,
-            createdBy: user.id,
-          },
-          transaction
-        );
+        // Dans la transaction : une publication annulée n'annonce rien, et des
+        // notifications non écrites annulent la publication.
+        const notifications =
+          await this.notifyDemarchePublieeService.creerNotifications(
+            {
+              demarcheId: publication.data.id,
+              collectiviteId: publication.data.collectiviteId,
+              createdBy: user.id,
+            },
+            transaction
+          );
+        if (!notifications.success) {
+          return notifications;
+        }
 
         // Une date d'adoption antérieure à celle d'un PCAET déjà publié fait de
         // ce dépôt le précédent : c'est lui que la passe vient d'archiver.
