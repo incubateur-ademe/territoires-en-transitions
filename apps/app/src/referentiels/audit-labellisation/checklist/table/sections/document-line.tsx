@@ -1,4 +1,4 @@
-import { MissingFileBadge } from '@/app/collectivites/documents/bibliotheque/missing-file.badge';
+import { MissingFileBadge } from '@tet/views';
 import { Icon } from '@tet/ui';
 import { ReactElement, ReactNode } from 'react';
 

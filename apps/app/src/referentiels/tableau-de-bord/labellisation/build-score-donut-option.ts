@@ -1,4 +1,4 @@
-import type { EChartsOption } from '@/app/ui/charts/echarts';
+import type { EChartsOption } from '@tet/views';
 import { toLocaleFixed } from '@/app/utils/to-locale-fixed';
 import { divisionOrZero } from '@tet/domain/utils';
 import type { getAggregatedScore } from '../utils';

@@ -1,4 +1,4 @@
-import FichePrioriteBadge from '@/app/plans/fiches/show-fiche/components/fiche-priorite.badge';
+import { FichePrioriteBadge } from '@tet/views';
 import { ficheActionNiveauPrioriteOptions } from '@/app/ui/dropdownLists/listesStatiques';
 import { SizeVariant } from '@tet/design-tokens';
 import { Priorite } from '@tet/domain/plans';

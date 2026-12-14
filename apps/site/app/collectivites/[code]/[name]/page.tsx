@@ -1,8 +1,11 @@
 'use server';
 
+import { FicheCollectivitePage } from '@/site/app/collectivites/_components/fiche-collectivite/fiche-collectivite.page';
+import { getResumePcaetCollectivite } from '@/site/app/collectivites/_components/fiche-collectivite-pcaet/get-resume-pcaet-collectivite';
 import LabellisationLogo from '@/site/components/labellisation/LabellisationLogo';
 import Section from '@/site/components/sections/Section';
 import { getUpdatedMetadata } from '@/site/src/utils/getUpdatedMetadata';
+import { isPcaetPublicLaunched } from '@/site/src/utils/is-pcaet-public-launched';
 import { natureCollectiviteToLabel } from '@/site/src/utils/labels';
 import { IndicateurPeriodiciteEnum } from '@tet/domain/indicateurs';
 import classNames from 'classnames';
@@ -63,6 +66,17 @@ const DetailCollectivite = async ({
 
   // Evite un doublon pour la page de Strasbourg
   if (code === '67482') redirect(`/collectivites/246700488`);
+
+  if (await isPcaetPublicLaunched()) {
+    return (
+      <FicheCollectivitePage
+        collectivite={collectiviteData}
+        strapiData={strapiData}
+        strapiDefaultData={strapiDefaultData}
+        resumePcaet={await getResumePcaetCollectivite(code)}
+      />
+    );
+  }
 
   return (
     <Section

@@ -1,8 +1,4 @@
-import {
-  CHART_FONT_FAMILY,
-  EChartsOption,
-  ReactECharts,
-} from '@/app/ui/charts/echarts';
+import { getChartFontFamily, EChartsOption, ReactECharts } from '@tet/views';
 import { renderToString } from '@/app/ui/charts/echarts/renderToString';
 import { PointCallout } from './point-callout';
 import type { ScatterSeriesOption } from 'echarts/charts';
@@ -472,7 +468,7 @@ const buildOption = ({
   selectedPointId: string | undefined;
 }): EChartsOption => ({
   animationDuration: 0,
-  textStyle: { fontFamily: CHART_FONT_FAMILY },
+  textStyle: { fontFamily: getChartFontFamily() },
   tooltip: {
     trigger: 'item',
     confine: true,

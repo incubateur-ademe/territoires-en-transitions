@@ -1,5 +1,5 @@
 import { round } from 'es-toolkit';
-import { Dataset } from '@/app/ui/charts/echarts';
+import { Dataset } from '@tet/views';
 import { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { GrapheSecteur } from './GrapheSecteur';
 

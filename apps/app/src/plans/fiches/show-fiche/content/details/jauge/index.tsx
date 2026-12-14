@@ -9,7 +9,7 @@ import {
 import { Icon, Tooltip } from '@tet/ui';
 import { format } from 'date-fns';
 import { JSX, useState } from 'react';
-import { JaugeBadge } from '@/app/plans/shared/jauge/jauge.badge';
+import { JaugeBadge } from '@tet/views';
 import { JaugeSlider } from '@/app/plans/shared/jauge/jauge.slider';
 import { useFicheContext } from '../../../context/fiche-context';
 import { JaugeFigeeAlert } from './jauge-figee.alert';

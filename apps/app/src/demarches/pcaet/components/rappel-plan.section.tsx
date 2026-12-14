@@ -1,8 +1,8 @@
 'use client';
 
 import { makeCollectivitePlanActionUrl } from '@/app/app/paths';
-import { DemarcheSection } from '@/app/demarches/components/section';
-import { PlansContenu } from '@/app/demarches/pcaet/components/plans-contenu';
+import { DemarcheSection } from '@tet/views';
+import { DemarchePlansContenu } from '@/app/demarches/pcaet/components/demarche-plans-contenu';
 import { useDemarchePcaetPlans } from '@/app/demarches/pcaet/data/use-plans';
 import { appLabels, type DemarcheTypeLabels } from '@/app/labels/catalog';
 import SpinnerLoader from '@/app/ui/shared/SpinnerLoader';
@@ -84,7 +84,7 @@ export const RappelPlanSection = ({
           <SpinnerLoader className="m-auto" />
         </div>
       ) : (
-        <PlansContenu
+        <DemarchePlansContenu
           plans={plans}
           emptyTitle={appLabels.demarcheRappelPlanAucun}
           dataTestPrefix="demarches.pcaet.rappel"

@@ -80,8 +80,11 @@ import { PertinenceLeviersModule } from './pertinence-leviers/pertinence-leviers
 import GroupementsService from './services/groupements.service';
 import { PersonnesService } from './services/personnes.service';
 import { GetSiteCollectiviteService } from './site/get-site-collectivite/get-site-collectivite.service';
+import { GetSiteContourCollectiviteService } from './site/get-site-contour-collectivite/get-site-contour-collectivite.service';
 import { GetSiteStatsHeroSectionService } from './site/get-site-stats-hero-section/get-site-stats-hero-section.service';
 import { ListSiteCarteService } from './site/list-site-carte/list-site-carte.service';
+import { ListSiteCollectivitesActivesService } from './site/list-site-collectivites-actives/list-site-collectivites-actives.service';
+import { InvalidateVueNationaleCacheService } from './site/invalidate-vue-nationale-cache/invalidate-vue-nationale-cache.service';
 import { SearchSiteCollectivitesService } from './site/search-site-collectivites/search-site-collectivites.service';
 import { SiteRouter } from './site/site.router';
 
@@ -101,6 +104,9 @@ import { SiteRouter } from './site/site.router';
     SearchSiteCollectivitesService,
     GetSiteCollectiviteService,
     ListSiteCarteService,
+    ListSiteCollectivitesActivesService,
+    GetSiteContourCollectiviteService,
+    InvalidateVueNationaleCacheService,
     GetSiteStatsHeroSectionService,
     SiteRouter,
     ListMembresService,
@@ -182,6 +188,7 @@ import { SiteRouter } from './site/site.router';
     },
   ],
   exports: [
+    InvalidateVueNationaleCacheService,
     CollectivitesCoreModule,
     CollectivitesRouter,
     ListMembresService,

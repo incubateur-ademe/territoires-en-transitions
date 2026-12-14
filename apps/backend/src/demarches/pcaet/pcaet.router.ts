@@ -23,6 +23,11 @@ import { ListDossiersInstructionRouter } from './list-dossiers-instruction/list-
 import { ListDemarchesPcaetRouter } from './list-demarches-pcaet/list-demarches-pcaet.router';
 import { ListDemarchesCouvrantesRouter } from './list-demarches-couvrantes/list-demarches-couvrantes.router';
 import { ListPublicDemarchesPcaetRouter } from './list-public-demarches-pcaet/list-public-demarches-pcaet.router';
+import { ListVueNationaleRouter } from './list-vue-nationale/list-vue-nationale.router';
+import { GetPagePcaetRouter } from './get-page-pcaet/get-page-pcaet.router';
+import { GetPagePcaetProgrammeRouter } from './get-page-pcaet-programme/get-page-pcaet-programme.router';
+import { GetPagePcaetDocumentsRouter } from './get-page-pcaet-documents/get-page-pcaet-documents.router';
+import { GetResumePcaetCollectiviteRouter } from './get-resume-pcaet-collectivite/get-resume-pcaet-collectivite.router';
 import { GetPublicDemarchePcaetRouter } from './get-public-demarche-pcaet/get-public-demarche-pcaet.router';
 import { GetPublicDiagnosticRouter } from './get-public-diagnostic/get-public-diagnostic.router';
 import { ListContactsRouter } from './list-contacts/list-contacts.router';
@@ -42,6 +47,11 @@ export class PcaetRouter {
     private readonly trpc: TrpcService,
     private readonly listDemarchesPcaetRouter: ListDemarchesPcaetRouter,
     private readonly listPublicDemarchesPcaetRouter: ListPublicDemarchesPcaetRouter,
+    private readonly listVueNationaleRouter: ListVueNationaleRouter,
+    private readonly getPagePcaetRouter: GetPagePcaetRouter,
+    private readonly getPagePcaetProgrammeRouter: GetPagePcaetProgrammeRouter,
+    private readonly getPagePcaetDocumentsRouter: GetPagePcaetDocumentsRouter,
+    private readonly getResumePcaetCollectiviteRouter: GetResumePcaetCollectiviteRouter,
     private readonly listDemarchesCouvrantesRouter: ListDemarchesCouvrantesRouter,
     private readonly getPublicDemarchePcaetRouter: GetPublicDemarchePcaetRouter,
     private readonly getPublicDiagnosticRouter: GetPublicDiagnosticRouter,
@@ -80,6 +90,11 @@ export class PcaetRouter {
   router = this.trpc.mergeRouters(
     this.listDemarchesPcaetRouter.router,
     this.listPublicDemarchesPcaetRouter.router,
+    this.listVueNationaleRouter.router,
+    this.getPagePcaetRouter.router,
+    this.getPagePcaetProgrammeRouter.router,
+    this.getPagePcaetDocumentsRouter.router,
+    this.getResumePcaetCollectiviteRouter.router,
     this.listDemarchesCouvrantesRouter.router,
     this.getPublicDemarchePcaetRouter.router,
     this.getPublicDiagnosticRouter.router,

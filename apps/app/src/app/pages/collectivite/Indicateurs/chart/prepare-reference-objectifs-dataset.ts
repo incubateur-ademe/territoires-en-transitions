@@ -1,4 +1,4 @@
-import type { Dataset } from '@/app/ui/charts/echarts/utils';
+import type { Dataset } from '@tet/views';
 import {
   IndicateurPeriodes,
   type IndicateurReferenceObjectif,

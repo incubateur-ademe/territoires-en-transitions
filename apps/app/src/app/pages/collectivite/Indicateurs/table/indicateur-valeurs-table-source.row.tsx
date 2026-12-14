@@ -1,4 +1,4 @@
-import { IndicateurValeursCombinedCell } from '@/app/indicateurs/valeurs/grid/indicateur-valeurs-combined.cell';
+import { IndicateurValeursCombinedCell } from '@tet/views';
 import { appLabels } from '@/app/labels/catalog';
 import {
   IndicateurPeriodes,

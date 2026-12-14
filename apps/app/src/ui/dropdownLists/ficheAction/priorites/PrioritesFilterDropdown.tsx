@@ -1,5 +1,5 @@
 import { PrioriteOrNot } from '@/app/plans/fiches/list-all-fiches/filters/types';
-import FichePrioriteBadge from '@/app/plans/fiches/show-fiche/components/fiche-priorite.badge';
+import { FichePrioriteBadge } from '@tet/views';
 import { ficheActionNiveauPrioriteOptions } from '@/app/ui/dropdownLists/listesStatiques';
 import { Priorite, SANS_PRIORITE_LABEL } from '@tet/domain/plans';
 import { Option, SelectFilter, SelectMultipleProps } from '@tet/ui';

@@ -5,7 +5,7 @@ import { appLabels } from '@/app/labels/catalog';
 import { FicheListItem } from '@/app/plans/fiches/list-all-fiches/data/use-list-fiches';
 import { JaugeFigeeAlert } from '@/app/plans/fiches/show-fiche/content/details/jauge/jauge-figee.alert';
 import { useUpdateFiche } from '@/app/plans/fiches/update-fiche/data/use-update-fiche';
-import { JaugeBadge } from '@/app/plans/shared/jauge/jauge.badge';
+import { JaugeBadge } from '@tet/views';
 import { JaugeSlider } from '@/app/plans/shared/jauge/jauge.slider';
 import PrioritesSelectDropdown from '@/app/ui/dropdownLists/ficheAction/priorites/PrioritesSelectDropdown';
 import StatutsSelectDropdown from '@/app/ui/dropdownLists/ficheAction/statuts/StatutsSelectDropdown';

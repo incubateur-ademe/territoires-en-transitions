@@ -13,7 +13,7 @@ import {
   makeLineSeries,
   makeOption,
   makeStackedSeries,
-} from '@/app/ui/charts/echarts';
+} from '@tet/views';
 import type { DatasetComponentOption } from 'echarts/components';
 import { LAYERS } from './layer-parameters';
 

@@ -1,7 +1,9 @@
-import { prioriteToColorKey } from '@/app/plans/fiches/show-fiche/components/fiche-priorite.badge';
+import {
+  getChartFontFamily,
+  EChartsOption,
+  prioriteToColorKey,
+} from '@tet/views';
 import { statutFicheActionToColor } from '@/app/plans/fiches/utils';
-import { EChartsOption } from '@/app/ui/charts/echarts';
-import { CHART_FONT_FAMILY } from '@/app/ui/charts/echarts/constants';
 import { remToPx } from '@/app/ui/charts/echarts/remToPx';
 import { RouterOutput } from '@tet/api';
 import {
@@ -137,7 +139,7 @@ export const getChartOption = ({
   series.push(pieChartSeries);
 
   return {
-    textStyle: { fontFamily: CHART_FONT_FAMILY },
+    textStyle: { fontFamily: getChartFontFamily() },
     tooltip: {
       position: 'bottom',
       trigger: 'item',

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { InvalidateVueNationaleCacheService } from '@tet/backend/collectivites/site/invalidate-vue-nationale-cache/invalidate-vue-nationale-cache.service';
 import { ServiceSecondArg } from '@tet/backend/utils/nest/service-second-arg.utils';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { TransactionManager } from '@tet/backend/utils/transaction/transaction-manager.service';
@@ -32,7 +33,8 @@ export class PublierDemarchePcaetService {
     private readonly archiverService: ArchiverDemarchePcaetService,
     private readonly suivantRepository: DemarchePcaetSuivantRepository,
     private readonly generateExportsService: GenerateDemarchePcaetExportsService,
-    private readonly trackingService: DemarchePcaetTrackingService
+    private readonly trackingService: DemarchePcaetTrackingService,
+    private readonly invalidateVueNationaleCacheService: InvalidateVueNationaleCacheService
   ) {}
 
   /**
@@ -150,6 +152,7 @@ export class PublierDemarchePcaetService {
           publieeArchivee: demarche.status === 'archive',
         },
       });
+      await this.invalidateVueNationaleCacheService.invalidate();
     }
     return result;
   }

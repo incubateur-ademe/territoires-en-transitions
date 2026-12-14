@@ -1,5 +1,13 @@
+import { INDICATEUR_VALEUR_COLORS } from '@tet/views';
+
 export const LAYERS = {
-  objectifs: { color: '#F5895B', label: 'Objectifs de la collectivité' },
-  resultats: { color: '#6A6AF4', label: 'Résultats de la collectivité' },
+  objectifs: {
+    color: INDICATEUR_VALEUR_COLORS.objectifs,
+    label: 'Objectifs de la collectivité',
+  },
+  resultats: {
+    color: INDICATEUR_VALEUR_COLORS.resultats,
+    label: 'Résultats de la collectivité',
+  },
   trajectoire: { color: '#1E98C6', label: 'Objectifs SNBC territorialisée' },
 };

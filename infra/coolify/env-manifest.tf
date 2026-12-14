@@ -281,6 +281,9 @@ locals {
         # clamd du serveur (applications.tf), par son alias réseau. Port 3310 par
         # défaut. Mode audit par défaut : rien n'est supprimé.
         CLAMAV_HOST = { value = "clamav" }
+
+        SITE_URL               = { value = local.coolify_env_settings.preprod.site_url }
+        SITE_REVALIDATE_SECRET = { secret = "site-revalidate-secret" }
       }
 
       # Toute la configuration du site est lue au runtime, comme pour l'app
@@ -298,6 +301,8 @@ locals {
         POSTHOG_HOST     = { value = local.coolify_env_posthog_host }
         POSTHOG_KEY      = { secret = "posthog-key" }
         PCAET_LAUNCHED   = { value = "true" }
+
+        SITE_REVALIDATE_SECRET = { secret = "site-revalidate-secret" }
       }
 
       # Variables du compose infra/nonprod/supabase-api/docker-compose.yml :

@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
       '@tet/api',
       '@tet/domain',
       '@tet/ui',
+      '@tet/views',
       '@gouvfr/dsfr',
       'es-toolkit',
       'echarts',
@@ -30,7 +31,7 @@ const nextConfig: NextConfig = {
     tsconfigPath: 'tsconfig.app.json',
   },
 
-  transpilePackages: ['@tet/api', '@tet/domain', '@tet/ui'],
+  transpilePackages: ['@tet/api', '@tet/domain', '@tet/ui', '@tet/views'],
 
   // Next's output file tracing sometimes misses the ESM variant of
   // @swc/helpers (only copies cjs/), which the standalone server needs

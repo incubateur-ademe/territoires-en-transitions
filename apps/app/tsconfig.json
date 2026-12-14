@@ -22,6 +22,9 @@
       "path": "../../packages/api"
     },
     {
+      "path": "../../packages/views"
+    },
+    {
       "path": "./tsconfig.project.json"
     }
   ]

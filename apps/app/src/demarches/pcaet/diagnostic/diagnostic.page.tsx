@@ -3,7 +3,8 @@
 import { DemarcheShell } from '@/app/demarches/components/shell';
 import { useDemarchePcaet } from '@/app/demarches/pcaet/data/use-demarche';
 import { useGetPcaetDiagnostic } from '@/app/demarches/pcaet/diagnostic/data/use-get-pcaet-diagnostic';
-import { DiagnosticTabs } from '@/app/demarches/pcaet/diagnostic/diagnostic.tabs';
+import { PcaetDiagnosticTabs } from '@/app/demarches/pcaet/diagnostic/pcaet-diagnostic.tabs';
+import { useDiagnosticEdition } from '@/app/demarches/pcaet/diagnostic/use-diagnostic-edition';
 import { useDemarcheId } from '@/app/demarches/use-demarche-id';
 import { appLabels } from '@/app/labels/catalog';
 import { isDemarchePcaetEnCours } from '@tet/domain/demarches';
@@ -27,6 +28,7 @@ export const DemarchePcaetDiagnosticPage = () => {
     isError: isDiagnosticError,
     refetch: refetchDiagnostic,
   } = useGetPcaetDiagnostic(demarcheId);
+  const edition = useDiagnosticEdition(demarcheId);
 
   if (isLoading) {
     return (
@@ -55,13 +57,12 @@ export const DemarchePcaetDiagnosticPage = () => {
       onTransmettre={transmettrePourAvis}
       onPublish={publier}
     >
-      <DiagnosticTabs
-        demarcheId={demarcheId}
+      <PcaetDiagnosticTabs
         diagnostic={diagnostic}
         isLoading={isDiagnosticLoading}
         isError={isDiagnosticError}
         onRetry={() => refetchDiagnostic()}
-        isReadonly={!demarche.contenuModifiable}
+        edition={demarche.contenuModifiable ? edition : undefined}
         showCompletion={isDemarchePcaetEnCours(demarche.statut)}
         title={
           demarche.lectureSeule

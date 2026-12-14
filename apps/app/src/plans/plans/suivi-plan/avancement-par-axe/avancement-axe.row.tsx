@@ -1,5 +1,5 @@
 import { appLabels } from '@/app/labels/catalog';
-import { JaugeBar } from '@/app/plans/shared/jauge/jauge.bar';
+import { JaugeBar } from '@tet/views';
 import { RouterOutput } from '@tet/api';
 import { Button } from '@tet/ui';
 import { cn } from '@tet/ui/utils/cn';

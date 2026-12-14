@@ -1,13 +1,23 @@
 import Section from '@/site/components/sections/Section';
 import { Button } from '@tet/ui';
+import classNames from 'classnames';
 import { DemarchePcaetAnimatedDiagram } from './demarche-pcaet.animated-diagram';
 import { getDepotEntryUrl } from './demarche-pcaet.data';
 
-export const DemarchePcaetHeroSection = () => {
+export const DemarchePcaetHeroSection = ({
+  hasSeparator = true,
+}: {
+  hasSeparator?: boolean;
+}) => {
   return (
     <Section
-      className="flex flex-col gap-8 lg:gap-16 pt-12 pb-16 border-b border-primary-3"
-      containerClassName="pt-0 bg-gradient-to-b from-[#F4F5FD] to-[#FFFFFF]"
+      className={classNames('flex flex-col gap-8 lg:gap-16 pt-12 pb-16', {
+        'border-b border-primary-3': hasSeparator,
+      })}
+      containerClassName={classNames(
+        'pt-0 bg-gradient-to-b from-[#F4F5FD] to-[#FFFFFF]',
+        { 'pb-0': !hasSeparator }
+      )}
     >
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_580px] gap-8 xl:gap-12 items-center">
         <div className="flex flex-col justify-center">

@@ -1,6 +1,6 @@
 import { appLabels } from '@/app/labels/catalog';
 import DownloadCanvasButton from '@/app/ui/buttons/DownloadCanvasButton';
-import { CHART_FONT_FAMILY } from '@/app/ui/charts/echarts/constants';
+import { getChartFontFamily } from '@tet/views';
 import { ErrorCard } from '@/app/utils/error/error.card';
 import { toLocaleFixed } from '@/app/utils/to-locale-fixed';
 import { cn } from '@tet/ui/utils/cn';
@@ -94,8 +94,8 @@ export function SgpeMondrianChart(props: Props) {
     let cancelled = false;
     // Charge aussi la graisse 600 avant de décider si le texte tient.
     Promise.allSettled([
-      document.fonts.load(`600 16px ${CHART_FONT_FAMILY}`),
-      document.fonts.load(`400 14px ${CHART_FONT_FAMILY}`),
+      document.fonts.load(`600 16px ${getChartFontFamily()}`),
+      document.fonts.load(`400 14px ${getChartFontFamily()}`),
     ]).then(() => {
       if (!cancelled)
         setMeasureContext(document.createElement('canvas').getContext('2d'));
@@ -130,7 +130,7 @@ export function SgpeMondrianChart(props: Props) {
         appLabels.trajectoireLeviersMondrianValeur(toLocaleFixed(tile.value)),
         tile.rect,
         (text, fontSize, weight) => {
-          measureContext.font = `${weight} ${fontSize}px ${CHART_FONT_FAMILY}`;
+          measureContext.font = `${weight} ${fontSize}px ${getChartFontFamily()}`;
           return measureContext.measureText(text).width;
         }
       ),

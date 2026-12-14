@@ -3,7 +3,7 @@ import { useOpenPreuve } from '@/app/collectivites/documents/bibliotheque/use-op
 import { DocumentLastModified } from '@/app/collectivites/documents/bibliotheque/document-last-modified';
 import { DocumentTitle } from '@/app/collectivites/documents/bibliotheque/document-title';
 import { getDocumentFilename } from '@tet/domain/collectivites';
-import { MissingFileBadge } from '@/app/collectivites/documents/bibliotheque/missing-file.badge';
+import { MissingFileBadge } from '@tet/views';
 import { Button, Card } from '@tet/ui';
 import { JSX } from 'react';
 import { AuditReport } from '../data/use-list-reports-by-audit';

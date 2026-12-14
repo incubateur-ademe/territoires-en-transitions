@@ -1,6 +1,6 @@
 import { useListIndicateurs } from '@/app/indicateurs/indicateurs/use-list-indicateurs';
 import { useListIndicateurValeurs } from '@/app/indicateurs/valeurs/use-list-indicateur-valeurs';
-import { PALETTE_LIGHT } from '@/app/ui/charts/echarts/constants';
+import { PALETTE_LIGHT } from '@tet/views';
 import { useCollectiviteId } from '@tet/api/collectivites';
 import {
   getPeriodicitesAvecVersionsEnConflit,

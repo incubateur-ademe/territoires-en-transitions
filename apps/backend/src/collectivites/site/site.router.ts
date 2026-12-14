@@ -8,6 +8,11 @@ import { siteStatsHeroSectionSchema } from './get-site-stats-hero-section/get-si
 import { GetSiteStatsHeroSectionService } from './get-site-stats-hero-section/get-site-stats-hero-section.service';
 import { listSiteCarteOutputSchema } from './list-site-carte/list-site-carte.output';
 import { ListSiteCarteService } from './list-site-carte/list-site-carte.service';
+import { getSiteContourCollectiviteInputSchema } from './get-site-contour-collectivite/get-site-contour-collectivite.input';
+import { siteContourCollectiviteSchema } from './get-site-contour-collectivite/get-site-contour-collectivite.output';
+import { GetSiteContourCollectiviteService } from './get-site-contour-collectivite/get-site-contour-collectivite.service';
+import { listSiteCollectivitesActivesOutputSchema } from './list-site-collectivites-actives/list-site-collectivites-actives.output';
+import { ListSiteCollectivitesActivesService } from './list-site-collectivites-actives/list-site-collectivites-actives.service';
 import { searchSiteCollectivitesInputSchema } from './search-site-collectivites/search-site-collectivites.input';
 import { siteCollectiviteSearchResultSchema } from './search-site-collectivites/search-site-collectivites.output';
 import { SearchSiteCollectivitesService } from './search-site-collectivites/search-site-collectivites.service';
@@ -31,6 +36,12 @@ export const STATS_HERO_SECTION_RATE_LIMIT = {
   ttl: 60_000,
 } as const;
 
+export const COLLECTIVITES_ACTIVES_RATE_LIMIT = {
+  name: 'site-collectivites-actives',
+  limit: 30,
+  ttl: 60_000,
+} as const;
+
 /**
  * Lectures publiques (sans session) du site vitrine : recherche, fiche et
  * carte des collectivités, chiffres clés. Ne renvoie que des données déjà publiées sur le site.
@@ -42,7 +53,9 @@ export class SiteRouter {
     private readonly searchSiteCollectivitesService: SearchSiteCollectivitesService,
     private readonly getSiteCollectiviteService: GetSiteCollectiviteService,
     private readonly listSiteCarteService: ListSiteCarteService,
-    private readonly getSiteStatsHeroSectionService: GetSiteStatsHeroSectionService
+    private readonly getSiteStatsHeroSectionService: GetSiteStatsHeroSectionService,
+    private readonly listSiteCollectivitesActivesService: ListSiteCollectivitesActivesService,
+    private readonly getSiteContourCollectiviteService: GetSiteContourCollectiviteService
   ) {}
 
   private readonly getResultDataOrThrowError = createTrpcErrorHandler();
@@ -77,6 +90,22 @@ export class SiteRouter {
       .output(siteStatsHeroSectionSchema.nullable())
       .query(async () => {
         const result = await this.getSiteStatsHeroSectionService.get();
+        return this.getResultDataOrThrowError(result);
+      }),
+
+    listCollectivitesActives: this.trpc.publicProcedure
+      .use(this.trpc.rateLimit(COLLECTIVITES_ACTIVES_RATE_LIMIT))
+      .output(listSiteCollectivitesActivesOutputSchema)
+      .query(async () => {
+        const result = await this.listSiteCollectivitesActivesService.list();
+        return this.getResultDataOrThrowError(result);
+      }),
+
+    getContourCollectivite: this.trpc.publicProcedure
+      .input(getSiteContourCollectiviteInputSchema)
+      .output(siteContourCollectiviteSchema.nullable())
+      .query(async ({ input }) => {
+        const result = await this.getSiteContourCollectiviteService.get(input);
         return this.getResultDataOrThrowError(result);
       }),
   });

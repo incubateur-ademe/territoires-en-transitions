@@ -15,17 +15,11 @@ export const indicateursLabels = {
     'Cet indicateur doit être suivi à la maille annuelle : il participe au score du programme TETE. Sa périodicité ne peut pas être modifiée.',
   indicateurPeriodiciteTooltip: (periodicite: string) =>
     `La périodicité ${periodicite.toLowerCase()} s’applique à la saisie et à l’affichage de cet indicateur. Elle est fixée à sa création et ne peut pas être modifiée.`,
-  indicateurAjouterObjectif: 'Ajouter un objectif',
-  indicateurAjouterDonnee: 'Ajouter une donnée',
-  indicateurChampValeur: (type: string, periode: string) =>
-    `${type} — ${periode}`,
   indicateurCommentairesPeriode: (periode: string) =>
     `Commentaires — ${periode}`,
   indicateurSupprimerPeriode: (periode: string) =>
     `Supprimer la période ${periode}`,
-  indicateurValeurAbsente: 'Non renseigné',
   indicateurDonneeIndisponible: 'Donnée indisponible',
-  indicateurTableDefilement: 'Défilement horizontal du tableau',
   indicateurOptions: "Plus d'options",
   indicateurTelechargerExcel: "Télécharger l'indicateur (Excel)",
 
@@ -36,10 +30,6 @@ export const indicateursLabels = {
   }),
   indicateurOngletDonnees: 'Données',
   indicateurOngletInformations: 'Informations sur l’indicateur',
-
-  indicateurResultat: plural({ one: 'résultat', other: 'résultats' }),
-  indicateurObjectif: plural({ one: 'objectif', other: 'objectifs' }),
-  indicateurAjouterResultat: 'Ajouter un résultat',
   indicateurAjouterOuModifierResultat: 'Ajouter ou modifier un résultat',
 
   /** Filtres */

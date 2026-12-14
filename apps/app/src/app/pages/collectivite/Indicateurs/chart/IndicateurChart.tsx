@@ -1,22 +1,20 @@
 import { appLabels } from '@/app/labels/catalog';
-import { ReactECharts } from '@/app/ui/charts/echarts/ReactECharts';
-import {
-  type Dataset,
-  makeLegendData,
-  makeLineSeries,
-  makeOption,
-  makeReferenceSeries,
-} from '@/app/ui/charts/echarts/utils';
 import { renderToString } from '@/app/ui/charts/echarts/renderToString';
-import { getAnnee } from '@/app/ui/charts/echarts/utils';
 import SpinnerLoader from '@/app/ui/shared/SpinnerLoader';
 import {
   getIndicateurPeriodPresentation,
   makeIndicateurPeriodTimeAxis,
 } from '@/app/indicateurs/valeurs/indicateur-period-presentation';
 import { IndicateurPeriodes } from '@tet/domain/indicateurs';
-import type { GridComponentOption } from 'echarts/components';
-import { memo, useMemo, useRef } from 'react';
+import {
+  type Dataset,
+  getAnnee,
+  getIndicateurChartStyle,
+  type IndicateurChartVariant,
+  IndicateurValeursChart,
+  useResizeGraphOnContainerSizeUpdate,
+} from '@tet/views';
+import { useMemo, useRef } from 'react';
 import type { GetSourceLabel } from '../data/get-source-label';
 import { PreparedData } from '../data/prepare-data';
 import { IndicateurChartInfo } from '../data/use-indicateur-chart';
@@ -24,32 +22,7 @@ import { GetColorBySourceId } from '../data/use-indicateur-sources';
 import { DataSourceTooltipContent } from '../Indicateur/detail/DataSourceTooltip';
 import { SourceType } from '../types';
 import { LAYERS } from './layer-parameters';
-import { useResizeGraphOnContainerSizeUpdate } from '@/app/ui/charts/echarts/use-resize-graph-on-container-size-update';
 import { prepareReferenceObjectifsDataset } from './prepare-reference-objectifs-dataset';
-import { makeSegmentSeries } from './make-segment-series';
-
-type ChartVariant = 'thumbnail' | 'modal' | 'detail' | 'export';
-
-const variantToHeight: Record<ChartVariant, number> = {
-  thumbnail: 320,
-  modal: 550,
-  detail: 450,
-  export: 550,
-};
-
-const variantToGrid: Record<ChartVariant, GridComponentOption> = {
-  thumbnail: { bottom: 0, right: '5%' },
-  modal: {},
-  detail: { left: 32, right: 32, bottom: 80 },
-  export: {},
-};
-
-const variantToStyle: Record<ChartVariant, { height: number }> = {
-  thumbnail: { height: variantToHeight.thumbnail },
-  modal: { height: variantToHeight.modal },
-  detail: { height: variantToHeight.detail },
-  export: { height: variantToHeight.export },
-};
 
 const TooltipContainerClassname =
   'max-w-80 break-words whitespace-normal text-xs [&_*]:text-xs [&_*]:mb-0';
@@ -260,133 +233,12 @@ type IndicateurChartProps = {
   /** Booléen de chargement des données et infos du graphique */
   isLoading: boolean;
   /** Variant du graphe, en fonction du cas d'utilisation */
-  variant?: ChartVariant;
+  variant?: IndicateurChartVariant;
   /** ClassName du container */
   className?: string;
   /** Appelé quand le graphe a fini de se dessiner */
   onFinished?: () => void;
 };
-
-type PreparedChartProps = Pick<
-  IndicateurChartProps,
-  'title' | 'variant' | 'onFinished'
-> & {
-  data: IndicateurChartInfo['data'];
-  periodicite: NonNullable<IndicateurChartInfo['data']['periodicite']>;
-  donneesResultatObjectif: IndicateurDataset[];
-  donneesSegments: ReturnType<typeof prepareSegmentsDataset>;
-  references: IndicateurDataset[];
-};
-
-const PreparedChart = memo(
-  ({
-    data,
-    periodicite,
-    donneesResultatObjectif,
-    donneesSegments,
-    references,
-    title,
-    variant = 'detail',
-    onFinished,
-  }: PreparedChartProps) => {
-    const option = useMemo(() => {
-      const dataset = [
-        ...donneesResultatObjectif,
-        ...donneesSegments,
-        ...references,
-      ];
-      const datasetByName = new Map<
-        IndicateurDataset['name'],
-        IndicateurDataset
-      >();
-      for (const item of dataset) {
-        // Conserve le premier élément, comme le `find` historique, si deux
-        // sources partagent exceptionnellement le même libellé de légende.
-        if (!datasetByName.has(item.name)) datasetByName.set(item.name, item);
-      }
-      const series = [
-        ...makeLineSeries(donneesResultatObjectif),
-        ...makeSegmentSeries(donneesSegments).map((series, index) => ({
-          ...series,
-          stack: donneesSegments[index].stackKey,
-        })),
-        ...makeReferenceSeries(references, variant !== 'thumbnail'),
-      ];
-
-      return makeOption({
-        option: {
-          dataset,
-          series,
-          grid: variantToGrid[variant],
-          title: variant === 'detail' ? { left: 28 } : {},
-          legend: {
-            show: variant !== 'thumbnail',
-            textStyle: variant === 'thumbnail' ? { fontSize: '0.7rem' } : {},
-            data:
-              variant === 'thumbnail'
-                ? makeLegendData(makeLineSeries(donneesResultatObjectif))
-                : makeLegendData(series),
-            tooltip: {
-              show: true,
-              formatter: (params) => {
-                const item = datasetByName.get(params.name);
-                if (
-                  item?.nomSource &&
-                  DATASET_REFERENCE.includes(item.id as string)
-                ) {
-                  return `<div class="${TooltipContainerClassname}">${item.nomSource}</div>`;
-                }
-
-                return item?.metadonnee
-                  ? renderToString(
-                      <DataSourceTooltipContent
-                        calculAuto={item.calculAuto}
-                        metadonnee={item.metadonnee}
-                        nomSource={item.nomSource ?? ''}
-                        className={TooltipContainerClassname}
-                      />
-                    )
-                  : '';
-              },
-            },
-          },
-        },
-        titre: title,
-        unite: data.unite,
-        timeAxis: makeIndicateurPeriodTimeAxis(periodicite),
-        disableToolbox: variant !== 'modal',
-        hideMinMaxLabel:
-          (Array.isArray(dataset[0]?.source) ? dataset[0].source.length : 0) <=
-            1 &&
-          (Array.isArray(dataset[1]?.source) ? dataset[1].source.length : 0) <=
-            1,
-      });
-    }, [
-      data.unite,
-      donneesResultatObjectif,
-      donneesSegments,
-      references,
-      periodicite,
-      title,
-      variant,
-    ]);
-
-    const onEvents = useMemo(
-      () => (onFinished ? { finished: onFinished } : undefined),
-      [onFinished]
-    );
-
-    return (
-      <ReactECharts
-        option={option}
-        style={variantToStyle[variant]}
-        onEvents={onEvents}
-      />
-    );
-  }
-);
-
-PreparedChart.displayName = 'PreparedChart';
 
 const IndicateurChart = ({
   chartInfo,
@@ -418,6 +270,47 @@ const IndicateurChart = ({
     };
   }, [chartInfo, data, getColorBySourceId, getSourceLabel]);
 
+  const timeAxis = useMemo(
+    () =>
+      data.periodicite === undefined
+        ? undefined
+        : makeIndicateurPeriodTimeAxis(data.periodicite),
+    [data.periodicite]
+  );
+
+  const getLegendTooltip = useMemo(() => {
+    const datasetByName = new Map<
+      IndicateurDataset['name'],
+      IndicateurDataset
+    >();
+    for (const item of [
+      ...preparedDatasets.donneesResultatObjectif,
+      ...preparedDatasets.donneesSegments,
+      ...preparedDatasets.references,
+    ]) {
+      // Conserve le premier élément, comme le `find` historique, si deux
+      // sources partagent exceptionnellement le même libellé de légende.
+      if (!datasetByName.has(item.name)) datasetByName.set(item.name, item);
+    }
+    return (name: string) => {
+      const item = datasetByName.get(name);
+      if (item?.nomSource && DATASET_REFERENCE.includes(item.id as string)) {
+        return `<div class="${TooltipContainerClassname}">${item.nomSource}</div>`;
+      }
+
+      return item?.metadonnee
+        ? renderToString(
+            <DataSourceTooltipContent
+              calculAuto={item.calculAuto}
+              metadonnee={item.metadonnee}
+              nomSource={item.nomSource ?? ''}
+              className={TooltipContainerClassname}
+            />
+          )
+        : '';
+    };
+  }, [preparedDatasets]);
+
   useResizeGraphOnContainerSizeUpdate({
     containerRef: chartContainerRef,
     disabled: isLoading || preparedDatasets.count === 0,
@@ -426,23 +319,26 @@ const IndicateurChart = ({
   if (preparedDatasets.count === 0 || data.periodicite === undefined)
     return null;
 
-  const style = variantToStyle[variant];
-
   return (
-    <div ref={chartContainerRef} className={className} style={style}>
+    <div
+      ref={chartContainerRef}
+      className={className}
+      style={getIndicateurChartStyle(variant)}
+    >
       {isLoading ? (
         <div className="h-full w-full rounded-lg flex justify-center items-center bg-primary-0">
           <SpinnerLoader className="w-8 h-8 fill-primary-5" />
         </div>
       ) : (
-        <PreparedChart
-          data={data}
-          periodicite={data.periodicite}
-          donneesResultatObjectif={preparedDatasets.donneesResultatObjectif}
-          donneesSegments={preparedDatasets.donneesSegments}
+        <IndicateurValeursChart
+          lignes={preparedDatasets.donneesResultatObjectif}
+          segments={preparedDatasets.donneesSegments}
           references={preparedDatasets.references}
-          title={title}
+          unite={data.unite}
+          titre={title}
+          timeAxis={timeAxis}
           variant={variant}
+          getLegendTooltip={getLegendTooltip}
           onFinished={onFinished}
         />
       )}

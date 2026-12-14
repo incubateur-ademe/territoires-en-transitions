@@ -1,7 +1,6 @@
 'use client';
 
-import { DemarcheDocumentsTable } from '@/app/demarches/components/documents.table';
-import { DemarcheSection } from '@/app/demarches/components/section';
+import { DemarcheDocumentsTable, DemarcheSection } from '@tet/views';
 import { appLabels } from '@/app/labels/catalog';
 import { useDownloadDossierDocument } from '../../data/use-download-demarche-document';
 import {

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useFichesCountBy } from '@/app/plans/fiches/data/use-fiches-count-by';
 import Module from '@/app/tableaux-de-bord/modules/module/module';
 import { getChartOption } from '@/app/tableaux-de-bord/plans-action/fiches-action-count-by/utils/get-chart-option';
-import { ReactECharts } from '@/app/ui/charts/echarts';
+import { ReactECharts } from '@tet/views';
 import { useChartDownloader } from '@/app/ui/charts/useChartDownloader';
 import PictoDocument from '@/app/ui/pictogrammes/PictoDocument';
 import { useCollectiviteId } from '@tet/api/collectivites';

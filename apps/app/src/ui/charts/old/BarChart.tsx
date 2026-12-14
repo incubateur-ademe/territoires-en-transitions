@@ -1,6 +1,9 @@
 import { appLabels } from '@/app/labels/catalog';
-import { ReactECharts, type EChartsOption } from '@/app/ui/charts/echarts';
-import { CHART_FONT_FAMILY } from '@/app/ui/charts/echarts/constants';
+import {
+  getChartFontFamily,
+  ReactECharts,
+  type EChartsOption,
+} from '@tet/views';
 import { renderToString } from '@/app/ui/charts/echarts/renderToString';
 import { Colon } from '@/app/ui/colon';
 import { defaultColors } from '../chartsTheme';
@@ -120,7 +123,7 @@ const BarChart = ({
   };
 
   const option: EChartsOption = {
-    textStyle: { fontFamily: CHART_FONT_FAMILY },
+    textStyle: { fontFamily: getChartFontFamily() },
     animation: false,
     grid: {
       top: isHorizontal ? 20 : 40,

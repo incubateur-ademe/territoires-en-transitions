@@ -46,7 +46,7 @@ import {
 } from '@tet/domain/plans';
 import Link from 'next/link';
 import { ReactNode, useEffect, useState } from 'react';
-import { DemarcheSection } from './section';
+import { DemarcheSection } from '@tet/views';
 
 /**
  * Rattachement d'un programme d'actions : commun à tous les types de démarches.

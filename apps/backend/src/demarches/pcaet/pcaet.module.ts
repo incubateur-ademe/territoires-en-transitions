@@ -113,6 +113,21 @@ import { ListDemarchesCouvrantesRouter } from './list-demarches-couvrantes/list-
 import { ListDemarchesCouvrantesService } from './list-demarches-couvrantes/list-demarches-couvrantes.service';
 import { ListPublicDemarchesPcaetRouter } from './list-public-demarches-pcaet/list-public-demarches-pcaet.router';
 import { ListPublicDemarchesPcaetService } from './list-public-demarches-pcaet/list-public-demarches-pcaet.service';
+import { GetPagePcaetRepository } from './get-page-pcaet/get-page-pcaet.repository';
+import { GetPagePcaetRouter } from './get-page-pcaet/get-page-pcaet.router';
+import { GetPagePcaetService } from './get-page-pcaet/get-page-pcaet.service';
+import { GetPagePcaetProgrammeRepository } from './get-page-pcaet-programme/get-page-pcaet-programme.repository';
+import { GetPagePcaetProgrammeRouter } from './get-page-pcaet-programme/get-page-pcaet-programme.router';
+import { GetPagePcaetProgrammeService } from './get-page-pcaet-programme/get-page-pcaet-programme.service';
+import { GetPagePcaetDocumentsRepository } from './get-page-pcaet-documents/get-page-pcaet-documents.repository';
+import { GetPagePcaetDocumentsRouter } from './get-page-pcaet-documents/get-page-pcaet-documents.router';
+import { GetPagePcaetDocumentsService } from './get-page-pcaet-documents/get-page-pcaet-documents.service';
+import { GetResumePcaetCollectiviteRepository } from './get-resume-pcaet-collectivite/get-resume-pcaet-collectivite.repository';
+import { GetResumePcaetCollectiviteRouter } from './get-resume-pcaet-collectivite/get-resume-pcaet-collectivite.router';
+import { GetResumePcaetCollectiviteService } from './get-resume-pcaet-collectivite/get-resume-pcaet-collectivite.service';
+import { ListVueNationaleRepository } from './list-vue-nationale/list-vue-nationale.repository';
+import { ListVueNationaleRouter } from './list-vue-nationale/list-vue-nationale.router';
+import { ListVueNationaleService } from './list-vue-nationale/list-vue-nationale.service';
 import { GetPublicDemarchePcaetRouter } from './get-public-demarche-pcaet/get-public-demarche-pcaet.router';
 import { GetPublicDemarchePcaetService } from './get-public-demarche-pcaet/get-public-demarche-pcaet.service';
 import { GetPublicDiagnosticRouter } from './get-public-diagnostic/get-public-diagnostic.router';
@@ -275,6 +290,21 @@ import { TrackSnapshotService } from './track-snapshot/track-snapshot.service';
     DemarchePcaetPublicAccessService,
     ListPublicDemarchesPcaetService,
     ListPublicDemarchesPcaetRouter,
+    ListVueNationaleRepository,
+    ListVueNationaleService,
+    ListVueNationaleRouter,
+    GetPagePcaetRepository,
+    GetPagePcaetService,
+    GetPagePcaetRouter,
+    GetPagePcaetProgrammeRepository,
+    GetPagePcaetProgrammeService,
+    GetPagePcaetProgrammeRouter,
+    GetPagePcaetDocumentsRepository,
+    GetPagePcaetDocumentsService,
+    GetPagePcaetDocumentsRouter,
+    GetResumePcaetCollectiviteRepository,
+    GetResumePcaetCollectiviteService,
+    GetResumePcaetCollectiviteRouter,
     ListDemarchesCouvrantesService,
     ListDemarchesCouvrantesRouter,
     GetPublicDemarchePcaetService,
