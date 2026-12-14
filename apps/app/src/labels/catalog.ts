@@ -476,6 +476,7 @@ export const appLabels = {
       'Les pièces attendues après les avis (délibération d’adoption…) doivent être déposées pour publier la démarche.',
     EXPORT_GENERATION_ERROR:
       'L’export des données n’a pas pu être généré, réessayez.',
+    EXPORT_TROP_DE_DEPOTS: demarchesLabels.pcaetExportTropDeDepots,
     DEMARCHE_PCAET_NON_MODIFIABLE:
       'Cette partie du dossier n’est plus modifiable au statut actuel de la démarche.',
     JOB_NOT_RESUMABLE:
@@ -1311,6 +1312,8 @@ export const appLabels = {
   labellisationEnCoursTooltip: 'Labellisation en cours',
   premiereEtoileSansAudit:
     "Obtenir la première étoile (1er niveau de labellisation) ne nécessite pas d'audit et sera validé rapidement et directement par l'ADEME ! Les étoiles supérieures sont conditionnées à un audit réalisé par une personne experte mandatée par l'ADEME.",
+  premiereEtoileSansAuditCot:
+    "La première étoile se demande seule, sans audit COT. Pour l'audit COT, désactivez « Avec labellisation ».",
 
   nouvelleVueChecklistTitre: 'Nouvelle vue de la checklist disponible',
   nouvelleVueChecklistDescription:

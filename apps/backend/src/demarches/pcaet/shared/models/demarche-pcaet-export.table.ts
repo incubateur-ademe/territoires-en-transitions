@@ -58,16 +58,15 @@ export const demarchePcaetExportTable = pgTable(
     type: text('type', { enum: DEMARCHE_PCAET_EXPORT_TYPES }).notNull(),
     /**
      * Chemin du classeur dans le bucket des exports. `null` pour les
-     * indicateurs figés en données ; renseigné pour ceux figés avant, servi
-     * tant que la reprise n'en a pas tiré les données.
+     * indicateurs figés en données ; ceux figés en classeur avant les données
+     * gardent le leur, que plus rien ne lit.
      */
     storagePath: text('storage_path'),
     /** Nom proposé au téléchargement. */
     filename: text('filename').notNull(),
     /**
-     * Les données du diagnostic, pour la ligne `indicateurs`. `null` pour le
-     * plan, et pour les indicateurs figés avant que les données le soient, en
-     * attendant leur reprise (`BackfillIndicateursDataService`).
+     * Les données du diagnostic, toujours présentes sur la ligne
+     * `indicateurs` (contrainte de la table) ; `null` pour le plan.
      */
     data: jsonb('data').$type<PcaetDiagnosticExport>(),
     createdAt,

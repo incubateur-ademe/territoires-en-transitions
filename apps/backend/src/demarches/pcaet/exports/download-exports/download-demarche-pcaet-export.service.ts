@@ -38,11 +38,9 @@ export type DemarchePcaetExportFile = {
  * front, que se choisit ce qui est servi.
  *
  * - **Export figé** (`snapshot`) : le plan est lu dans le stockage ; les
- *   indicateurs sont rendus depuis leurs données figées. Des indicateurs figés
- *   avant que les données le soient, tant que la reprise
- *   (`BackfillIndicateursDataService`) ne les a pas traités, servent leur
- *   classeur stocké : jamais la base, qui a pu bouger depuis la soumission. Le
- *   nom est celui de la ligne de suivi, daté de la soumission.
+ *   indicateurs sont rendus depuis leurs données figées, jamais depuis la base,
+ *   qui a pu bouger depuis la soumission. Le nom est celui de la ligne de
+ *   suivi, daté de la soumission.
  * - **Export du jour** (`on_demand`) : dépôt soumis sans export figé, le
  *   classeur est construit sur l'état lu à l'instant.
  * - Dépôt en élaboration : rien à télécharger.
@@ -159,8 +157,8 @@ export class DownloadDemarchePcaetExportService {
   }: DemarchePcaetExportSnapshotRow): Promise<
     Result<Readable, DemarchePcaetExportsError>
   > {
-    // Un plan figé a toujours son fichier, la contrainte de la table le
-    // garantit ; des indicateurs sans données aussi, la reprise le vérifie.
+    // Un plan figé a toujours son fichier : la contrainte de la table le
+    // garantit.
     if (storagePath === null) {
       return failure(DemarchePcaetExportsErrorEnum.EXPORT_READ_ERROR);
     }
@@ -174,14 +172,13 @@ export class DownloadDemarchePcaetExportService {
   }
 
   /**
-   * Le classeur des indicateurs figés, rendu depuis leurs données. Sans
-   * données (figés avant qu'elles le soient, pas encore repris) : le classeur
-   * stocké.
+   * Le classeur des indicateurs figés, rendu depuis leurs données : la
+   * contrainte de la table garantit qu'une ligne d'indicateurs en porte.
    */
   private async renderFrozenIndicateurs(
     { demarcheId }: { demarcheId: number },
     row: DemarchePcaetExportSnapshotRow
-  ): Promise<Result<Buffer | Readable, DemarchePcaetExportsError>> {
+  ): Promise<Result<Buffer, DemarchePcaetExportsError>> {
     let frozen: Awaited<ReturnType<DemarchePcaetExportRepository['getData']>>;
     try {
       frozen = await this.exportRepository.getData(row.id);
@@ -191,9 +188,6 @@ export class DownloadDemarchePcaetExportService {
         `Lecture des données figées (export ${row.id}, démarche PCAET ${demarcheId})`,
         error
       );
-    }
-    if (frozen === null) {
-      return this.streamStoredWorkbook(row);
     }
     // Une forme inconnue (version à venir, écriture hors du code) est une
     // erreur franche plutôt qu'un classeur faux.

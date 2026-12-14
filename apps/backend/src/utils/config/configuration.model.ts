@@ -477,6 +477,15 @@ export const backendConfigurationSchema = z
       .describe(
         'Force le contournement du diagnostic PCAET pour tous les utilisateurs de cette instance (démonstration / dev local)'
       ),
+    // Notifications PCAET adressées aux conseils régionaux, en pause tant que
+    // les régions ne sont pas embarquées et que la collectivité ne peut pas
+    // choisir son référent PCAET ni régler ses notifications. Absente = false.
+    DEMARCHE_PCAET_NOTIFICATIONS_REGIONS_ENABLED: z
+      .stringbool()
+      .prefault('false')
+      .describe(
+        'Active les notifications PCAET adressées aux conseils régionaux (en pause si false)'
+      ),
     // Authentification externe OIDC — ProConnect.
     // PRO_CONNECT_ENABLED=false par défaut : les endpoints /proconnect/* sont
     // inertes (404) tant que le flag est désactivé. Les autres variables

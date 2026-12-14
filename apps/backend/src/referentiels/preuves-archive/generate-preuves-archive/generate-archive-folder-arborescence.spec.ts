@@ -1,12 +1,12 @@
+import type {
+  CollectedDocuments,
+  CollectedFile,
+  CollectedLink,
+} from '@tet/backend/collectivites/documents/list-documents-by-scope/triage-documents';
 import { toDocumentHash } from '@tet/domain/collectivites';
 import { ActionTypeEnum } from '@tet/domain/referentiels';
 import { describe, expect, it } from 'vitest';
 import type { PreuvesByOrigin } from '../collect-audit-preuves/collect-audit-preuves.service';
-import type {
-  CollectedFile,
-  CollectedLink,
-  CollectedDocuments,
-} from '@tet/backend/collectivites/documents/list-documents-by-scope/triage-documents';
 import {
   generateArchiveFolderArborescence,
   type GenerateArchiveFolderArborescenceInput,
@@ -64,9 +64,7 @@ const referentielTree: ReferentielTreeNode = {
   ],
 };
 
-function makeFile(
-  overrides: Partial<CollectedFile> = {}
-): CollectedFile {
+function makeFile(overrides: Partial<CollectedFile> = {}): CollectedFile {
   return {
     bucketId: 'bucket-1',
     hash: HASH_1,
@@ -77,9 +75,7 @@ function makeFile(
   };
 }
 
-function makeLink(
-  overrides: Partial<CollectedLink> = {}
-): CollectedLink {
+function makeLink(overrides: Partial<CollectedLink> = {}): CollectedLink {
   return {
     url: 'https://example.org',
     titre: 'Un lien',
@@ -121,15 +117,10 @@ describe('generateArchiveFolderArborescence', () => {
     if (!result.success) return;
     expect(result.data.files).toEqual([
       {
-        folderSegments: [
-          'mesures',
-          '1',
-          '1.1',
-          '1.1.1',
-        ],
+        folderSegments: ['mesures', '1', '1.1', '1.1.1'],
         filename: 'a.pdf',
         bucketId: 'bucket-1',
-        hash: HASH_1,
+        key: HASH_1,
         filesize: 1024,
       },
     ]);
@@ -331,12 +322,7 @@ describe('generateArchiveFolderArborescence', () => {
     expect(result.data.files).toHaveLength(1);
     expect(result.data.linkFolders).toEqual([
       {
-        folderSegments: [
-          'mesures',
-          '1',
-          '1.1',
-          '1.1.1',
-        ],
+        folderSegments: ['mesures', '1', '1.1', '1.1.1'],
         links: [
           { titre: 'Lien A', url: 'https://example.org', commentaire: '' },
           { titre: 'Lien B', url: 'https://example.org', commentaire: '' },

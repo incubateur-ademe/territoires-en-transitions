@@ -14,10 +14,7 @@ describe('toDemandeVisee', () => {
   it('vise la première étoile déclarative quand la première étoile est choisie', () => {
     expect(
       toDemandeVisee({ sujetVise: SujetDemandeEnum.LABELLISATION, etoile: 1 })
-    ).toEqual({
-      kind: 'premiere-etoile',
-      sujet: SujetDemandeEnum.LABELLISATION,
-    });
+    ).toEqual({ kind: 'premiere-etoile' });
   });
 
   it("vise un audit de labellisation dès la deuxième étoile, en gardant le sujet COT d'une collectivité COT", () => {
@@ -43,15 +40,10 @@ describe('toSendDemandeInput', () => {
     });
   });
 
-  it("envoie la première étoile avec le sujet COT d'une collectivité COT", () => {
-    expect(
-      toSendDemandeInput(CIBLE, {
-        kind: 'premiere-etoile',
-        sujet: SujetDemandeEnum.LABELLISATION_COT,
-      })
-    ).toEqual({
+  it("envoie la première étoile sans audit COT, qu'elle ne peut pas accompagner", () => {
+    expect(toSendDemandeInput(CIBLE, { kind: 'premiere-etoile' })).toEqual({
       ...CIBLE,
-      sujet: SujetDemandeEnum.LABELLISATION_COT,
+      sujet: SujetDemandeEnum.LABELLISATION,
       etoiles: 1,
     });
   });

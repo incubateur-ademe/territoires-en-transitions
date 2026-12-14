@@ -147,13 +147,16 @@ import { SetVulnerabiliteLigneService } from './set-vulnerabilite-ligne/set-vuln
 import { CollectiviteContactsRepository } from './shared/collectivite-contacts.repository';
 import { DemarchePcaetAccessService } from './shared/demarche-pcaet-access.service';
 import { DemarchePcaetDiagnosticService } from './shared/demarche-pcaet-diagnostic.service';
-import { BackfillIndicateursDataService } from './exports/backfill-indicateurs-data/backfill-indicateurs-data.service';
 import { BuildDemarchePcaetWorkbooksService } from './exports/build-workbooks/build-demarche-pcaet-workbooks.service';
 import { DemarchePcaetExportRepository } from './exports/demarche-pcaet-export.repository';
 import { DemarchePcaetExportsStorageService } from './exports/demarche-pcaet-exports-storage.service';
 import { GenerateDemarchePcaetExportsService } from './exports/generate-exports/generate-demarche-pcaet-exports.service';
 import { DemarchePcaetExportsRouter } from './exports/download-exports/demarche-pcaet-exports.router';
 import { DownloadDemarchePcaetExportController } from './exports/download-exports/download-demarche-pcaet-export.controller';
+import { ExportDossiersController } from './exports/export-dossiers/export-dossiers.controller';
+import { ExportDossiersPlansService } from './exports/export-dossiers/export-dossiers-plans.service';
+import { ExportDossiersService } from './exports/export-dossiers/export-dossiers.service';
+import { SelectDossiersToExportService } from './exports/export-dossiers/select-dossiers-to-export.service';
 import { DownloadDemarchePcaetExportService } from './exports/download-exports/download-demarche-pcaet-export.service';
 import { ListDemarchePcaetExportsService } from './exports/download-exports/list-demarche-pcaet-exports.service';
 import { ResolveDemarchePcaetExportsService } from './exports/download-exports/resolve-demarche-pcaet-exports.service';
@@ -215,6 +218,7 @@ import { TrackSnapshotService } from './track-snapshot/track-snapshot.service';
     DownloadDossierDocumentsController,
     DownloadAvisPiecesController,
     DownloadDemarchePcaetExportController,
+    ExportDossiersController,
   ],
   providers: [
     DemarchePcaetDemoService,
@@ -263,7 +267,9 @@ import { TrackSnapshotService } from './track-snapshot/track-snapshot.service';
     ResolveDemarchePcaetExportsService,
     ListDemarchePcaetExportsService,
     DownloadDemarchePcaetExportService,
-    BackfillIndicateursDataService,
+    ExportDossiersService,
+    ExportDossiersPlansService,
+    SelectDossiersToExportService,
     DemarchePcaetExportsRouter,
     GetDiagnosticService,
     GetDiagnosticRouter,

@@ -102,6 +102,15 @@ export function canRequestAuditOrLabellisation(
     };
   }
 
+  // La 1ère étoile s'obtient sans audit : elle ne peut pas accompagner un audit COT
+  if (sujet === 'labellisation_cot' && etoiles === EtoileEnum.PREMIERE_ETOILE) {
+    return {
+      canRequest: false,
+      reason:
+        RequestLabellisationRulesErrorsEnum.PREMIERE_ETOILE_NOT_ALLOWED_WITH_COT,
+    };
+  }
+
   if (parcours.status !== 'non_demandee') {
     return {
       canRequest: false,
@@ -199,11 +208,7 @@ export function areAuditPrerequisitesMet(
   }
 
   // Pour la première étoile, si on est un COT, on a pas besoin de déposer un fichier
-  if (
-    (sujet === 'labellisation_cot' || sujet === 'labellisation') &&
-    parcours.isCot &&
-    etoiles === 1
-  ) {
+  if (sujet === 'labellisation' && parcours.isCot && etoiles === 1) {
     return { met: true, reason: null };
   }
 
@@ -232,10 +237,7 @@ export function areAuditPrerequisitesMet(
 }
 
 export function isPremiereEtoileDemande(
-  demande:
-    | Pick<LabellisationDemande, 'etoiles' | 'sujet'>
-    | null
-    | undefined
+  demande: Pick<LabellisationDemande, 'etoiles' | 'sujet'> | null | undefined
 ): boolean {
   if (!demande) {
     return false;

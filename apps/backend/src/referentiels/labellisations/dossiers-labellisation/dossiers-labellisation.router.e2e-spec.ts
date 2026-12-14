@@ -296,6 +296,15 @@ describe('DossiersLabellisationRouter', () => {
       admin.updateDemande({ auditId: audit.id, sujet: 'cot', etoiles: '2' })
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
 
+    // La 1ère étoile s'obtient sans audit : pas d'audit COT avec elle
+    await expect(
+      admin.updateDemande({
+        auditId: audit.id,
+        sujet: 'labellisation_cot',
+        etoiles: '1',
+      })
+    ).rejects.toThrow("La première étoile s'obtient sans audit");
+
     await admin.updateDemande({
       auditId: audit.id,
       sujet: 'labellisation_cot',

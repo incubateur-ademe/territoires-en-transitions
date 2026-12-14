@@ -4,9 +4,11 @@
  * `catalog.ts` reste le seul point d'entrée public (`appLabels`) : il agrège ce
  * fichier, et les composants n'importent jamais d'ici directement.
  */
-import type {
-  DemarchePcaetGuardId,
-  TypePorteurSupra,
+import {
+  COLLECTIVITE_PCAET_OBLIGATION_LABELS,
+  PCAET_STATUT_INSTRUCTION_LABELS,
+  type DemarchePcaetGuardId,
+  type TypePorteurSupra,
 } from '@tet/domain/demarches';
 import { plural } from '@tet/ui/labels/plural';
 
@@ -35,20 +37,11 @@ export const demarchesLabels = {
   contexteInstructionRetour: 'Revenir à mes dossiers PCAET',
 
   /**
-   * Les statuts du suivi d'instruction.
-   *
-   * Un seul vocabulaire pour ce que le modèle porte en deux enums : le statut
-   * du dépôt et l'état de la saisine. « Adopté » plutôt que « Publié » — côté
-   * service de l'État, ce qui compte est l'acte de la collectivité, pas la mise
-   * en ligne.
-   *
-   * Un statut par étape du cycle, et rien d'autre : le brouillon d'avis dit où
-   * en est l'agent et non le dossier, et la révision est un attribut du dépôt,
-   * pas une étape — le workflow est linéaire et sans retour.
+   * Les libellés des statuts du suivi d'instruction vivent dans le domaine
+   * (`PCAET_STATUT_INSTRUCTION_LABELS`, `statutInstructionLabel`), partagés
+   * avec le classeur multi-dépôts. Seul celui-ci sert aussi hors du suivi.
    */
-  instructionStatutAucunDepot: 'Aucune élaboration',
-  instructionStatutEnElaboration: 'En élaboration',
-  instructionStatutDepotHorsPlateforme: 'Instruit hors plateforme',
+  instructionStatutAucunDepot: PCAET_STATUT_INSTRUCTION_LABELS.aucun_depot,
   demarcheAvanceEtapeHorsPlateforme:
     'Réalisée hors plateforme : rien à y faire ici',
   demarcheCreerHorsPlateforme: 'PCAET déjà transmis pour avis hors plateforme',
@@ -65,13 +58,6 @@ export const demarchesLabels = {
     'Cochez si votre SCoT tient lieu de PCAET : vous déposez un document unique valant Schéma de Cohérence Territoriale et Plan Climat-Air-Énergie Territorial. Laissez décoché si votre PCAET est un document distinct. Modifiable tant que votre dépôt n’est pas transmis pour avis.',
   demarcheScotAecBadge: 'SCoT-AEC',
   demarcheScotAecBadgeAbsent: 'PCAET seul',
-  instructionStatutEnInstruction: 'En instruction',
-  /** « En instruction » pour le service qui rend l'avis : c'est à lui d'agir. */
-  instructionStatutAInstruire: 'Soumis pour avis',
-  instructionStatutPasDAvisDepose: 'Pas d’avis déposé',
-  instructionStatutInstruit: 'Instruit',
-  instructionStatutAdopte: 'Adopté',
-  instructionStatutArchive: 'Archivé',
 
   /**
    * Le vide d'un filtre trop étroit, à distinguer de celui d'un territoire sans
@@ -521,9 +507,9 @@ export const demarchesLabels = {
   demarcheHeaderDateLancement: 'Date de lancement (délibération)',
   demarcheHeaderDemarcheCreatedAt: 'Créé le',
   demarcheHeaderModifieLe: 'Modifié le',
-  demarcheObligationObligatoire: 'Obligatoire',
-  demarcheObligationVolontaire: 'Volontaire',
-  demarcheObligationNonOblige: 'Non obligé',
+  demarcheObligationObligatoire:
+    COLLECTIVITE_PCAET_OBLIGATION_LABELS.obligatoire,
+  demarcheObligationVolontaire: COLLECTIVITE_PCAET_OBLIGATION_LABELS.volontaire,
   demarcheBadgeAdopte: 'Adopté',
   demarcheHeaderPiloteSingulier: 'Pilote',
   demarcheHeaderPilotePluriel: 'Pilotes',
@@ -610,6 +596,13 @@ export const demarchesLabels = {
     deposeAvis
       ? 'Les instructions dont vous avez la charge apparaîtront ici.'
       : 'Les dépôts PCAET qui vous sont transmis apparaîtront ici.',
+  /** Tous les dossiers filtrés, pas la seule page affichée. */
+  instructionListeExporterIndicateurs: 'Exporter les indicateurs (Excel)',
+  instructionListeExporterIndicateursAide:
+    'Les indicateurs de tous les dossiers filtrés',
+  instructionListeExporterPlans: 'Exporter les plans (ZIP)',
+  instructionListeExporterPlansAide:
+    'Les plans de tous les dossiers filtrés, un classeur par dépôt',
   instructionListeColonneCollectivite: 'Collectivité',
   /**
    * « Pilotes » et non « Contact » : les personnes affichées sont les pilotes
@@ -780,4 +773,6 @@ export const demarchesLabels = {
   pcaetExportVersionPubliee: ({ date }: { date: string }) =>
     `Version publiée le ${date}`,
   pcaetExportDonneesDuJour: 'Données à ce jour',
+  pcaetExportTropDeDepots:
+    'L’export est limité à 500 dépôts : resserrez les filtres de la liste.',
 } as const;

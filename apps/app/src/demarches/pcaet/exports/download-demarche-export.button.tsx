@@ -10,6 +10,7 @@ import {
   type DemarcheExportsRef,
   type DemarcheExportType,
 } from './data/use-list-demarche-exports';
+import { useIsPcaetExportEnabled } from './use-is-pcaet-export-enabled';
 
 const LABELS: Record<DemarcheExportType, string> = {
   plan: appLabels.pcaetExportTelechargerPlan,
@@ -26,18 +27,30 @@ const versionLabel = (entry: DemarcheExportEntry): string => {
     : appLabels.pcaetExportVersionTransmise({ date });
 };
 
+type DownloadDemarcheExportButtonProps = {
+  dossierRef: DemarcheExportsRef;
+  type: DemarcheExportType;
+};
+
 /**
  * Le classeur d'une étape du dépôt, avec la version qu'il contient. Rien n'est
  * rendu tant que la liste charge, ni quand il n'y a rien à télécharger
  * (dépôt en élaboration) : pas de bouton qui apparait puis disparait.
+ *
+ * Derrière le flag `is-pcaet-export-enabled`, vérifié avant de lister les
+ * exports : flag éteint, aucune requête.
  */
-export const DownloadDemarcheExportButton = ({
+export const DownloadDemarcheExportButton = (
+  props: DownloadDemarcheExportButtonProps
+) =>
+  useIsPcaetExportEnabled() ? (
+    <DownloadDemarcheExportButtonContent {...props} />
+  ) : null;
+
+const DownloadDemarcheExportButtonContent = ({
   dossierRef,
   type,
-}: {
-  dossierRef: DemarcheExportsRef;
-  type: DemarcheExportType;
-}) => {
+}: DownloadDemarcheExportButtonProps) => {
   const { data } = useListDemarcheExports(dossierRef);
   const entry = data?.[type] ?? null;
   const tracker = useEventTracker();
@@ -65,7 +78,7 @@ export const DownloadDemarcheExportButton = ({
     <div className="flex flex-col items-end gap-1">
       <Button
         icon="download-line"
-        size="xs"
+        size="sm"
         variant="outlined"
         loading={isDownloading}
         disabled={isDownloading}

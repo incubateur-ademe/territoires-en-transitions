@@ -55,10 +55,7 @@ beforeEach(() => {
 });
 
 describe('Modale de demande — première étoile', () => {
-  const premiereEtoile: DemandeVisee = {
-    kind: 'premiere-etoile',
-    sujet: SujetDemandeEnum.LABELLISATION_COT,
-  };
+  const premiereEtoile: DemandeVisee = { kind: 'premiere-etoile' };
 
   it("rappelle que l'ADEME vérifiera les conditions de la première étoile", () => {
     renderContent(premiereEtoile);
@@ -71,7 +68,7 @@ describe('Modale de demande — première étoile', () => {
     ).toBeDefined();
   });
 
-  it('envoie la première étoile avec le sujet de la collectivité', () => {
+  it('envoie la première étoile seule, sans audit COT', () => {
     renderContent(premiereEtoile);
 
     fireEvent.click(screen.getByText(ENVOYER_MA_DEMANDE));
@@ -79,7 +76,7 @@ describe('Modale de demande — première étoile', () => {
     expect(demandeEnvoyee()).toEqual({
       collectiviteId: COLLECTIVITE_ID,
       referentiel: 'eci',
-      sujet: SujetDemandeEnum.LABELLISATION_COT,
+      sujet: SujetDemandeEnum.LABELLISATION,
       etoiles: 1,
     });
   });

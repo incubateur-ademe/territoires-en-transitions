@@ -40,6 +40,11 @@ export const DemarchePcaetEventEnum = {
   REFERENT_AJOUTE: 'demarches:pcaet:referent:ajoute',
   REFERENT_RETIRE: 'demarches:pcaet:referent:retire',
   DOSSIER_TELECHARGE: 'demarches:pcaet:dossier:telecharge',
+  /** Classeur des indicateurs de la liste filtrée d'un service instructeur. */
+  DOSSIERS_INDICATEURS_EXPORTES:
+    'demarches:pcaet:dossiers:indicateurs_exportes',
+  /** Archive des plans de la liste filtrée d'un service instructeur. */
+  DOSSIERS_PLANS_EXPORTES: 'demarches:pcaet:dossiers:plans_exportes',
   SNAPSHOT: 'demarches:pcaet:snapshot',
 } as const;
 
