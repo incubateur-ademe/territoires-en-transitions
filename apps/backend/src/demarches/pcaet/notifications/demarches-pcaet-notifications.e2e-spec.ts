@@ -698,25 +698,28 @@ describe('Notifications des démarches PCAET', () => {
         NotifiedOnEnum['DEMARCHES.PCAET.DEMARCHE_PUBLIEE'],
         String(demarcheId)
       );
+      const copieDe = (n: Notifications[number]) =>
+        (n.notificationData as { copieDemandeAvisId?: number })
+          .copieDemandeAvisId;
 
+      // Ni la déposante, ni le conseil régional, ni les EPCI couverts.
+      for (const notification of notifications) {
+        expect([demandeDrealId, demandeDgecId]).toContain(
+          copieDe(notification)
+        );
+      }
       expect(
         notifications
-          .map((n) => ({
-            sendTo: n.sendTo,
-            copieDemandeAvisId: (
-              n.notificationData as { copieDemandeAvisId?: number }
-            ).copieDemandeAvisId,
-          }))
-          .sort((a, b) => a.sendTo.localeCompare(b.sendTo))
-      ).toEqual(
-        [
-          ...membresDrealIds.map((sendTo) => ({
-            sendTo,
-            copieDemandeAvisId: demandeDrealId,
-          })),
-          { sendTo: dgecMembreId, copieDemandeAvisId: demandeDgecId },
-        ].sort((a, b) => a.sendTo.localeCompare(b.sendTo))
-      );
+          .filter((n) => copieDe(n) === demandeDrealId)
+          .map((n) => n.sendTo)
+          .sort()
+      ).toEqual([...membresDrealIds].sort());
+      // Le seed peut donner d'autres agents à la DGEC : on cherche le nôtre.
+      expect(
+        notifications
+          .filter((n) => copieDe(n) === demandeDgecId)
+          .map((n) => n.sendTo)
+      ).toContain(dgecMembreId);
     });
 
     it("annonce l'adoption et mène au dossier d'instruction", async () => {
@@ -730,9 +733,8 @@ describe('Notifications des démarches PCAET', () => {
         throw new Error("La DGEC n'a pas été notifiée");
       }
 
-      const result = await app
-        .get(NotifyDemarchePublieeService)
-        ['getContent'](notification);
+      const service = app.get(NotifyDemarchePublieeService);
+      const result = await service['getContent'](notification);
       if (!result.success) {
         throw new Error(result.error);
       }
