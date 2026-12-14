@@ -80,6 +80,9 @@ export default defineConfig(({ mode }) => ({
       // testés en conditions réelles, quel que soit le .env de la machine.
       // Les specs qui veulent le contournement le simulent elles-mêmes.
       DEMARCHE_PCAET_BYPASS_DIAGNOSTIC: 'false',
+      // Les specs couvrent l'envoi aux régions, en pause par défaut ; celles
+      // qui veulent la pause la simulent elles-mêmes.
+      DEMARCHE_PCAET_NOTIFICATIONS_REGIONS_ENABLED: 'true',
       // Les e2e du serveur MCP interrogent la base de test en guise de base
       // analytique, même si dotenvx a déchiffré la vraie URL : seule l'éval
       // (vitest.config.live.mts) vise la vraie base.

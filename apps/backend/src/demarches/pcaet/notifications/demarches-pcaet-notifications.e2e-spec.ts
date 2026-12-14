@@ -16,6 +16,7 @@ import {
 } from '@tet/backend/test';
 import { utilisateurCollectiviteAccessTable } from '@tet/backend/users/authorizations/utilisateur-collectivite-access.table';
 import { addTestUser } from '@tet/backend/users/users/users.test-fixture';
+import ConfigurationService from '@tet/backend/utils/config/configuration.service';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { EmailService } from '@tet/backend/utils/email/email.service';
 import { ContextStoreService } from '@tet/backend/utils/context/context.service';
@@ -38,7 +39,7 @@ import {
 } from '@tet/domain/utils';
 import { and, eq, inArray } from 'drizzle-orm';
 import { DateTime } from 'luxon';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   completeTestDossierPcaet,
   createDemarche,
@@ -46,7 +47,9 @@ import {
 } from '../demarches-pcaet.test-fixture';
 import { pcaetAvisTable } from '../shared/models/pcaet-avis.table';
 import { pcaetDemandeAvisTable } from '../shared/models/pcaet-demande-avis.table';
+import { PcaetInstructeursRepository } from '../shared/pcaet-instructeurs.repository';
 import { NotifyAvisRecuService } from './notify-avis-recu/notify-avis-recu.service';
+import { NotifyDossierTransmisService } from './notify-dossier-transmis/notify-dossier-transmis.service';
 import { NotifyInstructionCloseService } from './notify-instruction-close/notify-instruction-close.service';
 
 /**
@@ -464,6 +467,46 @@ describe('Notifications des démarches PCAET', () => {
           String(demandeNationaleId)
         )
       ).resolves.toEqual([]);
+    });
+
+    it("n'écrit pas au conseil régional tant que ses notifications sont en pause", async () => {
+      const configuration = app.get(ConfigurationService);
+      const get = configuration.get.bind(configuration);
+      const spy = vi
+        .spyOn(configuration, 'get')
+        .mockImplementation((key) =>
+          key === 'DEMARCHE_PCAET_NOTIFICATIONS_REGIONS_ENABLED'
+            ? false
+            : get(key)
+        );
+      onTestFinished(() => spy.mockRestore());
+
+      const demandeRegion = (
+        await app
+          .get(PcaetInstructeursRepository)
+          .listDemandesAvisDuDossier(demarcheId)
+      ).filter((demande) => demande.collectiviteId === regionId);
+      expect(demandeRegion).toHaveLength(1);
+      const avant = await notificationsPour(
+        NotifiedOnEnum['DEMARCHES.PCAET.DOSSIER_TRANSMIS_POUR_AVIS'],
+        String(demandeRegionId)
+      );
+
+      const servicesSansCompte = await app
+        .get(NotifyDossierTransmisService)
+        .creerNotifications({
+          demarcheId,
+          demandes: demandeRegion,
+          createdBy: deposanteAdminId,
+        });
+
+      expect(servicesSansCompte).toEqual([]);
+      await expect(
+        notificationsPour(
+          NotifiedOnEnum['DEMARCHES.PCAET.DOSSIER_TRANSMIS_POUR_AVIS'],
+          String(demandeRegionId)
+        )
+      ).resolves.toHaveLength(avant.length);
     });
   });
 

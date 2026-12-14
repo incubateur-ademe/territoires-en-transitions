@@ -3,6 +3,7 @@ import { collectiviteTable } from '@tet/backend/collectivites/shared/models/coll
 import GetDemarcheUrlService from '@tet/backend/demarches/shared/get-demarche-url.service';
 import { demarcheTable } from '@tet/backend/demarches/shared/models/demarche.table';
 import { ListUsersService } from '@tet/backend/users/users/list-users/list-users.service';
+import ConfigurationService from '@tet/backend/utils/config/configuration.service';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
 import { EmailService } from '@tet/backend/utils/email/email.service';
@@ -18,6 +19,7 @@ import {
   peutDeposerAvisSaisine,
   type DemarchePcaet,
 } from '@tet/domain/demarches';
+import { collectiviteTypeEnum } from '@tet/domain/collectivites';
 import { CollectiviteRole } from '@tet/domain/users';
 import {
   Notification,
@@ -75,7 +77,8 @@ export class NotifyDossierTransmisService {
     private readonly listUsersService: ListUsersService,
     private readonly emailService: EmailService,
     private readonly databaseService: DatabaseService,
-    private readonly instructeursRepository: PcaetInstructeursRepository
+    private readonly instructeursRepository: PcaetInstructeursRepository,
+    private readonly configurationService: ConfigurationService
   ) {
     this.notificationsService.registerContentGenerator(
       NotifiedOnEnum['DEMARCHES.PCAET.DOSSIER_TRANSMIS_POUR_AVIS'],
@@ -95,6 +98,15 @@ export class NotifyDossierTransmisService {
    * Le dossier d'une collectivité de test saisit les services sans leur
    * écrire, ni alerter le support : ce sont de vrais services, qu'une
    * démonstration ou un essai ne doit pas solliciter.
+   *
+   * Les conseils régionaux sont en pause tant que
+   * `DEMARCHE_PCAET_NOTIFICATIONS_REGIONS_ENABLED` n'est pas à `true` : ils
+   * restent saisis et voient le dossier, mais on ne leur écrit pas, et le
+   * support n'est pas alerté pour une région sans compte. Raison : les régions
+   * ne sont pas encore embarquées, et la collectivité ne peut pas encore
+   * choisir son référent PCAET ni régler ses notifications. On les
+   * solliciterait sans interlocuteur désigné. Le code reste en place : lever
+   * la pause se fait par la variable d'environnement, sans changer le code.
    */
   async creerNotifications(
     {
@@ -111,8 +123,13 @@ export class NotifyDossierTransmisService {
     if (await this.instructeursRepository.isDossierDeTest(demarcheId, tx)) {
       return [];
     }
+    const regionsNotifiees = this.configurationService.get(
+      'DEMARCHE_PCAET_NOTIFICATIONS_REGIONS_ENABLED'
+    );
     const aNotifier = demandes.filter(
-      (demande) => !estInstructeurNational(demande.type) || isDgec(demande)
+      (demande) =>
+        (!estInstructeurNational(demande.type) || isDgec(demande)) &&
+        (regionsNotifiees || demande.type !== collectiviteTypeEnum.REGION)
     );
     if (aNotifier.length === 0) {
       return [];
