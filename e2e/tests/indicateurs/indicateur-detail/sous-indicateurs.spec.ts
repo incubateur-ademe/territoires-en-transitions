@@ -117,10 +117,12 @@ test.describe("Sous-indicateurs d'un indicateur personnalisé", () => {
     await nom.fill('Papier');
     await nom.press('Enter');
 
-    await expect(
-      page.getByRole('button', { name: 'Renommer Papier' })
-    ).toBeVisible();
+    const renameButton = page.getByRole('button', {
+      name: 'Renommer Papier',
+    });
+    await expect(renameButton).toBeVisible();
 
+    await renameButton.hover();
     await page.getByRole('button', { name: 'Dissocier Papier' }).click();
     await page.getByRole('button', { name: 'Confirmer' }).click();
 

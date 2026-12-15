@@ -2,7 +2,6 @@
 
 import { INDICATEUR_TITRE_MAX_LENGTH } from '@/app/indicateurs/indicateurs/indicateur-titre.rules';
 import { appLabels } from '@/app/labels/catalog';
-import { Input } from '@tet/ui';
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 
 type Props = {
@@ -76,10 +75,10 @@ export const SousIndicateurNameEditor = ({
 
   if (isEditing) {
     return (
-      <Input
+      <input
         type="text"
-        containerClassname="w-full"
-        className="min-w-0"
+        className="-ml-1 block h-6 min-w-0 max-w-[calc(100%+0.25rem)] rounded bg-white px-1 font-bold text-grey-8 outline-none ring-1 ring-primary-5"
+        style={{ width: `calc(${draft.length + 1}ch + 0.5rem)` }}
         autoFocus
         aria-label={appLabels.indicateurSousIndicateurNom}
         maxLength={INDICATEUR_TITRE_MAX_LENGTH}
@@ -117,12 +116,14 @@ export const SousIndicateurNameEditor = ({
     <button
       ref={renameButtonRef}
       type="button"
-      className="block max-w-full cursor-text truncate rounded px-1 py-0.5 -mx-1 text-left font-bold text-grey-8 hover:bg-grey-3"
+      className="group/name flex w-full cursor-text text-left font-bold text-grey-8"
       title={label}
       aria-label={appLabels.indicateurSousIndicateurRenommer({ label })}
       onClick={startEditing}
     >
-      {label}
+      <span className="-ml-1 h-6 min-w-0 max-w-full truncate rounded px-1 leading-6 group-hover/name:bg-grey-3">
+        {label}
+      </span>
     </button>
   );
 };

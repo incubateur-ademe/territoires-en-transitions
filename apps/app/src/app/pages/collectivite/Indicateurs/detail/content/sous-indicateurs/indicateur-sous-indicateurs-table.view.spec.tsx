@@ -1004,8 +1004,13 @@ describe('IndicateurSousIndicateursTable', () => {
 
     const name = screen.getByRole('button', { name: /Renommer Papier/ });
 
-    expect(name.className).toContain('truncate');
-    expect(name.getAttribute('title')).toBe('Papier');
+    expect({
+      textClassName: within(name).getByText('Papier').className,
+      title: name.getAttribute('title'),
+    }).toEqual({
+      textClassName: expect.stringContaining('truncate'),
+      title: 'Papier',
+    });
   });
 
   it("laisse la cellule de titre du total sans fond blanc propre pour qu'elle prenne le gris de sa ligne", () => {
@@ -1016,18 +1021,32 @@ describe('IndicateurSousIndicateursTable', () => {
     ).not.toContain('bg-white');
   });
 
-  it('signale un nom éditable au survol par un curseur de texte et un fond gris clair, sans le souligner', () => {
+  it('signale un nom éditable par un curseur de texte et un fond gris clair au survol du texte', () => {
     renderReadyTable(toData({ totalCells: COMPLETE_TOTAL_CELLS }), {
       canMutateIndicateur: true,
     });
 
-    const { className } = screen.getByRole('button', {
-      name: /Renommer Papier/,
+    const button = screen.getByRole('button', { name: /Renommer Papier/ });
+
+    expect({
+      buttonClassName: button.className,
+      textClassName: within(button).getByText('Papier').className,
+    }).toEqual({
+      buttonClassName: expect.stringContaining('cursor-text'),
+      textClassName: expect.stringContaining('group-hover/name:bg-grey-3'),
+    });
+  });
+
+  it('ne souligne pas un nom éditable au survol', () => {
+    renderReadyTable(toData({ totalCells: COMPLETE_TOTAL_CELLS }), {
+      canMutateIndicateur: true,
     });
 
-    expect(className).toContain('cursor-text');
-    expect(className).toContain('hover:bg-grey-3');
-    expect(className).not.toContain('hover:underline');
+    const button = screen.getByRole('button', { name: /Renommer Papier/ });
+
+    expect(within(button).getByText('Papier').className).not.toContain(
+      'hover:underline'
+    );
   });
 
   it('donne le même fond gris clair au survol aux actions du titre de ligne : dissocier, ouvrir et déplier', () => {
