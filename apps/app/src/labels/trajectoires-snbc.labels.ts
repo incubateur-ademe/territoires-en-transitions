@@ -112,7 +112,7 @@ const methodologieParSecteurSnbc3: Record<
       'Les produits bois sont comptés sur le territoire où le bois est récolté, et non là où il est utilisé.',
     ],
     precisions: [
-      'Les sols forestiers hors inventaire sont comptés avec les forêts.',
+      'Les sols forestiers, hors comptabilité officielle des émissions (CITEPA), ne sont pas comptés dans le bilan.',
       'Une valeur négative correspond à une séquestration nette, une valeur positive à une émission nette, cas fréquent des cultures et des sols artificiels.',
       "L'UTCATF n'est pas modélisé dans les collectivités d’Outre-Mer.",
     ],
