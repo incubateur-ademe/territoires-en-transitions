@@ -3,6 +3,7 @@
 #
 # Sous-domaine cible : ${SUPABASE_API_HOST}, ex. supabase-api.preprod.territoiresentransitions.fr
 #   /auth/v1/*    → gotrue:9999
+#   /.well-known/oauth-authorization-server/auth/v1 → gotrue (découverte OAuth)
 #   /storage/v1/* → storage:5000
 #
 # Un seul fichier pour tous les environnements : plusieurs peuvent tourner
@@ -52,6 +53,16 @@ services:
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
       GOTRUE_JWT_EXP: 3600
       GOTRUE_JWT_ADMIN_ROLES: service_role
+      # Issuer des métadonnées OAuth (RFC 8414) : sans lui, GoTrue annonce des
+      # endpoints relatifs (/oauth/authorize…) et les clients MCP échouent.
+      GOTRUE_JWT_ISSUER: https://${SUPABASE_API_HOST}/auth/v1
+
+      # Serveur OAuth 2.1 du connecteur MCP du backend (Claude.ai / Desktop) :
+      # inscription dynamique des clients, consentement sur la page
+      # /oauth/consent de l'app (résolue contre GOTRUE_SITE_URL).
+      GOTRUE_OAUTH_SERVER_ENABLED: "true"
+      GOTRUE_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION: "true"
+      GOTRUE_OAUTH_SERVER_AUTHORIZATION_PATH: /oauth/consent
 
       GOTRUE_SITE_URL: ${GOTRUE_SITE_URL}
       GOTRUE_URI_ALLOW_LIST: ${GOTRUE_URI_ALLOW_LIST}
@@ -117,6 +128,16 @@ services:
       - traefik.http.routers.tet-${STACK_ENV}-gotrue.middlewares=tet-${STACK_ENV}-cors,tet-${STACK_ENV}-gotrue-strip
       - traefik.http.routers.tet-${STACK_ENV}-gotrue.service=tet-${STACK_ENV}-gotrue
       - traefik.http.services.tet-${STACK_ENV}-gotrue.loadbalancer.server.port=9999
+      # Découverte RFC 8414 de l'issuer <host>/auth/v1 : le suffixe de chemin
+      # se place après /.well-known/…, hors de /auth/v1. Kong fait ce
+      # routage chez Supabase Cloud.
+      - traefik.http.routers.tet-${STACK_ENV}-gotrue-discovery.rule=Host(`${SUPABASE_API_HOST}`) && Path(`/.well-known/oauth-authorization-server/auth/v1`)
+      - traefik.http.routers.tet-${STACK_ENV}-gotrue-discovery.entrypoints=https
+      - traefik.http.routers.tet-${STACK_ENV}-gotrue-discovery.tls=true
+      - traefik.http.routers.tet-${STACK_ENV}-gotrue-discovery.tls.certresolver=letsencrypt
+      - traefik.http.middlewares.tet-${STACK_ENV}-gotrue-discovery-path.replacepath.path=/.well-known/oauth-authorization-server
+      - traefik.http.routers.tet-${STACK_ENV}-gotrue-discovery.middlewares=tet-${STACK_ENV}-cors,tet-${STACK_ENV}-gotrue-discovery-path
+      - traefik.http.routers.tet-${STACK_ENV}-gotrue-discovery.service=tet-${STACK_ENV}-gotrue
 
   # Sert les templates d'email à GoTrue, sur le réseau interne du service
   # uniquement (pas de label Traefik). Les fichiers sont des file storages

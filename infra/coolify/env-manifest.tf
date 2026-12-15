@@ -213,6 +213,7 @@ locals {
       backend = {
         ENV_NAME                  = { value = local.coolify_env_settings.preprod.env_name }
         APP_URL                   = { value = local.coolify_env_settings.preprod.app_url }
+        BACKEND_PUBLIC_URL        = { value = local.coolify_env_settings.preprod.backend_url }
         SUPABASE_URL              = { value = local.coolify_env_settings.preprod.supabase_url }
         SUPABASE_AUTH_COOKIE_NAME = { value = local.coolify_env_settings.preprod.supabase_auth_cookie_name }
 
