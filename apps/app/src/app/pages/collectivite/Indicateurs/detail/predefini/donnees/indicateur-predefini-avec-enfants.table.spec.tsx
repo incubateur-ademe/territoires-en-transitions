@@ -435,4 +435,35 @@ describe('IndicateurPredefiniAvecEnfantsTable', () => {
       })
     ).toBeDefined();
   });
+
+  it("signale sur la ligne de la collectivité l'écart avec la somme des sous-indicateurs affichés", () => {
+    renderTable({ segmentation: 'secteur' });
+
+    expect(
+      within(getRowOf(appLabels.sourceCollectivite)).getByText(
+        'La somme des sous-indicateurs contredit ce total'
+      )
+    ).toBeDefined();
+  });
+
+  it('ne signale rien quand les sous-indicateurs affichés totalisent la valeur du parent', () => {
+    renderTable({ segmentation: undefined });
+
+    expect(
+      screen.queryByText('La somme des sous-indicateurs contredit ce total')
+    ).toBeNull();
+    expect(
+      within(getRowOf(appLabels.sourceCollectivite)).queryByText(
+        /contredit ce total/
+      )
+    ).toBeNull();
+  });
+
+  it("ne signale pas d'écart quand les sous-indicateurs d'une source sont incomplets et inférieurs au parent", () => {
+    renderTable({ segmentation: undefined });
+
+    expect(
+      within(getRowOf('Atmo')).queryByText(/contredit ce total/)
+    ).toBeNull();
+  });
 });

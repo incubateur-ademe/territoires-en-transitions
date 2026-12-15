@@ -171,4 +171,13 @@ describe('IndicateurPredefiniAvecEnfantsDonnees', () => {
     ).toBe('');
     expect(setSegmentation).not.toHaveBeenCalled();
   });
+
+  it('ne donne au sélecteur de segmentation que la largeur nécessaire', () => {
+    renderDonnees(['secteur', 'vecteur']);
+
+    expect(
+      screen.getByRole('group', { name: 'segmentation' }).parentElement
+        ?.className
+    ).toContain('w-fit');
+  });
 });

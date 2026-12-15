@@ -1,6 +1,10 @@
 import type { IndicateurPeriode } from '@tet/domain/indicateurs';
 import type { ReactNode } from 'react';
-import type { IndicateurValeurField } from '../grid/types';
+import type {
+  IndicateurValeurField,
+  IndicateurValeurIncompleteLabels,
+  IndicateurValeurWarnings,
+} from '../grid/types';
 
 export type PeriodeTableValeursCell = Readonly<{
   kind: 'valeurs';
@@ -9,6 +13,8 @@ export type PeriodeTableValeursCell = Readonly<{
   isReadonly: boolean;
   emptyLabel: string;
   dataSource: string;
+  warnings?: IndicateurValeurWarnings;
+  incompleteLabels?: IndicateurValeurIncompleteLabels;
 }>;
 
 export type PeriodeTableContentCell = Readonly<{
