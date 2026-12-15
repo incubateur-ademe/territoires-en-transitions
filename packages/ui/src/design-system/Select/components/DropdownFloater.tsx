@@ -182,6 +182,8 @@ export const DropdownFloater = ({
           >
             <FloatingFocusManager
               context={context}
+              // The parent editor already manages focus for inline options.
+              disabled={isInlineEdit && parentNodeId !== null}
               initialFocus={-1}
               modal={parentNodeId ? true : false}
             >
