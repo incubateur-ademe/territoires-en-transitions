@@ -55,9 +55,32 @@ export const getYear = (date?: Date | string | number) =>
   new Date(date || Date.now()).getFullYear();
 const getAnneeISO = (annee: number) => `${annee}-01-01T00:00:00.000Z`;
 
+// indique si les valeurs d'une série sont tantôt positives, tantôt négatives
+const hasSignChange = (ds: Dataset) => {
+  const values = Array.isArray(ds.source)
+    ? (ds.source as unknown[])
+        .map((point) =>
+          point && typeof point === 'object' && 'y' in point
+            ? point.y
+            : undefined
+        )
+        .filter((y): y is number => typeof y === 'number')
+    : [];
+  return values.some((y) => y > 0) && values.some((y) => y < 0);
+};
+
 // génère le paramétrage de séries de données sous forme de surfaces empilées
+//
+// Les séries qui changent de signe sont placées en bas de la pile : avec la
+// stratégie d'empilement par défaut d'ECharts ('samesign'), une valeur positive
+// s'empile sur le cumul positif et une valeur négative sous le cumul négatif.
+// En haut de la pile, la base d'une telle série sauterait donc du sommet de la
+// pile positive au bas de la pile négative (pic visuel) ; en bas, elle reste à 0.
+// Pour garder l'ordre des datasets dans la légende, voir `makeLegendDataInDatasetOrder`.
 export const makeStackedSeries = (dataset: Dataset[]): LineSeriesOption[] =>
-  dataset.map((ds) => ({
+  [...dataset]
+    .sort((a, b) => Number(hasSignChange(b)) - Number(hasSignChange(a)))
+    .map((ds) => ({
     datasetId: ds.id,
     name: ds.name,
     color: ds.color,
@@ -156,6 +179,23 @@ export const makeLegendData = (
           ),
         }
   );
+
+// génère les données de la légende dans l'ordre des datasets, indépendamment
+// de l'ordre des séries (qui peut être modifié pour l'empilement)
+export const makeLegendDataInDatasetOrder = (
+  series: LineSeriesOption[],
+  dataset: Dataset[]
+): LegendComponentOption['data'] => {
+  const datasetIndex = (serie: LineSeriesOption) => {
+    const index = dataset.findIndex(
+      (ds) => ds.id !== undefined && ds.id === serie.datasetId
+    );
+    return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+  };
+  return makeLegendData(
+    [...series].sort((a, b) => datasetIndex(a) - datasetIndex(b))
+  );
+};
 
 export type TimeAxisOptions = {
   useUTC?: boolean;
