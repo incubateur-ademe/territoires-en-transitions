@@ -2,7 +2,8 @@ import { OauthConsentView } from '@/app/users/authentications/oauth-consent/oaut
 
 /**
  * Page de consentement du serveur OAuth 2.1 de Supabase Auth (chemin
- * d'autorisation configuré dans le dashboard Supabase). Supabase y redirige
+ * d'autorisation GOTRUE_OAUTH_SERVER_AUTHORIZATION_PATH, cf.
+ * infra/nonprod/supabase-api/docker-compose.yml). Supabase y redirige
  * avec `authorization_id` quand un client OAuth (connecteur MCP) demande
  * l'accès au nom de l'utilisateur.
  */
