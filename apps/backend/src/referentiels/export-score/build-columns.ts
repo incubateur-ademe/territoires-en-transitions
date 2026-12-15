@@ -282,8 +282,10 @@ export function buildColumns(
         width: WIDTH_MEDIUM,
       },
       headCellProps: { style: Utils.HEADING2 },
+      // pilotes et services ne se saisissent qu'au niveau mesure : les lignes
+      // posées en base sur d'autres niveaux (sous-mesures…) sont ignorées
       getValue: ({ scoreRow: row, data }) =>
-        isTotalRow(row) ? '' : formatNoms(data.pilotes[row.actionId]),
+        isTotalRow(row) ? '' : formatNomsMesure(row, data.pilotes),
     },
     {
       title: 'Services ou Directions pilotes',
@@ -293,7 +295,7 @@ export function buildColumns(
       },
       headCellProps: { style: Utils.HEADING2 },
       getValue: ({ scoreRow: row, data }) =>
-        isTotalRow(row) ? '' : formatNoms(data.services[row.actionId]),
+        isTotalRow(row) ? '' : formatNomsMesure(row, data.services),
     },
     {
       title: 'Documents liés',
@@ -602,6 +604,15 @@ function formatPreuves(preuves?: PreuveEssential[]): string | undefined {
 /** Formate les nom/prénom des personnes */
 function formatNoms(personnes: { nom: string }[]) {
   return personnes?.map((p) => p.nom).join(', ');
+}
+
+/** Noms des pilotes ou services d'une mesure : rien sur les autres niveaux */
+function formatNomsMesure(
+  row: ScoreRow,
+  nomsByActionId: Record<string, { nom: string }[]>
+) {
+  if (row.actionType !== ActionTypeEnum.ACTION) return undefined;
+  return formatNoms(nomsByActionId[row.actionId]);
 }
 
 /** Formate l'état d'avancement associé à une ligne */
