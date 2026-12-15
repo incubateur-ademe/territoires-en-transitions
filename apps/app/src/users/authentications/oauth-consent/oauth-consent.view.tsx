@@ -10,6 +10,7 @@ type ConsentState =
   | { status: 'loading' }
   | { status: 'absent' }
   | { status: 'error' }
+  | { status: 'forbidden' }
   | {
       status: 'ready';
       clientName: string;
@@ -29,17 +30,24 @@ const titleClassName =
  */
 export const OauthConsentView = ({
   authorizationId,
+  isForbidden,
 }: {
   authorizationId: string | null;
+  /** Compte connecté sans accès au serveur MCP : rien à autoriser. */
+  isForbidden: boolean;
 }) => {
   const supabase = useSupabase();
   const [state, setState] = useState<ConsentState>(() =>
-    authorizationId ? { status: 'loading' } : { status: 'absent' }
+    isForbidden
+      ? { status: 'forbidden' }
+      : authorizationId
+      ? { status: 'loading' }
+      : { status: 'absent' }
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!authorizationId) {
+    if (!authorizationId || isForbidden) {
       return;
     }
 
@@ -83,7 +91,7 @@ export const OauthConsentView = ({
     return () => {
       cancelled = true;
     };
-  }, [authorizationId, supabase]);
+  }, [authorizationId, isForbidden, supabase]);
 
   const decide = async (decision: 'approve' | 'deny') => {
     if (!authorizationId) {
@@ -118,6 +126,10 @@ export const OauthConsentView = ({
 
         {state.status === 'error' && (
           <Alert state="error" description={appLabels.oauthConsentErreur} />
+        )}
+
+        {state.status === 'forbidden' && (
+          <Alert state="error" description={appLabels.oauthConsentInterdit} />
         )}
 
         {state.status === 'ready' && (

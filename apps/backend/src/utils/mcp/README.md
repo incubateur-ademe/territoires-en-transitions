@@ -88,11 +88,11 @@ Les outils par collectivité ou par utilisateur vérifient les permissions de l'
 | `POSTHOG_PROJECT_ID`, `POSTHOG_API_HOST` | Projet et hôte PostHog (défauts : 12975, `https://eu.posthog.com`). |
 | `BACKEND_PUBLIC_URL` | URL publique de l'API pour les métadonnées OAuth ; à défaut, l'en-tête Host. |
 
-Découverte OAuth (RFC 9728) : `GET /.well-known/oauth-protected-resource` renvoie le serveur d'autorisation (`<SUPABASE_URL>/auth/v1`). Le serveur OAuth 2.1 de Supabase Auth doit être activé dans le dashboard (Authentication > OAuth Server, enregistrement dynamique des clients, chemin d'autorisation `/oauth/consent`), et l'app héberge la page de consentement.
+Découverte OAuth (RFC 9728) : `GET /.well-known/oauth-protected-resource` renvoie le serveur d'autorisation (`<SUPABASE_URL>/auth/v1`). Le serveur OAuth 2.1 de GoTrue est activé dans `infra/nonprod/supabase-api/docker-compose.yml` (enregistrement dynamique des clients, chemin d'autorisation `/oauth/consent`), et l'app héberge la page de consentement. Le jeton émis vaut une session sur toute l'API : la page refuse donc tout compte sans `utils.mcp.read`, pour qu'un usager hameçonné ne puisse rien autoriser.
 
 ## Brancher un client
 
-**Claude.ai / Claude Desktop** : Paramètres > Connecteurs > Ajouter un connecteur personnalisé, URL `https://<api>/api/v1/mcp`. Claude ouvre la page de consentement de l'app ; se connecter avec son compte Territoires en Transitions (support).
+**Claude.ai / Claude Desktop** : Paramètres > Connecteurs > Ajouter un connecteur personnalisé, URL `https://<api>/api/v1/mcp`, client OAuth par inscription dynamique (GoTrue ne gère pas CIMD). Claude ouvre la page de consentement de l'app ; se connecter avec son compte Territoires en Transitions (support).
 
 **Claude Code** (ou tout client acceptant un en-tête) : obtenir un jeton avec une clé API (voir `apps/backend/QuickstartApi.md`, clé créée avec la permission `utils.mcp.read`), puis :
 
