@@ -281,10 +281,10 @@ begin
 
     create temporary table r_axe (
         ordre serial, cle text primary key, plan_cle text, parent_cle text, nom text,
-        type integer, debut date, fin date, description text, id integer
+        type_nom text, debut date, fin date, description text, id integer
     ) on commit drop;
-    insert into r_axe (cle, plan_cle, parent_cle, nom, type, debut, fin, description) values
-        ('mob', null, null, 'Plan de mobilité rurale 2024-2030', 10, '2024-01-01', '2030-12-31',
+    insert into r_axe (cle, plan_cle, parent_cle, nom, type_nom, debut, fin, description) values
+        ('mob', null, null, 'Plan de mobilité rurale 2024-2030', 'Plan Mobilité', '2024-01-01', '2030-12-31',
          'Plan de mobilité simplifié du Pays Lauragais, adopté en comité syndical le 12 mars 2024.'),
         ('mob-1', 'mob', 'mob', '1 - Transports collectifs et partagés', null, null, null,
          'Offrir une alternative à la voiture individuelle pour les trajets du quotidien.'),
@@ -293,19 +293,20 @@ begin
         ('mob-2', 'mob', 'mob', '2 - Vélo et marche', null, null, null, null),
         ('mob-3', 'mob', 'mob', '3 - Véhicules à faibles émissions', null, null, null, null),
         ('mob-4', 'mob', 'mob', '4 - Logistique et fret', null, null, null, null),
-        ('pat', null, null, 'Projet alimentaire territorial du Lauragais', 11, '2023-01-01', '2028-12-31',
+        ('pat', null, null, 'Projet alimentaire territorial du Lauragais', 'Plan Agriculture/Alimentation', '2023-01-01', '2028-12-31',
          'Reconnu par le ministère de l''Agriculture en 2023.'),
         ('pat-1', 'pat', 'pat', '1 - Production agricole durable', null, null, null, null),
         ('pat-2', 'pat', 'pat', '2 - Restauration collective', null, null, null, null),
         ('pat-3', 'pat', 'pat', '3 - Sensibilisation et lutte contre le gaspillage', null, null, null, null),
-        ('adapt', null, null, 'Plan d''adaptation au changement climatique', 15, null, null, null);
+        ('adapt', null, null, 'Plan d''adaptation au changement climatique', 'Autre thématique', null, null, null);
 
     for rec in select * from r_axe order by ordre loop
         insert into public.axe (nom, collectivite_id, parent, plan, modified_by, type, date_debut, date_fin, description)
         values (rec.nom, v_petr,
                 (select id from r_axe where cle = rec.parent_cle),
                 (select id from r_axe where cle = rec.plan_cle),
-                supra, rec.type, rec.debut, rec.fin, rec.description)
+                supra, (select t.id from public.plan_action_type t where t.type = rec.type_nom order by t.id limit 1),
+                rec.debut, rec.fin, rec.description)
         returning id into v_id;
         update r_axe set id = v_id where cle = rec.cle;
     end loop;
@@ -349,128 +350,39 @@ begin
         cle text primary key, axe_cle text, parent_cle text, titre text, statut text, priorite text,
         jauge integer, restreint boolean, debut date, fin date, continue boolean, temps integer,
         description text, objectifs text, ressources text, financements text, budget numeric,
-        cibles text[], resultats text[], piliers text[], participation text, participation_type text,
+        cibles text[], resultats text[], piliers text[], participation_type text,
         instance text, existe boolean not null default false, pcaet boolean not null default false, id integer
     ) on commit drop;
-    insert into r_fiche (cle, axe_cle, parent_cle, titre, statut, priorite, jauge, restreint, debut, fin,
-                         continue, temps, description, objectifs, ressources, financements, budget, cibles,
-                         resultats, piliers, participation, participation_type, instance) values
-        ('ecorenov', null, null, 'Ouvrir un guichet unique de la rénovation énergétique', null, null, null, null, null, null,
-         false, 4,
-         'Un guichet France Rénov'' unique pour les 4 communautés de communes : accueil, visite à domicile, suivi des travaux.',
-         'Accompagner 600 ménages par an d''ici 2026.',
-         '2 conseillers France Rénov'' à temps plein, un logiciel de suivi partagé avec l''ALEC.',
-         'Programme SARE puis Pacte territorial France Rénov''.', 180000,
-         array['Grand public et associations', 'Acteurs économiques du secteur secondaire'],
-         array['Réduction des consommations énergétiques', 'Efficacité énergétique'], null,
-         'Ateliers de quartier et permanences en mairie.', 'information', 'Comité de pilotage PCAET'),
-        ('precarite', null, null, 'Repérer et accompagner les ménages en précarité énergétique', null, null, null, null, null, null,
-         null, 3, 'Repérage par les CCAS et les travailleurs sociaux, visites à domicile, petits équipements économes.',
-         'Repérer 150 ménages par an.', null, null, 45000,
-         array['Grand public et associations'], array['Amélioration de la qualité de vie'], null,
-         null, 'pas-de-participation', null),
-        ('ecoles', null, null, 'Rénover les écoles et salles des fêtes communales', null, null, null, null, null, null,
-         null, 4, 'Programme pluriannuel de rénovation globale du patrimoine bâti des communes de moins de 2 000 habitants.',
-         'Réduire de 40 % la consommation des bâtiments rénovés.', null, 'DSIL et fonds vert.', 1200000,
-         array['Collectivité elle-même', 'Autres collectivités du territoire'],
-         array['Réduction des consommations énergétiques'], null, null, null, null),
-        ('eclairage', null, null, 'Moderniser l''éclairage public en LED', null, null, null, null, null, null,
-         null, 2, 'Remplacement de 4 200 points lumineux et extinction en cœur de nuit.', null, null, null, 850000,
-         array['Collectivité elle-même'], array['Sobriété énergétique', 'Préservation de la biodiversité'], null,
-         null, 'consultation', null),
-        ('covoiturage', null, null, 'Créer un réseau d''aires de covoiturage', null, null, null, null, null, null,
-         null, 3, 'Douze aires aménagées près des échangeurs de l''A61 et des gares.', 'Douze aires ouvertes fin 2025.',
-         null, null, 640000, array['Grand public et associations', 'Agents'],
-         array['Réduction des émissions de gaz à effet de serre'], null, null, 'concertation', 'Commission mobilité'),
-        ('haies', null, null, 'Replanter 50 km de haies bocagères', null, null, null, null, null, null,
-         null, 4, 'Plantation avec les agriculteurs volontaires, plants d''essences locales labellisés Végétal local.',
-         '50 km plantés en 2026.', null, null, 220000, array['Acteurs économiques du secteur primaire'],
-         array['Préservation de la biodiversité', 'Adaptation au changement climatique'], null,
-         'Chantiers de plantation ouverts aux habitants.', 'co-construction', null),
-        ('photovoltaique', null, null, 'Équiper de panneaux solaires les toitures publiques', null, null, null, null, null, null,
-         null, 3, 'Cadastre solaire puis tiers-investissement avec une société citoyenne.', '5 MWc installés.', null,
-         null, 2500000, array['Collectivité elle-même'], array['Développement des énergies renouvelables'], null,
-         null, null, null),
-        ('tad', 'mob-1.1', null, 'Déployer le transport à la demande sur les quatre communautés de communes', 'En cours',
-         'Élevé', 45, false, '2024-03-01', '2026-06-30', false, 3,
-         'Réservation par téléphone ou application, rabattement vers les gares de Castelnaudary et Villefranche.',
-         '30 000 trajets par an en 2026.', 'Un chargé de mission, un marché de prestation de transport.',
-         'Région Occitanie au titre de la compétence mobilité déléguée.', 420000,
-         array['Grand public et associations', 'Public Scolaire'],
-         array['Réduction des émissions de gaz à effet de serre', 'Amélioration de la qualité de vie'], null,
-         'Enquête auprès de 1 200 habitants.', 'consultation', 'Commission mobilité'),
-        ('tad-etude', null, 'tad', 'Étude des besoins de déplacement', 'Réalisé', 'Moyen', 100, false,
-         '2024-03-01', '2024-09-30', false, 2, null, null, null, null, 35000, null, null, null, null, null, null),
-        ('tad-marche', null, 'tad', 'Passer le marché de transport', 'En cours', 'Élevé', 60, false,
-         '2024-10-01', '2025-06-30', false, 2, null, null, null, null, null, null, null, null, null, null, null),
-        ('tad-com', null, 'tad', 'Faire connaître le service', 'À venir', 'Bas', 0, false,
-         '2025-09-01', null, false, 1, null, null, null, null, null, null, null, null, null, null, null),
-        ('tad-solidaire', 'mob-1.1', null, 'Ouvrir une offre de transport solidaire pour les personnes âgées', 'A discuter',
-         'Moyen', 5, false, null, null, false, 1, 'Chauffeurs bénévoles coordonnés par les centres sociaux.', null,
-         null, null, null, array['Grand public et associations'], array['Amélioration de la qualité de vie'], null,
-         null, 'co-construction', null),
-        ('autopartage', 'mob-1.2', null, 'Lancer un service d''autopartage de véhicules électriques', 'En pause', 'Moyen', 20,
-         false, '2024-06-01', '2025-12-31', false, 3, 'Dix véhicules en libre-service dans les bourgs-centres.',
-         null, null, null, 300000, array['Grand public et associations', 'Agents'],
-         array['Réduction des émissions de gaz à effet de serre'], null, null, null, null),
-        ('ligne-covoit', 'mob-1.2', null, 'Créer une ligne de covoiturage express Castelnaudary - Toulouse', 'En retard',
-         'Élevé', 25, false, '2023-09-01', '2024-12-31', false, 3, null, '500 trajets par jour.', null, null, 250000,
-         array['Grand public et associations'], array['Réduction des émissions de gaz à effet de serre'], null,
-         null, null, null),
-        ('veloroute', 'mob-2', null, 'Aménager la véloroute du canal du Midi entre les bourgs', 'En cours', 'Élevé', 55,
-         false, '2022-01-01', '2027-12-31', false, 4, '35 km de voies vertes reliant les écoles et les gares.',
-         '35 km ouverts en 2027.', null, 'Fonds mobilités actives, FEDER.', 3800000,
-         array['Grand public et associations', 'Public Scolaire'],
-         array['Réduction des émissions de gaz à effet de serre', 'Amélioration de la qualité de vie'], null,
-         'Balades de concertation sur le tracé.', 'concertation', 'Commission mobilité'),
-        ('velo-ecole', 'mob-2', null, 'Généraliser le savoir rouler à vélo dans les écoles', 'Réalisé', 'Bas', 100, false,
-         '2022-09-01', '2024-06-30', true, 1, null, null, null, null, 12000, array['Public Scolaire'], null, null,
-         null, null, null),
-        ('pedibus', 'mob-2', null, 'Accompagner les communes dans la création de pédibus', 'Abandonné', 'Bas', 0, false,
-         '2023-01-01', '2023-12-31', false, 1, 'Abandonné faute de parents volontaires.', null, null, null, null,
-         array['Public Scolaire'], null, null, null, null, null),
-        ('bornes', 'mob-3', null, 'Déployer les bornes de recharge publiques', 'Bloqué', 'Moyen', 15, false,
-         '2024-01-01', '2026-12-31', false, 3, 'Schéma directeur des IRVE porté avec le SYADEN.', '120 points de charge.',
-         null, null, 900000, array['Grand public et associations'],
-         array['Réduction des émissions de gaz à effet de serre'], null, null, null, null),
-        ('flotte', 'mob-3', null, 'Convertir la flotte de véhicules des collectivités', 'À venir', null, 0, true,
-         '2025-01-01', '2028-12-31', false, 4, 'Fiche restreinte : arbitrages budgétaires en cours.', null, null, null,
-         640000, array['Collectivité elle-même'], null, null, null, null, null),
-        ('legumerie', 'pat-1', null, 'Créer une légumerie pour la restauration collective', 'En cours', 'Élevé', 40, false,
-         '2023-06-01', '2026-09-30', false, 4, 'Atelier de transformation des légumes locaux pour les cantines.',
-         '400 tonnes de légumes locaux transformées par an.', null, 'Plan de relance, Région Occitanie.', 1100000,
-         array['Acteurs économiques du secteur primaire', 'Public Scolaire'], array['Amélioration de la qualité de vie'],
-         array['Approvisionnement durable'], null, null, 'Comité de pilotage PCAET'),
-        ('installation', 'pat-1', null, 'Faciliter l''installation de maraîchers en agriculture biologique', 'En cours',
-         'Moyen', 30, false, '2023-01-01', '2028-12-31', true, 4, 'Espace test agricole et veille foncière avec la SAFER.',
-         null, null, null, 150000, array['Acteurs économiques du secteur primaire'],
-         array['Préservation de la biodiversité'], null, null, null, null),
-        ('cantines', 'pat-2', null, 'Atteindre 50 % de produits durables dans les cantines', 'En cours', 'Élevé', 60, false,
-         '2023-01-01', '2026-12-31', false, 3, null, 'Respecter la loi EGalim dans toutes les cantines.', null, null,
-         80000, array['Public Scolaire', 'Collectivité elle-même'], array['Amélioration de la qualité de vie'],
-         array['Approvisionnement durable', 'Consommation responsable'], null, 'information', null),
-        ('gaspillage', 'pat-3', null, 'Réduire le gaspillage alimentaire dans les cantines', 'Réalisé', 'Moyen', 100, false,
-         '2023-01-01', '2024-12-31', false, 2, 'Pesées, menus ajustés, tables de tri.', null, null, null, 15000,
-         array['Public Scolaire'], array['Réduction des déchets'],
-         array['Consommation responsable', 'Allongement de la durée d’usage'], null, null, null),
-        ('marches', 'pat-3', null, 'Animer un défi Familles à alimentation positive', 'À venir', 'Bas', 0, false,
-         '2026-01-01', '2026-06-30', false, 1, null, null, null, null, 8000, array['Grand public et associations'],
-         null, null, 'Défi ouvert à 60 familles.', 'co-construction', 'Conseil de développement'),
-        ('ilots', 'adapt', null, 'Désimperméabiliser et végétaliser les cours d''école', 'En cours', 'Élevé', 35, false,
-         '2024-01-01', '2027-12-31', false, 3, 'Programme d''îlots de fraîcheur avec l''Agence de l''eau.', null, null,
-         'Agence de l''eau Adour-Garonne.', 560000, array['Public Scolaire', 'Collectivité elle-même'],
-         array['Adaptation au changement climatique'], null, null, 'co-construction', null),
-        ('eau', 'adapt', null, 'Sécuriser la ressource en eau potable', null, null, 0, false, null, null, false, 4,
-         'Fiche sans statut ni priorité, pour tester les cas vides.', null, null, null, null, null, null, null,
-         null, null, null),
-        ('comm', null, null, 'Lancer une campagne de communication sur le PCAET', 'En cours', 'Moyen', 50, false,
-         '2025-01-01', '2025-12-31', false, 1, 'Fiche non classée : rattachée à aucun plan.', null, null, null, 25000,
-         array['Grand public et associations', 'Elus locaux'], null, null, null, 'information', null),
-        ('formation-elus', null, null, 'Former les élus aux enjeux climat', 'À venir', 'Bas', 0, false, '2026-01-01',
-         '2026-06-30', false, 1, null, null, null, null, null, array['Elus locaux'], null, null, null, null, null),
-        ('budget-vert', null, null, 'Expérimenter un budget vert sur le budget 2026', 'A discuter', 'Élevé', 0, true,
-         null, null, false, 2, 'Fiche non classée et restreinte.', null, null, null, null, array['Agents'], null, null,
-         null, null, null);
+    insert into r_fiche (cle, axe_cle, parent_cle, titre, statut, priorite, jauge, restreint, debut, fin, continue, temps, description, objectifs, ressources, financements, budget, cibles, resultats, piliers, participation_type, instance) values
+        ('ecorenov', null, null, 'Ouvrir un guichet unique de la rénovation énergétique', null, null, null, null, null, null, false, 4, 'Un guichet France Rénov'' unique pour les 4 communautés de communes : accueil, visite à domicile, suivi des travaux.', 'Accompagner 600 ménages par an d''ici 2026.', '2 conseillers France Rénov'' à temps plein, un logiciel de suivi partagé avec l''ALEC.', 'Programme SARE puis Pacte territorial France Rénov''.', 180000, array['Grand public et associations', 'Acteurs économiques du secteur secondaire'], array['Réduction des consommations énergétiques', 'Efficacité énergétique'], null, 'information', 'Comité de pilotage PCAET'),
+        ('precarite', null, null, 'Repérer et accompagner les ménages en précarité énergétique', null, null, null, null, null, null, null, 3, 'Repérage par les CCAS et les travailleurs sociaux, visites à domicile, petits équipements économes.', 'Repérer 150 ménages par an.', null, null, 45000, array['Grand public et associations'], array['Amélioration de la qualité de vie'], null, 'pas-de-participation', null),
+        ('ecoles', null, null, 'Rénover les écoles et salles des fêtes communales', null, null, null, null, null, null, null, 4, 'Programme pluriannuel de rénovation globale du patrimoine bâti des communes de moins de 2 000 habitants.', 'Réduire de 40 % la consommation des bâtiments rénovés.', null, 'DSIL et fonds vert.', 1200000, array['Collectivité elle-même', 'Autres collectivités du territoire'], array['Réduction des consommations énergétiques'], null, null, null),
+        ('eclairage', null, null, 'Moderniser l''éclairage public en LED', null, null, null, null, null, null, null, 2, 'Remplacement de 4 200 points lumineux et extinction en cœur de nuit.', null, null, null, 850000, array['Collectivité elle-même'], array['Sobriété énergétique', 'Préservation de la biodiversité'], null, 'consultation', null),
+        ('covoiturage', null, null, 'Créer un réseau d''aires de covoiturage', null, null, null, null, null, null, null, 3, 'Douze aires aménagées près des échangeurs de l''A61 et des gares.', 'Douze aires ouvertes fin 2025.', null, null, 640000, array['Grand public et associations', 'Agents'], array['Réduction des émissions de gaz à effet de serre'], null, 'concertation', 'Commission mobilité'),
+        ('haies', null, null, 'Replanter 50 km de haies bocagères', null, null, null, null, null, null, null, 4, 'Plantation avec les agriculteurs volontaires, plants d''essences locales labellisés Végétal local.', '50 km plantés en 2026.', null, null, 220000, array['Acteurs économiques du secteur primaire'], array['Préservation de la biodiversité', 'Adaptation au changement climatique'], null, 'co-construction', null),
+        ('photovoltaique', null, null, 'Équiper de panneaux solaires les toitures publiques', null, null, null, null, null, null, null, 3, 'Cadastre solaire puis tiers-investissement avec une société citoyenne.', '5 MWc installés.', null, null, 2500000, array['Collectivité elle-même'], array['Développement des énergies renouvelables'], null, null, null),
+        ('tad', 'mob-1.1', null, 'Déployer le transport à la demande sur les quatre communautés de communes', 'En cours', 'Élevé', 45, false, '2024-03-01', '2026-06-30', false, 3, 'Réservation par téléphone ou application, rabattement vers les gares de Castelnaudary et Villefranche.', '30 000 trajets par an en 2026.', 'Un chargé de mission, un marché de prestation de transport.', 'Région Occitanie au titre de la compétence mobilité déléguée.', 420000, array['Grand public et associations', 'Public Scolaire'], array['Réduction des émissions de gaz à effet de serre', 'Amélioration de la qualité de vie'], null, 'consultation', 'Commission mobilité'),
+        ('tad-etude', null, 'tad', 'Étude des besoins de déplacement', 'Réalisé', 'Moyen', 100, false, '2024-03-01', '2024-09-30', false, 2, null, null, null, null, 35000, null, null, null, null, null),
+        ('tad-marche', null, 'tad', 'Passer le marché de transport', 'En cours', 'Élevé', 60, false, '2024-10-01', '2025-06-30', false, 2, null, null, null, null, null, null, null, null, null, null),
+        ('tad-com', null, 'tad', 'Faire connaître le service', 'À venir', 'Bas', 0, false, '2025-09-01', null, false, 1, null, null, null, null, null, null, null, null, null, null),
+        ('tad-solidaire', 'mob-1.1', null, 'Ouvrir une offre de transport solidaire pour les personnes âgées', 'A discuter', 'Moyen', 5, false, null, null, false, 1, 'Chauffeurs bénévoles coordonnés par les centres sociaux.', null, null, null, null, array['Grand public et associations'], array['Amélioration de la qualité de vie'], null, 'co-construction', null),
+        ('autopartage', 'mob-1.2', null, 'Lancer un service d''autopartage de véhicules électriques', 'En pause', 'Moyen', 20, false, '2024-06-01', '2025-12-31', false, 3, 'Dix véhicules en libre-service dans les bourgs-centres.', null, null, null, 300000, array['Grand public et associations', 'Agents'], array['Réduction des émissions de gaz à effet de serre'], null, null, null),
+        ('ligne-covoit', 'mob-1.2', null, 'Créer une ligne de covoiturage express Castelnaudary - Toulouse', 'En retard', 'Élevé', 25, false, '2023-09-01', '2024-12-31', false, 3, null, '500 trajets par jour.', null, null, 250000, array['Grand public et associations'], array['Réduction des émissions de gaz à effet de serre'], null, null, null),
+        ('veloroute', 'mob-2', null, 'Aménager la véloroute du canal du Midi entre les bourgs', 'En cours', 'Élevé', 55, false, '2022-01-01', '2027-12-31', false, 4, '35 km de voies vertes reliant les écoles et les gares.', '35 km ouverts en 2027.', null, 'Fonds mobilités actives, FEDER.', 3800000, array['Grand public et associations', 'Public Scolaire'], array['Réduction des émissions de gaz à effet de serre', 'Amélioration de la qualité de vie'], null, 'concertation', 'Commission mobilité'),
+        ('velo-ecole', 'mob-2', null, 'Généraliser le savoir rouler à vélo dans les écoles', 'Réalisé', 'Bas', 100, false, '2022-09-01', '2024-06-30', true, 1, null, null, null, null, 12000, array['Public Scolaire'], null, null, null, null),
+        ('pedibus', 'mob-2', null, 'Accompagner les communes dans la création de pédibus', 'Abandonné', 'Bas', 0, false, '2023-01-01', '2023-12-31', false, 1, 'Abandonné faute de parents volontaires.', null, null, null, null, array['Public Scolaire'], null, null, null, null),
+        ('bornes', 'mob-3', null, 'Déployer les bornes de recharge publiques', 'Bloqué', 'Moyen', 15, false, '2024-01-01', '2026-12-31', false, 3, 'Schéma directeur des IRVE porté avec le SYADEN.', '120 points de charge.', null, null, 900000, array['Grand public et associations'], array['Réduction des émissions de gaz à effet de serre'], null, null, null),
+        ('flotte', 'mob-3', null, 'Convertir la flotte de véhicules des collectivités', 'À venir', null, 0, true, '2025-01-01', '2028-12-31', false, 4, 'Fiche restreinte : arbitrages budgétaires en cours.', null, null, null, 640000, array['Collectivité elle-même'], null, null, null, null),
+        ('legumerie', 'pat-1', null, 'Créer une légumerie pour la restauration collective', 'En cours', 'Élevé', 40, false, '2023-06-01', '2026-09-30', false, 4, 'Atelier de transformation des légumes locaux pour les cantines.', '400 tonnes de légumes locaux transformées par an.', null, 'Plan de relance, Région Occitanie.', 1100000, array['Acteurs économiques du secteur primaire', 'Public Scolaire'], array['Amélioration de la qualité de vie'], array['Approvisionnement durable'], null, 'Comité de pilotage PCAET'),
+        ('installation', 'pat-1', null, 'Faciliter l''installation de maraîchers en agriculture biologique', 'En cours', 'Moyen', 30, false, '2023-01-01', '2028-12-31', true, 4, 'Espace test agricole et veille foncière avec la SAFER.', null, null, null, 150000, array['Acteurs économiques du secteur primaire'], array['Préservation de la biodiversité'], null, null, null),
+        ('cantines', 'pat-2', null, 'Atteindre 50 % de produits durables dans les cantines', 'En cours', 'Élevé', 60, false, '2023-01-01', '2026-12-31', false, 3, null, 'Respecter la loi EGalim dans toutes les cantines.', null, null, 80000, array['Public Scolaire', 'Collectivité elle-même'], array['Amélioration de la qualité de vie'], array['Approvisionnement durable', 'Consommation responsable'], 'information', null),
+        ('gaspillage', 'pat-3', null, 'Réduire le gaspillage alimentaire dans les cantines', 'Réalisé', 'Moyen', 100, false, '2023-01-01', '2024-12-31', false, 2, 'Pesées, menus ajustés, tables de tri.', null, null, null, 15000, array['Public Scolaire'], array['Réduction des déchets'], array['Consommation responsable', 'Allongement de la durée d’usage'], null, null),
+        ('marches', 'pat-3', null, 'Animer un défi Familles à alimentation positive', 'À venir', 'Bas', 0, false, '2026-01-01', '2026-06-30', false, 1, null, null, null, null, 8000, array['Grand public et associations'], null, null, 'co-construction', 'Conseil de développement'),
+        ('ilots', 'adapt', null, 'Désimperméabiliser et végétaliser les cours d''école', 'En cours', 'Élevé', 35, false, '2024-01-01', '2027-12-31', false, 3, 'Programme d''îlots de fraîcheur avec l''Agence de l''eau.', null, null, 'Agence de l''eau Adour-Garonne.', 560000, array['Public Scolaire', 'Collectivité elle-même'], array['Adaptation au changement climatique'], null, 'co-construction', null),
+        ('eau', 'adapt', null, 'Sécuriser la ressource en eau potable', null, null, 0, false, null, null, false, 4, 'Fiche sans statut ni priorité, pour tester les cas vides.', null, null, null, null, null, null, null, null, null),
+        ('comm', null, null, 'Lancer une campagne de communication sur le PCAET', 'En cours', 'Moyen', 50, false, '2025-01-01', '2025-12-31', false, 1, 'Fiche non classée : rattachée à aucun plan.', null, null, null, 25000, array['Grand public et associations', 'Elus locaux'], null, null, 'information', null),
+        ('formation-elus', null, null, 'Former les élus aux enjeux climat', 'À venir', 'Bas', 0, false, '2026-01-01', '2026-06-30', false, 1, null, null, null, null, null, array['Elus locaux'], null, null, null, null),
+        ('budget-vert', null, null, 'Expérimenter un budget vert sur le budget 2026', 'A discuter', 'Élevé', 0, true, null, null, false, 2, 'Fiche non classée et restreinte.', null, null, null, null, array['Agents'], null, null, null, null);
 
     update r_fiche
     set pcaet = true
@@ -492,7 +404,7 @@ begin
                 rec.priorite::public.fiche_action_niveaux_priorite, coalesce(rec.jauge, 0), coalesce(rec.restreint, false),
                 rec.debut, rec.fin, rec.continue, rec.temps, rec.description, rec.objectifs, rec.ressources, rec.financements,
                 rec.budget, rec.cibles, rec.resultats::public.fiche_action_resultats_attendus[],
-                rec.piliers::public.fiche_action_piliers_eci[], rec.participation, rec.participation_type, rec.instance,
+                rec.piliers::public.fiche_action_piliers_eci[], rec.participation_type, rec.participation_type, rec.instance,
                 (select p.id from r_fiche p where p.cle = rec.parent_cle), supra, supra)
         returning id into v_id;
         update r_fiche set id = v_id where cle = rec.cle;
@@ -506,7 +418,7 @@ begin
         budget_previsionnel = coalesce(r.budget, a.budget_previsionnel),
         cibles = coalesce(r.cibles, a.cibles),
         resultats_attendus = coalesce(r.resultats::public.fiche_action_resultats_attendus[], a.resultats_attendus),
-        participation_citoyenne = coalesce(r.participation, a.participation_citoyenne),
+        participation_citoyenne = coalesce(r.participation_type, a.participation_citoyenne),
         participation_citoyenne_type = coalesce(r.participation_type, a.participation_citoyenne_type),
         instance_gouvernance = coalesce(r.instance, a.instance_gouvernance),
         amelioration_continue = coalesce(r.continue, a.amelioration_continue),
@@ -626,8 +538,6 @@ begin
         ('photovoltaique', 'secteur', 'branche_energie', null),
         ('photovoltaique', 'libre', 'Fonds vert', null),
         ('tad', 'thematique', 'Mobilité et transport', null),
-        ('tad', 'sous_thematique', 'Transports collectifs et intermodalité', null),
-        ('tad', 'sous_thematique', 'Mobilité solidaire et inclusive', null),
         ('tad', 'effet', 'Réduction du taux de motorisation', null),
         ('tad', 'effet', 'Création de lien social', null),
         ('tad', 'pilote_user', 'petr.fiches@dodo.com', null),
@@ -670,7 +580,6 @@ begin
         ('ligne-covoit', 'partenaire', 'Région Occitanie', null),
         ('ligne-covoit', 'financeur', 'Banque des Territoires', 80000),
         ('veloroute', 'thematique', 'Mobilité et transport', null),
-        ('veloroute', 'sous_thematique', 'Modes actifs (vélo, marche)', null),
         ('veloroute', 'effet', 'Bénéfique pour la santé', null),
         ('veloroute', 'pilote_tag', 'Chargée de mission mobilité', null),
         ('veloroute', 'service', 'Pôle Aménagement', null),
@@ -687,7 +596,6 @@ begin
         ('veloroute', 'budget', 'investissement|HT|2024|1200000|1150000', null),
         ('veloroute', 'budget', 'investissement|HT|2025|1500000|700000', null),
         ('veloroute', 'budget', 'investissement|HT|2026|1100000|null', null),
-        ('velo-ecole', 'thematique', 'Sensibilisation, communication et accompagnement au changement', null),
         ('velo-ecole', 'mesure', 'cae_6.5.3', null),
         ('pedibus', 'thematique', 'Mobilité et transport', null),
         ('bornes', 'thematique', 'Mobilité et transport', null),
@@ -697,10 +605,8 @@ begin
         ('bornes', 'levier', 'vehicules_electriques|amenagement', null),
         ('bornes', 'note', 'Bloqué : raccordements Enedis non programmés.', 2025),
         ('bornes', 'lien_fiche', 'autopartage', null),
-        ('flotte', 'thematique', 'Stratégie, organisation interne et gouvernance', null),
         ('flotte', 'mesure', 'cae_4.1.2', null),
         ('legumerie', 'thematique', 'Agriculture et alimentation', null),
-        ('legumerie', 'sous_thematique', 'Transformation des produits agricoles', null),
         ('legumerie', 'effet', 'Sécurité alimentaire', null),
         ('legumerie', 'pilote_tag', 'Chargé de mission alimentation', null),
         ('legumerie', 'service', 'Service Agriculture et alimentation', null),
@@ -715,20 +621,16 @@ begin
         ('legumerie', 'budget', 'investissement|HT|2025|800000|450000', null),
         ('legumerie', 'lien_fiche', 'cantines', null),
         ('installation', 'thematique', 'Agriculture et alimentation', null),
-        ('installation', 'sous_thematique', 'Production agricole et foncier', null),
         ('installation', 'partenaire', 'Chambre d''agriculture de l''Aude', null),
         ('cantines', 'thematique', 'Agriculture et alimentation', null),
-        ('cantines', 'sous_thematique', 'Consommation alimentaire', null),
         ('cantines', 'pilote_tag', 'Chargé de mission alimentation', null),
         ('cantines', 'indicateur', 'Produits durables servis en restauration collective', null),
         ('cantines', 'mesure', 'cae_6.4.1', null),
         ('cantines', 'note', '38 % de produits durables.', 2024),
         ('gaspillage', 'thematique', 'Agriculture et alimentation', null),
-        ('gaspillage', 'sous_thematique', 'Déchets alimentaires et/ou agricoles', null),
         ('gaspillage', 'mesure', 'eci_3.3', null),
         ('gaspillage', 'indicateur', 'cae_6.a', null),
         ('gaspillage', 'secteur', 'dechets', null),
-        ('marches', 'thematique', 'Sensibilisation, communication et accompagnement au changement', null),
         ('ilots', 'thematique', 'Nature, environnement, air', null),
         ('ilots', 'thematique', 'Eau, milieux aquatiques et assainissement', null),
         ('ilots', 'sous_thematique', 'Eau de pluie', null),
@@ -738,7 +640,6 @@ begin
         ('ilots', 'mesure', 'cae_3.3.3', null),
         ('ilots', 'secteur', 'eau', null),
         ('ilots', 'secteur', 'risques_naturels', null),
-        ('comm', 'thematique', 'Sensibilisation, communication et accompagnement au changement', null),
         ('comm', 'service', 'Service Communication', null),
         ('comm', 'mesure', 'cae_6.1.3', null),
         ('formation-elus', 'mesure', 'cae_5.1.3', null),
@@ -1115,5 +1016,97 @@ begin
     on conflict do nothing;
 
     delete from public.score_snapshot where collectivite_id = v_petr and ref = 'score-courant';
+end;
+$$;
+
+do $$
+declare
+    supra uuid;
+    edith constant uuid := '44444444-5a9a-4bfc-a000-000000000001';
+    v_petr integer;
+begin
+    select id into v_petr from public.collectivite where siren = '200050938' and type = 'epci';
+    select id into supra from auth.users where email = 'supra@dodo.com';
+    if v_petr is null or supra is null then
+        return;
+    end if;
+
+    update public.axe a
+    set type = t.id
+    from public.plan_action_type t
+    where t.type = 'Autre thématique'
+      and a.collectivite_id = v_petr and a.parent is null
+      and a.nom = 'Plan d''adaptation au changement climatique'
+      and a.type is distinct from t.id;
+
+    if exists (
+        select 1 from public.fiche_action
+        where collectivite_id = v_petr
+          and participation_citoyenne_type is not null
+          and participation_citoyenne is distinct from participation_citoyenne_type
+    ) then
+        alter table public.fiche_action disable trigger save_history;
+        update public.fiche_action
+        set participation_citoyenne = participation_citoyenne_type
+        where collectivite_id = v_petr
+          and participation_citoyenne_type is not null
+          and participation_citoyenne is distinct from participation_citoyenne_type;
+        alter table public.fiche_action enable trigger save_history;
+    end if;
+
+    insert into public.fiche_action_thematique (fiche_id, thematique_id, created_by)
+    select f.id, t.id, supra
+    from (values
+        ('Généraliser le savoir rouler à vélo dans les écoles', 'Mobilité et transport'),
+        ('Convertir la flotte de véhicules des collectivités', 'Stratégie, organisation, coopération et valorisation'),
+        ('Lancer une campagne de communication sur le PCAET', 'Stratégie, organisation, coopération et valorisation'),
+        ('Animer un défi Familles à alimentation positive', 'Agriculture et alimentation'),
+        ('Réduire le gaspillage alimentaire dans les cantines', 'Économie circulaire et déchets'),
+        ('Faciliter l''installation de maraîchers en agriculture biologique', 'Nature, environnement, air')
+    ) as v (titre, thematique)
+    join public.fiche_action f on f.collectivite_id = v_petr and f.titre = v.titre
+    join public.thematique t on t.nom = v.thematique
+    on conflict do nothing;
+
+    insert into public.fiche_action_sous_thematique (fiche_id, thematique_id, created_by)
+    select f.id, s.id, supra
+    from (values
+        ('Déployer le transport à la demande sur les quatre communautés de communes',
+         'Transports collectifs et optimisation des trafics routiers'),
+        ('Déployer le transport à la demande sur les quatre communautés de communes', 'Mobilité pour tous'),
+        ('Aménager la véloroute du canal du Midi entre les bourgs',
+         'Modes actifs : vélo, marche et aménagements associés'),
+        ('Replanter 50 km de haies bocagères', 'Biodiversité'),
+        ('Faciliter l''installation de maraîchers en agriculture biologique', 'Qualité des sols'),
+        ('Désimperméabiliser et végétaliser les cours d''école', 'Solutions d’adaptation fondées sur la nature')
+    ) as v (titre, sous_thematique)
+    join public.fiche_action f on f.collectivite_id = v_petr and f.titre = v.titre
+    join public.sous_thematique s on s.sous_thematique = v.sous_thematique
+    on conflict do nothing;
+
+    if exists (select 1 from auth.users where id = edith) then
+        insert into public.fiche_action_pilote (fiche_id, user_id, created_by)
+        select f.id, edith, supra
+        from public.fiche_action f
+        where f.collectivite_id = v_petr
+          and f.titre in ('Moderniser l''éclairage public en LED',
+                          'Aménager la véloroute du canal du Midi entre les bourgs')
+        on conflict do nothing;
+
+        insert into public.indicateur_pilote (indicateur_id, user_id, collectivite_id)
+        select d.id, edith, v_petr
+        from public.indicateur_definition d
+        where d.identifiant_referentiel = 'cae_2.a' and d.collectivite_id is null
+          and not exists (
+              select 1 from public.indicateur_pilote p
+              where p.indicateur_id = d.id and p.user_id = edith and p.collectivite_id = v_petr
+          );
+
+        insert into public.action_pilote (collectivite_id, action_id, user_id)
+        select v_petr, a.id, edith
+        from public.action_relation a
+        where a.id in ('cae_1.1.1', 'cae_6.2.3')
+        on conflict do nothing;
+    end if;
 end;
 $$;
