@@ -77,15 +77,17 @@ export const SNBC3_MAPPING: Readonly<
   emi_CSC_beccs_en: target('cae_1.csc', -1),
   emi_CSC_beccs_ind: target('cae_1.csc', -1),
   emi_CSC_dac: target('cae_1.csc', -1),
-  // Séquestration ; sols forestiers ajoutés aux forêts
+  // Séquestration
   emi_UTCATF_for: target('cae_63.b', -1),
-  emi_UTCATF_solfor: target('cae_63.b', -1),
   emi_UTCATF_cult: target('cae_63.ca', -1),
   emi_UTCATF_prai: target('cae_63.cb', -1),
   emi_UTCATF_zohu: target('cae_63.da', -1),
   emi_UTCATF_arti: target('cae_63.db', -1),
   emi_UTCATF_prbo: target('cae_63.e', -1),
   emi_UTCATF_aut: SNBC3_IGNORED,
+  // Sols forestiers : hors comptabilité GES officielle du CITEPA, donc hors
+  // bilan, ni dans les forêts ni dans les émissions nettes.
+  emi_UTCATF_solfor: SNBC3_IGNORED,
   emi_UTCATF_bar: SNBC3_IGNORED,
   // Consommation — résidentiel
   cons_res_ch_MI: target('cae_2.ea'),

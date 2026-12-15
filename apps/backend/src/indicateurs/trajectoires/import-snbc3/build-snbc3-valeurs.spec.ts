@@ -76,7 +76,7 @@ describe('buildSnbc3Valeurs', () => {
       row('emi_CSC_dac', -0.002, 'pass_through_sans_recalage'),
     ]);
 
-    expect(findValeur(valeurs, 'cae_63.b')?.objectif).toBeCloseTo(600);
+    expect(findValeur(valeurs, 'cae_63.b')?.objectif).toBeCloseTo(500);
     // Émission nette des cultures : séquestration négative.
     expect(findValeur(valeurs, 'cae_63.ca')?.objectif).toBeCloseTo(-20);
     expect(findValeur(valeurs, 'cae_1.csc')?.objectif).toBeCloseTo(12);
@@ -113,6 +113,7 @@ describe('buildSnbc3Valeurs', () => {
       row('emi_UTCATF_for', -0.03, 'pass_through_sans_recalage'),
       row('emi_UTCATF_bar', 5),
       row('emi_UTCATF_aut', 7),
+      row('emi_UTCATF_solfor', -0.2, 'pass_through_sans_recalage'),
       row('emi_CSC_dac', -0.001, 'pass_through_sans_recalage'),
       row('cons_res_ch_MI', 9),
     ];
@@ -126,7 +127,11 @@ describe('buildSnbc3Valeurs', () => {
   });
 
   test('n’importe pas les codes ignorés', () => {
-    const valeurs = build([row('emi_UTCATF_bar', 5), row('emi_UTCATF_aut', 7)]);
+    const valeurs = build([
+      row('emi_UTCATF_bar', 5),
+      row('emi_UTCATF_aut', 7),
+      row('emi_UTCATF_solfor', -0.1, 'pass_through_sans_recalage'),
+    ]);
     expect(valeurs.filter((v) => v.identifiant !== 'cae_1.aa')).toEqual([]);
   });
 
@@ -173,7 +178,7 @@ describe('buildSnbc3Valeurs', () => {
           .filter(([, target]) => target === SNBC3_IGNORED)
           .map(([code]) => code)
           .sort()
-      ).toEqual(['emi_UTCATF_aut', 'emi_UTCATF_bar']);
+      ).toEqual(['emi_UTCATF_aut', 'emi_UTCATF_bar', 'emi_UTCATF_solfor']);
     });
 
     test('ne cible que des indicateurs du catalogue, sans formule', () => {

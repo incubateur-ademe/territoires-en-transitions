@@ -427,7 +427,7 @@ describe("Route d'import de la trajectoire SNBC 3", () => {
       toKilo('cons_ind_const', 2021)
     );
     expect((await findValeur(hexagoneEpci.id, 'cae_63.b'))?.objectif).toBe(
-      -(toKilo('emi_UTCATF_for', 2021) + toKilo('emi_UTCATF_solfor', 2021))
+      -toKilo('emi_UTCATF_for', 2021)
     );
     expect(
       (await findValeur(hexagoneEpci.id, 'cae_63.b'))?.objectif
