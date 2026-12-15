@@ -364,11 +364,16 @@ aux serveurs en `tet-ops`, avec sa propre clé SSH. C'est le cas pour
 (ex. [`preview/terraform.tfvars`](preview/terraform.tfvars)). L'admin applique ensuite ces
 stacks, VPN monté : Terraform se connecte au serveur pour réécrire la liste.
 
+`tet-ops` est sudoer sans mot de passe : une clé de `server_ssh_authorized_keys` vaut un
+accès root au serveur. En prod, un membre qui n'a besoin que de la base met sa clé dans
+`server_ssh_db_tunnel_keys`, et seulement là : elle n'ouvre que le tunnel vers la base,
+sans shell. Le plan refuse une clé présente dans les deux listes.
+
 Retirer un opérateur : supprimer son entrée de `vpn_peers` et, s'il administrait la
 passerelle, sa clé de `vpn_ssh_authorized_keys` et toute IP de secours qui lui est propre
 dans `vpn_ssh_allowed_ips`. Appliquer `platform`. Retirer aussi sa clé de
-`server_ssh_authorized_keys` dans chaque tier, puis appliquer ces stacks, VPN monté : la
-clé est révoquée sur le serveur.
+`server_ssh_authorized_keys` (et `server_ssh_db_tunnel_keys` en prod) dans chaque tier,
+puis appliquer ces stacks, VPN monté : la clé est révoquée sur le serveur.
 
 ### Se connecter
 
@@ -416,6 +421,63 @@ IP donnée, sinon console Scaleway.
 
 Contrôle d'isolation, depuis le serveur nonprod : `nc -zv -w3 10.0.3.10 22` et
 `nc -zv -w3 <ip-publique-prod> 22` doivent tous deux finir en timeout.
+
+### Bases prod et preprod depuis un client SQL
+
+Les deux bases n'ont qu'une IP privée. Le VPN relaie celle de preprod (VPC `tet`), pas
+celle de prod : pour la prod, le client passe par un tunnel SSH via le serveur de prod, en
+`tet-ops` avec sa propre clé (cf. [Ajouter un opérateur](#ajouter-un-opérateur)), sans
+accès Scaleway.
+
+Prérequis : VPN monté sans restriction de `tiers`, clé SSH publique dans
+`server_ssh_db_tunnel_keys` (ou `server_ssh_authorized_keys` pour un opérateur) de
+`prod/terraform.tfvars`, stack appliqué pour qu'elle arrive sur le serveur, mot de passe de
+`tet_admin` (ci-dessous).
+
+| Paramètre              | Prod                              | Preprod                 |
+| ---------------------- | --------------------------------- | ----------------------- |
+| Type                   | PostgreSQL 17                     | PostgreSQL 17           |
+| Hôte                   | `10.0.3.2`                        | `10.0.1.2`              |
+| Port                   | `5432`                            | `5432`                  |
+| Base                   | `tet`                             | `tet`                   |
+| Utilisateur            | `tet_admin`                       | `tet_admin`             |
+| Mot de passe           | output `pg_admin_password` de `infra/prod` | output `pg_admin_password` de `infra/nonprod` |
+| SSL                    | activé, mode `require`            | activé, mode `require`  |
+| Tunnel SSH             | **oui**                           | non                     |
+| Hôte SSH / port        | `78.232.33.4` / `22`              | —                       |
+| Utilisateur SSH        | `tet-ops`                         | —                       |
+| Authentification SSH   | clé publique : sa clé privée (ed25519) | —                  |
+
+Valeurs à jour : `terraform -chdir=infra/<prod|nonprod> output` (`pg_private_endpoint_ip`,
+`pg_private_endpoint_port`, `pg_database_name`, `pg_admin_user`, `server_ssh_host`).
+
+- **Hôte** : avec le tunnel, c'est le serveur de prod qui le joint, et seule `10.0.3.2`
+  répond. L'ancienne IP publique `51.15.251.25` (encore dans le certificat) ou une IP de
+  preprod finissent en timeout, `localhost` en refus. Sans tunnel, `10.0.3.2` n'est pas
+  joignable : le VPN ne la relaie pas.
+- **SSL** : `require` et non `verify-full`. À travers le tunnel, le client parle à
+  `localhost`, absent du certificat. Pour vérifier le certificat malgré tout :
+  `verify-ca`, avec l'output `pg_tls_ca` comme certificat racine.
+- **Clé SSH** : un client SSH intégré qui refuse la clé ne lit souvent pas le format
+  ed25519 ; choisir une autre implémentation SSH du client s'il en propose une, ou ouvrir
+  le tunnel à la main.
+
+Tunnel à la main (client sans tunnel SSH intégré, ou `psql`) : `ssh -N` garde le terminal
+tant que le tunnel est ouvert (Ctrl-C le ferme). Le client vise `localhost:15432`, depuis
+un second terminal ; `psql` demande le mot de passe.
+
+```sh
+# Terminal 1
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:15432:10.0.3.2:5432 tet-ops@78.232.33.4
+# Terminal 2
+psql "postgres://tet_admin@localhost:15432/tet?sslmode=require"
+```
+
+**Mot de passe** : un opérateur qui a accès au state le lit avec
+`terraform -chdir=infra/<prod|nonprod> output -raw pg_admin_password` et le transmet par un
+canal chiffré, jamais dans Slack ou un ticket. Il n'existe pas de rôle en lecture seule :
+c'est le compte admin, en écriture. Ouvrir la connexion en lecture seule dans le client,
+sauf besoin d'écrire. La preprod porte une copie des données de prod.
 
 ## Coolify
 

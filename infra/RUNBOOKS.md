@@ -141,13 +141,17 @@ la passe 2 (`copyto` saute les objets déjà identiques).
 
 L'isolation du rôle `rencontres` repose sur le privilège `none` de RDB
 ([`prod/rencontres.tf`](prod/rencontres.tf)). Contrôlé le 2026-11-16, après le premier
-`terraform apply` de `infra/prod` : les deux points passent. À refaire si l'instance ou le
+`terraform apply` de `infra/prod`, puis le 2026-12-14 après la restauration de la bascule :
+les deux points passent. À refaire si l'instance ou le
 rôle est recréé, **avant** de basculer `DATABASE_URL` :
 
 ```sh
-# 1. Le plan doit être vide. Un diff permanent ou une erreur « couldn't retrieve
-#    privileges » sur scaleway_rdb_privilege.rencontres_tet : retirer la ressource
-#    (terraform state rm si le refresh échoue), puis juger sur le point 2.
+# 1. Le plan doit être vide (permission ignorée : Scaleway la relit « custom »
+#    après une restauration). Une erreur « couldn't retrieve privileges » sur
+#    scaleway_rdb_privilege.rencontres_tet : terraform state rm, puis apply, qui la
+#    recrée en reposant « none ». Si l'erreur revient, refaire le state rm et
+#    retirer aussi le bloc de prod/rencontres.tf. Juger ensuite sur le point 2,
+#    seul témoin de l'isolation.
 terraform -chdir=infra/prod plan
 
 # 2. Le rôle rencontres ne doit pas pouvoir ouvrir la base de TET. L'instance n'a

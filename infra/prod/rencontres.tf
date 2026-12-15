@@ -133,4 +133,11 @@ resource "scaleway_rdb_privilege" "rencontres_tet" {
   database_name = module.postgres.database_name
   user_name     = scaleway_rdb_user.rencontres.name
   permission    = "none"
+
+  # Scaleway relit « custom » même juste après avoir posé « none » (base
+  # restaurée) : diff permanent. L'isolation se contrôle par le test du runbook
+  # (infra/RUNBOOKS.md, « Rencontres : après le premier apply »).
+  lifecycle {
+    ignore_changes = [permission]
+  }
 }
