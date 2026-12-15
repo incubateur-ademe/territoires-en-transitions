@@ -67,16 +67,30 @@ test.describe('Saisie des notes de suivi', () => {
       });
     }
 
+    // Tenter de refermer le menu pendant la mise à jour optimiste.
+    let releaseSave!: () => void;
+    const pendingSave = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
     await page.route(
       updateUrl,
       async (route) => {
         saveCount++;
+        await pendingSave;
         await route.abort('failed');
       },
       { times: 1 }
     );
-    await yearCell.click();
-    await yearOption.click();
+    try {
+      await yearCell.click();
+      const firstSave = page.waitForRequest(updateUrl);
+      await yearOption.click();
+      await firstSave;
+      await trigger.click();
+      await expect(yearOption).toBeVisible();
+    } finally {
+      releaseSave();
+    }
     await expect(
       page.getByText("Erreur lors de l'enregistrement", { exact: true })
     ).toBeVisible();
