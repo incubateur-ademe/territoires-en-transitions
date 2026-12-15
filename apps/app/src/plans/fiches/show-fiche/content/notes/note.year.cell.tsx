@@ -4,7 +4,7 @@ import { Controller } from 'react-hook-form';
 import { useNoteForm } from './note-form.context';
 
 export const NoteYearCell = () => {
-  const { form, submitNote, isReadonly } = useNoteForm();
+  const { form, submitNote, isReadonly, note } = useNoteForm();
   const { yearsOptions } = getYearsOptions(20);
 
   const value = form.watch('year');
@@ -14,7 +14,13 @@ export const NoteYearCell = () => {
       className="font-bold text-primary-9 text-sm align-top"
       canEdit={!isReadonly}
       edit={{
-        onClose: submitNote,
+        onClose: () => {
+          if (
+            form.getValues('year') !== new Date(note.dateNote).getFullYear()
+          ) {
+            return submitNote();
+          }
+        },
         renderOnEdit: ({ openState }) => (
           <Controller
             control={form.control}
@@ -26,7 +32,6 @@ export const NoteYearCell = () => {
                 onChange={(selectedYear) => {
                   if (selectedYear) {
                     onChange(selectedYear as number);
-                    openState.setIsOpen(false);
                   }
                 }}
                 openState={openState}
