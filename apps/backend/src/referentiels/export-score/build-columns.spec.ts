@@ -1,5 +1,7 @@
 import { CollectiviteAvecType } from '@tet/domain/collectivites';
 import {
+  ActionCategorie,
+  ActionCategorieEnum,
   ActionType,
   ActionTypeEnum,
   ScoreComputeMode,
@@ -584,6 +586,48 @@ describe('buildColumns', () => {
       expect(getValue('Labellisation Gold', mesure)).toBe('Avec');
       expect(getValue('Labellisation Gold', autreMesure)).toBe('Sans');
       expect(getValue('Labellisation Gold', sousMesureForte)).toBeUndefined();
+    });
+  });
+
+  describe('colonne Phase', () => {
+    const columns = buildColumns(ExportMode.COMPARISON, 'te');
+    const phaseColumn = columns[columns.findIndex((c) => c.title === 'Phase')];
+    const getPhase = (
+      categorie1: ActionCategorie | null,
+      categorie2?: ActionCategorie | null
+    ) => {
+      const row = createScoreRow('te_1.1.1.1', ActionTypeEnum.SOUS_ACTION, {});
+      row.score1.categorie = categorie1;
+      if (categorie2 !== undefined) {
+        row.score2 = { ...row.score1, categorie: categorie2 };
+      }
+      return phaseColumn.getValue({
+        data: createScoreComparisonData(undefined, [row]),
+        scoreRow: row,
+        scoreRowIndex: 0,
+        rowIndex: 8,
+      });
+    };
+
+    it.each([
+      { categorie: ActionCategorieEnum.BASES, label: "S'engager" },
+      { categorie: ActionCategorieEnum.MISE_EN_OEUVRE, label: 'Concrétiser' },
+      { categorie: ActionCategorieEnum.EFFETS, label: 'Mesurer les effets' },
+    ])(
+      'affiche "$label" pour la phase "$categorie"',
+      ({ categorie, label }) => {
+        expect(getPhase(categorie)).toBe(label);
+      }
+    );
+
+    it("laisse la cellule vide quand la ligne n'a pas de phase", () => {
+      expect(getPhase(null)).toBe('');
+    });
+
+    it("reprend la phase du second snapshot quand le premier n'en a pas", () => {
+      expect(getPhase(null, ActionCategorieEnum.EFFETS)).toBe(
+        'Mesurer les effets'
+      );
     });
   });
 });

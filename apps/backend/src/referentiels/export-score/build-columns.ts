@@ -8,6 +8,8 @@ import { PreuveEssential } from '@tet/domain/collectivites';
 import {
   ActionAdaptationNiveau,
   ActionAdaptationNiveauEnum,
+  ActionCategorie,
+  actionCategorieLabels,
   ActionTypeEnum,
   getIdentifiantFromActionId,
   getParentId,
@@ -24,6 +26,9 @@ import { htmlToText } from '@tet/domain/utils';
 import { round, toMerged } from 'es-toolkit';
 import { CellFormulaValue, Style } from 'exceljs';
 import * as Utils from '../../utils/excel/export-excel.utils';
+
+const getPhaseLabel = (categorie: ActionCategorie | null | undefined) =>
+  categorie ? actionCategorieLabels[categorie] : '';
 
 /** Clé permettant de retrouver l'index d'une colonne points/scores */
 type ColumnScoreKey =
@@ -94,6 +99,7 @@ function isTotalRow(scoreRow: ScoreRow) {
 // largeurs des colonnes
 const WIDTH_SMALL = 12;
 const WIDTH_MEDIUM = 50;
+const WIDTH_PHASE = 16;
 
 const AVANCEMENT_TO_LABEL: Record<StatutAvancementCreate, string> = {
   [StatutAvancementEnum.NON_RENSEIGNE]: 'Non renseigné',
@@ -245,11 +251,11 @@ export function buildColumns(
       title: 'Phase',
       colProps: {
         style: { alignment: Utils.ALIGN_CENTER },
-        width: WIDTH_SMALL,
+        width: WIDTH_PHASE,
       },
       headCellProps: { style: Utils.HEADING2 },
       getValue: ({ scoreRow: row }) =>
-        Utils.capitalize(row.score1.categorie || row.score2?.categorie),
+        getPhaseLabel(row.score1.categorie || row.score2?.categorie),
     },
     // le potentiel max n'a pas de sens pour les nouveaux référentiels (mesures
     // alternatives), qui ont à la place les colonnes volets/thématiques/adaptation
