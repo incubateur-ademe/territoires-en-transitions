@@ -8,6 +8,98 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('Saisie des notes de suivi', () => {
+  test("ferme le sélecteur d'année sans sauvegarde et permet de réessayer après un échec", async ({
+    page,
+    collectivites,
+    fiches,
+  }) => {
+    const { collectivite, user } = await collectivites.addCollectiviteAndUser({
+      userArgs: { role: 'admin', autoLogin: true },
+    });
+    const [ficheId] = await fiches.create(user, [
+      {
+        titre: 'Fiche avec une année de note à modifier',
+        collectiviteId: collectivite.data.id,
+      },
+    ]);
+    const year = new Date().getFullYear();
+    await user.getTrpcClient().plans.fiches.update.mutate({
+      ficheId,
+      ficheFields: {
+        notes: [{ dateNote: `${year}-01-01`, note: '<p>Note de suivi.</p>' }],
+      },
+    });
+    await page.goto(
+      `/collectivite/${collectivite.data.id}/actions/${ficheId}/notes`
+    );
+
+    const table = page.getByRole('table');
+    const yearCell = table.getByRole('cell', {
+      name: String(year),
+      exact: true,
+    });
+    const yearOption = page.getByRole('button', {
+      name: String(year - 1),
+      exact: true,
+    });
+    const trigger = page.getByRole('button', { name: 'ouvrir le menu' });
+    const updateUrl = '**/trpc/plans.fiches.update*';
+    let saveCount = 0;
+    await page.route(updateUrl, async (route) => {
+      saveCount++;
+      await route.continue();
+    });
+
+    const dismissals = [
+      ['Échap', () => page.keyboard.press('Escape')],
+      // Le clic vise le fond de l'overlay, à l'extérieur du sélecteur.
+      ['clic extérieur', () => page.mouse.click(10, 10)],
+      ['chevron', () => trigger.click()],
+    ] as const;
+    for (const [name, dismiss] of dismissals) {
+      await test.step(`Fermeture par ${name}`, async () => {
+        await yearCell.click();
+        await expect(yearOption).toBeVisible();
+        await dismiss();
+        await expect(yearOption).toBeHidden();
+        await expect(yearCell).toBeVisible();
+        expect(saveCount).toBe(0);
+      });
+    }
+
+    await page.route(
+      updateUrl,
+      async (route) => {
+        saveCount++;
+        await route.abort('failed');
+      },
+      { times: 1 }
+    );
+    await yearCell.click();
+    await yearOption.click();
+    await expect(
+      page.getByText("Erreur lors de l'enregistrement", { exact: true })
+    ).toBeVisible();
+    await expect(yearOption).toBeVisible();
+    await expect(trigger).toContainText(String(year - 1));
+    expect(saveCount).toBe(1);
+
+    const saved = page.waitForResponse(
+      (response) =>
+        response.url().includes('/trpc/plans.fiches.update') && response.ok()
+    );
+    await trigger.click();
+    await saved;
+    await expect(yearOption).toBeHidden();
+    expect(saveCount).toBe(2);
+
+    await page.reload();
+    await expect(
+      table.getByRole('cell', { name: String(year - 1), exact: true })
+    ).toBeVisible();
+    await expect(table.getByRole('textbox')).toHaveText('Note de suivi.');
+  });
+
   test('saisit une nouvelle note après un seul clic et la conserve au rechargement', async ({
     page,
     collectivites,
@@ -107,7 +199,7 @@ test.describe('Saisie des notes de suivi', () => {
       });
       await yearOption.click();
       await yearSaved;
-      await expect(yearOption).not.toBeVisible();
+      await expect(yearOption).toBeHidden();
 
       await editor.click();
       await page.keyboard.press('Home');
