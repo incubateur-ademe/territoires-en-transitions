@@ -13,3 +13,10 @@ export const actionCategorieEnumSchema = z.enum([
 ]);
 
 export type ActionCategorie = z.infer<typeof actionCategorieEnumSchema>;
+
+/** Libellés des phases, affichés dans l'application et dans les exports */
+export const actionCategorieLabels: Record<ActionCategorie, string> = {
+  [ActionCategorieEnum.BASES]: "S'engager",
+  [ActionCategorieEnum.MISE_EN_OEUVRE]: 'Concrétiser',
+  [ActionCategorieEnum.EFFETS]: 'Mesurer les effets',
+};
