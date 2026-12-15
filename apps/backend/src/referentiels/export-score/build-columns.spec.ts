@@ -630,4 +630,59 @@ describe('buildColumns', () => {
       );
     });
   });
+
+  describe('colonnes pilotes et services', () => {
+    const columns = buildColumns(ExportMode.SINGLE_SNAPSHOT, 'cae');
+    const getValue = (
+      title: string,
+      row: ScoreRow,
+      data: ScoreComparisonData
+    ) =>
+      columns
+        .find((col) => col.title === title)
+        ?.getValue({ data, scoreRow: row, scoreRowIndex: 0, rowIndex: 8 });
+
+    const total = createScoreRow('cae', ActionTypeEnum.REFERENTIEL, {});
+    const mesure = createScoreRow('cae_1.1.1', ActionTypeEnum.ACTION, {});
+    const sousMesure = createScoreRow(
+      'cae_1.1.1.1',
+      ActionTypeEnum.SOUS_ACTION,
+      {}
+    );
+    const tache = createScoreRow('cae_1.1.1.1.1', ActionTypeEnum.TACHE, {});
+    const rows = [total, mesure, sousMesure, tache];
+
+    const pilote = { nom: 'Camille Martin', userId: null, tagId: 1 };
+    const service = { id: 1, nom: 'Service urbanisme', collectiviteId: 1 };
+    const data: ScoreComparisonData = {
+      ...createScoreComparisonData(undefined, rows),
+      pilotes: Object.fromEntries(rows.map((r) => [r.actionId, [pilote]])),
+      services: Object.fromEntries(rows.map((r) => [r.actionId, [service]])),
+    };
+
+    it("n'affiche les pilotes et services que sur les mesures", () => {
+      expect(getValue('Personnes pilotes', mesure, data)).toBe(
+        'Camille Martin'
+      );
+      expect(getValue('Services ou Directions pilotes', mesure, data)).toBe(
+        'Service urbanisme'
+      );
+    });
+
+    it('laisse vides les colonnes pilotes et services de la ligne Total', () => {
+      expect(getValue('Personnes pilotes', total, data)).toBe('');
+      expect(getValue('Services ou Directions pilotes', total, data)).toBe('');
+    });
+
+    // pas de cellule écrite, comme pour une mesure sans pilote
+    it.each([
+      ['une sous-mesure', sousMesure],
+      ['une tâche', tache],
+    ])("n'écrit pas les pilotes et services posés sur %s", (_, row) => {
+      expect(getValue('Personnes pilotes', row, data)).toBeUndefined();
+      expect(
+        getValue('Services ou Directions pilotes', row, data)
+      ).toBeUndefined();
+    });
+  });
 });
