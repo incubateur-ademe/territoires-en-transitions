@@ -1,6 +1,7 @@
 import {
   Dataset,
   ReactECharts,
+  makeLegendDataInDatasetOrder,
   makeLineSeries,
   makeOption,
   makeStackedSeries,
@@ -48,7 +49,11 @@ export const GrapheTousSecteurs = ({
   }
 
   const option = makeOption({
-    option: { dataset, series },
+    option: {
+      dataset,
+      series,
+      legend: { data: makeLegendDataInDatasetOrder(series, dataset) },
+    },
     titre,
     unite,
   });
