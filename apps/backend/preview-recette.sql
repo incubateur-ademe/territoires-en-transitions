@@ -1110,3 +1110,55 @@ begin
     end if;
 end;
 $$;
+
+do $$
+declare
+    supra uuid;
+    v_petr integer;
+    v_citepa integer;
+begin
+    select id into v_petr from public.collectivite where siren = '200050938' and type = 'epci';
+    select id into supra from auth.users where email = 'supra@dodo.com';
+    if v_petr is null or supra is null then
+        return;
+    end if;
+    perform set_config('request.jwt.claim.sub', supra::text, true);
+    perform set_config('request.jwt.claims', json_build_object('sub', supra)::text, true);
+
+    insert into public.labellisation (collectivite_id, referentiel, obtenue_le, etoiles,
+                                      score_realise, score_programme)
+    select v_petr, l.referentiel::public.referentiel, l.obtenue_le::timestamp, l.etoiles,
+           l.score_realise, l.score_programme
+    from (values ('cae', '2017-06-15', 1, 33.4, 12.0),
+                 ('cae', '2021-11-23', 2, 45.8, 14.2),
+                 ('cae', '2025-10-07', 3, 52.4, 9.1),
+                 ('eci', '2019-05-20', 1, 31.0, 18.0),
+                 ('eci', '2023-12-12', 2, 49.5, 12.4))
+        as l (referentiel, obtenue_le, etoiles, score_realise, score_programme)
+    on conflict (collectivite_id, annee, referentiel) do nothing;
+
+    select id into v_citepa from public.indicateur_source_metadonnee
+    where source_id = 'citepa' order by date_version desc limit 1;
+    if v_citepa is not null then
+        insert into public.indicateur_valeur (indicateur_id, collectivite_id, date_valeur, periodicite,
+                                              metadonnee_id, resultat)
+        select d.id, v_petr, make_date(a.annee, 1, 1), 'annuelle', v_citepa,
+               round((v.valeur * a.facteur)::numeric, 1)
+        from (values ('cae_1.c', 52.0), ('cae_1.d', 27.0), ('cae_1.e', 490.0), ('cae_1.f', 1.1),
+                     ('cae_1.g', 155.0), ('cae_1.h', 0.5), ('cae_1.i', 96.0), ('cae_1.j', 0.5),
+                     ('cae_1.a', 822.1))
+            as v (identifiant, valeur)
+        cross join (values (2016, 1.06), (2018, 1.03), (2021, 1.0)) as a (annee, facteur)
+        join public.indicateur_definition d on d.identifiant_referentiel = v.identifiant
+        where not exists (select 1 from public.indicateur_valeur iv
+                          where iv.indicateur_id = d.id and iv.collectivite_id = v_petr
+                            and iv.date_valeur = make_date(a.annee, 1, 1)
+                            and iv.metadonnee_id = v_citepa);
+    end if;
+
+    insert into public.indicateur_artificialisation (collectivite_id, total, activite, habitat, mixte,
+                                                     routiere, ferroviaire, inconnue)
+    values (v_petr, 1480.0, 250.0, 1095.0, 26.0, 64.0, 0, 45.0)
+    on conflict (collectivite_id) do nothing;
+end;
+$$;
