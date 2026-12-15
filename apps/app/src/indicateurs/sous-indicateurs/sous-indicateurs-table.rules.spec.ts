@@ -2,6 +2,7 @@ import type { IndicateurTotalAtDate } from '@tet/domain/indicateurs';
 import { describe, expect, it } from 'vitest';
 import {
   buildSousIndicateursTableData,
+  countDescendantRows,
   findLatestResultatDate,
   toSousIndicateurNode,
   listSousIndicateurIdsInTableOrder,
@@ -1147,5 +1148,22 @@ describe('buildSousIndicateursTableData : parent intermédiaire à deux segmenta
     expect(data.rows.map(({ indicateurId }) => indicateurId)).toEqual([
       2, 3, 4,
     ]);
+  });
+});
+
+describe('countDescendantRows', () => {
+  const toRowKeys = (rowKeys: readonly string[]) =>
+    rowKeys.map((rowKey) => ({ rowKey }));
+
+  it('compte les enfants directs et leurs descendants, pas les lignes voisines', () => {
+    const rows = toRowKeys(['1/2', '1/2/3', '1/2/3/4', '1/2/5', '1/20', '1/6']);
+
+    expect(countDescendantRows({ rows, rowKey: '1/2' })).toBe(3);
+  });
+
+  it('renvoie 0 pour une ligne sans enfant', () => {
+    const rows = toRowKeys(['1/2', '1/20']);
+
+    expect(countDescendantRows({ rows, rowKey: '1/2' })).toBe(0);
   });
 });

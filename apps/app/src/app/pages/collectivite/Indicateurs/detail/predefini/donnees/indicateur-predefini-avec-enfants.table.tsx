@@ -170,6 +170,7 @@ const ReadyTable = ({
       isReadonly: isReadonly || !isCollectivite,
       saveValeur,
       requestDetachSousIndicateur: undefined,
+      requestDeleteSousIndicateur: undefined,
       renameSousIndicateur: undefined,
       focusedNameIndicateurId: null,
       onNameEditingEnd: doNothing,

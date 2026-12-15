@@ -97,6 +97,11 @@ export const indicateursLabels = {
   indicateurSousIndicateurDissocie: 'Le sous-indicateur a été dissocié',
   indicateurSousIndicateurDissocieErreur:
     "Le sous-indicateur n'a pas pu être dissocié",
+  indicateurSousIndicateurSupprimer: ({ label }: { label: string }) =>
+    `Supprimer ${label}`,
+  indicateurSousIndicateurSupprime: 'Le sous-indicateur a été supprimé',
+  indicateurSousIndicateurSupprimeErreur:
+    "Le sous-indicateur n'a pas pu être supprimé",
   indicateurSousIndicateurNiveau: ({ niveau }: { niveau: number }) =>
     `niveau ${niveau}`,
   indicateurSousIndicateurDeplier: ({ label }: { label: string }) =>

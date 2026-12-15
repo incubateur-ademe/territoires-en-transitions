@@ -134,6 +134,35 @@ test.describe("Sous-indicateurs d'un indicateur personnalisé", () => {
     ).toBeVisible();
   });
 
+  test('Supprimer un sous-indicateur depuis sa ligne le retire du tableau après confirmation', async ({
+    page,
+    indicateurDetailPom,
+  }) => {
+    await indicateurDetailPom.goto(collectiviteId, parentId);
+
+    await page
+      .getByRole('button', { name: 'Créer un sous-indicateur' })
+      .first()
+      .click();
+    const nom = page.getByRole('textbox', { name: 'Nom du sous-indicateur' });
+    await nom.fill('Papier');
+    await nom.press('Enter');
+
+    const renameButton = page.getByRole('button', {
+      name: 'Renommer Papier',
+    });
+    await expect(renameButton).toBeVisible();
+
+    await renameButton.hover();
+    await page.getByRole('button', { name: 'Supprimer Papier' }).click();
+    await page.getByRole('button', { name: 'Supprimer', exact: true }).click();
+
+    await expect(renameButton).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Renommer Ménagers' })
+    ).toBeVisible();
+  });
+
   test('Supprimer une période efface les valeurs de tous les sous-indicateurs en un seul appel', async ({
     page,
     indicateurDetailPom,

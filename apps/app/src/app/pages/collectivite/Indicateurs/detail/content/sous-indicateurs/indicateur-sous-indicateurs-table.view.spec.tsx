@@ -174,6 +174,7 @@ const renderTable = (
   const deletePeriode = vi.fn().mockResolvedValue(undefined);
   const saveCommentaires = vi.fn().mockResolvedValue(true);
   const detachSousIndicateur = vi.fn();
+  const deleteSousIndicateur = vi.fn();
   const createSousIndicateur = vi.fn();
   const renameSousIndicateur = vi.fn();
   const onNameEditingEnd = vi.fn();
@@ -187,6 +188,7 @@ const renderTable = (
         useDeclareSousIndicateursPeriodes: () => declarePeriodes,
         useDeleteSousIndicateursPeriode: () => deletePeriode,
         useDetachSousIndicateur: () => detachSousIndicateur,
+        useDeleteSousIndicateur: () => deleteSousIndicateur,
         useCreateSousIndicateur: () => createSousIndicateur,
         useRenameSousIndicateur: () => renameSousIndicateur,
         useSousIndicateursOpenData: () => new Map(),
@@ -221,12 +223,19 @@ const renderTable = (
     deletePeriode,
     saveCommentaires,
     detachSousIndicateur,
+    deleteSousIndicateur,
     createSousIndicateur,
     renameSousIndicateur,
     onNameEditingEnd,
     onCreated,
     onPrivateModeChange,
   };
+};
+
+const byDocumentOrder = (left: HTMLElement, right: HTMLElement): number => {
+  const isLeftBeforeRight =
+    left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING;
+  return isLeftBeforeRight ? -1 : 1;
 };
 
 const renderReadyTable = (
@@ -627,6 +636,79 @@ describe('IndicateurSousIndicateursTable', () => {
     fireEvent.click(screen.getByRole('button', { name: appLabels.annuler }));
 
     expect(detachSousIndicateur).not.toHaveBeenCalled();
+  });
+
+  it('demande confirmation avant de supprimer le sous-indicateur de la ligne, puis le supprime en gardant ses éventuels sous-indicateurs', () => {
+    const { deleteSousIndicateur } = renderReadyTable(
+      toData({ totalCells: COMPLETE_TOTAL_CELLS }),
+      { canMutateIndicateur: true }
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: appLabels.indicateurSousIndicateurSupprimer({ label: 'Papier' }),
+      })
+    );
+
+    expect(deleteSousIndicateur).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: appLabels.supprimer }));
+
+    expect(deleteSousIndicateur).toHaveBeenCalledWith({
+      indicateurId: 6,
+      sousIndicateurs: 'conserver',
+    });
+  });
+
+  it('ne supprime rien quand la confirmation est annulée', () => {
+    const { deleteSousIndicateur } = renderReadyTable(
+      toData({ totalCells: COMPLETE_TOTAL_CELLS }),
+      { canMutateIndicateur: true }
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: appLabels.indicateurSousIndicateurSupprimer({ label: 'Papier' }),
+      })
+    );
+    fireEvent.click(screen.getByRole('button', { name: appLabels.annuler }));
+
+    expect(deleteSousIndicateur).not.toHaveBeenCalled();
+  });
+
+  it('range les actions de la ligne dans l’ordre : ouvrir, dissocier, supprimer', () => {
+    renderReadyTable(toData({ totalCells: COMPLETE_TOTAL_CELLS }), {
+      canMutateIndicateur: true,
+    });
+
+    const actions = [
+      screen.getByRole('button', {
+        name: appLabels.indicateurSousIndicateurSupprimer({ label: 'Papier' }),
+      }),
+      screen.getByRole('button', {
+        name: appLabels.indicateurSousIndicateurDissocier({ label: 'Papier' }),
+      }),
+      screen.getByRole('link', {
+        name: appLabels.indicateurSousIndicateurOuvrir({ label: 'Papier' }),
+      }),
+    ].toSorted(byDocumentOrder);
+
+    expect(actions.map((action) => action.getAttribute('aria-label'))).toEqual([
+      appLabels.indicateurSousIndicateurOuvrir({ label: 'Papier' }),
+      appLabels.indicateurSousIndicateurDissocier({ label: 'Papier' }),
+      appLabels.indicateurSousIndicateurSupprimer({ label: 'Papier' }),
+    ]);
+  });
+
+  it('ne propose pas la suppression quand on ne peut pas modifier le sous-indicateur', () => {
+    renderReadyTable(toData({ totalCells: COMPLETE_TOTAL_CELLS }), {
+      canMutateIndicateur: false,
+    });
+
+    expect(
+      screen.queryByRole('button', {
+        name: appLabels.indicateurSousIndicateurSupprimer({ label: 'Papier' }),
+      })
+    ).toBeNull();
   });
 
   it('propose la dissociation sur chaque ligne de sous-indicateur visible, pas sur le total', () => {

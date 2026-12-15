@@ -136,6 +136,7 @@ const renderDonnees = (
               useDeclareSousIndicateursPeriodes: () => vi.fn(),
               useDeleteSousIndicateursPeriode: () => vi.fn(),
               useDetachSousIndicateur: () => vi.fn(),
+              useDeleteSousIndicateur: () => vi.fn(),
               useCreateSousIndicateur: () => createSousIndicateur,
               useRenameSousIndicateur: () => vi.fn(),
               useSousIndicateursOpenData: () => new Map(),

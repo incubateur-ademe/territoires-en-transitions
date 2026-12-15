@@ -196,6 +196,7 @@ const renderTable = ({
               useDeclareSousIndicateursPeriodes: () => vi.fn(),
               useDeleteSousIndicateursPeriode: () => deletePeriode,
               useDetachSousIndicateur: () => vi.fn(),
+              useDeleteSousIndicateur: () => vi.fn(),
               useCreateSousIndicateur: () => vi.fn(),
               useRenameSousIndicateur: () => vi.fn(),
               useSousIndicateursOpenData: () => openDataOfChildren,
