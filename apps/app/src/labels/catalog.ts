@@ -670,7 +670,6 @@ export const appLabels = {
   aucuneNotesSuivi: 'Aucune note de suivi pour le moment',
   aucuneNotesSuiviDescription:
     "Ajoutez des notes pour documenter le suivi et l'avancement de votre fiche action.",
-  actionsLiees: 'Actions liées',
 
   noteHeaderAuteurDate: 'Auteur/Date',
   documentsAssocies: 'Documents associés',

@@ -1,4 +1,5 @@
 import {
+  ACTIONS_LIEES_LABEL,
   AI_PLAN_IMPORT_PROFILE_LABELS,
   AiPlanImportProfile,
   AiPlanImportProfileEnum,
@@ -110,6 +111,7 @@ export const plansLabels = {
 
   /** Action */
   action: plural({ one: 'action', other: 'actions' }),
+  actionsLiees: ACTIONS_LIEES_LABEL,
   ficheNavigation: 'Navigation entre les actions du plan',
   ficheNavigationPrecedente: 'Action précédente',
   ficheNavigationSuivante: 'Action suivante',

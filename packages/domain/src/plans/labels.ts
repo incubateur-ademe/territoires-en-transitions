@@ -9,6 +9,7 @@ export const AI_PLAN_IMPORT_PROFILE_LABELS = {
   [AiPlanImportProfileEnum.ELECTRIFICATION]: 'Électrification',
 } as const satisfies Record<AiPlanImportProfile, string>;
 
+export const ACTIONS_LIEES_LABEL = 'Actions liées';
 export const SANS_PRIORITE_LABEL = 'Sans priorité' as const;
 export const SANS_STATUT_LABEL = 'Sans statut' as const;
 export const SANS_FINANCEUR_TAG_LABEL = 'Sans financeur';
