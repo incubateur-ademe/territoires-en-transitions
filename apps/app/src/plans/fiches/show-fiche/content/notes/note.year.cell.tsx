@@ -1,5 +1,5 @@
 import { getYearsOptions } from '@/app/utils/get-years-options';
-import { Select, TableCell } from '@tet/ui';
+import { Badge, Select, TableCell } from '@tet/ui';
 import { Controller } from 'react-hook-form';
 import { useNoteForm } from './note-form.context';
 
@@ -29,6 +29,11 @@ export const NoteYearCell = () => {
               <Select
                 options={yearsOptions}
                 values={fieldValue}
+                custom={{
+                  renderValueItem: ({ label }) => (
+                    <Badge title={label} type="outlined" />
+                  ),
+                }}
                 onChange={(selectedYear) => {
                   if (selectedYear) {
                     onChange(selectedYear as number);
