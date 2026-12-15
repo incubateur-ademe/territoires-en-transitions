@@ -123,7 +123,7 @@ export const IndicateurObjectifCard = ({
           {titre}
         </Link>
         <div
-          className="ml-auto flex shrink-0 items-start gap-1"
+          className="ml-auto flex shrink-0 items-center gap-1"
           data-html2canvas-ignore
         >
           {poignee}

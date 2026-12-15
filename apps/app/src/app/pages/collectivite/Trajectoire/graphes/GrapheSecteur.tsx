@@ -10,6 +10,7 @@ import {
   Dataset,
   PALETTE_LIGHT,
   ReactECharts,
+  makeLegendDataInDatasetOrder,
   makeLineSeries,
   makeOption,
   makeStackedSeries,
@@ -66,6 +67,7 @@ export const GrapheSecteur = ({
     option: {
       dataset,
       series,
+      legend: { data: makeLegendDataInDatasetOrder(series, dataset) },
     },
     titre,
     unite,

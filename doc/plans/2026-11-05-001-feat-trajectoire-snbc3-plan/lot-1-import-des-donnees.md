@@ -50,13 +50,13 @@ La correspondance a été tranchée le 04/11 dans la page Notion « Correspondan
 | `cae_1.csc` | −(`emi_CSC_beccs_en` + `emi_CSC_beccs_ind` + `emi_CSC_dac`) | Signe inversé : TeT stocke les captages en positif (Q5). Non recalé. |
 | `cae_1.aa` (sans formule) | Σ des codes `emi_*` renseignés et non ignorés, dans leur signe natif | Net = brut − séquestration − captage (Q6). Hexagone seulement. |
 | **Séquestration** (kteq CO2, signe inversé) | | |
-| `cae_63.b` | −(`emi_UTCATF_for` + `emi_UTCATF_solfor`) | Sols forestiers ajoutés aux forêts (Q4). `solfor` n'est pas recalé. |
+| `cae_63.b` | −`emi_UTCATF_for` | Sans les sols forestiers, hors bilan (voir ignorés). |
 | `cae_63.ca` | −`emi_UTCATF_cult` | Émission nette : valeur négative. |
 | `cae_63.cb` | −`emi_UTCATF_prai` | |
 | `cae_63.da` | −`emi_UTCATF_zohu` | |
 | `cae_63.db` | −`emi_UTCATF_arti` | Émission nette : valeur négative. |
 | `cae_63.e` | −`emi_UTCATF_prbo` | |
-| ignorés | `emi_UTCATF_aut`, `emi_UTCATF_bar` | Non importés, et exclus de `cae_1.aa` (Q4, Q6). |
+| ignorés | `emi_UTCATF_aut`, `emi_UTCATF_bar`, `emi_UTCATF_solfor` | Non importés, et exclus de `cae_1.aa` (Q4, Q6). Les sols forestiers sont hors comptabilité GES officielle du CITEPA : laissés hors bilan, revient sur la décision initiale de Q4. |
 | `cae_63.cc`, `cae_63.cd` | aucun | Vignes et vergers : restent vides. |
 | **Consommation** (GWh) | | |
 | `cae_2.ea` / `cae_2.eb` | `cons_res_ch_MI` / `cons_res_ch_LC` | |
@@ -129,10 +129,10 @@ Elles ne servent qu'à l'import : elles sont placées avec lui, pas dans `packag
   6. `objectifCommentaire` est construit par indicateur (voir ci-dessous).
 - `build-snbc3-valeurs.spec.ts` doit couvrir :
   - les agrégations : élevage (4 codes), routier, climatisation, `cons_csc` + `cons_ind_ind_autres` → `cae_2.kg` ;
-  - les signes de `cae_63.b` (`for` + `solfor`) et de `cae_1.csc`, et le ×1000 ;
+  - les signes de `cae_63.b` (`for` seul) et de `cae_1.csc`, et le ×1000 ;
   - un NaN qui n'est pas converti en 0, et l'omission de `cae_2.g` ;
   - `cae_1.aa` présent dans l'Hexagone et absent aux DROM ;
-  - `bar` et `aut` ignorés, et le rejet d'un code inconnu ;
+  - `bar`, `aut` et `solfor` ignorés, et le rejet d'un code inconnu ;
   - les trois formes du commentaire ;
   - la complétude : chaque code est mappé ou ignoré, et chaque cible est un `identifiant` connu du CSV sample.
 

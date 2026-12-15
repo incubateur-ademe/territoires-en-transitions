@@ -8,6 +8,8 @@ import { PreuveEssential } from '@tet/domain/collectivites';
 import {
   ActionAdaptationNiveau,
   ActionAdaptationNiveauEnum,
+  ActionCategorie,
+  actionCategorieLabels,
   ActionTypeEnum,
   getIdentifiantFromActionId,
   getParentId,
@@ -24,6 +26,9 @@ import { htmlToText } from '@tet/domain/utils';
 import { round, toMerged } from 'es-toolkit';
 import { CellFormulaValue, Style } from 'exceljs';
 import * as Utils from '../../utils/excel/export-excel.utils';
+
+const getPhaseLabel = (categorie: ActionCategorie | null | undefined) =>
+  categorie ? actionCategorieLabels[categorie] : '';
 
 /** Clé permettant de retrouver l'index d'une colonne points/scores */
 type ColumnScoreKey =
@@ -94,6 +99,7 @@ function isTotalRow(scoreRow: ScoreRow) {
 // largeurs des colonnes
 const WIDTH_SMALL = 12;
 const WIDTH_MEDIUM = 50;
+const WIDTH_PHASE = 16;
 
 const AVANCEMENT_TO_LABEL: Record<StatutAvancementCreate, string> = {
   [StatutAvancementEnum.NON_RENSEIGNE]: 'Non renseigné',
@@ -245,11 +251,11 @@ export function buildColumns(
       title: 'Phase',
       colProps: {
         style: { alignment: Utils.ALIGN_CENTER },
-        width: WIDTH_SMALL,
+        width: WIDTH_PHASE,
       },
       headCellProps: { style: Utils.HEADING2 },
       getValue: ({ scoreRow: row }) =>
-        Utils.capitalize(row.score1.categorie || row.score2?.categorie),
+        getPhaseLabel(row.score1.categorie || row.score2?.categorie),
     },
     // le potentiel max n'a pas de sens pour les nouveaux référentiels (mesures
     // alternatives), qui ont à la place les colonnes volets/thématiques/adaptation
@@ -276,8 +282,10 @@ export function buildColumns(
         width: WIDTH_MEDIUM,
       },
       headCellProps: { style: Utils.HEADING2 },
+      // pilotes et services ne se saisissent qu'au niveau mesure : les lignes
+      // posées en base sur d'autres niveaux (sous-mesures…) sont ignorées
       getValue: ({ scoreRow: row, data }) =>
-        isTotalRow(row) ? '' : formatNoms(data.pilotes[row.actionId]),
+        isTotalRow(row) ? '' : formatNomsMesure(row, data.pilotes),
     },
     {
       title: 'Services ou Directions pilotes',
@@ -287,7 +295,7 @@ export function buildColumns(
       },
       headCellProps: { style: Utils.HEADING2 },
       getValue: ({ scoreRow: row, data }) =>
-        isTotalRow(row) ? '' : formatNoms(data.services[row.actionId]),
+        isTotalRow(row) ? '' : formatNomsMesure(row, data.services),
     },
     {
       title: 'Documents liés',
@@ -596,6 +604,15 @@ function formatPreuves(preuves?: PreuveEssential[]): string | undefined {
 /** Formate les nom/prénom des personnes */
 function formatNoms(personnes: { nom: string }[]) {
   return personnes?.map((p) => p.nom).join(', ');
+}
+
+/** Noms des pilotes ou services d'une mesure : rien sur les autres niveaux */
+function formatNomsMesure(
+  row: ScoreRow,
+  nomsByActionId: Record<string, { nom: string }[]>
+) {
+  if (row.actionType !== ActionTypeEnum.ACTION) return undefined;
+  return formatNoms(nomsByActionId[row.actionId]);
 }
 
 /** Formate l'état d'avancement associé à une ligne */

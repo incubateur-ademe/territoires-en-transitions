@@ -1,3 +1,4 @@
+import { actionCategorieLabels } from '@tet/domain/referentiels';
 import { plural } from '@tet/ui/labels/plural';
 
 export const referentielsLabels = {
@@ -131,9 +132,9 @@ export const referentielsLabels = {
   },
 
   /** Sous-mesures */
-  phaseBases: "S'engager",
-  phaseMiseEnOeuvre: 'Concrétiser',
-  phaseEffets: 'Mesurer les effets',
+  phaseBases: actionCategorieLabels.bases,
+  phaseMiseEnOeuvre: actionCategorieLabels['mise en œuvre'],
+  phaseEffets: actionCategorieLabels.effets,
   pasDocumentAttenduSousAction:
     'Aucun document attendu pour cette sous-mesure du référentiel',
 

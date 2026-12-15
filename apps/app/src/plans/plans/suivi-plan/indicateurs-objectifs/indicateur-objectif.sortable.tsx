@@ -36,7 +36,7 @@ export const IndicateurObjectifSortable = ({
       type="button"
       aria-label={appLabels.indicateursObjectifsDeplacer}
       className={cn(
-        'mt-0.5 shrink-0 cursor-grab touch-none text-grey-7 transition-opacity hover:text-primary-9 active:cursor-grabbing',
+        'flex shrink-0 cursor-grab touch-none text-grey-7 transition-opacity hover:text-primary-9 active:cursor-grabbing',
         // visible au survol de la carte, au focus clavier, et pendant le glissement
         isDragging
           ? 'opacity-100'

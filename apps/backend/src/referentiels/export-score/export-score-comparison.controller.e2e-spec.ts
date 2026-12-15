@@ -369,7 +369,7 @@ describe('Referentiels scoring routes', () => {
       '1.1.1',
       "S'engager politiquement et mettre en place des moyens",
       expect.any(String),
-      'Bases',
+      "S'engager",
       6,
       6,
       { formula: 'F11*H11' },
@@ -605,7 +605,7 @@ Pourcentage indicatif Fait en 2020 de 100% calculé si 300 kg/hab en 2020 (sourc
       '1.1.1.1',
       'Formaliser la vision et les engagements',
       undefined,
-      'Bases',
+      "S'engager",
       0.6,
       0.6,
       {

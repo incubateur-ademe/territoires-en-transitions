@@ -1,17 +1,22 @@
+import { addTestCollectiviteAndUser } from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
 import {
   getAuthUser,
   getAuthUserFromUserCredentials,
   getTestApp,
+  getTestDatabase,
   getTestRouter,
   YALA_DADA,
   YOLO_DODO,
 } from '@tet/backend/test';
 import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
 import { TrpcRouter } from '@tet/backend/utils/trpc/trpc.router';
+import { CollectiviteRole } from '@tet/domain/users';
 import { allSectionKeys } from '@tet/pdf-components';
-import { FICHE_ACTION_PDF_EXPORT_CONFIG } from './fiche-action-pdf-export.config';
 import { randomUUID } from 'node:crypto';
+import { extractText } from 'unpdf';
+import { onTestFinished } from 'vitest';
 import { createFiche, createFiches, createPlan } from '../fiches.test-fixture';
+import { FICHE_ACTION_PDF_EXPORT_CONFIG } from './fiche-action-pdf-export.config';
 
 let router: TrpcRouter;
 let yoloDodo: AuthenticatedUser;
@@ -89,13 +94,25 @@ describe('generatePdf', () => {
     expect(buffer.length).toBeGreaterThan(1000);
   }, 30_000);
 
-  it('returns a smaller PDF when most sections are disabled', async () => {
-    const caller = router.createCaller({ user: yoloDodo });
+  it('includes the linked actions heading and cards only when the section is enabled', async () => {
+    const { collectivite, user, cleanup } = await addTestCollectiviteAndUser(
+      await getTestDatabase(),
+      { user: { role: CollectiviteRole.ADMIN } }
+    );
+    onTestFinished(cleanup);
+    const caller = router.createCaller({
+      user: getAuthUserFromUserCredentials(user),
+    });
 
+    const titreFicheLiee = 'Créer une piste cyclable';
+    const ficheLieeId = await createFiche({
+      caller,
+      ficheInput: { collectiviteId: collectivite.id, titre: titreFicheLiee },
+    });
     const ficheId = await createFiche({
       caller,
       ficheInput: {
-        collectiviteId: COLLECTIVITE_ID,
+        collectiviteId: collectivite.id,
         titre: 'Test export PDF - sections minimales',
         statut: 'En cours',
       },
@@ -106,7 +123,8 @@ describe('generatePdf', () => {
       ficheFields: {
         description:
           "Description longue pour tester que la section intro est bien prise en compte dans l'export PDF. Cette description contient suffisamment de texte pour que le PDF soit significativement plus gros quand la section est activée. Le suivi et l'animation du COT demande des moyens humains pour mettre en oeuvre l'ensemble des actions à piloter directement, assurer le suivi des actions pilotées par les collègues ou d'autres acteurs, animer le Comité de pilotage, assurer la mobilisation des élus.",
-        pilotes: [{ userId: yoloDodo.id }],
+        pilotes: [{ userId: user.id }],
+        fichesLiees: [{ id: ficheLieeId }],
       },
       isNotificationEnabled: false,
     });
@@ -130,6 +148,16 @@ describe('generatePdf', () => {
 
     expect(minimalBuffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
     expect(minimalBuffer.length).toBeLessThan(fullBuffer.length);
+
+    const { text: pages } = await extractText(new Uint8Array(fullBuffer));
+    const linkedPage = pages.find((page) => page.includes('ACTIONS LIÉES'));
+    expect(linkedPage).toContain(titreFicheLiee);
+
+    const { text } = await extractText(new Uint8Array(minimalBuffer), {
+      mergePages: true,
+    });
+    expect(text).not.toContain('ACTIONS LIÉES');
+    expect(text).not.toContain(titreFicheLiee);
   }, 60_000);
 
   it('returns a valid PDF without sections (defaults to all)', async () => {

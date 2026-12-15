@@ -69,7 +69,7 @@ export const NavigationTabs = ({ children }: { children: React.ReactNode }) => {
       id: 'budget',
     },
     {
-      label: `Actions liées ${
+      label: `${appLabels.actionsLiees} ${
         actionsLiees.count > 0 ? `(${actionsLiees.count})` : ''
       }`,
       isVisible:

@@ -1,4 +1,4 @@
-import { FicheWithRelations } from '@tet/domain/plans';
+import { ACTIONS_LIEES_LABEL, FicheWithRelations } from '@tet/domain/plans';
 import { preset } from '../ui-compat';
 import classNames from 'classnames';
 import { format, isBefore, startOfToday } from 'date-fns';
@@ -171,13 +171,15 @@ const FichesLiees = ({ fichesLiees }: FichesLieesProps) => {
   return (
     <Stack gap={2.5}>
       <Stack wrap={false}>
-        {firstFichesList.length > 0 && (
-          <Stack gap={2.5} direction="row" className="flex-wrap">
-            {firstFichesList.map((ficheLiee) => (
-              <FicheLieeCard key={ficheLiee.id} ficheLiee={ficheLiee} />
-            ))}
-          </Stack>
-        )}
+        <Divider className="mt-2" />
+        <Title variant="h5" className="text-primary-8 uppercase">
+          {ACTIONS_LIEES_LABEL}
+        </Title>
+        <Stack gap={2.5} direction="row" className="flex-wrap">
+          {firstFichesList.map((ficheLiee) => (
+            <FicheLieeCard key={ficheLiee.id} ficheLiee={ficheLiee} />
+          ))}
+        </Stack>
       </Stack>
       {otherFichesList.length > 0 && (
         <Stack gap={2.5} direction="row" className="flex-wrap">

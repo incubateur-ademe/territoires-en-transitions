@@ -85,6 +85,7 @@ export {
   getYear,
   listYearTickValues,
   makeLegendData,
+  makeLegendDataInDatasetOrder,
   makeLineSeries,
   makeOption,
   makeReferenceSeries,

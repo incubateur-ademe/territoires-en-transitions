@@ -20,6 +20,7 @@ vpn_peers = {
   "gael.servaud"     = { public_key = "Uo4B4FlZouOnR0FnXMk1wZKufk4bHXZHndIljfkBCG0=", address = "10.99.0.4" }
   "marc.rutkowski"   = { public_key = "OZinK1VP3AXdZjyR4Dk6L2xY2uuwSJUpOjsZpbUD7jE=", address = "10.99.0.5" }
   "leny.bernard"     = { public_key = "/jXDJNDIYUVgOhPCKNRtBVH5j6v1Rh3GNBnsez4YTWw=", address = "10.99.0.6" }
+  "emilien.escalle"  = { public_key = "ak1gKOjDd17tQAY6LsqbddD8XZP6viQo6lkzjSA86D8=", address = "10.99.0.7" }
 }
 
 # Clés SSH publiques des opérateurs qui administrent la passerelle
