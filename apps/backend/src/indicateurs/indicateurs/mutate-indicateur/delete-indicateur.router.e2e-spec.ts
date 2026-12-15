@@ -143,6 +143,41 @@ describe('DeleteIndicateurRouter', () => {
       );
     });
 
+    test('supprime tous les descendants quand on demande de tout supprimer', async () => {
+      const { caller, parentId, firstChildId, secondChildId } =
+        await createParentWithTwoChildren();
+      const grandChildId = await caller.indicateurs.indicateurs.create({
+        collectiviteId: collectivite.id,
+        titre: 'Papier',
+        parentId: firstChildId,
+      });
+      const unrelatedId = await caller.indicateurs.indicateurs.create({
+        collectiviteId: collectivite.id,
+        titre: 'Autonome',
+        unite: 't',
+      });
+
+      await caller.indicateurs.indicateurs.delete({
+        indicateurId: parentId,
+        collectiviteId: collectivite.id,
+        sousIndicateurs: 'supprimer',
+      });
+
+      const remaining = await databaseService.db
+        .select({ id: indicateurDefinitionTable.id })
+        .from(indicateurDefinitionTable)
+        .where(
+          inArray(indicateurDefinitionTable.id, [
+            parentId,
+            firstChildId,
+            secondChildId,
+            grandChildId,
+            unrelatedId,
+          ])
+        );
+      expect(remaining).toEqual([{ id: unrelatedId }]);
+    });
+
     test('refuse la lecture sans le droit de supprimer', async () => {
       const { parentId } = await createParentWithTwoChildren();
       const other = await addTestCollectiviteAndUser(databaseService, {

@@ -894,7 +894,7 @@ describe('IndicateurSousIndicateursTable', () => {
     ).toBeDefined();
   });
 
-  it('garde un lien vers la page du sous-indicateur quand son nom est éditable', () => {
+  it('garde un lien vers la page du sous-indicateur qui a des enfants quand son nom est éditable', () => {
     renderReadyTable(toData({ totalCells: COMPLETE_TOTAL_CELLS }), {
       canMutateIndicateur: true,
     });
@@ -902,16 +902,28 @@ describe('IndicateurSousIndicateursTable', () => {
     expect(
       screen
         .getByRole('link', {
-          name: appLabels.indicateurSousIndicateurOuvrir({ label: 'Papier' }),
+          name: appLabels.indicateurSousIndicateurOuvrir({ label: 'Ménagers' }),
         })
         .getAttribute('href')
     ).toBe(
       makeCollectiviteIndicateursUrl({
         collectiviteId: COLLECTIVITE_ID,
         indicateurView: 'perso',
-        indicateurId: 6,
+        indicateurId: 2,
       })
     );
+  });
+
+  it("ne propose aucun lien vers la page d'un sous-indicateur feuille, qui se renseigne dans le tableau", () => {
+    renderReadyTable(toData({ totalCells: COMPLETE_TOTAL_CELLS }), {
+      canMutateIndicateur: true,
+    });
+
+    expect(
+      screen.queryByRole('link', {
+        name: appLabels.indicateurSousIndicateurOuvrir({ label: 'Papier' }),
+      })
+    ).toBeNull();
   });
 
   it("ne propose pas de renommer sans le droit de modifier l'indicateur", () => {
@@ -1207,19 +1219,18 @@ describe('IndicateurSousIndicateursTable', () => {
     expect(within(secondYearCell).getByText('310')).toBeDefined();
   });
 
-  it('annonce le niveau de chaque sous-indicateur et lui donne un lien vers sa page', () => {
+  it('annonce le niveau de chaque sous-indicateur et donne un lien vers sa page à ceux qui ont des enfants', () => {
     renderReadyTable(toData({ totalCells: COMPLETE_TOTAL_CELLS }));
     expandAll();
+
+    expect(
+      within(getRowOf(/^Bouteilles niveau 4/)).queryByRole('link')
+    ).toBeNull();
 
     const expectedRows = [
       { rowHeader: /^Ménagers niveau 1/, label: 'Ménagers', indicateurId: 2 },
       { rowHeader: /^Ordures niveau 2/, label: 'Ordures', indicateurId: 3 },
       { rowHeader: /^Verre niveau 3/, label: 'Verre', indicateurId: 4 },
-      {
-        rowHeader: /^Bouteilles niveau 4/,
-        label: 'Bouteilles',
-        indicateurId: 5,
-      },
     ];
     expect(
       expectedRows.map(({ rowHeader, label }) =>
