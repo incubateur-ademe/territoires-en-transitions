@@ -85,6 +85,17 @@ output "pg_private_connection_uri" {
   sensitive   = true
 }
 
+output "pg_personal_users" {
+  description = "Utilisateurs Postgres personnels créés. Lu par make team-access."
+  value       = module.postgres.personal_users
+}
+
+output "pg_personal_user_passwords" {
+  description = "Mot de passe de chaque utilisateur personnel : terraform output -json pg_personal_user_passwords | jq -r .<prenom_nom>, à transmettre par un canal chiffré."
+  value       = module.postgres.personal_user_passwords
+  sensitive   = true
+}
+
 output "supabase_auth_admin_password" {
   description = "Mot de passe du rôle supabase_auth_admin. À injecter dans GOTRUE_DB_DATABASE_URL. Lu par le Makefile bootstrap-supabase-auth-roles-sql."
   value       = random_password.supabase_auth_admin.result

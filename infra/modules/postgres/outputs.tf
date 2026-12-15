@@ -57,3 +57,14 @@ output "public_endpoint_port" {
   description = "Port de l'endpoint public, null s'il n'y en a pas."
   value       = try(scaleway_rdb_instance.main.load_balancer[0].port, null)
 }
+
+output "personal_users" {
+  description = "Noms des utilisateurs personnels créés sur l'instance."
+  value       = sort([for u in scaleway_rdb_user.personal : u.name])
+}
+
+output "personal_user_passwords" {
+  description = "Mot de passe de chaque utilisateur personnel, par nom."
+  value       = { for name, p in random_password.personal : name => p.result }
+  sensitive   = true
+}
