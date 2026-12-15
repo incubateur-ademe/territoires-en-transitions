@@ -14,4 +14,5 @@ alert_emails = ["alerting@territoiresentransitions.fr"]
 # Commentaire de clé : prenom.nom, pas d'e-mail (fichier public).
 server_ssh_authorized_keys = [
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINFY3vI0e/1bszOi6Qfe1nE1vZe22UrXpGH4COH8hYCM fred.arnoux",
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGgB5ATzPPKQbD3vOOAq13mm695wZ0zBkhekokHyGn/t emilien.escalle",
 ]
