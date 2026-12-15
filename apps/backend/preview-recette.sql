@@ -1162,3 +1162,189 @@ begin
     on conflict (collectivite_id) do nothing;
 end;
 $$;
+
+do $$
+declare
+    supra uuid;
+    v_bdx integer;
+    v_demarche integer;
+    v_plan integer;
+    v_type integer;
+    v_metadonnee_demo integer;
+    v_metadonnee integer;
+    v_citepa integer;
+begin
+    select id into v_bdx from public.collectivite where siren = '243300316' and type = 'epci';
+    select id into supra from auth.users where email = 'supra@dodo.com';
+    if v_bdx is null or supra is null then
+        return;
+    end if;
+    perform set_config('request.jwt.claim.sub', supra::text, true);
+    perform set_config('request.jwt.claims', json_build_object('sub', supra)::text, true);
+
+    if not exists (select 1 from public.demarche
+                   where collectivite_id = v_bdx and type = 'pcaet'
+                     and titre = 'PCAET de Bordeaux Métropole 2022-2028') then
+        insert into public.demarche (collectivite_id, type, titre, status, obligation, launched_at,
+                                     adopted_at, published_at, created_by)
+        values (v_bdx, 'pcaet', 'PCAET de Bordeaux Métropole 2022-2028', 'publie', 'obligatoire',
+                '2019-09-02', '2022-07-08', '2022-09-01', supra)
+        returning id into v_demarche;
+
+        select id into v_type from public.plan_action_type
+        where type = 'Plan Climat Air Énergie Territorial' order by id limit 1;
+
+        insert into public.axe (nom, collectivite_id, parent, modified_by, type, date_debut, date_fin)
+        values ('Plan Climat de Bordeaux Métropole 2022-2028', v_bdx, null, supra, v_type,
+                '2022-07-08', '2028-12-31')
+        returning id into v_plan;
+        update public.axe set plan = v_plan where id = v_plan;
+
+        insert into public.axe (nom, collectivite_id, parent, plan, modified_by)
+        select a.nom, v_bdx, v_plan, v_plan, supra
+        from (values ('1 - Sobriété et rénovation des bâtiments'),
+                     ('2 - Mobilités décarbonées'),
+                     ('3 - Énergies renouvelables et réseaux de chaleur'),
+                     ('4 - Adaptation et nature en ville')) as a (nom);
+
+        insert into public.demarche_plan_action (demarche_id, plan_action_id, created_by)
+        values (v_demarche, v_plan, supra);
+
+        insert into public.personne_tag (nom, collectivite_id, created_by)
+        values ('Direction énergie écologie et développement durable', v_bdx, supra),
+               ('Direction des mobilités', v_bdx, supra),
+               ('Direction de la nature', v_bdx, supra)
+        on conflict do nothing;
+
+        alter table public.fiche_action disable trigger save_history;
+        with v (titre, axe_nom, pilote, statut, priorite, jauge, debut, fin) as (
+            values
+            ('Rénover 11 500 logements avec la plateforme de la rénovation', '1 - Sobriété et rénovation des bâtiments',
+             'Direction énergie écologie et développement durable', 'En cours', 'Élevé', 60, '2022-09-01', '2026-12-31'),
+            ('Atteindre les objectifs du décret tertiaire sur le patrimoine métropolitain', '1 - Sobriété et rénovation des bâtiments',
+             'Direction énergie écologie et développement durable', 'En cours', 'Moyen', 35, '2023-01-01', '2030-12-31'),
+            ('Déployer le Réseau Vélo Express', '2 - Mobilités décarbonées',
+             'Direction des mobilités', 'En cours', 'Élevé', 45, '2022-03-01', '2028-12-31'),
+            ('Lancer les lignes de bus express', '2 - Mobilités décarbonées',
+             'Direction des mobilités', 'En retard', 'Élevé', 25, '2023-01-01', '2026-06-30'),
+            ('Mettre en place la zone à faibles émissions', '2 - Mobilités décarbonées',
+             'Direction des mobilités', 'Réalisé', 'Moyen', 100, '2022-01-01', '2025-01-01'),
+            ('Étendre les réseaux de chaleur urbains', '3 - Énergies renouvelables et réseaux de chaleur',
+             'Direction énergie écologie et développement durable', 'En cours', 'Élevé', 50, '2022-09-01', '2028-12-31'),
+            ('Équiper 100 toitures publiques en photovoltaïque', '3 - Énergies renouvelables et réseaux de chaleur',
+             'Direction énergie écologie et développement durable', 'À venir', 'Moyen', 0, '2026-01-01', '2028-12-31'),
+            ('Végétaliser les cours d''écoles et de crèches', '4 - Adaptation et nature en ville',
+             'Direction de la nature', 'Réalisé', 'Moyen', 100, '2021-09-01', '2024-08-31'),
+            ('Réduire l''éclairage nocturne avec la trame noire', '4 - Adaptation et nature en ville',
+             'Direction de la nature', 'En pause', 'Bas', 20, '2023-03-01', '2027-12-31'),
+            ('Étudier la renaturation des berges de la Garonne', '4 - Adaptation et nature en ville',
+             'Direction de la nature', 'A discuter', 'Bas', 5, null, null)
+        ),
+        f as (
+            insert into public.fiche_action (titre, collectivite_id, statut, niveau_priorite, jauge, restreint,
+                                             date_debut, date_fin_provisoire, created_by, modified_by)
+            select v.titre, v_bdx, v.statut::public.fiche_action_statuts,
+                   v.priorite::public.fiche_action_niveaux_priorite, v.jauge, false,
+                   v.debut::timestamptz, v.fin::timestamptz, supra, supra
+            from v
+            returning id, titre
+        ),
+        fa as (
+            insert into public.fiche_action_axe (fiche_id, axe_id, created_by)
+            select f.id, a.id, supra
+            from f
+            join v on v.titre = f.titre
+            join public.axe a on a.plan = v_plan and a.nom = v.axe_nom
+            returning fiche_id
+        )
+        insert into public.fiche_action_pilote (fiche_id, tag_id, created_by)
+        select f.id, t.id, supra
+        from f
+        join v on v.titre = f.titre
+        join public.personne_tag t on t.nom = v.pilote and t.collectivite_id = v_bdx;
+        alter table public.fiche_action enable trigger save_history;
+
+        select m.metadonnee_id into v_metadonnee_demo
+        from public.demarche_pcaet_source_metadonnee m
+        join public.demarche d on d.id = m.demarche_id
+        where d.collectivite_id = 1 and d.type = 'pcaet' and m.collectivite_id = 1
+        limit 1;
+        if v_metadonnee_demo is not null then
+            insert into public.indicateur_source_metadonnee (source_id, date_version, diffuseur)
+            values ('pcaet-collectivite', '2022-07-08', 'Territoires en Transitions')
+            returning id into v_metadonnee;
+            insert into public.demarche_pcaet_source_metadonnee (demarche_id, collectivite_id, metadonnee_id)
+            values (v_demarche, v_bdx, v_metadonnee)
+            on conflict (demarche_id, collectivite_id) do update set metadonnee_id = excluded.metadonnee_id;
+            insert into public.indicateur_valeur (indicateur_id, collectivite_id, date_valeur, periodicite,
+                                                  metadonnee_id, resultat, resultat_commentaire,
+                                                  objectif, objectif_commentaire)
+            select indicateur_id, v_bdx, date_valeur, periodicite, v_metadonnee, resultat,
+                   resultat_commentaire, objectif, objectif_commentaire
+            from public.indicateur_valeur
+            where collectivite_id = 1 and metadonnee_id = v_metadonnee_demo;
+        end if;
+
+        insert into labellisation.bibliotheque_fichier (collectivite_id, hash, filename)
+        select v_bdx, 'recette-pcaet-bdx-' || p.document_id, p.filename
+        from (values
+            ('pcaet_deliberation_engagement', 'deliberation-engagement-2019.pdf'),
+            ('pcaet_diagnostic', 'diagnostic-territorial.pdf'),
+            ('pcaet_strategie_territoriale', 'strategie-territoriale.pdf'),
+            ('pcaet_plan_actions', 'programme-actions.pdf'),
+            ('pcaet_ees', 'evaluation-environnementale-strategique.pdf'),
+            ('pcaet_deliberation_adoption', 'deliberation-adoption-2022.pdf')
+        ) as p (document_id, filename)
+        on conflict do nothing;
+
+        insert into public.demarche_document (collectivite_id, demarche_id, document_id, etape, fichier_id, modified_by)
+        select v_bdx, v_demarche, p.document_id, p.etape, f.id, supra
+        from (values
+            ('pcaet_deliberation_engagement', 'amont'),
+            ('pcaet_diagnostic', 'amont'),
+            ('pcaet_strategie_territoriale', 'amont'),
+            ('pcaet_plan_actions', 'amont'),
+            ('pcaet_ees', 'amont'),
+            ('pcaet_deliberation_adoption', 'aval')
+        ) as p (document_id, etape)
+        join labellisation.bibliotheque_fichier f
+            on f.collectivite_id = v_bdx and f.hash = 'recette-pcaet-bdx-' || p.document_id
+        on conflict do nothing;
+    end if;
+
+    insert into public.labellisation (collectivite_id, referentiel, obtenue_le, etoiles,
+                                      score_realise, score_programme)
+    select v_bdx, l.referentiel::public.referentiel, l.obtenue_le::timestamp, l.etoiles,
+           l.score_realise, l.score_programme
+    from (values ('cae', '2018-06-12', 2, 44.2, 11.0),
+                 ('cae', '2022-11-29', 3, 58.7, 9.4),
+                 ('eci', '2021-04-14', 2, 47.5, 15.2),
+                 ('eci', '2025-06-03', 3, 61.0, 8.3))
+        as l (referentiel, obtenue_le, etoiles, score_realise, score_programme)
+    on conflict (collectivite_id, annee, referentiel) do nothing;
+
+    select id into v_citepa from public.indicateur_source_metadonnee
+    where source_id = 'citepa' order by date_version desc limit 1;
+    if v_citepa is not null then
+        insert into public.indicateur_valeur (indicateur_id, collectivite_id, date_valeur, periodicite,
+                                              metadonnee_id, resultat)
+        select d.id, v_bdx, make_date(a.annee, 1, 1), 'annuelle', v_citepa,
+               round((v.valeur * a.facteur)::numeric, 1)
+        from (values ('cae_1.c', 620.0), ('cae_1.d', 410.0), ('cae_1.e', 1650.0), ('cae_1.f', 90.0),
+                     ('cae_1.g', 25.0), ('cae_1.h', 45.0), ('cae_1.i', 380.0), ('cae_1.j', 140.0),
+                     ('cae_1.a', 3360.0))
+            as v (identifiant, valeur)
+        cross join (values (2016, 1.08), (2018, 1.04), (2021, 1.0)) as a (annee, facteur)
+        join public.indicateur_definition d on d.identifiant_referentiel = v.identifiant
+        where not exists (select 1 from public.indicateur_valeur iv
+                          where iv.indicateur_id = d.id and iv.collectivite_id = v_bdx
+                            and iv.date_valeur = make_date(a.annee, 1, 1)
+                            and iv.metadonnee_id = v_citepa);
+    end if;
+
+    insert into public.indicateur_artificialisation (collectivite_id, total, activite, habitat, mixte,
+                                                     routiere, ferroviaire, inconnue)
+    values (v_bdx, 1850.0, 620.0, 890.0, 70.0, 180.0, 15.0, 75.0)
+    on conflict (collectivite_id) do nothing;
+end;
+$$;
