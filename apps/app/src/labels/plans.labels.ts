@@ -948,7 +948,7 @@ export const plansLabels = {
   indicateursObjectifsInfobulleRestant: (annee: number, part: string): string =>
     `Restant pour l'objectif ${annee} : ${part}`,
   indicateursObjectifsTendanceFormule: (annees: number): string =>
-    `La tendance est la variation moyenne par an des résultats des ${annees} dernières années, prolongée jusqu'à l'année de l'objectif. Le pourcentage est la part du chemin, entre la valeur de départ et l'objectif, qui serait faite à ce rythme. Plus l'échéance est lointaine, plus l'estimation est incertaine : les pointillés s'espacent et s'estompent.`,
+    `La tendance prolonge jusqu'à l'année d'objectif la variation moyenne annuelle des ${annees} dernières années. Le pourcentage indique la part du chemin vers l'objectif parcourue à ce rythme.`,
   indicateursObjectifsSurvolTendance: 'Au rythme actuel',
   indicateursObjectifsAucun:
     "Aucun indicateur n'est lié aux actions ou aux axes de ce plan.",
