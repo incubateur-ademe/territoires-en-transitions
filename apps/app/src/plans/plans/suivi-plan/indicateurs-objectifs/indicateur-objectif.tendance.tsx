@@ -161,6 +161,7 @@ export const IndicateurObjectifTendance = ({
             aria-valuenow={Math.round(chemin * 100)}
             aria-valuetext={lignes.map(({ libelle }) => libelle).join(', ')}
             className="relative h-3.5 cursor-help rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-7"
+            data-test="plans.suivi.indicateurs-objectifs.tendance-jauge"
           >
             <div className="absolute inset-x-0 top-0.5 h-2.5 overflow-hidden rounded-full bg-primary-2">
               <div
