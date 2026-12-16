@@ -409,7 +409,7 @@ describe('IndicateurObjectifSparkline : tendance', () => {
     });
 
     const ligne = container.querySelector('[data-test$="tendance-ligne"]');
-    expect(ligne?.getAttribute('stroke-dasharray')).toBe('4 4');
+    expect(ligne?.getAttribute('stroke-dasharray')).toMatch(/^4 /);
     expect(container.querySelector('[data-test$="tendance-point"]')).not.toBe(
       null
     );
@@ -422,26 +422,44 @@ describe('IndicateurObjectifSparkline : tendance', () => {
   const getLignes = (container: HTMLElement) =>
     [...container.querySelectorAll('[data-test$="tendance-ligne"]')].map(
       (ligne) => ({
-        pointilles: ligne.getAttribute('stroke-dasharray'),
+        pointilles: (ligne.getAttribute('stroke-dasharray') ?? '')
+          .split(' ')
+          .map(Number),
+        opacite: Number(ligne.getAttribute('stroke-opacity')),
         points: [
           ...(ligne.getAttribute('d') ?? '').matchAll(/([\d.]+),([\d.]+)/g),
         ].map(([, x, y]) => ({ x: Number(x), y: Number(y) })),
       })
     );
 
-  it('espace les pointillés à chaque horizon franchi', () => {
+  it('espace et estompe les pointillés à chaque horizon franchi', () => {
     const lignes = getLignes(
       renderAvecTendance({ annee: 2050, valeur: 46, rythmeAnnuel: -3 })
     );
 
-    expect(lignes.map(({ pointilles }) => pointilles)).toEqual([
-      '4 4',
-      '4 9',
-      '4 16',
-    ]);
+    expect(lignes).toHaveLength(3);
+    const espaces = lignes.map(({ pointilles }) => pointilles[1]);
+    expect(espaces[0]).toBeLessThan(espaces[1]);
+    expect(espaces[1]).toBeLessThan(espaces[2]);
+    expect(lignes.map(({ opacite }) => opacite)).toEqual([1, 0.7, 0.45]);
     // les segments se suivent
     expect(lignes[1].points[0]).toEqual(lignes[0].points.at(-1));
     expect(lignes[2].points[0]).toEqual(lignes[1].points.at(-1));
+  });
+
+  it('termine chaque segment sur un motif entier, sans raccord visible', () => {
+    const lignes = getLignes(
+      renderAvecTendance({ annee: 2050, valeur: 46, rythmeAnnuel: -3 })
+    );
+
+    for (const { points, pointilles } of lignes) {
+      const longueur = Math.hypot(
+        points[1].x - points[0].x,
+        points[1].y - points[0].y
+      );
+      const nbMotifs = longueur / (pointilles[0] + pointilles[1]);
+      expect(nbMotifs).toBeCloseTo(Math.round(nbMotifs), 1);
+    }
   });
 
   it('garde la pente du rythme récent jusqu’à zéro, puis reste à plat', () => {
