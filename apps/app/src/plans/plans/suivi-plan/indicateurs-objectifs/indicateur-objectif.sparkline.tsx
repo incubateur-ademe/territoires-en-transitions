@@ -1,5 +1,6 @@
 import { appLabels } from '@/app/labels/catalog';
 import {
+  INDICATEURS_OBJECTIFS_HORIZONS,
   IndicateurObjectifHorizon,
   IndicateurResultat,
   IndicateurResultatsSource,
@@ -33,6 +34,57 @@ export const getLibelleSourceResultat = (
 
 const isOpenData = (point: Point) => point.source?.type === 'open-data';
 
+/** La valeur projetée à l'échéance si le rythme récent se poursuit */
+export type TendanceProjetee = IndicateurObjectifHorizon & {
+  rythmeAnnuel: number;
+};
+
+// détache une valeur des pointillés qui passent dessous
+const CONTOUR_VALEUR = {
+  stroke: 'white',
+  strokeWidth: 3,
+  paintOrder: 'stroke',
+} as const;
+
+// plus l'horizon est lointain, plus la projection est théorique : les
+// pointillés s'espacent à chaque horizon franchi
+const TENDANCE_POINTILLES = ['4 4', '4 9', '4 16'];
+
+/**
+ * La projection découpée aux horizons. Elle suit le rythme récent et non la
+ * droite vers la valeur finale : une baisse arrêtée à zéro avant l'échéance
+ * garde sa pente, puis reste à plat.
+ */
+const splitTendanceParHorizon = (
+  dernier: Point,
+  { annee, valeur, rythmeAnnuel }: TendanceProjetee
+): Point[][] => {
+  const palier =
+    rythmeAnnuel === 0
+      ? annee
+      : Math.min(annee, dernier.x + (valeur - dernier.valeur) / rythmeAnnuel);
+  const toPoint = (x: number): Point => ({
+    x,
+    valeur:
+      x >= palier ? valeur : dernier.valeur + rythmeAnnuel * (x - dernier.x),
+  });
+  const bornes = [
+    dernier.x,
+    ...INDICATEURS_OBJECTIFS_HORIZONS.filter(
+      (horizon) => horizon > dernier.x && horizon < annee
+    ),
+    annee,
+  ];
+  return bornes.slice(1).map((fin, index) => {
+    const debut = bornes[index];
+    return [
+      debut,
+      ...(palier > debut && palier < fin ? [palier] : []),
+      fin,
+    ].map(toPoint);
+  });
+};
+
 type TickKind = 'cible' | 'depart' | 'resultat';
 
 const TICK_CLASSNAMES: Record<TickKind, string> = {
@@ -65,7 +117,8 @@ const toPath = (points: { x: number; y: number }[]) =>
  * source (info pour une donnée open data) ; les objectifs en orange, en trait plein jusqu'à
  * l'année en cours puis en pointillés ; l'année de référence en point blanc
  * cerclé. Le survol désigne une année et liste chaque série qui y a un point.
- * Une `tendance` prolonge la courbe en pointillés jusqu'à sa valeur projetée.
+ * Une `tendance` prolonge la courbe en pointillés jusqu'à sa valeur projetée,
+ * de plus en plus espacés à mesure que l'horizon s'éloigne.
  */
 export const IndicateurObjectifSparkline = ({
   resultats,
@@ -80,8 +133,7 @@ export const IndicateurObjectifSparkline = ({
   objectifs: IndicateurObjectifHorizon[];
   cible: IndicateurObjectifHorizon | null;
   depart?: IndicateurValeurAnnee | null;
-  /** La valeur projetée à l'échéance si le rythme récent se poursuit */
-  tendance?: IndicateurObjectifHorizon | null;
+  tendance?: TendanceProjetee | null;
   formatValeur: (valeur: number) => string;
   /** Les objectifs jusqu'à cette année sont reliés en trait plein */
   anneeCourante?: number;
@@ -328,16 +380,18 @@ export const IndicateurObjectifSparkline = ({
             data-test="plans.suivi.indicateurs-objectifs.objectifs-a-venir"
           />
         )}
-        {tendanceXY && (
-          <path
-            d={toPath([toXY(dernier), tendanceXY])}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.5}
-            strokeDasharray="4 4"
-            data-test="plans.suivi.indicateurs-objectifs.tendance-ligne"
-          />
-        )}
+        {tendance &&
+          splitTendanceParHorizon(dernier, tendance).map((segment, index) => (
+            <path
+              key={segment[0].x}
+              d={toPath(segment.map(toXY))}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.5}
+              strokeDasharray={TENDANCE_POINTILLES[index]}
+              data-test="plans.suivi.indicateurs-objectifs.tendance-ligne"
+            />
+          ))}
         {serie.map((point, index) => {
           const { x, y } = toXY(point);
           return (
@@ -391,6 +445,7 @@ export const IndicateurObjectifSparkline = ({
             />
             <text
               {...placerValeur(tendanceXY, isTendanceAuDessus)}
+              {...CONTOUR_VALEUR}
               className="fill-current text-[10px]"
             >
               {formatValeur(tendance.valeur)}
@@ -406,6 +461,7 @@ export const IndicateurObjectifSparkline = ({
                   y: cibleXY.y > HEIGHT / 2 ? cibleXY.y - 8 : cibleXY.y + 16,
                   textAnchor: 'middle' as const,
                 })}
+            {...CONTOUR_VALEUR}
             className="fill-current text-[10px] font-bold"
           >
             {formatValeur(cible.valeur)}

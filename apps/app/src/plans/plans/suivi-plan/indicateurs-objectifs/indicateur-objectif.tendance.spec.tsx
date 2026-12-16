@@ -22,13 +22,9 @@ const GES = { 2015: 152, 2021: 133, 2022: 130, 2024: 124 };
 const renderTendance = ({
   valeurs = GES,
   unite = 'kteq',
-  horizonTendance = null,
-  sansTendance = false,
 }: {
   valeurs?: Record<number, number>;
   unite?: string;
-  horizonTendance?: number | null;
-  sansTendance?: boolean;
 } = {}) => {
   const points = serie(valeurs);
   const dernier = points.at(-1);
@@ -47,10 +43,7 @@ const renderTendance = ({
         },
         cible
       )}
-      tendance={
-        sansTendance ? null : computeTendanceObjectif({ points, depart, cible })
-      }
-      horizonTendance={horizonTendance}
+      tendance={computeTendanceObjectif({ points, depart, cible })}
       unite={unite}
       formatNombre={(valeur) => String(Math.round(valeur * 10) / 10)}
     />
@@ -127,12 +120,5 @@ describe('IndicateurObjectifTendance', () => {
         (element?.getAttribute('data-test') ?? '').endsWith('tendance-detail')
       )
     ).toBeNull();
-  });
-
-  it('dit jusqu’où la tendance s’estime au-delà du prochain horizon', () => {
-    renderTendance({ sansTendance: true, horizonTendance: 2030 });
-    expect(getVerdict().textContent).toBe(
-      "Tendance estimée jusqu'en 2030 seulement"
-    );
   });
 });
