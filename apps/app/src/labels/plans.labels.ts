@@ -924,6 +924,34 @@ export const plansLabels = {
   ): string => `Objectif ${annee} non atteint (${dernier} au lieu de ${cible})`,
   indicateursObjectifsFormule:
     "Le rythme linéaire relie la valeur de départ à l'objectif à pas réguliers. Le repère « aujourd'hui » marque où l'on devrait en être à la date du dernier résultat.",
+  indicateursObjectifsAujourdhuiPart: (part: string): string =>
+    `aujourd'hui · ${part}`,
+  indicateursObjectifsTendanceBonneVoie: (annee: number): string =>
+    `Au rythme actuel : objectif atteint en ${annee}`,
+  indicateursObjectifsTendanceInsuffisante: (
+    part: string,
+    annee: number
+  ): string => `Au rythme actuel : ${part} de l'objectif en ${annee}`,
+  indicateursObjectifsTendanceEloigne: "La tendance s'éloigne de l'objectif",
+  indicateursObjectifsTendanceIndisponible:
+    'Pas assez de résultats pour estimer une tendance',
+  indicateursObjectifsTendanceHorizonLointain: (annee: number): string =>
+    `Tendance estimée jusqu'en ${annee} seulement`,
+  indicateursObjectifsTendanceDetail: (
+    debut: number,
+    fin: number,
+    rythme: string
+  ): string => `Tendance ${debut}-${fin} : ${rythme}/an`,
+  indicateursObjectifsTendancePoint: 'pt',
+  indicateursObjectifsInfobulleFait: (part: string): string =>
+    `Fait aujourd'hui : ${part}`,
+  indicateursObjectifsInfobulleProjete: (annee: number, part: string): string =>
+    `Ajouté au rythme actuel d'ici ${annee} : ${part}`,
+  indicateursObjectifsInfobulleRestant: (annee: number, part: string): string =>
+    `Restant pour l'objectif ${annee} : ${part}`,
+  indicateursObjectifsTendanceFormule: (annees: number): string =>
+    `La tendance est la variation moyenne par an des résultats des ${annees} dernières années, prolongée jusqu'à l'année de l'objectif. Le pourcentage est la part du chemin, entre la valeur de départ et l'objectif, qui serait faite à ce rythme.`,
+  indicateursObjectifsSurvolTendance: 'Au rythme actuel',
   indicateursObjectifsAucun:
     "Aucun indicateur n'est lié aux actions ou aux axes de ce plan.",
   indicateursObjectifsAucunRecherche:
