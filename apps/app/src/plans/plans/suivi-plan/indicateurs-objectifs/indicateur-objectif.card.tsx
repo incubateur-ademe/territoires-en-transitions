@@ -5,15 +5,10 @@ import { toLocaleFixed } from '@/app/utils/to-locale-fixed';
 import { RouterOutput } from '@tet/api';
 import { IndicateurPeriodes } from '@tet/domain/indicateurs';
 import {
-  computeAvancementObjectif,
   computeCheminParcouru,
   computeEvolutionObjectif,
-  computeTendanceObjectif,
-  getHorizonParDefaut,
+  computeLecturesObjectif,
   IndicateursObjectifsLecture,
-  pickDepart,
-  pickDernier,
-  pickObjectifAHorizon,
   trimResultatsAvantDepart,
 } from '@tet/domain/plans';
 import { Badge, Icon, InfoTooltip } from '@tet/ui';
@@ -98,35 +93,24 @@ export const IndicateurObjectifCard = ({
   const sourceDernier = dernier?.source;
   const isOpenData = sourceDernier?.type === 'open-data';
   const objectifsAHorizon = objectifs.filter(({ annee }) => annee <= horizon);
-  const cible = pickObjectifAHorizon(objectifs, horizon);
-  const depart = pickDepart(points, departDepot);
-  const anneeCourante = new Date().getFullYear();
-  const dernierResultat = pickDernier(points);
-  const avancement = computeAvancementObjectif({
+  const {
+    cible,
     depart,
     dernier: dernierResultat,
-    cible,
-    anneeCourante,
+    avancement,
+    tendance: tendanceCalculee,
+    isTendanceLisible: isTendanceCalculable,
+    horizonTendance,
+  } = computeLecturesObjectif({
+    points,
+    objectifs,
+    departDepot,
+    horizon,
+    anneeCourante: new Date().getFullYear(),
   });
   const evolutionObjectif = computeEvolutionObjectif(depart, cible);
-
-  // Prolonger quelques années de résultats n'a de sens que jusqu'au prochain
-  // horizon ; une échéance passée garde son verdict.
-  const horizonTendance = getHorizonParDefaut(anneeCourante);
-  const isTendanceLisible =
-    lecture === 'tendance' &&
-    !!depart &&
-    !!dernierResultat &&
-    !!cible &&
-    cible.annee >= anneeCourante &&
-    cible.annee > dernierResultat.annee &&
-    cible.annee > depart.annee &&
-    depart.annee <= dernierResultat.annee &&
-    depart.valeur !== cible.valeur;
-  const tendance =
-    isTendanceLisible && horizon <= horizonTendance
-      ? computeTendanceObjectif({ points, depart, cible })
-      : null;
+  const isTendanceLisible = lecture === 'tendance' && isTendanceCalculable;
+  const tendance = isTendanceLisible ? tendanceCalculee : null;
 
   return (
     <article

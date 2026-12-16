@@ -1,0 +1,81 @@
+import { appLabels } from '@/app/labels/catalog';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { IndicateursObjectifsAvis } from './indicateurs-objectifs.avis';
+
+const survey = vi.hoisted(() => ({
+  trackShown: vi.fn(),
+  trackDismissed: vi.fn(),
+  sendAnswers: vi.fn(),
+}));
+vi.mock('@tet/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tet/ui')>()),
+  useApiSurvey: () => survey,
+}));
+vi.mock('./use-is-element-visible', () => ({
+  useIsElementVisible: () => true,
+}));
+
+const renderAvis = () => {
+  const onShown = vi.fn();
+  const onClose = vi.fn();
+  render(
+    <IndicateursObjectifsAvis
+      survey={null}
+      questionIds={{ utile: 'q1', note: 'q2', commentaire: 'q3' }}
+      properties={{}}
+      onShown={onShown}
+      onClose={onClose}
+    />
+  );
+  return { onShown, onClose };
+};
+
+const click = (name: string) =>
+  fireEvent.click(screen.getByRole('button', { name }));
+
+describe('IndicateursObjectifsAvis', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('signale son affichage une seule fois', () => {
+    const { onShown } = renderAvis();
+    click(appLabels.indicateursObjectifsAvisOui);
+
+    expect(survey.trackShown).toHaveBeenCalledTimes(1);
+    expect(onShown).toHaveBeenCalledTimes(1);
+  });
+
+  it('envoie le pouce aussitôt, puis toutes les réponses', () => {
+    renderAvis();
+    click(appLabels.indicateursObjectifsAvisNon);
+    expect(survey.sendAnswers).toHaveBeenLastCalledWith(
+      { q1: 'Non' },
+      { isCompleted: false }
+    );
+
+    click('4');
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: ' Trop de chiffres ' },
+    });
+    click(appLabels.indicateursObjectifsAvisEnvoyer);
+
+    expect(survey.sendAnswers).toHaveBeenLastCalledWith(
+      { q1: 'Non', q2: 4, q3: 'Trop de chiffres' },
+      { isCompleted: true }
+    );
+    expect(
+      screen.getByText(appLabels.indicateursObjectifsAvisMerci)
+    ).toBeTruthy();
+  });
+
+  it('fermer sans répondre vaut un refus, pas après un pouce', () => {
+    const { onClose } = renderAvis();
+    click(appLabels.indicateursObjectifsAvisFermer);
+    expect(survey.trackDismissed).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    click(appLabels.indicateursObjectifsAvisOui);
+    click(appLabels.indicateursObjectifsAvisFermer);
+    expect(survey.trackDismissed).toHaveBeenCalledTimes(1);
+  });
+});

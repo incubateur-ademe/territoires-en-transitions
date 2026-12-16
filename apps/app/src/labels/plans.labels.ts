@@ -952,6 +952,20 @@ export const plansLabels = {
   indicateursObjectifsTendanceFormule: (annees: number): string =>
     `La tendance est la variation moyenne par an des résultats des ${annees} dernières années, prolongée jusqu'à l'année de l'objectif. Le pourcentage est la part du chemin, entre la valeur de départ et l'objectif, qui serait faite à ce rythme.`,
   indicateursObjectifsSurvolTendance: 'Au rythme actuel',
+  indicateursObjectifsAvisTitre: 'Votre avis sur cette présentation',
+  indicateursObjectifsAvisUtile:
+    'Cette présentation vous aide-t-elle à savoir si vos objectifs seront atteints ?',
+  indicateursObjectifsAvisOui: 'Oui',
+  indicateursObjectifsAvisNon: 'Non',
+  indicateursObjectifsAvisNote: 'Est-elle facile à comprendre ?',
+  indicateursObjectifsAvisNoteMin: 'Pas du tout',
+  indicateursObjectifsAvisNoteMax: 'Très facile',
+  indicateursObjectifsAvisCommentaire:
+    "Qu'est-ce qui vous manque ou vous gêne ?",
+  indicateursObjectifsAvisFacultatif: 'Facultatif',
+  indicateursObjectifsAvisEnvoyer: 'Envoyer',
+  indicateursObjectifsAvisFermer: 'Fermer',
+  indicateursObjectifsAvisMerci: 'Merci pour votre avis !',
   indicateursObjectifsAucun:
     "Aucun indicateur n'est lié aux actions ou aux axes de ce plan.",
   indicateursObjectifsAucunRecherche:

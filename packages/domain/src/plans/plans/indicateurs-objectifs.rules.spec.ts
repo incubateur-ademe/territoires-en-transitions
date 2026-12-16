@@ -5,6 +5,7 @@ import {
   sortIndicateursObjectifs,
   computeAvancementObjectif,
   computeCheminParcouru,
+  countLecturesCalculables,
   computeTendanceObjectif,
   computeEcartRythme,
   computeEvolutionObjectif,
@@ -912,5 +913,61 @@ describe('computeCheminParcouru', () => {
   it('vaut 0 tant qu’aucun résultat ne suit le départ', () => {
     const depart = { annee: 2024, valeur: 124 };
     expect(computeCheminParcouru(depart, depart, cible)).toBe(0);
+  });
+});
+
+describe('countLecturesCalculables', () => {
+  const serie = (valeurs: Record<number, number>) => ({
+    points: Object.entries(valeurs).map(([annee, valeur]) => ({
+      dateValeur: `${annee}-01-01`,
+      valeur,
+      source: COLLECTIVITE,
+    })),
+  });
+  const objectifs = [{ annee: 2030, valeur: 90 }];
+  const indicateurs = [
+    // les deux lectures
+    {
+      resultats: serie({ 2021: 133, 2022: 130, 2024: 124 }),
+      objectifs,
+      departDepot: null,
+    },
+    // deux résultats : la jauge seule
+    {
+      resultats: serie({ 2021: 133, 2024: 124 }),
+      objectifs,
+      departDepot: null,
+    },
+    // départ du dépôt = dernier résultat : la tendance seule
+    {
+      resultats: serie({ 2021: 133, 2022: 130, 2024: 124 }),
+      objectifs,
+      departDepot: { annee: 2024, valeur: 124 },
+    },
+    // ni objectif ni résultat
+    { resultats: null, objectifs: [], departDepot: null },
+  ];
+
+  it('compte chaque lecture indépendamment de l’autre', () => {
+    expect(
+      countLecturesCalculables(indicateurs, {
+        horizon: 2030,
+        anneeCourante: 2026,
+      })
+    ).toEqual({
+      nbIndicateurs: 4,
+      nbAvecObjectif: 3,
+      nbJaugeCalculable: 2,
+      nbTendanceCalculable: 2,
+    });
+  });
+
+  it('ne compte aucune tendance au-delà du prochain horizon', () => {
+    expect(
+      countLecturesCalculables(indicateurs, {
+        horizon: 2050,
+        anneeCourante: 2026,
+      }).nbTendanceCalculable
+    ).toBe(0);
   });
 });

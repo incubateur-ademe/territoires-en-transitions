@@ -1,4 +1,8 @@
-import { FeatureFlagKey } from '@tet/domain/utils';
+import type {
+  FeatureFlagExperimentKey,
+  FeatureFlagKey,
+  FeatureFlagVariant,
+} from '@tet/domain/utils';
 
 export type TrackedEventPropertyValue =
   | string
@@ -36,7 +40,9 @@ export type ListFeatureFlagsParams = {
   collectiviteId?: number;
 };
 
-export type FeatureFlags = Record<FeatureFlagKey, boolean>;
+/** Variante `null` : utilisateur hors du test A/B. */
+export type FeatureFlags = Record<FeatureFlagKey, boolean> &
+  Record<FeatureFlagExperimentKey, FeatureFlagVariant | null>;
 
 export interface EventTracker {
   capture(params: TrackedEvent): void;

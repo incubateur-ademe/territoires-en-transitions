@@ -90,6 +90,13 @@ export const Event = {
     },
   },
   plans: {
+    suivi: {
+      /**
+       * Le bloc « Indicateurs et objectifs » est entré à l'écran : exposition du
+       * test A/B entre ses deux lectures.
+       */
+      viewIndicateursObjectifs: 'plans:suivi:indicateurs_objectifs:vu',
+    },
     sideNavAjouterPlanClick: 'plansAction:side-nav-ajouter-plan-click',
     createPlan: 'cta_creer',
     importPlan: 'cta_importer',
@@ -196,7 +203,9 @@ export const Event = {
     viewReferentiel: 'collectivites_onglet_referentiels:cartes_click',
   },
   surveys: {
+    shown: 'survey shown',
     sent: 'survey sent',
+    dismissed: 'survey dismissed',
   },
   referentiels: {
     exportScore: 'export_score',

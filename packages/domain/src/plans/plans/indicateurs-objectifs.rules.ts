@@ -717,3 +717,84 @@ export function computeCheminParcouru(
     computeProgression(depart.valeur, cible.valeur, dernier.valeur) ?? 0
   );
 }
+
+/**
+ * Tout ce qu'une carte lit de l'avancement d'un indicateur à un horizon, dans
+ * les deux lectures. `avancement` et `tendance` valent `null` quand leur lecture
+ * n'est pas calculable.
+ */
+export function computeLecturesObjectif({
+  points,
+  objectifs,
+  departDepot,
+  horizon,
+  anneeCourante,
+}: {
+  points: IndicateurResultat[];
+  objectifs: IndicateurObjectifHorizon[];
+  departDepot: IndicateurValeurAnnee | null;
+  horizon: number;
+  anneeCourante: number;
+}) {
+  const cible = pickObjectifAHorizon(objectifs, horizon);
+  const depart = pickDepart(points, departDepot);
+  const dernier = pickDernier(points);
+  const avancement = computeAvancementObjectif({
+    depart,
+    dernier,
+    cible,
+    anneeCourante,
+  });
+
+  // Prolonger quelques années de résultats n'a de sens que jusqu'au prochain
+  // horizon ; une échéance passée garde son verdict.
+  const horizonTendance = getHorizonParDefaut(anneeCourante);
+  const isTendanceLisible =
+    !!depart &&
+    !!dernier &&
+    !!cible &&
+    cible.annee >= anneeCourante &&
+    cible.annee > dernier.annee &&
+    cible.annee > depart.annee &&
+    depart.annee <= dernier.annee &&
+    depart.valeur !== cible.valeur;
+  const tendance =
+    isTendanceLisible && horizon <= horizonTendance
+      ? computeTendanceObjectif({ points, depart, cible })
+      : null;
+
+  return {
+    cible,
+    depart,
+    dernier,
+    avancement,
+    tendance,
+    isTendanceLisible,
+    horizonTendance,
+  };
+}
+
+/** Sur combien d'indicateurs chaque lecture est calculable à un horizon. */
+export function countLecturesCalculables(
+  indicateurs: Pick<
+    IndicateurObjectif,
+    'resultats' | 'objectifs' | 'departDepot'
+  >[],
+  { horizon, anneeCourante }: { horizon: number; anneeCourante: number }
+) {
+  const lectures = indicateurs.map(({ resultats, objectifs, departDepot }) =>
+    computeLecturesObjectif({
+      points: resultats?.points ?? [],
+      objectifs,
+      departDepot,
+      horizon,
+      anneeCourante,
+    })
+  );
+  return {
+    nbIndicateurs: lectures.length,
+    nbAvecObjectif: lectures.filter(({ cible }) => cible).length,
+    nbJaugeCalculable: lectures.filter(({ avancement }) => avancement).length,
+    nbTendanceCalculable: lectures.filter(({ tendance }) => tendance).length,
+  };
+}

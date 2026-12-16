@@ -12,7 +12,6 @@ import { useCurrentCollectivite } from '@tet/api/collectivites';
 import {
   getHorizonParDefaut,
   INDICATEURS_OBJECTIFS_HORIZONS,
-  INDICATEURS_OBJECTIFS_LECTURES,
   PlanNode,
 } from '@tet/domain/plans';
 import { Alert, Button, ButtonGroup, Icon, SearchCombobox } from '@tet/ui';
@@ -50,6 +49,7 @@ import { SuiviPlanFiltersButton } from '../suivi-plan-filters.button';
 import { useSuiviPlanBlocFilters } from '../use-suivi-plan-bloc-filters';
 import { IndicateurObjectifCard } from './indicateur-objectif.card';
 import { IndicateurObjectifSortable } from './indicateur-objectif.sortable';
+import { IndicateursObjectifsAvis } from './indicateurs-objectifs.avis';
 import {
   buildSearchSuggestions,
   filterIndicateursObjectifs,
@@ -58,6 +58,14 @@ import {
   IndicateursObjectifsFiltreSource,
   parseSuggestionFiltre,
 } from './search-indicateurs-objectifs';
+import {
+  AVIS_QUESTION_IDS,
+  AVIS_SURVEY,
+  useIndicateursObjectifsAvis,
+} from './use-indicateurs-objectifs-avis';
+import { useIndicateursObjectifsLecture } from './use-indicateurs-objectifs-lecture';
+import { useIsElementVisible } from './use-is-element-visible';
+import { useTrackIndicateursObjectifsView } from './use-track-indicateurs-objectifs-view';
 
 const NB_INDICATEURS_VISIBLES = 6;
 
@@ -106,14 +114,7 @@ export const IndicateursObjectifsBloc = ({
       getHorizonParDefaut(new Date().getFullYear())
     )
   );
-  // Deux lectures de l'avancement sont à l'essai ; l'URL choisit, pour les
-  // comparer sur un même plan.
-  const [lecture] = useQueryState(
-    'indicateursLecture',
-    parseAsStringLiteral(INDICATEURS_OBJECTIFS_LECTURES).withDefault(
-      'rythme-lineaire'
-    )
-  );
+  const lecture = useIndicateursObjectifsLecture();
   const [source, setSource] = useQueryState(
     'indicateursSource',
     parseAsStringLiteral(INDICATEURS_OBJECTIFS_FILTRES_SOURCE).withDefault(
@@ -124,6 +125,20 @@ export const IndicateursObjectifsBloc = ({
   const [selectionIds, setSelectionIds] = useState<number[]>([]);
   const [isAllVisible, setIsAllVisible] = useState(false);
   const blocRef = useRef<HTMLElement>(null);
+  const isBlocVisible = useIsElementVisible(blocRef);
+  useTrackIndicateursObjectifsView({
+    isVisible: isBlocVisible,
+    planId,
+    horizon,
+    indicateurs: indicateursSansFiltre,
+    lecture,
+  });
+  const avis = useIndicateursObjectifsAvis({
+    // sans carte affichée, il n'y a pas de présentation à juger
+    isVisible: isBlocVisible && !!indicateursSansFiltre?.length,
+    isInExperiment: lecture.isInExperiment,
+    isLectureForcee: lecture.isLectureForcee,
+  });
   const { mutate: exportExcel, isPending: isExportingExcel } =
     useExportIndicateursObjectifs();
   const { mutate: updateOrdre, isPending: isOrdreEnregistrement } =
@@ -402,7 +417,7 @@ export const IndicateursObjectifsBloc = ({
                           collectiviteId={collectiviteId}
                           indicateur={indicateur}
                           horizon={horizon}
-                          lecture={lecture}
+                          lecture={lecture.lecture}
                           canMutateValeurs={canMutateValeurs}
                           showSources={hasReglementaires}
                           poignee={poignee}
@@ -430,6 +445,20 @@ export const IndicateursObjectifsBloc = ({
                 ? appLabels.indicateursObjectifsVoirMoins
                 : appLabels.indicateursObjectifsVoirPlus(nbMasques)}
             </Button>
+          )}
+
+          {avis.isOpen && (
+            <IndicateursObjectifsAvis
+              survey={AVIS_SURVEY}
+              questionIds={AVIS_QUESTION_IDS}
+              properties={{
+                planId,
+                lecture: lecture.lecture,
+                ...lecture.experimentProperties,
+              }}
+              onShown={avis.onShown}
+              onClose={avis.onClose}
+            />
           )}
         </div>
       )}

@@ -40,9 +40,10 @@ describe('featureFlags.list', () => {
 
   test('en test, renvoie tous les flags actifs, avec ou sans collectivité', async () => {
     const caller = router.createCaller({ user });
-    const allEnabled = Object.fromEntries(
-      FEATURE_FLAGS.map((key) => [key, true])
-    );
+    const allEnabled = {
+      ...Object.fromEntries(FEATURE_FLAGS.map((key) => [key, true])),
+      'plan-suivi-indicateurs-objectifs-lecture': 'test',
+    };
 
     expect(await caller.featureFlags.list({})).toEqual(allEnabled);
     expect(await caller.featureFlags.list({ collectiviteId })).toEqual(
