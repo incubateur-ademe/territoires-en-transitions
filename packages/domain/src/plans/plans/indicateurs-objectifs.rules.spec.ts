@@ -819,6 +819,27 @@ describe('computeTendanceObjectif', () => {
     expect(tendance?.etat).toBe('en-bonne-voie');
   });
 
+  it('passe sous zéro quand l’objectif est négatif', () => {
+    const tendance = computeTendanceObjectif({
+      points: serie({ 2022: 30, 2023: 20, 2024: 10 }),
+      depart: { annee: 2022, valeur: 30 },
+      cible: { annee: 2030, valeur: -20 },
+    });
+    expect(tendance?.projection).toBeCloseTo(-50);
+    expect(tendance?.etat).toBe('en-bonne-voie');
+  });
+
+  it('ne prend pas une stagnation pour un éloignement', () => {
+    const tendance = computeTendanceObjectif({
+      points: serie({ 2021: 10, 2022: 10, 2024: 10 }),
+      depart: { annee: 2021, valeur: 10 },
+      cible: { annee: 2030, valeur: 20 },
+    });
+    expect(tendance?.rythmeAnnuel).toBe(0);
+    expect(tendance?.part).toBe(0);
+    expect(tendance?.etat).toBe('insuffisante');
+  });
+
   it('s’appuie sur les années antérieures quand le départ est le dernier résultat', () => {
     const tendance = computeTendanceObjectif({
       points: serie({ 2021: 130, 2022: 125, 2023: 120 }),
