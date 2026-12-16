@@ -1,7 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { storageObjectTable } from '@tet/backend/collectivites/documents/models/storage-object.table';
-import { DatabaseService } from '@tet/backend/utils/database/database.service';
-import SupabaseService from '@tet/backend/utils/database/supabase.service';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import {
@@ -9,12 +6,10 @@ import {
   electrificationConfigSchema,
   ElectrificationLaureatsConfig,
   electrificationLaureatsConfigSchema,
+  PlanReferenceProgrammeEnum,
 } from '@tet/domain/plans';
-import { and, eq, sql } from 'drizzle-orm';
-import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { electrificationStorageConfig } from '../config/electrification-storage.config';
-import { electrificationDataSelectionTable as selectionTable } from './electrification-data-selection.table';
+import { ProgrammeDataRepository } from '../../publish-programme-data/programme-data.repository';
 import { ElectrificationDataVersion } from './electrification-data-version.rules';
 import { ElectrificationDataError } from './electrification-data.errors';
 import { ElectrificationDataKind } from './publish-electrification-data.input';
@@ -24,6 +19,11 @@ export type ElectrificationPublicationContext = {
   sourceRevision?: string;
   workflowRun?: string;
 };
+
+const dataset = (kind: ElectrificationDataKind) => ({
+  referenceProgramme: PlanReferenceProgrammeEnum.ELECTRIFICATION,
+  kind,
+});
 
 type PublishedData = ElectrificationConfig | ElectrificationLaureatsConfig;
 type DataSchema<T> = {
@@ -37,10 +37,7 @@ type DataSchema<T> = {
 export class ElectrificationDataService {
   private readonly logger = new Logger(ElectrificationDataService.name);
 
-  constructor(
-    private readonly storage: SupabaseService,
-    private readonly database: DatabaseService
-  ) {}
+  constructor(private readonly publications: ProgrammeDataRepository) {}
 
   getCatalogue(version?: string) {
     return this.read('catalogue', electrificationConfigSchema, version);
@@ -49,15 +46,25 @@ export class ElectrificationDataService {
   /** Révision observée avant de préparer une publication depuis la source. */
   async getSelection(kind: ElectrificationDataKind) {
     try {
-      return success((await this.readSelection(kind)) ?? null);
-    } catch (error) {
-      this.logger.error('Lecture de la sélection active impossible', error);
+      return success(
+        (await this.publications.getSelection(dataset(kind))) ?? null
+      );
+    } catch {
+      this.logger.error('Lecture de la sélection active impossible');
       return failure('STORAGE_ERROR' as const);
     }
   }
 
-  getLaureats(version?: string) {
-    return this.read('laureats', electrificationLaureatsConfigSchema, version);
+  getLaureats(
+    version?: string,
+    filter?: { collectiviteId: number; tx?: Transaction }
+  ) {
+    return this.read(
+      'laureats',
+      electrificationLaureatsConfigSchema,
+      version,
+      filter
+    );
   }
 
   /** Publication exacte d'un fichier validé, notamment pour restaurer une version. */
@@ -89,69 +96,79 @@ export class ElectrificationDataService {
     Result<{ version: string; changed: boolean }, ElectrificationDataError>
   > {
     try {
-      const bucket = await this.storage.ensurePrivateBucket(
-        electrificationStorageConfig.bucket
-      );
-      if (!bucket.success) return failure('STORAGE_ERROR');
-      const observed = await this.readSelection(kind);
-      const active =
-        mode === 'sync' && observed
-          ? await this.read(kind, this.schema(kind), observed.version)
-          : null;
-      if (active && !active.success)
-        return active.error === 'DATA_UNAVAILABLE'
-          ? failure('INVALID_DATA')
-          : active;
-      const unchanged =
-        active?.success &&
-        ElectrificationDataVersion.identify(active.data) === data.version;
-      if (
-        !unchanged &&
-        baseRevision !== undefined &&
-        (observed?.revision ?? null) !== baseRevision
-      )
-        return failure('PUBLICATION_CONFLICT');
-      const version = unchanged ? active.data.version : data.version;
-      const metadata = {
-        version,
-        ...context,
-        publishedAt: new Date().toISOString(),
-      };
-      if (!unchanged) {
-        const candidate =
-          mode === 'sync' && 'laureats' in data
-            ? { ...data, validFrom: metadata.publishedAt }
-            : data;
-        const stored = await this.storeVersion(kind, candidate, metadata, mode);
-        if (!stored.success) return stored;
-      }
-      // Aucun appel HTTP sous verrou : un upload tardif ne peut activer sa version.
-      return await this.database.db.transaction(async (tx) => {
-        const lockKey = `${electrificationStorageConfig.bucket}:${kind}`;
-        await tx.execute(
-          sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`
-        );
-        const current = await this.readSelection(kind, tx);
-        if (current?.version === version)
-          return success({ version, changed: false });
-        if ((current?.revision ?? null) !== (observed?.revision ?? null))
-          return failure('PUBLICATION_CONFLICT');
-        await tx
-          .insert(selectionTable)
-          .values({ kind, version, metadata })
-          .onConflictDoUpdate({
-            target: selectionTable.kind,
-            set: { version, metadata, revision: sql`gen_random_uuid()` },
+      const key = dataset(kind);
+      const expected =
+        baseRevision === undefined
+          ? (await this.publications.getSelection(key))?.revision ?? null
+          : baseRevision;
+      return await this.publications.withLock(key, async (tx) => {
+        const current = await this.publications.getSelection(key, tx);
+        const { version } = data;
+        // Une version administrative peut avoir le même contenu sous un autre nom.
+        if (mode === 'sync' && current && current.version !== version) {
+          const active = await this.publications.getVersion(key, {
+            version: current.version,
+            tx,
           });
+          const parsed = this.schema(kind).safeParse(active);
+          if (!parsed.success || parsed.data.version !== current.version)
+            return failure('INVALID_DATA');
+          if (ElectrificationDataVersion.identify(parsed.data) === version)
+            return success({ version: current.version, changed: false });
+        }
+        const existing = await this.publications.getVersion(key, {
+          version,
+          tx,
+        });
+        if (existing) {
+          const parsed = this.schema(kind).safeParse(existing);
+          if (!parsed.success) return failure('INVALID_DATA');
+          const matches =
+            mode === 'sync'
+              ? ElectrificationDataVersion.identify(parsed.data) === version
+              : isDeepStrictEqual(
+                  this.toContent(parsed.data),
+                  this.toContent(data)
+                );
+          if (!matches) return failure('VERSION_ALREADY_EXISTS');
+          if (current?.version === version)
+            return success({ version, changed: false });
+        }
+        if ((current?.revision ?? null) !== expected)
+          return failure('PUBLICATION_CONFLICT');
+
+        const publishedAt = new Date();
+        await this.publications.activate(
+          key,
+          { version, ...context, publishedAt },
+          existing
+            ? undefined
+            : this.toContent(data, mode === 'sync' ? publishedAt : undefined),
+          tx
+        );
         return success({ version, changed: true });
       });
-    } catch (error) {
-      this.logger.error(
-        'Publication des données Électrification impossible',
-        error
-      );
+    } catch {
+      // Les erreurs Drizzle peuvent exposer les données des lauréats
+      // via les paramètres SQL.
+      this.logger.error(`Publication Électrification impossible (${kind})`);
       return failure('STORAGE_ERROR');
     }
+  }
+
+  // Les dates ISO équivalentes doivent aussi correspondre après un export.
+  private toContent(data: PublishedData, publishedAt?: Date) {
+    if ('laureats' in data) {
+      return {
+        kind: 'laureats' as const,
+        source: data.source,
+        validFrom: publishedAt ?? new Date(data.validFrom),
+        validUntil: data.validUntil === null ? null : new Date(data.validUntil),
+        laureats: data.laureats,
+      };
+    }
+    const { source, version: _version, ...payload } = data;
+    return { kind: 'catalogue' as const, source, data: payload };
   }
 
   private schema(kind: ElectrificationDataKind): DataSchema<PublishedData> {
@@ -163,147 +180,22 @@ export class ElectrificationDataService {
   private async read<T extends PublishedData>(
     kind: ElectrificationDataKind,
     schema: DataSchema<T>,
-    version?: string
+    version?: string,
+    filter?: { collectiviteId: number; tx?: Transaction }
   ): Promise<Result<T, ElectrificationDataError>> {
     try {
-      const readingActiveVersion = version === undefined;
-      if (version === undefined) {
-        const active = await this.readSelection(kind);
-        if (!active) return failure('DATA_UNAVAILABLE');
-        version = active.version;
-      }
-      const content = await this.readVersion(kind, version);
-      // Une sélection existante dont le contenu a disparu est corrompue,
-      // pas un environnement vierge à initialiser depuis les données livrées.
-      if (
-        !content.success &&
-        content.error === 'DATA_UNAVAILABLE' &&
-        readingActiveVersion
-      ) {
-        return failure('INVALID_DATA');
-      }
-      if (!content.success) return content;
-      const parsed = schema.safeParse(content.data);
-      return parsed.success && parsed.data.version === version
+      const row = await this.publications.getVersion(dataset(kind), {
+        version,
+        ...filter,
+      });
+      if (!row) return failure('DATA_UNAVAILABLE');
+      const parsed = schema.safeParse(row);
+      return parsed.success && parsed.data.version === row.version
         ? success(parsed.data)
         : failure('INVALID_DATA');
-    } catch (error) {
-      this.logger.error(
-        'Lecture des données Électrification impossible',
-        error
-      );
-      return failure('STORAGE_ERROR');
-    }
-  }
-
-  private async storeVersion(
-    kind: ElectrificationDataKind,
-    data: PublishedData,
-    metadata: Record<string, string>,
-    mode: 'exact' | 'sync'
-  ): Promise<Result<void, ElectrificationDataError>> {
-    const path = this.versionPath(kind, data.version);
-    if (!(await this.getObject(path))) {
-      const stored = await this.storage.saveInStorage({
-        bucket: electrificationStorageConfig.bucket,
-        path,
-        file: JSON.stringify(data),
-        mimeType: electrificationStorageConfig.mimeType,
-        metadata,
-        upsert: false,
-      });
-      if (stored.success) return success(undefined);
-      // Un échec d'upload ne prouve pas l'absence de l'objet : vérifier son contenu.
-    }
-    const existing = await this.read(kind, this.schema(kind), data.version);
-    if (!existing.success) return failure('STORAGE_ERROR');
-    const matches =
-      mode === 'sync'
-        ? ElectrificationDataVersion.identify(existing.data) === data.version
-        : isDeepStrictEqual(existing.data, data);
-    return matches ? success(undefined) : failure('VERSION_ALREADY_EXISTS');
-  }
-
-  private async readVersion(
-    kind: ElectrificationDataKind,
-    version: string
-  ): Promise<Result<unknown, ElectrificationDataError>> {
-    const path = this.versionPath(kind, version);
-    if (!(await this.getObject(path))) return failure('DATA_UNAVAILABLE');
-    const { data, error } = await this.storage.client.storage
-      .from(electrificationStorageConfig.bucket)
-      .download(path);
-    if (error || !data) {
-      const originalError =
-        error && 'originalError' in error ? error.originalError : undefined;
-      // Le SDK enveloppe aussi les réponses HTTP refusées dans StorageUnknownError.
-      const response =
-        originalError instanceof Response ? originalError : undefined;
-      const body: unknown = await response?.json().catch(() => undefined);
-      const responseCode =
-        body && typeof body === 'object'
-          ? ('statusCode' in body ? body.statusCode : undefined) ??
-            ('code' in body ? body.code : undefined)
-          : undefined;
-      const storageCode = error?.statusCode ?? responseCode;
-      const cause =
-        originalError instanceof Error ? originalError.cause : undefined;
-      // Les messages et réponses peuvent contenir des URLs signées ou des données privées.
-      this.logger.error({
-        message: 'Téléchargement des données Électrification impossible',
-        operation: 'download',
-        kind,
-        bucket: electrificationStorageConfig.bucket,
-        path,
-        errorType: error?.name ?? 'EMPTY_RESPONSE',
-        httpStatus: error?.status ?? response?.status,
-        storageCode:
-          typeof storageCode === 'string' &&
-          /^[A-Za-z0-9_]{1,64}$/.test(storageCode)
-            ? storageCode
-            : undefined,
-        causeCode:
-          cause &&
-          typeof cause === 'object' &&
-          'code' in cause &&
-          typeof cause.code === 'string' &&
-          /^[A-Z][A-Z0-9_]{0,63}$/.test(cause.code)
-            ? cause.code
-            : undefined,
-      });
-      return failure('STORAGE_ERROR');
-    }
-    try {
-      return success(JSON.parse(await data.text()));
     } catch {
-      return failure('INVALID_DATA');
+      this.logger.error(`Lecture Électrification impossible (${kind})`);
+      return failure('STORAGE_ERROR');
     }
-  }
-
-  private async readSelection(kind: ElectrificationDataKind, tx?: Transaction) {
-    const [selection] = await (tx ?? this.database.db)
-      .select()
-      .from(selectionTable)
-      .where(eq(selectionTable.kind, kind));
-    return selection;
-  }
-
-  private async getObject(path: string) {
-    const [object] = await this.database.db
-      .select({ name: storageObjectTable.name })
-      .from(storageObjectTable)
-      .where(
-        and(
-          eq(storageObjectTable.bucketId, electrificationStorageConfig.bucket),
-          eq(storageObjectTable.name, path)
-        )
-      );
-    return object;
-  }
-
-  private versionPath(kind: ElectrificationDataKind, version: string) {
-    // La version métier ne devient jamais un chemin fourni par l'appelant.
-    const key = createHash('sha256').update(version).digest('hex');
-    return `${kind}/${electrificationStorageConfig.versionsDirectory}/${key}.json`;
   }
 }

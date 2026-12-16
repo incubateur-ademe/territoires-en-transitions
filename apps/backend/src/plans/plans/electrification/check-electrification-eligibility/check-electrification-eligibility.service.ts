@@ -53,7 +53,10 @@ export class CheckElectrificationEligibilityService {
     if (!permission.success) return failure('UNAUTHORIZED');
 
     // La publication manquante ne bloque ni le démarrage ni l'import générique.
-    const config = await this.data.getLaureats();
+    const config = await this.data.getLaureats(undefined, {
+      collectiviteId: parsed.data.collectiviteId,
+      tx,
+    });
     if (!config.success) {
       // Une absence de publication autorise la recette, pas une liste corrompue
       // ou une panne de stockage. Aucun rattachement lauréat n'est inventé.

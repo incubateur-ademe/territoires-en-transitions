@@ -4,6 +4,11 @@ Date : 2026-11-11
 
 ## Statut
 
+**Décision du 16 décembre 2026.** Le [stockage dans PostgreSQL](#stockage-des-publications-dans-postgresql---16-décembre-2026)
+remplace le stockage des versions dans Supabase Storage et la procédure
+d'activation du 16 novembre. Les sources, les permissions et les règles
+métier de publication restent inchangées.
+
 **Décision du 19 novembre 2026 :** l'import n'est pas activé en production.
 Le [contrat unique](#contrat-unique-avant-activation-en-production---19-novembre-2026)
 remplace les dispositions de rétrocompatibilité consignées dans cet historique.
@@ -861,3 +866,37 @@ correctement attribués. Les e2e avec faux modèle vérifient le contrat, les re
 et les reprises. La qualification humaine doit vérifier les conditions,
 négations, approximations, unités et échéances sur des documents représentatifs
 avant activation, selon le [guide d'évaluation](../../apps/backend/src/plans/ai-plan-import/eval/README.md#profil-électrification).
+
+## Stockage des publications dans PostgreSQL - 16 décembre 2026
+
+Le reset de préprod recopiait les métadonnées Storage sans les fichiers S3.
+Une sélection active pouvait donc désigner un fichier introuvable. La
+[migration](../../data_layer/sqitch/deploy/plan_action/plan_programme_publication.sql)
+remplace `electrification_data_selection` et rattache chaque publication à la
+[référence de programme des plans](../../packages/domain/src/plans/plans/plan-reference.schema.ts).
+
+- L'import lit un catalogue entier et garde la version de son admission. Les
+  axes, engagements et fiches forment un document JSONB immuable dans
+  `plan_programme_catalogue`. Les trois versions observées en préprod le
+  15 décembre 2026 représentaient environ 348 Kio. Les actions de référence
+  TeT ont un titre unique, incompatible avec plusieurs versions d'une action.
+- L'éligibilité concerne une seule collectivité. `plan_programme_liste_laureats`
+  porte la période de validité, y compris pour une liste vide.
+  `plan_programme_laureat` conserve l'ordre d'export et garantit l'unicité de
+  la collectivité et du code externe par version. La clé étrangère empêche de
+  supprimer une collectivité référencée dans l'historique.
+
+Chaque jeu a sa propre version active. Une réactivation conserve la première
+publication et renouvelle la révision pour détecter les préparations périmées.
+Le [verrou de publication](../../apps/backend/src/plans/plans/publish-programme-data/programme-data.repository.ts)
+empêche la liste de changer entre le dernier contrôle et la création du plan.
+
+L'import n'est pas encore utilisé en prod. La [première publication](../development/publish-electrification-data.md#première-publication-dans-un-environnement)
+depuis Sheets et Grist remplace les sélections de recette, sans reprendre les
+anciennes versions, les audits ni les checkpoints. Les fichiers Storage restent intacts.
+
+Le [dump des plans](../../data_layer/backup/restore-config.yml) inclut les historiques
+et leur état actif. L'[export anonymisé](../../data_layer/backup/anon-export.sh)
+retire les opérateurs et les liens des runs GitHub. Les destinataires
+(préprod, previews et miroir de statistiques) peuvent identifier les
+collectivités lauréates. Les contacts privés de Grist restent hors des publications.

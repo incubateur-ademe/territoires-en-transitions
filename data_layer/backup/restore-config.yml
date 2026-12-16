@@ -205,6 +205,9 @@ groups:
     - demarche_pcaet_vulnerabilite_valeur
 
   plans_group:
+    - plan_programme_catalogue
+    - plan_programme_liste_laureats
+    - plan_programme_laureat # référence la liste et la collectivité
     - plan_action_type_categorie
     - plan_action_type
     - axe # Axe reference panier
@@ -287,7 +290,6 @@ excluded_tables:
   - fiche_action_analysis                   # idem
   - audit_preuves_archive                   # suivi technique des archives de preuves
   - collectivite_fichier_scan               # suivi technique de l'antivirus
-  - electrification_data_selection          # pointeurs vers les fichiers publiés de la prod
   - user_api_key                            # secrets
   - utilisateur_identite_oidc               # identités de connexion
   - utilisateur_identite_oidc_invitation    # jetons d'invitation
