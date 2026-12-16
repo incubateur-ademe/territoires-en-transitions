@@ -4,10 +4,11 @@ Date : 2026-11-11
 
 ## Statut
 
-**Décision du 16 décembre 2026.** Le [stockage dans PostgreSQL](#stockage-des-publications-dans-postgresql---16-décembre-2026)
+**Décisions du 16 décembre 2026.** Le [stockage dans PostgreSQL](#stockage-des-publications-dans-postgresql---16-décembre-2026)
 remplace le stockage des versions dans Supabase Storage et la procédure
-d'activation du 16 novembre. Les sources, les permissions et les règles
-métier de publication restent inchangées.
+d'activation du 16 novembre. La [synchronisation depuis Coolify](#synchronisation-manuelle-depuis-coolify---16-décembre-2026)
+remplace le déclenchement GitHub Actions du 12 novembre. Les sources et
+les règles métier de publication restent inchangées.
 
 **Décision du 19 novembre 2026 :** l'import n'est pas activé en production.
 Le [contrat unique](#contrat-unique-avant-activation-en-production---19-novembre-2026)
@@ -17,9 +18,7 @@ remplace la grammaire française des cellules numériques du document importé.
 La procédure applicable est le [guide de publication](../development/publish-electrification-data.md).
 
 Publication implémentée, déployée et données initiales publiées en préproduction
-le 11 novembre 2026. La synchronisation Grist des deux jeux par workflow GitHub
-manuel, décidée le 12 novembre, reste à déployer et qualifier avec les accès
-aux sources. Le lecteur est adapté aux colonnes existantes de l'annuaire le
+le 11 novembre 2026. Le lecteur est adapté aux colonnes existantes de l'annuaire le
 13 novembre ; les porteurs des groupements restent à compléter dans la source
 pour couvrir tous les territoires. La recette complète de l'import et la mise en production
 restent à terminer.
@@ -62,8 +61,10 @@ jeu de données. Les correspondances `pending` restent explicites et ne sont
 pas déduites automatiquement. Les contrôles de chaque référence utilisée
 par un import restent applicables avant création du plan.
 
-**Synchronisation manuelle Grist — décision du 12 novembre 2026.** Le catalogue
-et les lauréats sont lus depuis leurs documents Grist respectifs. Un workflow
+**Synchronisation manuelle Grist — décision du 12 novembre 2026.**
+Le [choix du runner a été remplacé le 16 décembre](#synchronisation-manuelle-depuis-coolify---16-décembre-2026).
+
+Le catalogue et les lauréats sont lus depuis leurs documents Grist respectifs. Un workflow
 GitHub Actions, déclenchable exclusivement par `workflow_dispatch`, vérifie puis
 publie le jeu choisi dans `staging`, `preprod` ou `prod`. Aucun cron, push, déploiement ou
 import de plan ne déclenche cette synchronisation. Le mode `verify` ne fait
@@ -900,3 +901,25 @@ et leur état actif. L'[export anonymisé](../../data_layer/backup/anon-export.s
 retire les opérateurs et les liens des runs GitHub. Les destinataires
 (préprod, previews et miroir de statistiques) peuvent identifier les
 collectivités lauréates. Les contacts privés de Grist restent hors des publications.
+
+## Synchronisation manuelle depuis Coolify - 16 décembre 2026
+
+Depuis la [bascule de la prod sur Scaleway](https://github.com/incubateur-ademe/territoires-en-transitions/pull/6172),
+les runners GitHub ne peuvent pas joindre les bases privées de prod et
+préprod, comme le décrit l'[ADR 0025](0025-migrations-au-demarrage-du-backend.md).
+Les vérifications du [catalogue](https://github.com/incubateur-ademe/territoires-en-transitions/actions/runs/49860595862)
+et des [lauréats](https://github.com/incubateur-ademe/territoires-en-transitions/actions/runs/49860613561)
+ont échoué à la lecture de la version active, avant tout accès à Grist.
+
+Un opérateur lance la [commande de synchronisation](../development/publish-electrification-data.md#lancer-une-synchronisation)
+dans le terminal Coolify du backend cible. Le script utilise le code déployé,
+la connexion PostgreSQL du conteneur et la clé Grist de l'environnement.
+La publication reste manuelle et indépendante pour chaque jeu. Aucun cron
+ni déploiement ne la déclenche. L'API d'administration reste réservée aux
+super-admins.
+
+L'accès au terminal remplace les droits de lancement GitHub. L'identifiant
+de l'opérateur est désormais déclaré par celui-ci. La base conserve cet
+identifiant et la révision Grist pour la première publication et la dernière
+activation. Le verrou et le contrôle de révision en base protègent les
+publications concurrentes d'un même jeu.

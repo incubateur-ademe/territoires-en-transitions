@@ -81,6 +81,11 @@ locals {
   # (merge) dans chaque manifeste, qui garde la main en cas de clé en double.
   # Un `secret` reste propre à l'environnement : tet-<env>-<nom>.
   coolify_env_common = {
+    backend = {
+      GRIST_API_KEY                              = { secret = "grist-api-key" }
+      ELECTRIFICATION_LAUREATS_GRIST_DOCUMENT_ID = { value = "mmaV6245VHYR" }
+    }
+
     aldo = {
       ALDO_EMAIL       = { value = "aldo@ademe.fr" }
       GOOGLE_SHEETS_ID = { value = "1utt1PDrsTXpIpGPIxm5W4HPXH2EZNghAOsPpbZ67swU" }
@@ -210,7 +215,7 @@ locals {
         POSTHOG_KEY         = { secret = "posthog-key" }
       }
 
-      backend = {
+      backend = merge(local.coolify_env_common.backend, {
         ENV_NAME                  = { value = local.coolify_env_settings.preprod.env_name }
         APP_URL                   = { value = local.coolify_env_settings.preprod.app_url }
         BACKEND_PUBLIC_URL        = { value = local.coolify_env_settings.preprod.backend_url }
@@ -282,7 +287,7 @@ locals {
         # clamd du serveur (applications.tf), par son alias réseau. Port 3310 par
         # défaut. Mode audit par défaut : rien n'est supprimé.
         CLAMAV_HOST = { value = "clamav" }
-      }
+      })
 
       # Toute la configuration du site est lue au runtime, comme pour l'app
       # (cf. packages/api/src/public-env.ts) : une seule image tet-site:<sha>
@@ -397,7 +402,7 @@ locals {
 
       # Repris du service Koyeb prod-backend/backend, sans ce qui n'est plus lu
       # (DATABASE_URL) ni les valeurs par défaut du schéma.
-      backend = {
+      backend = merge(local.coolify_env_common.backend, {
         ENV_NAME                  = { value = local.coolify_env_settings.prod.env_name }
         APP_URL                   = { value = local.coolify_env_settings.prod.app_url }
         BACKEND_PUBLIC_URL        = { value = local.coolify_env_settings.prod.backend_url }
@@ -444,10 +449,8 @@ locals {
         INDICATEUR_DEFINITIONS_SHEET_ID     = { value = "1im08NvNBGsVb-xB2Lmh-3sgKO7Tje7jUAYQOCNixnuM" }
         PERSONNALISATION_QUESTIONS_SHEET_ID = { value = "14zHHgti8nkDI7URZ6VTaJ4ARLr9SJAtOHnQtjs41AYA" }
 
-        GRIST_API_KEY                              = { secret = "grist-api-key" }
-        ELECTRIFICATION_LAUREATS_GRIST_DOCUMENT_ID = { value = "mmaV6245VHYR" }
-        COMMUNS_API_URL                            = { secret = "communs-api-url" }
-        COMMUNS_API_KEY                            = { secret = "communs-api-key" }
+        COMMUNS_API_URL = { secret = "communs-api-url" }
+        COMMUNS_API_KEY = { secret = "communs-api-key" }
 
         BREVO_API_KEY = { secret = "brevo-api-key" }
 
@@ -481,7 +484,7 @@ locals {
         # lot repris de Koyeb.
         CLAMAV_HOST             = { value = "clamav" }
         FICHIER_SCAN_BATCH_SIZE = { value = "2000" }
-      }
+      })
 
       site = {
         ENV_NAME         = { value = local.coolify_env_settings.prod.env_name }

@@ -17,7 +17,6 @@ import { ElectrificationDataKind } from './publish-electrification-data.input';
 export type ElectrificationPublicationContext = {
   publishedBy: string;
   sourceRevision?: string;
-  workflowRun?: string;
 };
 
 const dataset = (kind: ElectrificationDataKind) => ({
