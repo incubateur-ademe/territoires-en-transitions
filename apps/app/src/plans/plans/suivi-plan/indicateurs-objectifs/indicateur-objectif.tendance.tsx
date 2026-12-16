@@ -10,10 +10,19 @@ import { Badge, Tooltip } from '@tet/ui';
 import { cn } from '@tet/ui/utils/cn';
 import { formatPourcentage } from './indicateur-objectif.avancement';
 
-// hors de ces bornes, le libellé « aujourd'hui » recouvrirait l'année de
-// départ ou celle de l'objectif
-const MARGE_DEPART = 0.2;
-const MARGE_OBJECTIF = 0.7;
+// la place de l'année de départ et de celle de l'objectif, de part et d'autre
+// du libellé « aujourd'hui »
+const LARGEUR_DEPART = '32px';
+const LARGEUR_OBJECTIF = '58px';
+
+/**
+ * Suit le repère de la jauge sans recouvrir les années aux deux bouts. Dans un
+ * `translateX`, `cqw` mesure la jauge et `%` le libellé lui-même.
+ */
+const getAujourdhuiTransform = (chemin: number) => {
+  const position = chemin * 100;
+  return `translateX(clamp(${LARGEUR_DEPART}, ${position}cqw - ${position}%, 100cqw - 100% - ${LARGEUR_OBJECTIF}))`;
+};
 
 const HACHURES =
   'repeating-linear-gradient(135deg, currentColor 0 3px, transparent 3px 6px)';
@@ -183,23 +192,22 @@ export const IndicateurObjectifTendance = ({
             />
           </div>
         </Tooltip>
-        <div className="relative h-4 text-[11px] leading-[14px] text-grey-8">
-          {chemin >= MARGE_DEPART && (
-            <span className="absolute left-0">{depart.annee}</span>
-          )}
+        <div
+          className="relative h-4 text-[11px] leading-[14px] text-grey-8"
+          style={{ containerType: 'inline-size' }}
+        >
+          <span className="absolute left-0">{depart.annee}</span>
           <span
-            className="absolute whitespace-nowrap font-bold text-grey-9"
-            style={{ left: repere, transform: `translateX(-${repere})` }}
+            className="absolute left-0 whitespace-nowrap font-bold text-grey-9"
+            style={{ transform: getAujourdhuiTransform(chemin) }}
           >
             {appLabels.indicateursObjectifsAujourdhuiPart(
               formatPourcentage(chemin)
             )}
           </span>
-          {chemin <= MARGE_OBJECTIF && (
-            <span className="absolute right-0">
-              {appLabels.indicateursObjectifsObjectifCourt(cible.annee)}
-            </span>
-          )}
+          <span className="absolute right-0">
+            {appLabels.indicateursObjectifsObjectifCourt(cible.annee)}
+          </span>
         </div>
       </div>
       <Badge

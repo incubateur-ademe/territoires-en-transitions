@@ -80,6 +80,15 @@ describe('IndicateurObjectifTendance', () => {
     );
   });
 
+  it.each([
+    ['au début', 146],
+    ['presque au bout', 93],
+  ])('garde les années de départ et d’objectif %s du chemin', (_, valeur) => {
+    renderTendance({ valeurs: { 2015: 152, 2024: valeur } });
+    expect(screen.getByText('2015')).toBeTruthy();
+    expect(screen.getByText('obj. 2030')).toBeTruthy();
+  });
+
   it('étend les hachures jusqu’à la part projetée', () => {
     const { container } = renderTendance();
     const projete = container.querySelector<HTMLElement>(
