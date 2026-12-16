@@ -47,8 +47,36 @@ const CONTOUR_VALEUR = {
 } as const;
 
 // plus l'horizon est lointain, plus la projection est théorique : les
-// pointillés s'espacent à chaque horizon franchi
-const TENDANCE_POINTILLES = ['4 4', '4 9', '4 16'];
+// pointillés s'espacent et s'estompent à chaque horizon franchi
+const TENDANCE_TIRET = 4;
+const TENDANCE_STYLES = [
+  { espace: 4, opacite: 1 },
+  { espace: 5.5, opacite: 0.7 },
+  { espace: 7, opacite: 0.45 },
+];
+
+/**
+ * Ajuste l'espace pour qu'un segment contienne un nombre entier de motifs : il
+ * finit sur un vide et le suivant repart sur un tiret, sans raccord visible.
+ */
+const getTendancePointilles = (
+  points: { x: number; y: number }[],
+  espace: number
+): string => {
+  const longueur = points
+    .slice(1)
+    .reduce(
+      (total, { x, y }, index) =>
+        total + Math.hypot(x - points[index].x, y - points[index].y),
+      0
+    );
+  const nbMotifs = Math.max(
+    1,
+    Math.round(longueur / (TENDANCE_TIRET + espace))
+  );
+  const espaceAjuste = Math.max(0, longueur / nbMotifs - TENDANCE_TIRET);
+  return `${TENDANCE_TIRET} ${espaceAjuste.toFixed(2)}`;
+};
 
 /**
  * La projection découpée aux horizons. Elle suit le rythme récent et non la
@@ -118,7 +146,7 @@ const toPath = (points: { x: number; y: number }[]) =>
  * l'année en cours puis en pointillés ; l'année de référence en point blanc
  * cerclé. Le survol désigne une année et liste chaque série qui y a un point.
  * Une `tendance` prolonge la courbe en pointillés jusqu'à sa valeur projetée,
- * de plus en plus espacés à mesure que l'horizon s'éloigne.
+ * de plus en plus espacés et pâles à mesure que l'horizon s'éloigne.
  */
 export const IndicateurObjectifSparkline = ({
   resultats,
@@ -381,17 +409,22 @@ export const IndicateurObjectifSparkline = ({
           />
         )}
         {tendance &&
-          splitTendanceParHorizon(dernier, tendance).map((segment, index) => (
-            <path
-              key={segment[0].x}
-              d={toPath(segment.map(toXY))}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.5}
-              strokeDasharray={TENDANCE_POINTILLES[index]}
-              data-test="plans.suivi.indicateurs-objectifs.tendance-ligne"
-            />
-          ))}
+          splitTendanceParHorizon(dernier, tendance).map((segment, index) => {
+            const points = segment.map(toXY);
+            const { espace, opacite } = TENDANCE_STYLES[index];
+            return (
+              <path
+                key={segment[0].x}
+                d={toPath(points)}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.5}
+                strokeOpacity={opacite}
+                strokeDasharray={getTendancePointilles(points, espace)}
+                data-test="plans.suivi.indicateurs-objectifs.tendance-ligne"
+              />
+            );
+          })}
         {serie.map((point, index) => {
           const { x, y } = toXY(point);
           return (
