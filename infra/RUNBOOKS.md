@@ -3,6 +3,7 @@
 Procédures ponctuelles, sorties du [README](README.md) pour qu'il reste lisible.
 
 - [Restauration complète de la base et bascule](#restauration-complète-de-la-base-et-bascule)
+- [Retrait du bucket Électrification](#retrait-du-bucket-électrification)
 - [Lock Terraform fantôme](#lock-terraform-fantôme)
 
 ## Restauration complète de la base et bascule
@@ -136,6 +137,102 @@ Les objets supprimés entre-temps restent dans le bucket Scaleway, orphelins et 
 conséquence. Ils faussent aussi le contrôle final : `rclone size` doit compter **au moins**
 autant d'objets que `select count(*) from storage.objects`. Sinon, relancer la boucle de
 la passe 2 (`copyto` saute les objets déjà identiques).
+
+## Retrait du bucket Électrification
+
+Après le déploiement de [#6207](https://github.com/incubateur-ademe/territoires-en-transitions/pull/6207)
+sur le backend et les workers, traiter la préprod puis la prod **avant la reprise
+des exports anonymisés et des resets**. Une restauration recopie les métadonnées
+Storage, y compris les identités des opérateurs, sans les fichiers.
+
+1. Une fois les deux jeux publiés dans PostgreSQL, suspendre les publications et vérifier les
+   [exports du catalogue et des lauréats](../doc/development/publish-electrification-data.md#administration-et-restauration-par-cli)
+   de la cible. Attendre la fin des imports et faire valider l'abandon des
+   anciennes versions de recette. Leur suppression est irréversible.
+2. Dans le terminal du conteneur **backend** de la cible, depuis `/app`, lancer
+   l'inventaire ci-dessous avec `preprod` ou `prod`. Les clés restent dans le conteneur.
+3. Si le bucket est absent, passer aux contrôles ci-dessous. Sinon, vérifier que
+   l'inventaire ne contient que les fichiers attendus dans `catalogue/` et
+   `laureats/`. Après validation, relancer le même bloc en ajoutant
+   la confirmation affichée après le nom de l'environnement, avant `<<'JS'`.
+   Une modification des chemins ou versions invalide cette confirmation.
+
+```sh
+node --input-type=module - preprod <<'JS'
+import { createHash } from 'node:crypto';
+import pg from 'pg';
+import { createClient } from '@supabase/supabase-js';
+import { buildDatabaseSsl } from './dist/utils/database/build-database-ssl.js';
+
+const [target, confirmation] = process.argv.slice(2);
+const { ENV_NAME, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_DATABASE_URL: url,
+  SUPABASE_DATABASE_SSL_ROOT_CERT: ca } = process.env;
+const bucket = 'plans-electrification-data';
+const host = target === 'prod' ? 'supabase-api' : 'supabase-api.preprod';
+if (!['preprod', 'prod'].includes(target) || ENV_NAME !== target ||
+    SUPABASE_URL !== `https://${host}.territoiresentransitions.fr` || !url || !ca)
+  throw Error('Vérifier la cible et la configuration du backend');
+
+const db = new pg.Client({ connectionString: url, ssl: buildDatabaseSsl({ url, ca }) });
+await db.connect();
+try {
+  const { rows: [state] } = await db.query(`
+    SELECT EXISTS (SELECT FROM storage.buckets WHERE id = $1) AS present,
+      EXISTS (SELECT FROM storage.buckets WHERE id = $1 AND name = $1 AND public IS FALSE)
+      AND NOT EXISTS (SELECT FROM public.collectivite_bucket WHERE bucket_id = $1)
+      AND EXISTS (SELECT FROM public.plan_programme_catalogue WHERE reference_programme = 'electrification' AND active)
+      AND EXISTS (SELECT FROM public.plan_programme_liste_laureats WHERE reference_programme = 'electrification' AND active)
+      AND NOT EXISTS (SELECT FROM public.ai_plan_import_job WHERE options->>'profile' = 'annexe-3-electrification'
+                      AND status IN ('pending', 'running', 'awaiting_answer')) AS ready`, [bucket]);
+  const { rows } = await db.query(
+    'SELECT name, version FROM storage.objects WHERE bucket_id = $1 ORDER BY name', [bucket]);
+  const expected = /^(catalogue|laureats)\/(active|versions\/[a-f0-9]{64})\.json$/;
+  if (!state.present && !rows.length) {
+    console.log(target, bucket, 'absent de Storage');
+  } else {
+    if (!state.ready || rows.some(({ name }) => !expected.test(name)))
+      throw Error('Vérifier le bucket privé, les publications, les imports et les chemins');
+    const hash = createHash('sha256').update(JSON.stringify([target, bucket, rows])).digest('hex');
+    const token = `supprimer-${target}-${hash}`;
+    console.log(target, bucket, rows.length, 'objets');
+    console.table(rows);
+    if (!confirmation) {
+      console.log('Inventaire seul. Confirmation pour la suppression', token);
+    } else {
+      if (confirmation !== token) throw Error('Confirmation incorrecte ou inventaire modifié');
+      const { storage } = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+      for (let i = 0; i < rows.length; i += 1000) {
+        const names = rows.slice(i, i + 1000).map(row => row.name);
+        const { data, error } = await storage.from(bucket).remove(names);
+        if (error || data.length !== names.length) throw Error("Suppression incomplète, refaire l'inventaire");
+      }
+      if ((await storage.deleteBucket(bucket)).error) throw Error('Retrait du bucket à vérifier');
+    }
+  }
+} finally {
+  await db.end();
+}
+JS
+```
+
+En cas d'erreur, reprendre à l'inventaire. Pour les objets référencés, utiliser
+l'[API Storage](https://supabase.com/docs/guides/storage/management/delete-objects)
+comme ci-dessus. Ne jamais modifier les tables `storage` en SQL ni vider le
+bucket Scaleway partagé.
+
+Relancer l'inventaire sans confirmation et vérifier le message `absent de Storage`.
+Un reset de préprod a pu laisser des fichiers sans métadonnées. Dans la console
+Scaleway, contrôler aussi le préfixe de la cible.
+
+| Environnement | Bucket Scaleway | Préfixe à vérifier |
+| --- | --- | --- |
+| Préprod | `tet-preprod-storage` | `tet-preprod/plans-electrification-data/` |
+| Prod | `tet-prod-storage` | `tet-prod/plans-electrification-data/` |
+
+Si des fichiers subsistent, faire confirmer par l'équipe infra qu'il s'agit
+de versions orphelines de ces deux jeux avant de les supprimer individuellement.
+Une fois les deux préfixes vides, relancer l'export depuis un nouveau dump de
+prod, puis les resets à partir de cet export.
 
 ## Rencontres : après le premier apply
 
