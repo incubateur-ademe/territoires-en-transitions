@@ -680,10 +680,12 @@ export function computeTendanceObjectif({
   }
 
   const prolongee = dernier.valeur + rythmeAnnuel * (cible.annee - fin);
-  // une grandeur jamais négative ne le devient pas en prolongeant une baisse
-  const projection = fenetre.every((p) => p.valeur >= 0)
-    ? Math.max(0, prolongee)
-    : prolongee;
+  // une grandeur jamais négative ne le devient pas en prolongeant une baisse,
+  // sauf si l'objectif lui-même est négatif (un solde, des émissions nettes)
+  const projection =
+    cible.valeur >= 0 && fenetre.every((p) => p.valeur >= 0)
+      ? Math.max(0, prolongee)
+      : prolongee;
   return {
     depuis,
     dernier,
@@ -693,7 +695,7 @@ export function computeTendanceObjectif({
     part: toPart(projection),
     etat: isAtteint(projection)
       ? 'en-bonne-voie'
-      : rythmeAnnuel * sens <= 0
+      : rythmeAnnuel * sens < 0
       ? 'eloigne'
       : 'insuffisante',
   };
