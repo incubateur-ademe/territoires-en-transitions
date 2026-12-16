@@ -7,6 +7,7 @@ import {
 } from '@/app/plans/fiches/share-fiche/share-fiche.utils';
 import { useGetFicheSecteurs } from '@/app/plans/fiches/show-fiche/data/use-get-fiche-secteurs';
 import { useUpsertFicheSecteurs } from '@/app/plans/fiches/show-fiche/data/use-upsert-fiche-secteurs';
+import { toSecteursOrdonnes } from '@/app/plans/plans/components/filter-options';
 import { generateTitle } from '@/app/utils/generate-title';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTRPC } from '@tet/api';
@@ -245,9 +246,7 @@ const RevueFiche = ({
     upsertSecteurs(
       {
         ficheId: fiche.ficheId,
-        secteurs: secteurReglementaireEnumValues.filter((secteur) =>
-          secteursChoisis.includes(secteur)
-        ),
+        secteurs: toSecteursOrdonnes(secteursChoisis),
       },
       {
         onSuccess: () => {

@@ -27,6 +27,7 @@ const NON_UI_FILTER_KEYS = [
   'onlyChildren',
   'withChildren',
   'withAxesAncestors',
+  'withSousAxes',
   'enCoursSansAvancement',
   'notModifiedForOverAYear',
 ] as const;

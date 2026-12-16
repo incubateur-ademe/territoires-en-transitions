@@ -1,7 +1,7 @@
 import { Plan } from '@tet/domain/plans';
 
 /** Les axes choisis et leurs sous-axes, à tous les niveaux */
-export const withSousAxes = (
+export const expandSousAxeIds = (
   plan: Pick<Plan, 'axes'>,
   axeIds: number[]
 ): number[] => {
@@ -9,5 +9,5 @@ export const withSousAxes = (
     .filter((axe) => axe.parent !== null && axeIds.includes(axe.parent))
     .map((axe) => axe.id);
   const newIds = sousAxeIds.filter((id) => !axeIds.includes(id));
-  return newIds.length ? withSousAxes(plan, [...axeIds, ...newIds]) : axeIds;
+  return newIds.length ? expandSousAxeIds(plan, [...axeIds, ...newIds]) : axeIds;
 };

@@ -89,6 +89,8 @@ export const FilteredResults = ({
     priorites: filters.priorites,
     pilotes: filters.pilotes,
     suivi: filters.suivi,
+    axeIds: filters.axeIds?.map(String),
+    secteursReglementaires: filters.secteursReglementaires,
   };
   const hasFilteredContent = filteredResults.length > 0;
   // Sans résultat et sans les sous-actions, l'état vide suffit.

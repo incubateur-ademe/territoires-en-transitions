@@ -9,6 +9,7 @@ const toLookupConfig = (
 ) =>
   buildLookupConfig({
     plans: [],
+    axes: [],
     personneOptions: [],
     services: [],
     thematiques: [],
@@ -45,6 +46,34 @@ describe('getFilterValuesWithLabels', () => {
     expect(
       getFilterValuesWithLabels(config, 'utilisateurReferentIds', [PILOTE_UUID])
     ).toEqual([{ value: PILOTE_UUID, label: 'Inconnu' }]);
+  });
+
+  it("rend le nom de l'axe, ou « Sans titre » pour un axe sans nom", () => {
+    const config = toLookupConfig({
+      axes: [
+        { id: 11, nom: 'Mobilité' },
+        { id: 12, nom: null },
+        { id: 13, nom: '' },
+      ],
+    });
+
+    expect(getFilterValuesWithLabels(config, 'axesId', [11, 12, 13])).toEqual([
+      { value: '11', label: 'Mobilité' },
+      { value: '12', label: 'Sans titre' },
+      { value: '13', label: 'Sans titre' },
+    ]);
+  });
+
+  it('rend le libellé du secteur réglementaire', () => {
+    expect(
+      getFilterValuesWithLabels(toLookupConfig({}), 'secteursReglementaires', [
+        'dechets',
+        'foret_et_sols',
+      ])
+    ).toEqual([
+      { value: 'dechets', label: 'Déchets' },
+      { value: 'foret_et_sols', label: 'Forêt et sols' },
+    ]);
   });
 
   it('rend la valeur telle quelle pour une catégorie sans table de résolution', () => {

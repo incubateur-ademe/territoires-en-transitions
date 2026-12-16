@@ -8,6 +8,7 @@ import {
   NON_MODIFIEE_DEPUIS_PLUS_D_UN_AN_LABEL,
   Priorite,
   SANS_PILOTE_LABEL,
+  SecteurReglementaire,
   SANS_REFERENT_LABEL,
   Statut,
 } from '@tet/domain/plans';
@@ -28,6 +29,9 @@ export type Filters = {
   enCoursSansAvancement?: boolean;
   notModifiedForOverAYear?: boolean;
   withSousActionsMatches?: boolean;
+  /** Axes choisis dans le filtre : leurs sous-axes sont inclus */
+  axeIds?: number[];
+  secteursReglementaires?: SecteurReglementaire[];
   page?: number;
 };
 
@@ -41,6 +45,9 @@ export type FormFilters = {
   suivi?: SuiviOption[];
   /** Périmètre « Actions et sous-actions » */
   withSousActionsMatches?: boolean;
+  /** Axes choisis dans le filtre : leurs sous-axes sont inclus */
+  axeIds?: number[];
+  secteursReglementaires?: SecteurReglementaire[];
 };
 
 export type SuiviOption =
@@ -65,6 +72,7 @@ export const queryPayloadSchema = listFichesRequestFiltersObjectSchema.pick({
   enCoursSansAvancement: true,
   notModifiedForOverAYear: true,
   withSousActionsMatches: true,
+  secteursReglementaires: true,
 });
 export type QueryPayload = z.infer<typeof queryPayloadSchema>;
 
@@ -85,8 +93,10 @@ export const searchParametersSchema = listFichesRequestFiltersObjectSchema
     enCoursSansAvancement: true,
     notModifiedForOverAYear: true,
     withSousActionsMatches: true,
+    secteursReglementaires: true,
   })
   .extend({
     pilotes: z.array(z.string()).optional(),
     referents: z.array(z.string()).optional(),
+    axeIds: z.array(z.number().int()).optional(),
   });

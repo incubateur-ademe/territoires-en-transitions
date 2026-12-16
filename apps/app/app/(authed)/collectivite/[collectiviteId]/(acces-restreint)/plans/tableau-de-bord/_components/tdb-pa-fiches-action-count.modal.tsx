@@ -8,6 +8,7 @@ import { useUpsertModule } from '../_hooks/use-upsert-module';
 const COUNT_BY_PROPERTIES = countByPropertyEnumSchema.options.filter(
   (property) => property !== 'secteursReglementaires'
 );
+const HIDDEN_FILTERS = ['secteursReglementaires'] as const;
 
 type Props = ModalProps & {
   module?: ModuleFicheCountByCreate;
@@ -22,6 +23,7 @@ const TdbPaFichesActionCountModal = ({ openState, module }: Props) => {
     <FichesActionCountByModal
       openState={openState}
       countByProperties={COUNT_BY_PROPERTIES}
+      hiddenFilters={HIDDEN_FILTERS}
       initialValues={
         module && {
           titre: module.titre,
