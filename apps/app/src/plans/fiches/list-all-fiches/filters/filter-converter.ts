@@ -1,4 +1,5 @@
 import {
+  ListFichesRequestFilters,
   notesOptionValues,
   Priorite,
   SANS_PRIORITE_LABEL,
@@ -127,13 +128,15 @@ export const fromFiltersToFormFilters = (filters: Filters): FormFilters => {
   };
 };
 
+/** Les axes choisis dans le formulaire incluent leurs sous-axes */
 export const fromFormFiltersToFilters = (
   filters: Partial<FormFilters>
-): Filters => {
+): Filters & Pick<ListFichesRequestFilters, 'withSousAxes'> => {
   const { statuts: formStatuts, priorites: formPriorites, ...rest } = filters;
 
   return {
     ...rest,
+    withSousAxes: filters.axesId?.length ? true : undefined,
     hasIndicateurLies: fromWithOrWithoutToBoolean(filters.hasIndicateurLies),
     hasMesuresLiees: fromWithOrWithoutToBoolean(filters.hasMesuresLiees),
     hasDateDeFinPrevisionnelle: fromWithOrWithoutToBoolean(

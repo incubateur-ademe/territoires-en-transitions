@@ -1,5 +1,4 @@
 import { appLabels } from '@/app/labels/catalog';
-import { SousActionsScopeField } from '@/app/plans/fiches/list-all-fiches/sous-actions-scope/sous-actions-scope.field';
 import PrioritesFilterDropdown from '@/app/ui/dropdownLists/ficheAction/priorites/PrioritesFilterDropdown';
 import StatutsFilterDropdown from '@/app/ui/dropdownLists/ficheAction/statuts/StatutsFilterDropdown';
 import { TOption } from '@/app/ui/shared/select/commons';
@@ -10,7 +9,12 @@ import { FormFilters } from '../data/use-fiches-filters-list/types';
 
 export type PlanFilterKey = Exclude<
   keyof FormFilters,
-  'collectiviteId' | 'axes' | 'withSousActionsMatches'
+  // `axeIds` et `secteursReglementaires` sont propres à la vue plan : le suivi a ses propres axes
+  | 'collectiviteId'
+  | 'axes'
+  | 'withSousActionsMatches'
+  | 'axeIds'
+  | 'secteursReglementaires'
 >;
 
 export const planFilterLabels: Record<PlanFilterKey, string> = {
@@ -26,30 +30,15 @@ export const PlanFiltersFields = ({
   setFilters,
   personneOptions,
   hiddenKeys = [],
-  showsSousActionsScope = false,
 }: {
   filters: FormFilters;
   setFilters: (filters: FormFilters) => void;
   personneOptions: TOption[];
   hiddenKeys?: PlanFilterKey[];
-  /** Affiche l'interrupteur « Inclure les sous-actions » */
-  showsSousActionsScope?: boolean;
 }) => {
   const getFilterLabel = (key: PlanFilterKey) => planFilterLabels[key];
   return (
     <>
-      {showsSousActionsScope && (
-        <SousActionsScopeField
-          hintLabel={appLabels.filtresPerimetreInfoPlan}
-          withSousActionsMatches={!!filters.withSousActionsMatches}
-          onChange={(withSousActionsMatches) =>
-            setFilters({
-              ...filters,
-              withSousActionsMatches: withSousActionsMatches || undefined,
-            })
-          }
-        />
-      )}
       {!hiddenKeys.includes('pilotes') && (
         <Field title={getFilterLabel('pilotes')}>
           <SelectFilter

@@ -1,4 +1,5 @@
 import { FicheListItem } from '@/app/plans/fiches/list-all-fiches/data/use-list-fiches';
+import { useFeatureFlagState } from '@/app/utils/posthog/use-is-feature-flag-enabled';
 import { useQuery } from '@tanstack/react-query';
 import { useTRPC } from '@tet/api';
 import { useCollectiviteId } from '@tet/api/collectivites';
@@ -21,6 +22,8 @@ const countActiveFilters = (formattedFilters: FormFilters): number => {
     'statuts',
     'priorites',
     'suivi',
+    'axeIds',
+    'secteursReglementaires',
   ] as const;
 
   return filterKeysToConsider.filter((key) => {
@@ -52,15 +55,25 @@ export const useFichesActionFiltresListe = ({
     parseAsJson(searchParametersSchema.parse)
   );
 
+  const isSecteursEnabled = useFeatureFlagState('is-fiche-secteurs-enabled');
+
+  // l'URL peut porter des axes d'un autre plan, ou des secteurs alors que le
+  // flag est désactivé : ils ne filtrent pas, ils ne sont donc ni comptés ni
+  // affichés
   const filtersWithCollectiviteId: Filters = {
     ...rawFilters,
+    axeIds: rawFilters?.axeIds?.filter((id) => parameters.axes.includes(id)),
+    secteursReglementaires:
+      isSecteursEnabled === false
+        ? undefined
+        : rawFilters?.secteursReglementaires,
     collectiviteId,
   };
 
-  const queryFilters: ListFichesRequestFilters = {
-    ...formatter.toQueryPayload(filtersWithCollectiviteId),
-    axesId: parameters.axes,
-  };
+  const queryFilters = formatter.toPlanQueryFilters(
+    filtersWithCollectiviteId,
+    parameters.axes
+  );
 
   const { data, isLoading } = useQuery(
     trpcClient.plans.fiches.listFiches.queryOptions({

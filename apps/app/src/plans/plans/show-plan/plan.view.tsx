@@ -40,6 +40,7 @@ import { PlanOptionsButton } from './plan-arborescence.view/plan-options.button'
 import { PlanTree } from './plan-arborescence.view/plan-tree';
 import { PlanHeader } from './plan.header';
 import { PlanTab, PlanTabs } from './plan.tabs';
+import { getPlanAxes } from '@/app/plans/plans/components/filter-options';
 import { SuiviPlanView } from '@/app/plans/plans/suivi-plan/suivi-plan.view';
 import { useIsPlanSuiviEnabled } from '@/app/plans/plans/suivi-plan/use-is-plan-suivi-enabled';
 
@@ -185,7 +186,7 @@ const PlanViewContent = ({ tab }: { tab: PlanTab }) => {
               collectiviteId={collectivite.collectiviteId}
               planId={plan.id}
               dateDebutPlan={plan.dateDebut ?? plan.createdAt}
-              axes={plan.axes.filter((axe) => axe.id !== plan.id)}
+              axes={getPlanAxes(plan)}
             />
           )}
         </PlanTabs>

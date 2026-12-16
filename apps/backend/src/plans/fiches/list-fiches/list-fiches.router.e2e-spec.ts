@@ -45,7 +45,13 @@ import { CollectiviteRole } from '@tet/domain/users';
 import { subMonths } from 'date-fns';
 import { eq, inArray } from 'drizzle-orm';
 import { uniq } from 'es-toolkit';
-import { createFiche, createFiches } from '../fiches.test-fixture';
+import { ficheActionSecteurAttributionTable } from '../fiche-secteurs/fiche-action-secteur-attribution.table';
+import {
+  createAxe,
+  createFiche,
+  createFiches,
+  createPlan,
+} from '../fiches.test-fixture';
 import { createListFichesScenario } from './list-fiches.test-fixture';
 
 describe('ListFichesRouter', () => {
@@ -2267,6 +2273,142 @@ describe('ListFichesRouter', () => {
     );
 
     expect(planNotFound).toBeUndefined();
+  });
+
+  describe('Filtre sur les axes et leurs sous-axes', () => {
+    // plan > axe A > sous-axe A1 > sous-axe A11, plus un axe B à côté
+    const createArborescence = async () => {
+      const caller = router.createCaller({ user: testUser });
+      const plan = await createPlan({
+        caller,
+        planData: { nom: 'Plan sous-axes', collectiviteId: testCollectiviteId },
+      });
+      const createAxeSous = (nom: string, parent: number) =>
+        createAxe({
+          caller,
+          axeData: {
+            collectiviteId: testCollectiviteId,
+            nom,
+            planId: plan.id,
+            parent,
+          },
+        });
+      const axeA = await createAxeSous('A', plan.id);
+      const axeA1 = await createAxeSous('A1', axeA.id);
+      const axeA11 = await createAxeSous('A11', axeA1.id);
+      const axeB = await createAxeSous('B', plan.id);
+
+      const createFicheInAxe = (titre: string, axeId: number) =>
+        createFiche({
+          caller,
+          ficheInput: { collectiviteId: testCollectiviteId, titre, axeId },
+        });
+      const ficheIds = {
+        A: await createFicheInAxe('Fiche A', axeA.id),
+        A1: await createFicheInAxe('Fiche A1', axeA1.id),
+        A11: await createFicheInAxe('Fiche A11', axeA11.id),
+        B: await createFicheInAxe('Fiche B', axeB.id),
+      };
+      return { caller, axes: { axeA, axeA1, axeB }, ficheIds };
+    };
+
+    test('sans withSousAxes, seules les fiches des axes listés remontent', async () => {
+      const { caller, axes, ficheIds } = await createArborescence();
+
+      const { data } = await caller.plans.fiches.listFiches({
+        collectiviteId: testCollectiviteId,
+        filters: { axesId: [axes.axeA.id] },
+      });
+
+      expect(data.map((fiche) => fiche.id)).toEqual([ficheIds.A]);
+    });
+
+    test('avec withSousAxes, les fiches des sous-axes remontent à tous les niveaux', async () => {
+      const { caller, axes, ficheIds } = await createArborescence();
+
+      const { data } = await caller.plans.fiches.listFiches({
+        collectiviteId: testCollectiviteId,
+        filters: { axesId: [axes.axeA.id], withSousAxes: true },
+      });
+
+      expect(data.map((fiche) => fiche.id).sort()).toEqual(
+        [ficheIds.A, ficheIds.A1, ficheIds.A11].sort()
+      );
+    });
+
+    test('avec withSousAxes sur un sous-axe, ni son parent ni un axe voisin ne remontent', async () => {
+      const { caller, axes, ficheIds } = await createArborescence();
+
+      const { data } = await caller.plans.fiches.listFiches({
+        collectiviteId: testCollectiviteId,
+        filters: { axesId: [axes.axeA1.id, axes.axeB.id], withSousAxes: true },
+      });
+
+      expect(data.map((fiche) => fiche.id).sort()).toEqual(
+        [ficheIds.A1, ficheIds.A11, ficheIds.B].sort()
+      );
+    });
+  });
+
+  test('Fetch avec filtre sur les secteurs réglementaires', async () => {
+    const caller = router.createCaller({ user: testUser });
+    const plan = await createPlan({
+      caller,
+      planData: { nom: 'Plan secteurs', collectiviteId: testCollectiviteId },
+    });
+    const createFicheInPlan = (titre: string) =>
+      createFiche({
+        caller,
+        ficheInput: {
+          collectiviteId: testCollectiviteId,
+          titre,
+          axeId: plan.id,
+        },
+      });
+    const ficheDechets = await createFicheInPlan('Fiche déchets');
+    const ficheDechetsEtEau = await createFicheInPlan('Fiche déchets et eau');
+    const ficheAgriculture = await createFicheInPlan('Fiche agriculture');
+    const ficheNonAttribuable = await createFicheInPlan(
+      'Fiche non attribuable'
+    );
+    await createFicheInPlan('Fiche sans attribution');
+
+    await db.db.insert(ficheActionSecteurAttributionTable).values([
+      { ficheId: ficheDechets, secteurs: ['dechets'], origine: 'manuelle' },
+      {
+        ficheId: ficheDechetsEtEau,
+        secteurs: ['dechets', 'eau'],
+        origine: 'automatique',
+      },
+      {
+        ficheId: ficheAgriculture,
+        secteurs: ['agriculture'],
+        origine: 'manuelle',
+      },
+      { ficheId: ficheNonAttribuable, secteurs: [], origine: 'automatique' },
+    ]);
+
+    const listIds = async (filters: ListFichesRequestFilters) => {
+      const { data } = await caller.plans.fiches.listFiches({
+        collectiviteId: testCollectiviteId,
+        filters: { planActionIds: [plan.id], ...filters },
+      });
+      return data.map((fiche) => fiche.id).sort();
+    };
+
+    expect(await listIds({ secteursReglementaires: ['dechets'] })).toEqual(
+      [ficheDechets, ficheDechetsEtEau].sort()
+    );
+    // plusieurs secteurs : OU
+    expect(
+      await listIds({ secteursReglementaires: ['eau', 'agriculture'] })
+    ).toEqual([ficheDechetsEtEau, ficheAgriculture].sort());
+    // tableau vide : pas de filtre
+    expect(await listIds({ secteursReglementaires: [] })).toHaveLength(5);
+    // secteur porté par aucune fiche : aucun résultat
+    expect(
+      await listIds({ secteursReglementaires: ['transport_routier'] })
+    ).toEqual([]);
   });
 
   test('Fetch avec noPlan false et planActionIds ne retourne que les fiches du plan sélectionné', async () => {

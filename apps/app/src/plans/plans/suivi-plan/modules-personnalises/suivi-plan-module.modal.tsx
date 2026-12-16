@@ -1,12 +1,13 @@
 import { FormFilters } from '@/app/plans/fiches/list-all-fiches/filters/types';
 import { FichesActionCountByModal } from '@/app/tableaux-de-bord/plans-action/fiches-action-count-by/fiches-action-count-by.modal';
-import { useIsFeatureFlagEnabled } from '@/app/utils/posthog/use-is-feature-flag-enabled';
+import { useFeatureFlagState } from '@/app/utils/posthog/use-is-feature-flag-enabled';
 import {
   SuiviPlanModule,
   suiviPlanCountByPropertyEnumSchema,
   UpsertSuiviPlanModuleInput,
 } from '@tet/domain/metrics';
 import { ModalProps } from '@tet/ui';
+import { omit } from 'es-toolkit';
 import { useUpsertSuiviPlanModule } from '../data/use-upsert-suivi-plan-module';
 
 const HIDDEN_FILTERS: ReadonlyArray<keyof FormFilters> = [
@@ -33,7 +34,8 @@ export const SuiviPlanModuleModal = ({
   openState: ModalProps['openState'];
 }) => {
   const { mutate: upsertModule } = useUpsertSuiviPlanModule();
-  const isSecteursEnabled = useIsFeatureFlagEnabled('is-fiche-secteurs-enabled');
+  const secteursFlagState = useFeatureFlagState('is-fiche-secteurs-enabled');
+  const isSecteursEnabled = secteursFlagState ?? false;
   const countByProperties = isSecteursEnabled
     ? suiviPlanCountByPropertyEnumSchema.options
     : suiviPlanCountByPropertyEnumSchema.options.filter(
@@ -48,14 +50,24 @@ export const SuiviPlanModuleModal = ({
           ? {
               titre: module.titre,
               countByProperty: module.options.countByProperty,
-              filtre: module.options.filtre,
+              // flag désactivé : un secteur enregistré filtrerait sans être
+              // affiché ; il est retiré du module à son prochain enregistrement.
+              // Flag encore inconnu : le filtre est conservé, la modale figeant
+              // ses valeurs initiales (un échec de chargement vaut désactivé)
+              filtre:
+                secteursFlagState === false
+                  ? omit(module.options.filtre, ['secteursReglementaires'])
+                  : module.options.filtre,
             }
           : undefined
       }
       countByProperties={countByProperties}
       readonlyFilters={{ planActionIds: [planId] }}
-      hiddenFilters={HIDDEN_FILTERS}
-      showSecteursReglementaires={isSecteursEnabled}
+      hiddenFilters={
+        isSecteursEnabled
+          ? HIDDEN_FILTERS
+          : [...HIDDEN_FILTERS, 'secteursReglementaires']
+      }
       onSave={({ titre, countByProperty, filtre }) =>
         upsertModule({
           planId,

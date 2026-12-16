@@ -208,6 +208,12 @@ export const listFichesRequestFiltersObjectSchema = z.object({
     ),
   texteNomOuDescription: z.string().optional(),
   axesId: z.array(z.coerce.number()).optional(),
+  withSousAxes: z.coerce
+    .boolean()
+    .optional()
+    .describe(
+      'Étend `axesId` à tous les sous-axes des axes listés, à tous les niveaux. Par défaut, seuls les axes listés sont pris en compte.'
+    ),
   hasAtLeastBeginningOrEndDate: z.coerce.boolean().optional(),
   noTitre: z.coerce.boolean().optional().describe(`Aucun titre`),
   noDescription: z.coerce.boolean().optional().describe(`Aucune description`),

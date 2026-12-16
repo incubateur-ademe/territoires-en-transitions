@@ -2,6 +2,7 @@ import { getPersonneStringId } from '@/app/collectivites/tags/personnes.utils';
 import { usePersonneListe } from '@/app/collectivites/tags/use-list-personnes';
 import { useListServices } from '@/app/collectivites/tags/use-list-services';
 import { appLabels } from '@/app/labels/catalog';
+import { getAxeLabel } from '@/app/plans/plans/components/filter-options';
 import {
   PlanFilterKey,
   planFilterLabels,
@@ -46,7 +47,7 @@ export const SuiviPlanFilterBadges = ({
   const optionsByKey: Partial<Record<BadgeKey, FilterValueWithLabel[]>> = {
     axeIds: filters.axeIds.map((id) => ({
       value: String(id),
-      label: axes.find((axe) => axe.id === id)?.nom || appLabels.sansTitre,
+      label: getAxeLabel(axes, id),
     })),
     servicePiloteIds: filters.servicePiloteIds.map((id) => ({
       value: String(id),

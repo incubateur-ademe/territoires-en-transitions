@@ -11,8 +11,15 @@ import {
 } from '@/app/collectivites/tags/personnes.utils';
 import ServiceTagDropdown from '@/app/collectivites/tags/service-tag.dropdown';
 import { StructureTagDropdown } from '@/app/collectivites/tags/structure-tag.dropdown';
-import { appLabels } from '@/app/labels/catalog';
 import { useShareFicheEnabled } from '@/app/plans/fiches/share-fiche/use-share-fiche-enabled';
+import { AxesFilterDropdown } from '@/app/plans/plans/components/axes-filter.dropdown';
+import {
+  isSecteursFilterVisible,
+  toAxesFilterOptions,
+} from '@/app/plans/plans/components/filter-options';
+import { SecteursFilterDropdown } from '@/app/plans/plans/components/secteurs-filter.dropdown';
+import { useListPlans } from '@/app/plans/plans/list-all-plans/data/use-list-plans';
+import { useListPlanSecteursCounts } from '@/app/plans/plans/secteurs-counts/data/use-list-plan-secteurs-counts';
 import ThematiquesDropdown from '@/app/shared/thematiques/thematiques.dropdown';
 import CiblesDropdown from '@/app/ui/dropdownLists/ficheAction/CiblesDropdown/CiblesDropdown';
 import { NoteYearsDropdown } from '@/app/ui/dropdownLists/ficheAction/notes/note-years.dropdown';
@@ -20,11 +27,8 @@ import PrioritesFilterDropdown from '@/app/ui/dropdownLists/ficheAction/priorite
 import StatutsFilterDropdown from '@/app/ui/dropdownLists/ficheAction/statuts/StatutsFilterDropdown';
 import PlansActionDropdown from '@/app/ui/dropdownLists/PlansActionDropdown';
 import { getIsoFormattedDate } from '@/app/utils/formatUtils';
-import {
-  ListFichesRequestFilters as Filtres,
-  SecteurReglementaire,
-  secteurReglementaireEnumValues,
-} from '@tet/domain/plans';
+import { useCollectiviteId } from '@tet/api/collectivites';
+import { ListFichesRequestFilters as Filtres } from '@tet/domain/plans';
 import {
   Checkbox,
   Field,
@@ -32,13 +36,13 @@ import {
   FormSectionGrid,
   Input,
   Select,
-  SelectFilter,
   Spacer,
 } from '@tet/ui';
 import { isNil } from 'es-toolkit';
 import { useEffect, useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { SousActionsScopeField } from '../sous-actions-scope/sous-actions-scope.field';
+import { getPlansForAxesFilter, pruneAxesOfPlans } from './axes-filter.utils';
 import { getFilterLabel } from './labels';
 import {
   BUDGET_OPTIONS,
@@ -55,12 +59,6 @@ import { FormFilters } from './types';
  * "onChange" must not be called with undefined values otherwise the form will use default values
  */
 const EMPTY_VALUE = '';
-const SECTEURS_REGLEMENTAIRES_OPTIONS = secteurReglementaireEnumValues.map(
-  (secteur) => ({
-    value: secteur,
-    label: appLabels.ficheSecteurReglementaireLabels[secteur],
-  })
-);
 const EMPTY_ARRAY_VALUE: number[] | string[] = [];
 
 export const ToutesLesFichesFiltersForm = ({
@@ -68,7 +66,6 @@ export const ToutesLesFichesFiltersForm = ({
   filters,
   readonlyFilters = {},
   hiddenFilters = [],
-  showSecteursReglementaires = false,
   setFilters,
   showsSousActionsScope = false,
 }: {
@@ -76,7 +73,6 @@ export const ToutesLesFichesFiltersForm = ({
   filters: FormFilters;
   readonlyFilters?: Partial<FormFilters>;
   hiddenFilters?: ReadonlyArray<keyof FormFilters>;
-  showSecteursReglementaires?: boolean;
   setFilters: (filters: Partial<FormFilters>) => void;
   /** Affiche l'interrupteur « Inclure les sous-actions » */
   showsSousActionsScope?: boolean;
@@ -90,15 +86,46 @@ export const ToutesLesFichesFiltersForm = ({
   const debutPeriodeRef = useRef<HTMLInputElement>(null);
   const finPeriodeRef = useRef<HTMLInputElement>(null);
 
-  const { control, subscribe, setValue, watch } = useForm<FormFilters>({
-    defaultValues: filters,
-  });
+  const { control, subscribe, setValue, getValues, watch } =
+    useForm<FormFilters>({
+      defaultValues: filters,
+    });
 
-  const [typePeriode, finPeriode, debutPeriode] = watch([
+  const [
+    typePeriode,
+    finPeriode,
+    debutPeriode,
+    planActionIds,
+    secteursReglementaires,
+  ] = watch([
     'typePeriode',
     'finPeriode',
     'debutPeriode',
+    'planActionIds',
+    'secteursReglementaires',
   ]);
+
+  const collectiviteId = useCollectiviteId();
+  const { plans } = useListPlans(collectiviteId);
+  const plansForAxesFilter = getPlansForAxesFilter(plans, planActionIds);
+  // plans imposés : leurs comptes (déjà en cache dans la vue plan) ; sinon
+  // les comptes de tous les plans (par lots de 100, plafond de l'API), que la
+  // sélection ne fait que lire ; filtre masqué : aucune requête
+  const { isEnabled: isSecteursEnabled, countsByPlanId } =
+    useListPlanSecteursCounts(
+    collectiviteId,
+    !isFilterVisible('secteursReglementaires')
+      ? []
+      : readonlyFilters.planActionIds ?? plans.map((plan) => plan.id)
+  );
+  const showsSecteursFilter =
+    isSecteursEnabled &&
+    isFilterVisible('secteursReglementaires') &&
+    isSecteursFilterVisible({
+      selected: secteursReglementaires,
+      planIds: plansForAxesFilter.map((plan) => plan.id),
+      countsByPlanId,
+    });
 
   const onSubmit = (data: FormFilters) => {
     setFilters(data);
@@ -146,15 +173,42 @@ export const ToutesLesFichesFiltersForm = ({
                   <PlansActionDropdown
                     values={field.value}
                     disabled={!isNil(readonlyFilters.planActionIds)}
-                    onChange={({ plans }) => {
+                    onChange={({ plans: selectedPlanIds }) => {
                       field.onChange(
-                        plans && plans.length > 0 ? plans : EMPTY_ARRAY_VALUE
+                        selectedPlanIds && selectedPlanIds.length > 0
+                          ? selectedPlanIds
+                          : EMPTY_ARRAY_VALUE
+                      );
+                      setValue(
+                        'axesId',
+                        pruneAxesOfPlans(
+                          getValues('axesId'),
+                          getPlansForAxesFilter(plans, selectedPlanIds)
+                        )
                       );
                     }}
                   />
                 )}
               />
             </Field>
+
+            {isFilterVisible('axesId') && (
+              <Field title={getFilterLabel('axesId')}>
+                <Controller
+                  name="axesId"
+                  control={control}
+                  render={({ field }) => (
+                    <AxesFilterDropdown
+                      options={toAxesFilterOptions(plansForAxesFilter)}
+                      values={field.value ?? []}
+                      disabled={!isNil(readonlyFilters.axesId)}
+                      onChange={field.onChange}
+                      dataTest="fiches.filtres.axes"
+                    />
+                  )}
+                />
+              </Field>
+            )}
 
             <Field title={getFilterLabel('personnePiloteIds')}>
               <Controller
@@ -389,6 +443,22 @@ export const ToutesLesFichesFiltersForm = ({
                 )}
               />
             </Field>
+            {showsSecteursFilter && (
+              <Field title={getFilterLabel('secteursReglementaires')}>
+                <Controller
+                  name="secteursReglementaires"
+                  control={control}
+                  render={({ field }) => (
+                    <SecteursFilterDropdown
+                      values={field.value ?? []}
+                      disabled={!isNil(readonlyFilters.secteursReglementaires)}
+                      onChange={field.onChange}
+                      dataTest="fiches.filtres.secteurs"
+                    />
+                  )}
+                />
+              </Field>
+            )}
             <Field title={getFilterLabel('financeurIds')}>
               <Controller
                 name="financeurIds"
@@ -446,27 +516,6 @@ export const ToutesLesFichesFiltersForm = ({
                 )}
               />
             </Field>
-            {showSecteursReglementaires && (
-              <Field title={getFilterLabel('secteursReglementaires')}>
-                <Controller
-                  name="secteursReglementaires"
-                  control={control}
-                  render={({ field }) => (
-                    <SelectFilter
-                      options={SECTEURS_REGLEMENTAIRES_OPTIONS}
-                      values={field.value}
-                      onChange={({ values }) =>
-                        field.onChange(
-                          values?.length
-                            ? (values as SecteurReglementaire[])
-                            : EMPTY_ARRAY_VALUE
-                        )
-                      }
-                    />
-                  )}
-                />
-              </Field>
-            )}
             {isFilterVisible('hasDateDeFinPrevisionnelle') && (
               <Field title={getFilterLabel('hasDateDeFinPrevisionnelle')}>
                 <Controller

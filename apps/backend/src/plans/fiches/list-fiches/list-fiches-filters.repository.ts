@@ -265,10 +265,24 @@ export class ListFichesFiltersRepository {
             ficheActionAxeTable.ficheId,
             isIncludingSousActions(filters)
           ),
-          inArray(ficheActionAxeTable.axeId, filters.axesId)
+          filters.withSousAxes
+            ? this.getAxeOrSousAxeCondition(filters.axesId)
+            : inArray(ficheActionAxeTable.axeId, filters.axesId)
         )
       );
     return exists(axeQuery);
+  }
+
+  /** L'axe de la fiche est l'un des axes donnés ou l'un de leurs sous-axes, à tous les niveaux */
+  private getAxeOrSousAxeCondition(axeIds: number[]): SQL {
+    return sql`${ficheActionAxeTable.axeId} IN (
+      WITH RECURSIVE sous_axes(id) AS (
+        SELECT id FROM ${axeTable} WHERE ${inArray(axeTable.id, axeIds)}
+        UNION
+        SELECT a.id FROM ${axeTable} a JOIN sous_axes ON a.parent = sous_axes.id
+      )
+      SELECT id FROM sous_axes
+    )`;
   }
 
   private getPlanFilterCondition(

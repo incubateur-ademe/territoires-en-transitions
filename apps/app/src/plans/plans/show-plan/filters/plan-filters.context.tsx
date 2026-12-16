@@ -9,18 +9,31 @@ import {
 import { FicheListItem } from '@/app/plans/fiches/list-all-fiches/data/use-list-fiches';
 import { TOption } from '@/app/ui/shared/select/commons';
 import { useCollectiviteId } from '@tet/api/collectivites';
-import { Plan } from '@tet/domain/plans';
+import { Plan, SecteurReglementaire } from '@tet/domain/plans';
 import { FilterValueWithLabel } from '@tet/ui';
 import { removeFilterValue } from '@/app/utils/remove-filter-value';
 import { createContext, ReactNode, useContext, useMemo } from 'react';
 import { useFichesActionFiltresListe } from '../data/use-fiches-filters-list';
 import { appLabels } from '@/app/labels/catalog';
+import { getAxeLabel } from '@/app/plans/plans/components/filter-options';
 import { PlanFilterKey, planFilterLabels } from './plan-filters.fields';
 import { FormFilters } from '../data/use-fiches-filters-list/types';
 /** Filtres à valeurs, plus le périmètre « Sous-actions incluses » en badge */
-export type CurrentFiltersKeys = PlanFilterKey | 'withSousActionsMatches';
+export type CurrentFiltersKeys =
+  | PlanFilterKey
+  | 'axeIds'
+  | 'secteursReglementaires'
+  | 'withSousActionsMatches';
+
+const currentFilterLabels: Record<CurrentFiltersKeys, string> = {
+  ...planFilterLabels,
+  axeIds: appLabels.suiviPlanAxe,
+  secteursReglementaires: appLabels.filtreSecteursReglementaires,
+  withSousActionsMatches: appLabels.filtresSousActionsIncluses,
+};
 
 type PlanActionFiltersContextType = {
+  plan: Plan;
   filters: FormFilters;
   setFilters: (filters: FormFilters) => void;
   isFiltered: boolean;
@@ -96,6 +109,24 @@ export const PlanFiltersProvider = ({
     );
   }, [personnes]);
 
+  /** Libellé affiché dans un badge pour une valeur de filtre */
+  const getValueLabel = (key: CurrentFiltersKeys, value: string): string => {
+    if (key === 'axeIds') {
+      return getAxeLabel(plan.axes, Number(value));
+    }
+    if (key === 'secteursReglementaires') {
+      return (
+        appLabels.ficheSecteurReglementaireLabels[
+          value as SecteurReglementaire
+        ] ?? value
+      );
+    }
+    return (
+      personneOptions.find((personne) => personne.value === value)?.label ??
+      value
+    );
+  };
+
   const onDeleteFilterValue = ({
     categoryKey,
     valueToDelete,
@@ -105,7 +136,10 @@ export const PlanFiltersProvider = ({
   }) => {
     const keys = (
       Array.isArray(categoryKey) ? categoryKey : [categoryKey]
-    ).filter((k): k is PlanFilterKey => k !== 'withSousActionsMatches');
+    ).filter(
+      (k): k is Exclude<CurrentFiltersKeys, 'withSousActionsMatches'> =>
+        k !== 'withSousActionsMatches'
+    );
     setFilters(removeFilterValue(filters, keys, valueToDelete));
   };
 
@@ -113,18 +147,7 @@ export const PlanFiltersProvider = ({
     key: CurrentFiltersKeys,
     values: string[]
   ): FilterValueWithLabel[] =>
-    values.map((value) => ({
-      value,
-      // seuls pilotes et référents ont une valeur différente de leur libellé
-      label:
-        personneOptions.find((personne) => personne.value === value)?.label ??
-        value,
-    }));
-
-  const getFilterLabel = (key: CurrentFiltersKeys) =>
-    key === 'withSousActionsMatches'
-      ? appLabels.filtresSousActionsIncluses
-      : planFilterLabels[key];
+    values.map((value) => ({ value, label: getValueLabel(key, value) }));
 
   const hasNoResult = !isLoading && items.length === 0;
   const sousActionsMatches = useCountSousActionsMatches({
@@ -136,6 +159,7 @@ export const PlanFiltersProvider = ({
   return (
     <PlanFiltersContext
       value={{
+        plan,
         filters,
         setFilters,
         isFiltered: filtersCount > 0,
@@ -147,7 +171,7 @@ export const PlanFiltersProvider = ({
         personneOptions,
         onDeleteFilterValue,
         getFilterValuesWithLabels,
-        getFilterLabel,
+        getFilterLabel: (key) => currentFilterLabels[key],
         sousActionsMatches,
         includeSousActions: () =>
           setFilters({ ...filters, withSousActionsMatches: true }),

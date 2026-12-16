@@ -44,6 +44,7 @@ const visibleFilterKeys = new Set<ListFichesRequestFiltersKeys>([
   'modifiedSince',
   'texteNomOuDescription',
   'axesId',
+  'withSousAxes',
   'hasAtLeastBeginningOrEndDate',
   'noTitre',
   'parentsId',

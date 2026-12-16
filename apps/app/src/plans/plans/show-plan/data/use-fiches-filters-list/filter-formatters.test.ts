@@ -152,3 +152,82 @@ describe('searchParametersSchema', () => {
     });
   });
 });
+
+describe('filtres sur les axes et les secteurs', () => {
+  const formFilters: FormFilters = {
+    collectiviteId: 1,
+    axes: [],
+    axeIds: [12, 13],
+    secteursReglementaires: ['dechets', 'eau'],
+  };
+
+  it('conserve les axes et les secteurs du formulaire à l’URL, et retour', () => {
+    const filters = formatter.splitReferentsAndPilotesIds(formFilters);
+    expect(filters).toEqual({
+      collectiviteId: 1,
+      axeIds: [12, 13],
+      secteursReglementaires: ['dechets', 'eau'],
+    });
+    const { collectiviteId, ...urlValue } = filters;
+    expect(searchParametersSchema.parse(urlValue)).toEqual(urlValue);
+    expect(formatter.toFilters(filters)).toEqual(formFilters);
+  });
+
+  it('envoie les secteurs à la requête, mais pas les axes choisis', () => {
+    const payload = formatter.toQueryPayload(
+      formatter.splitReferentsAndPilotesIds(formFilters)
+    );
+    expect(payload).toMatchObject({
+      secteursReglementaires: ['dechets', 'eau'],
+    });
+    expect(payload).not.toHaveProperty('axeIds');
+  });
+
+  describe('toPlanQueryFilters', () => {
+    const planAxeIds = [1, 12, 13, 14];
+
+    it('sans axe choisi, porte sur toutes les fiches du plan', () => {
+      const query = formatter.toPlanQueryFilters(
+        { collectiviteId: 1 },
+        planAxeIds
+      );
+      expect(query.axesId).toEqual(planAxeIds);
+      expect(query).not.toHaveProperty('withSousAxes');
+    });
+
+    it('avec des axes choisis, les envoie avec leurs sous-axes', () => {
+      const query = formatter.toPlanQueryFilters(
+        { collectiviteId: 1, axeIds: [12, 13] },
+        planAxeIds
+      );
+      expect(query).toMatchObject({ axesId: [12, 13], withSousAxes: true });
+    });
+
+    it('écarte les axes choisis qui ne sont pas dans le plan', () => {
+      expect(
+        formatter.toPlanQueryFilters(
+          { collectiviteId: 1, axeIds: [12, 99] },
+          planAxeIds
+        )
+      ).toMatchObject({ axesId: [12], withSousAxes: true });
+
+      const query = formatter.toPlanQueryFilters(
+        { collectiviteId: 1, axeIds: [99] },
+        planAxeIds
+      );
+      expect(query.axesId).toEqual(planAxeIds);
+      expect(query).not.toHaveProperty('withSousAxes');
+    });
+  });
+
+  it('ignore des listes vides', () => {
+    expect(
+      formatter.splitReferentsAndPilotesIds({
+        collectiviteId: 1,
+        axes: [],
+        axeIds: [],
+        secteursReglementaires: [],
+      })
+    ).toEqual({ collectiviteId: 1 });
+  });
+});

@@ -9,7 +9,8 @@ const getLabel = (config: LookupConfig | undefined, value: string): string => {
   const rawLabel = config.items?.find(
     (item: Record<string, unknown>) => `${item[config.key]}` === value
   )?.[config.valueKey];
-  if (rawLabel != null) {
+  // un nom vide prend le libellé de repli, comme dans les menus (« Sans titre »)
+  if (rawLabel != null && rawLabel !== '') {
     return String(rawLabel);
   }
   return config.fallbackLabel ?? value;
