@@ -48,6 +48,14 @@ const hasSeenAvis = () => {
   }
 };
 
+const markAvisAsSeen = () => {
+  try {
+    localStorage.setItem(STORAGE_KEY, new Date().toISOString());
+  } catch {
+    // stockage indisponible : la demande ne s'est pas ouverte
+  }
+};
+
 /** Affiche la demande d'avis une seule fois par navigateur. */
 export function useIndicateursObjectifsAvis({
   isVisible,
@@ -72,13 +80,11 @@ export function useIndicateursObjectifsAvis({
 
   return {
     isOpen: isOpen && isEligible,
-    onShown: () => {
-      try {
-        localStorage.setItem(STORAGE_KEY, new Date().toISOString());
-      } catch {
-        // stockage indisponible : la demande ne s'est pas ouverte
-      }
+    onShown: markAvisAsSeen,
+    onClose: () => {
+      // refermée en bas d'écran, la demande n'a pas forcément compté comme vue
+      markAvisAsSeen();
+      setIsOpen(false);
     },
-    onClose: () => setIsOpen(false),
   };
 }

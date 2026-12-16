@@ -42,6 +42,18 @@ describe('useIndicateursObjectifsAvis', () => {
     expect(second.result.current.isOpen).toBe(false);
   });
 
+  it('ne se rouvre pas une fois fermé, même sans avoir compté comme vu', () => {
+    const first = renderHook(() => useIndicateursObjectifsAvis(props));
+    act(() => vi.advanceTimersByTime(AVIS_DELAI_MS));
+    act(() => first.result.current.onClose());
+    expect(first.result.current.isOpen).toBe(false);
+    first.unmount();
+
+    const second = renderHook(() => useIndicateursObjectifsAvis(props));
+    act(() => vi.advanceTimersByTime(AVIS_DELAI_MS));
+    expect(second.result.current.isOpen).toBe(false);
+  });
+
   it('ne s’ouvre pas hors du test A/B', () => {
     const { result } = renderHook(() =>
       useIndicateursObjectifsAvis({ ...props, isInExperiment: false })

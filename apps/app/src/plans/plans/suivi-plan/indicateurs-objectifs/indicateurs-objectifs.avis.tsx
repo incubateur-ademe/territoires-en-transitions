@@ -138,6 +138,7 @@ export const IndicateursObjectifsAvis = ({
                     id: String(valeur),
                     children: String(valeur),
                     onClick: () => setNote(valeur),
+                    dataTest: `plans.suivi.indicateurs-objectifs.avis-note-${valeur}`,
                   }))}
                 />
                 {appLabels.indicateursObjectifsAvisNoteMax}
@@ -154,12 +155,13 @@ export const IndicateursObjectifsAvis = ({
                 rows={2}
                 value={commentaire}
                 onChange={(event) => setCommentaire(event.target.value)}
+                dataTest="plans.suivi.indicateurs-objectifs.avis-commentaire"
               />
             </Field>
             <Button
               size="xs"
               className="self-start"
-              disabled={note === null && !commentaire.trim()}
+              disabled={note === null}
               onClick={submit}
               dataTest="plans.suivi.indicateurs-objectifs.avis-envoyer"
             >

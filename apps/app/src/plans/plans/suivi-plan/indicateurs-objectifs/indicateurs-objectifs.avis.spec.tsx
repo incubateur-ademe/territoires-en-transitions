@@ -68,6 +68,24 @@ describe('IndicateursObjectifsAvis', () => {
     ).toBeTruthy();
   });
 
+  it('exige une note avant l’envoi, pas un commentaire', () => {
+    renderAvis();
+    click(appLabels.indicateursObjectifsAvisOui);
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'Un commentaire' },
+    });
+    click(appLabels.indicateursObjectifsAvisEnvoyer);
+    expect(survey.sendAnswers).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
+    click('3');
+    click(appLabels.indicateursObjectifsAvisEnvoyer);
+    expect(survey.sendAnswers).toHaveBeenLastCalledWith(
+      { q1: 'Oui', q2: 3, q3: '' },
+      { isCompleted: true }
+    );
+  });
+
   it('fermer sans répondre vaut un refus, pas après un pouce', () => {
     const { onClose } = renderAvis();
     click(appLabels.indicateursObjectifsAvisFermer);

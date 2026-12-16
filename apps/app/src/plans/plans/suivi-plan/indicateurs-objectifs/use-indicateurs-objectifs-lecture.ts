@@ -13,6 +13,9 @@ const LECTURE_EXPERIMENT = 'plan-suivi-indicateurs-objectifs-lecture';
  *
  * `experimentProperties` rattache un événement à sa variante dans PostHog ;
  * vides quand la lecture n'a pas été tirée au sort, pour ne pas fausser le test.
+ *
+ * La variante est connue dès le premier affichage : le bloc attend son propre
+ * flag, qui vient de la même requête.
  */
 export function useIndicateursObjectifsLecture() {
   const [lectureUrl] = useQueryState(
