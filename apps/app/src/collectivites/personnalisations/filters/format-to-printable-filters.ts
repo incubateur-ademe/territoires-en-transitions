@@ -25,10 +25,7 @@ const FILTER_CATEGORY_TITLES: Record<PersonnalisationFilterKeys, string> = {
 export const formatToPrintableFilters = (
   filters: PersonnalisationFilters,
   readonlyFilters: Partial<PersonnalisationFilters>,
-  getFilterValuesLabels: (
-    key: PersonnalisationFilterKeys,
-    values: string[]
-  ) => string[]
+  getValueLabel: (key: PersonnalisationFilterKeys, value: string) => string
 ): FilterCategory<PersonnalisationFilterKeys>[] => {
   const categories: FilterCategory<PersonnalisationFilterKeys>[] = [];
 
@@ -41,7 +38,10 @@ export const formatToPrintableFilters = (
     const category: FilterCategory<PersonnalisationFilterKeys> = {
       key,
       title: FILTER_CATEGORY_TITLES[key],
-      selectedFilters: getFilterValuesLabels(key, values),
+      selectedFilters: values.map((value) => ({
+        value,
+        label: getValueLabel(key, value),
+      })),
     };
 
     if (readonlyFilters[key]) {

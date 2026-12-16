@@ -1,5 +1,6 @@
 'use client';
 
+import { removeFilterValue } from '@/app/utils/remove-filter-value';
 import { createContext, ReactNode, useContext } from 'react';
 import { countActivePersonnalisationFiltersForMenu } from './count-active-personnalisation-filters';
 import { usePersonnalisationFiltersFromUrl } from './personnalisation-filters-converter';
@@ -59,16 +60,8 @@ export const PersonnalisationFiltersProvider = ({
     categoryKey: PersonnalisationFilterKeys;
     valueToDelete: string;
   }) => {
-    const currentValues = filters[categoryKey];
-    if (!Array.isArray(currentValues)) {
-      return;
-    }
-    const updatedValues = currentValues.filter(
-      (v) => v.toString() !== valueToDelete.toString()
-    );
-    setFilters({
-      [categoryKey]: updatedValues.length > 0 ? updatedValues : undefined,
-    });
+    // setFilterParams remplace tous les filtres : la clé vidée disparaît
+    setFilterParams(removeFilterValue(filters, categoryKey, valueToDelete));
   };
 
   return (

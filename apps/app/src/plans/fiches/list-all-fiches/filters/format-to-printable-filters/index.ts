@@ -2,7 +2,7 @@ import {
   getPilotesValues,
   getReferentsValues,
 } from '@/app/collectivites/tags/personnes.utils';
-import { FilterCategory } from '@tet/ui';
+import { FilterCategory, FilterValueWithLabel } from '@tet/ui';
 import { uniqBy } from 'es-toolkit/array';
 import { getFilterLabel } from '../labels';
 import {
@@ -18,6 +18,11 @@ import {
   WithOrWithoutFilterKeys,
 } from '../types';
 import { createDateFilterLabel } from './create-date-filter-label';
+
+type ToFilterValues = (
+  key: FilterKeys,
+  values: any[]
+) => FilterValueWithLabel[];
 
 const findLabelByValue = (
   options: Array<{ label: string; value: string }>,
@@ -130,12 +135,10 @@ const createBooleanFilterCategory = (
   value: any
 ): FilterCategory<FilterKeys> => {
   const options = WITH_OR_WITHOUT_FILTERS_OPTIONS[key] ?? [];
-  const filterValueLabels = [findLabelByValue(options, value as string)];
-
   return {
     key,
     title: getFilterLabel(key),
-    selectedFilters: filterValueLabels,
+    selectedFilters: [{ value, label: findLabelByValue(options, value) }],
     onlyShowCategory:
       filtersByCheckboxProperties[key as CheckboxFilterKeys]
         ?.onlyShowCategory ?? false,
@@ -144,26 +147,26 @@ const createBooleanFilterCategory = (
 
 const createPiloteFilterCategory = (
   filters: FormFilters,
-  getFilterValuesLabels: (key: FilterKeys, values: any[]) => string[]
+  getFilterValuesWithLabels: ToFilterValues
 ): FilterCategory<FilterKeys> => {
   const pilotes = getPilotesValues(filters);
 
   return {
     key: PILOTE_KEYS,
     title: getFilterLabel('utilisateurPiloteIds'),
-    selectedFilters: getFilterValuesLabels('utilisateurPiloteIds', pilotes),
+    selectedFilters: getFilterValuesWithLabels('utilisateurPiloteIds', pilotes),
     onlyShowCategory: false,
   };
 };
 
 const createCustomTagFilterCategory = (
   filters: FormFilters,
-  getFilterValuesLabels: (key: FilterKeys, values: any[]) => string[]
+  getFilterValuesWithLabels: ToFilterValues
 ): FilterCategory<FilterKeys> => {
   return {
     key: 'libreTagsIds',
     title: getFilterLabel('libreTagsIds'),
-    selectedFilters: getFilterValuesLabels(
+    selectedFilters: getFilterValuesWithLabels(
       'libreTagsIds',
       filters.libreTagsIds ?? []
     ),
@@ -173,12 +176,12 @@ const createCustomTagFilterCategory = (
 
 const createInstanceGouvernanceTagFilterCategory = (
   filters: FormFilters,
-  getFilterValuesLabels: (key: FilterKeys, values: any[]) => string[]
+  getFilterValuesWithLabels: ToFilterValues
 ): FilterCategory<FilterKeys> => {
   return {
     key: 'instanceGouvernanceIds',
     title: getFilterLabel('instanceGouvernanceIds'),
-    selectedFilters: getFilterValuesLabels(
+    selectedFilters: getFilterValuesWithLabels(
       'instanceGouvernanceIds',
       filters.instanceGouvernanceIds ?? []
     ),
@@ -188,14 +191,17 @@ const createInstanceGouvernanceTagFilterCategory = (
 
 const createReferentFilterCategory = (
   filters: FormFilters,
-  getFilterValuesLabels: (key: FilterKeys, values: any[]) => string[]
+  getFilterValuesWithLabels: ToFilterValues
 ): FilterCategory<FilterKeys> => {
   const referents = getReferentsValues(filters);
 
   return {
     key: REFERENT_KEYS,
     title: getFilterLabel('utilisateurReferentIds'),
-    selectedFilters: getFilterValuesLabels('utilisateurReferentIds', referents),
+    selectedFilters: getFilterValuesWithLabels(
+      'utilisateurReferentIds',
+      referents
+    ),
     onlyShowCategory: false,
   };
 };
@@ -203,7 +209,7 @@ const createReferentFilterCategory = (
 const createDefaultFilterCategory = (
   key: FilterKeys,
   value: any,
-  getFilterValuesLabels: (key: FilterKeys, values: any[]) => string[]
+  getFilterValuesWithLabels: ToFilterValues
 ): FilterCategory<FilterKeys> | null => {
   /**
    * Allow to remove filters that are equal to their default value (when a checkbox is not checked by default)
@@ -215,7 +221,7 @@ const createDefaultFilterCategory = (
     return null;
   }
 
-  const filterValueLabels = getFilterValuesLabels(
+  const selectedFilters = getFilterValuesWithLabels(
     key,
     Array.isArray(value) ? value : [value]
   );
@@ -223,7 +229,7 @@ const createDefaultFilterCategory = (
   return {
     key,
     title: getFilterLabel(key),
-    selectedFilters: filterValueLabels,
+    selectedFilters,
     onlyShowCategory:
       filtersByCheckboxProperties[key as CheckboxFilterKeys]
         ?.onlyShowCategory ?? false,
@@ -233,7 +239,7 @@ const createDefaultFilterCategory = (
 const processFilterEntry = (
   [key, value]: [string, any],
   filters: FormFilters,
-  getFilterValuesLabels: (key: FilterKeys, values: any[]) => string[]
+  getFilterValuesWithLabels: ToFilterValues
 ): FilterCategory<FilterKeys> | null => {
   if (isFilterKey(key) === false) {
     return null;
@@ -243,28 +249,28 @@ const processFilterEntry = (
   }
 
   if (isPiloteFilter(key)) {
-    return createPiloteFilterCategory(filters, getFilterValuesLabels);
+    return createPiloteFilterCategory(filters, getFilterValuesWithLabels);
   }
 
   if (isReferentFilter(key)) {
-    return createReferentFilterCategory(filters, getFilterValuesLabels);
+    return createReferentFilterCategory(filters, getFilterValuesWithLabels);
   }
   if (key === 'libreTagsIds') {
-    return createCustomTagFilterCategory(filters, getFilterValuesLabels);
+    return createCustomTagFilterCategory(filters, getFilterValuesWithLabels);
   }
   if (key === 'instanceGouvernanceIds') {
     return createInstanceGouvernanceTagFilterCategory(
       filters,
-      getFilterValuesLabels
+      getFilterValuesWithLabels
     );
   }
-  return createDefaultFilterCategory(key, value, getFilterValuesLabels);
+  return createDefaultFilterCategory(key, value, getFilterValuesWithLabels);
 };
 
 export const formatToPrintableFilters = (
   filters: FormFilters,
   readonlyFilters: Partial<FormFilters>,
-  getFilterValuesLabels: (key: FilterKeys, values: any[]) => string[]
+  getFilterValuesWithLabels: ToFilterValues
 ): FilterCategory<FilterKeys>[] => {
   const { dateFilterCategory, remainingFilters } =
     createDateFilterContent(filters);
@@ -277,7 +283,7 @@ export const formatToPrintableFilters = (
       const category = processFilterEntry(
         entry,
         filters,
-        getFilterValuesLabels
+        getFilterValuesWithLabels
       );
       if (category && readonlyFilters[entry[0] as FilterKeys]) {
         category.readonly = true;

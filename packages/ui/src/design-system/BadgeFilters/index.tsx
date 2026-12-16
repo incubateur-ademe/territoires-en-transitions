@@ -6,13 +6,16 @@ import { Icon } from '../Icon';
 import { Tooltip } from '../Tooltip';
 import { VisibleWhen } from '../VisibleWhen';
 
+/** Valeur d'un filtre, transmise à la suppression, et son libellé affiché */
+export type FilterValueWithLabel = { value: string; label: string };
+
 export type FilterCategory<TKey extends string = string> = {
   /** Unique identifier for the filter category */
   key: TKey | TKey[];
   /** Display label for the filter category */
   title: string;
-  /** Array of selected filter values */
-  selectedFilters: string[];
+  /** Selected filter values, displayed by their label */
+  selectedFilters: FilterValueWithLabel[];
   /**
    * Whether to show the category when no filters are selected
    * useful for true/false filters where only the category is displayed
@@ -28,7 +31,7 @@ export type FilterCategory<TKey extends string = string> = {
 export type FilterBadgesProps<TKey extends string = string> = {
   /** Array of filter categories with their selected values */
   filterCategories: FilterCategory<TKey>[];
-  /** Called when a specific filter value is removed */
+  /** Called when a specific filter value is removed, with its value (not its label) */
   onDeleteFilterValue: (args: {
     categoryKey: TKey | TKey[];
     valueToDelete: string;
@@ -69,7 +72,7 @@ const FilterByCategory = ({
   onlyShowCategory = false,
 }: {
   title: string;
-  selectedFilters: string[];
+  selectedFilters: FilterValueWithLabel[];
   readonly?: boolean;
   onDeleteFilter: (value: string) => void;
   onDeleteCategory: (() => void) | null;
@@ -95,16 +98,16 @@ const FilterByCategory = ({
         <div className="flex items-center flex-wrap px-2 gap-1">
           <VisibleWhen condition={onlyShowCategory === false}>
             <>
-              {selectedFilters
-                .sort((a, b) => a.localeCompare(b))
-                .map((filter) => (
+              {[...selectedFilters]
+                .sort((a, b) => a.label.localeCompare(b.label))
+                .map(({ value, label }) => (
                   <Filter
-                    key={filter}
+                    key={value}
                     onDelete={
-                      !readonly ? () => onDeleteFilter(filter) : undefined
+                      !readonly ? () => onDeleteFilter(value) : undefined
                     }
                   >
-                    {filter}
+                    {label}
                   </Filter>
                 ))}
             </>
