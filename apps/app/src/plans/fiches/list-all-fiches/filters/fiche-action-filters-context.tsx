@@ -1,15 +1,13 @@
 'use client';
 
-import { Event, useEventTracker } from '@tet/ui';
+import { removeFilterValue } from '@/app/utils/remove-filter-value';
+import { Event, FilterValueWithLabel, useEventTracker } from '@tet/ui';
 import { createContext, ReactNode, useContext } from 'react';
 import { countActiveFicheFilters } from './count-active-fiche-filters';
 import { useFicheFiltersFromUrl } from './filter-converter';
 import { FilterKeys, FormFilters } from './types';
-import { getFilterValuesLabels as getFilterValuesLabelsFromConfig } from './get-filter-values-labels';
-import {
-  LookupConfig,
-  useFicheActionFiltersData,
-} from './use-fiche-action-filters-data';
+import { getFilterValuesWithLabels as getFilterValuesWithLabelsFromConfig } from './get-filter-values-with-labels';
+import { useFicheActionFiltersData } from './use-fiche-action-filters-data';
 
 type FicheActionFiltersContextType = {
   filters: FormFilters;
@@ -25,65 +23,14 @@ type FicheActionFiltersContextType = {
     categoryKey: FilterKeys | FilterKeys[];
     valueToDelete: string;
   }) => void;
-  getFilterValuesLabels: (
+  getFilterValuesWithLabels: (
     categoryKey: FilterKeys,
     values: string[] | number[]
-  ) => string[];
+  ) => FilterValueWithLabel[];
 };
 
 const FicheActionFiltersContext =
   createContext<FicheActionFiltersContextType | null>(null);
-
-export const deleteFilterValueForSingleKey = ({
-  categoryKey,
-  valueToDelete,
-  formFilters,
-  config,
-}: {
-  categoryKey: FilterKeys;
-  valueToDelete: string;
-  formFilters: FormFilters;
-  config: LookupConfig | undefined;
-}): FormFilters => {
-  if (!config) {
-    const currentValues = formFilters[categoryKey];
-    if (Array.isArray(currentValues)) {
-      const updatedSelectedValues = currentValues
-        .filter((value) => value.toString() !== valueToDelete.toString())
-        .map((v) => v.toString());
-
-      return {
-        ...formFilters,
-        [categoryKey]:
-          updatedSelectedValues.length > 0 ? updatedSelectedValues : undefined,
-      };
-    } else {
-      return {
-        ...formFilters,
-        [categoryKey]: undefined,
-      };
-    }
-  }
-
-  const { items, valueKey, key } = config;
-
-  const valueToActuallyDelete =
-    items?.find((item: any) => item[valueKey] === valueToDelete)?.[key] ??
-    valueToDelete;
-  const currentValues = formFilters[categoryKey];
-
-  const arrayValues = Array.isArray(currentValues) ? currentValues : [];
-  const updatedSelectedValues = arrayValues.filter(
-    (currentValue: string | number) =>
-      currentValue.toString() !== valueToActuallyDelete.toString()
-  );
-
-  return {
-    ...formFilters,
-    [categoryKey]:
-      updatedSelectedValues.length > 0 ? updatedSelectedValues : undefined,
-  };
-};
 
 export const FicheActionFiltersProvider = ({
   children,
@@ -129,28 +76,15 @@ export const FicheActionFiltersProvider = ({
     categoryKey: FilterKeys | FilterKeys[];
     valueToDelete: string;
   }) => {
-    const deleteValueFromFilters = (
-      filters: FormFilters,
-      key: FilterKeys
-    ): FormFilters =>
-      deleteFilterValueForSingleKey({
-        categoryKey: key,
-        valueToDelete,
-        formFilters: filters,
-        config: lookupConfig[key],
-      });
-    const currentFilters = { ...formFilters };
-    const updatedFilters = Array.isArray(categoryKey)
-      ? categoryKey.reduce(deleteValueFromFilters, currentFilters)
-      : deleteValueFromFilters(currentFilters, categoryKey);
-    updateURLSearchParameters(updatedFilters);
+    updateURLSearchParameters(
+      removeFilterValue(formFilters, categoryKey, valueToDelete)
+    );
   };
 
-  const getFilterValuesLabels = (
+  const getFilterValuesWithLabels = (
     categoryKey: FilterKeys,
     values: string[] | number[]
-  ): string[] =>
-    getFilterValuesLabelsFromConfig(lookupConfig, categoryKey, values);
+  ) => getFilterValuesWithLabelsFromConfig(lookupConfig, categoryKey, values);
   return (
     <FicheActionFiltersContext
       value={{
@@ -161,7 +95,7 @@ export const FicheActionFiltersProvider = ({
         activeFiltersCount: countActiveFicheFilters(formFilters),
         onDeleteFilterCategory,
         onDeleteFilterValue,
-        getFilterValuesLabels,
+        getFilterValuesWithLabels,
       }}
     >
       {children}

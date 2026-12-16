@@ -7,22 +7,16 @@ import {
   useCountSousActionsMatches,
 } from '@/app/plans/fiches/list-all-fiches/data/use-count-sous-actions-matches';
 import { FicheListItem } from '@/app/plans/fiches/list-all-fiches/data/use-list-fiches';
-import {
-  PrioriteOrNot,
-  StatutOrNot,
-} from '@/app/plans/fiches/list-all-fiches/filters/types';
 import { TOption } from '@/app/ui/shared/select/commons';
 import { useCollectiviteId } from '@tet/api/collectivites';
 import { Plan } from '@tet/domain/plans';
-import { without } from 'es-toolkit';
+import { FilterValueWithLabel } from '@tet/ui';
+import { removeFilterValue } from '@/app/utils/remove-filter-value';
 import { createContext, ReactNode, useContext, useMemo } from 'react';
 import { useFichesActionFiltresListe } from '../data/use-fiches-filters-list';
 import { appLabels } from '@/app/labels/catalog';
 import { PlanFilterKey, planFilterLabels } from './plan-filters.fields';
-import {
-  FormFilters,
-  SuiviOption,
-} from '../data/use-fiches-filters-list/types';
+import { FormFilters } from '../data/use-fiches-filters-list/types';
 /** Filtres à valeurs, plus le périmètre « Sous-actions incluses » en badge */
 export type CurrentFiltersKeys = PlanFilterKey | 'withSousActionsMatches';
 
@@ -45,10 +39,10 @@ type PlanActionFiltersContextType = {
     categoryKey: CurrentFiltersKeys | CurrentFiltersKeys[];
     valueToDelete: string;
   }) => void;
-  getFilterValuesLabels: (
+  getFilterValuesWithLabels: (
     categoryKey: CurrentFiltersKeys,
     values: string[]
-  ) => string[];
+  ) => FilterValueWithLabel[];
   getFilterLabel: (key: CurrentFiltersKeys) => string;
   /** Sous-actions qui correspondent aux filtres, et leurs actions */
   sousActionsMatches?: SousActionsMatches;
@@ -112,43 +106,20 @@ export const PlanFiltersProvider = ({
     const keys = (
       Array.isArray(categoryKey) ? categoryKey : [categoryKey]
     ).filter((k): k is PlanFilterKey => k !== 'withSousActionsMatches');
-    const updatedFilters: FormFilters = { ...filters };
-    const valueToActuallyDelete =
-      personneOptions.find((personne) => personne.label === valueToDelete)
-        ?.value ?? valueToDelete;
-
-    keys.forEach((k) => {
-      const currentValues = updatedFilters[k];
-      if (currentValues && Array.isArray(currentValues)) {
-        const newValues = without(currentValues, valueToActuallyDelete);
-        updatedFilters[k] =
-          newValues.length > 0
-            ? (newValues as PrioriteOrNot[] &
-                StatutOrNot[] &
-                SuiviOption[] &
-                string[])
-            : undefined;
-      }
-    });
-
-    setFilters(updatedFilters);
+    setFilters(removeFilterValue(filters, keys, valueToDelete));
   };
 
-  const getFilterValuesLabels = (key: keyof FormFilters, values: string[]) => {
-    if (key === 'referents' || key === 'pilotes') {
-      return values.map((value) => {
-        const personne = personneOptions.find(
-          (personne) => personne.value === value
-        );
-        return personne?.label ?? value;
-      });
-    }
-    return values.map(
-      (value) =>
+  const getFilterValuesWithLabels = (
+    key: CurrentFiltersKeys,
+    values: string[]
+  ): FilterValueWithLabel[] =>
+    values.map((value) => ({
+      value,
+      // seuls pilotes et référents ont une valeur différente de leur libellé
+      label:
         personneOptions.find((personne) => personne.value === value)?.label ??
-        value
-    );
-  };
+        value,
+    }));
 
   const getFilterLabel = (key: CurrentFiltersKeys) =>
     key === 'withSousActionsMatches'
@@ -175,7 +146,7 @@ export const PlanFiltersProvider = ({
         onDeleteFilterCategory,
         personneOptions,
         onDeleteFilterValue,
-        getFilterValuesLabels,
+        getFilterValuesWithLabels,
         getFilterLabel,
         sousActionsMatches,
         includeSousActions: () =>

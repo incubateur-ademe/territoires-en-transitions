@@ -16,13 +16,13 @@ export const FilterBadges = ({ hasTextSearch }: Props): JSX.Element | null => {
     resetFilters,
     onDeleteFilterValue,
     onDeleteFilterCategory,
-    getFilterValuesLabels,
+    getFilterValuesWithLabels,
   } = useFicheActionFilters();
 
   const formattedFilterCategories = formatToPrintableFilters(
     removeIdleSousActionsScope(filters, { hasTextSearch }),
     readonlyFilters,
-    getFilterValuesLabels
+    getFilterValuesWithLabels
   );
 
   if (formattedFilterCategories.length === 0) {

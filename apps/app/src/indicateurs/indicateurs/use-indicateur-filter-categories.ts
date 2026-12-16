@@ -32,5 +32,5 @@ export const useIndicateurFilterCategories = (
     [filters, personnes, plans, services, thematiqueListe]
   );
 
-  return { categories, thematiqueListe, plans, services, personnes };
+  return { categories };
 };

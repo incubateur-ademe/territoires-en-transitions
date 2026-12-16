@@ -72,7 +72,7 @@ export const FilteredResults = ({
   const {
     filters,
     isLoading,
-    getFilterValuesLabels,
+    getFilterValuesWithLabels,
     getFilterLabel,
     resetFilters,
     onDeleteFilterValue,
@@ -101,7 +101,7 @@ export const FilteredResults = ({
     .filter(([, value]) => Array.isArray(value) === true && value.length > 0)
     .map(([key, value]) => {
       const currentKey: CurrentFiltersKeys = key as CurrentFiltersKeys;
-      const filterValueLabels = getFilterValuesLabels(
+      const selectedFilters = getFilterValuesWithLabels(
         currentKey,
         value as string[]
       );
@@ -109,7 +109,7 @@ export const FilteredResults = ({
       return {
         key: key as CurrentFiltersKeys,
         title: getFilterLabel(currentKey),
-        selectedFilters: filterValueLabels,
+        selectedFilters,
       } as FilterCategory<CurrentFiltersKeys>;
     })
     .concat(
