@@ -20,5 +20,12 @@ alert_emails = ["alerting@territoiresentransitions.fr"]
 # Commentaire de clé : prenom.nom, pas d'e-mail (fichier public).
 server_ssh_authorized_keys = [
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINFY3vI0e/1bszOi6Qfe1nE1vZe22UrXpGH4COH8hYCM fred.arnoux",
-  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGgB5ATzPPKQbD3vOOAq13mm695wZ0zBkhekokHyGn/t emilien.escalle",
+]
+
+# Clés limitées au tunnel vers la base (sans shell, donc sans sudo), même format.
+server_ssh_db_tunnel_keys = [
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEUfD0AzsuXkZzaFh6nGI06ki9yo/nLP14JktLJdn1gm gael.servaud",
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDexs5zbJYkTLcrf3SVlnROQp560aIQKWs3jLQGuioaP marc.rutkowski",
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJPhdQZJQjDqOxLp6P+NIGHBtkOqG4Wr0ip7c7tgFZuK leny.bernard",
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGgB5ATzPPKQbD3vOOAq13mm695wZ0zBkhekokHyGn/t emilien.escalle"
 ]

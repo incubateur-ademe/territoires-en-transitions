@@ -223,11 +223,22 @@ resource "scaleway_instance_private_nic" "server" {
 # Connexion root à l'IP publique, clé d'hôte vérifiée : l'opérateur qui
 # applique doit être sur le VPN, comme pour terraform_data.ghcr_docker_login
 # (infra/coolify).
+# Avant les clés : permitopen ne borne que -L en TCP, et tet-ops est dans le
+# groupe docker. Sans ça, une clé limitée au tunnel joindrait docker.sock par
+# -L, ou ouvrirait des ports par -R. Personne ne s'en sert (Coolify : commandes
+# en root, tunnels de preview : -L en TCP).
+locals {
+  sshd_forwarding_conf = "AllowStreamLocalForwarding no\nAllowTcpForwarding local\n"
+}
+
 resource "terraform_data" "tet_ops_authorized_keys" {
   triggers_replace = [
     var.ssh_authorized_keys,
     # Serveur recréé ⇒ rejouer.
     scaleway_instance_server.server.id,
+    # Restriction sshd modifiée ⇒ rejouer : sinon un serveur dont les clés
+    # ne changent pas ne la reçoit jamais.
+    local.sshd_forwarding_conf,
   ]
 
   # Port 22 ouvert à la passerelle VPN.
@@ -242,6 +253,20 @@ resource "terraform_data" "tet_ops_authorized_keys" {
     # Serveur neuf : sshd n'accepte la clé root qu'une fois redémarré en fin de
     # cloud-init, après les mises à jour de paquets. tet-ops existe déjà.
     timeout = "15m"
+  }
+
+  provisioner "file" {
+    content     = local.sshd_forwarding_conf
+    destination = "/etc/ssh/sshd_config.d/40-forwarding.conf"
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "set -eu",
+      "rm -f /etc/ssh/sshd_config.d/40-no-streamlocal.conf",
+      "sshd -t",
+      "systemctl try-reload-or-restart ssh",
+    ]
   }
 
   provisioner "file" {
