@@ -71,6 +71,7 @@ describe('IndicateursObjectifsAvis', () => {
   it('exige une note avant l’envoi, pas un commentaire', () => {
     renderAvis();
     click(appLabels.indicateursObjectifsAvisOui);
+    expect(screen.getByRole('group', { name: /obligatoire/ })).toBeTruthy();
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'Un commentaire' },
     });

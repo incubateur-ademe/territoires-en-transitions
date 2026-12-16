@@ -126,13 +126,16 @@ export const IndicateursObjectifsAvis = ({
           <>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
               <p className="mb-0 text-sm font-bold text-primary-9">
-                {appLabels.indicateursObjectifsAvisNote}
+                {appLabels.indicateursObjectifsAvisNote}{' '}
+                <span className="font-normal text-grey-8">
+                  {appLabels.indicateursObjectifsAvisObligatoire}
+                </span>
               </p>
               <div className="flex items-center gap-2 text-xs text-grey-8">
                 {appLabels.indicateursObjectifsAvisNoteMin}
                 <ButtonGroup
                   size="xs"
-                  label={appLabels.indicateursObjectifsAvisNote}
+                  label={`${appLabels.indicateursObjectifsAvisNote} ${appLabels.indicateursObjectifsAvisObligatoire}`}
                   activeButtonId={note === null ? null : String(note)}
                   buttons={NOTES.map((valeur) => ({
                     id: String(valeur),

@@ -963,6 +963,7 @@ export const plansLabels = {
   indicateursObjectifsAvisCommentaire:
     "Qu'est-ce qui vous manque ou vous gêne ?",
   indicateursObjectifsAvisFacultatif: 'Facultatif',
+  indicateursObjectifsAvisObligatoire: '(obligatoire)',
   indicateursObjectifsAvisEnvoyer: 'Envoyer',
   indicateursObjectifsAvisFermer: 'Fermer',
   indicateursObjectifsAvisMerci: 'Merci pour votre avis !',
