@@ -6,11 +6,12 @@
 #
 # Aussi la source de la preprod. Le dump est restauré par
 # restore.sh, avec restore-config.yml et clean_data.sql, dans une base jetable
-# démarrée ici, puis exporté. Seules les tables de restore-config.yml (listées
-# dans anon_export.tables) et sqitch.changes y ont des données : le tier data ne
-# reçoit rien de plus que la preprod, ni hash de mot de passe d'origine ni jeton.
+# démarrée ici, puis exporté. Aux tables de restore-config.yml (listées dans
+# anon_export.tables) et à sqitch.changes s'ajoutent les fichiers chiffrés
+# pour la préprod. Aucun hash d'origine ni jeton.
 #
-#   anon-export.sh backup-AAAA-MM-JJ.dump
+#   anon-export.sh backup-AAAA-MM-JJ.dump [--storage-files]
+#   --storage-files joint les données autorisées pour chaque cible.
 #
 # Lancé par la tâche de la prod (infra/db-tasks/tet-db.sh backup-and-export-prod-anon), sur
 # le dump qu'elle vient de faire.
@@ -24,6 +25,7 @@
 set -euo pipefail
 
 DUMP="${1:?Usage : anon-export.sh backup-AAAA-MM-JJ.dump}"
+[[ $# == 1 || ( $# == 2 && $2 == --storage-files ) ]] || exit 2
 [ -s "$DUMP" ] || { echo "Dump introuvable ou vide : $DUMP" >&2; exit 1; }
 # Sans lui, clean_data.sql garde les vrais hash de mots de passe (usage local) :
 # jamais dans un export qui quitte le réseau de la prod.
@@ -86,6 +88,26 @@ CREATE TABLE anon_export.tables AS
   SELECT unnest(string_to_array(:'tables', ',')) AS name;
 SQL
 
+storage_status=0
+if [[ ${2:-} == --storage-files ]]; then
+  # Ne jamais reprendre la sélection courante de la base vivante : une
+  # publication a pu intervenir après le pg_dump.
+  source "$SCRIPT_DIR/storage-files/transfer.sh"
+  # Ne pas mettre la fonction dans un "if" : Bash y désactive errexit, y
+  # compris dans le sous-shell. Les autres lecteurs restent indépendants.
+  for scope in "${STORAGE_SCOPES[@]}"; do
+    set +e
+    export_storage_scope "$scope" "$WORK"
+    status=$?
+    set -e
+    if (( status != 0 )); then
+      echo "Export sans les données de $scope, restauration de préprod impossible." >&2
+      discard_storage_scope "$scope"
+      storage_status=$status
+    fi
+  done
+fi
+
 echo "→ Export…"
 pg_dump --format=custom --no-owner --no-acl -d "$DB_URL" -f "$WORK/$EXPORT_FILE"
 pg_restore --list "$WORK/$EXPORT_FILE" > /dev/null
@@ -93,7 +115,7 @@ pg_restore --list "$WORK/$EXPORT_FILE" > /dev/null
 if [ -n "${PROD_ANON_DIR:-}" ]; then
   cp "$WORK/$EXPORT_FILE" "$PROD_ANON_DIR/$EXPORT_FILE"
   echo "Anonymized export written to $PROD_ANON_DIR/$EXPORT_FILE"
-  exit 0
+  exit "$storage_status"
 fi
 
 # Même isolation de la CLI AWS que backup.sh (cf. aws-config).
@@ -105,3 +127,4 @@ aws s3 cp "$WORK/$EXPORT_FILE" "s3://$PROD_ANON_BUCKET/$EXPORT_FILE" \
   --endpoint-url "$PROD_ANON_ENDPOINT_URL" \
   --region "$PROD_ANON_REGION" --only-show-errors
 echo "Anonymized export uploaded to s3://$PROD_ANON_BUCKET/$EXPORT_FILE"
+exit "$storage_status"

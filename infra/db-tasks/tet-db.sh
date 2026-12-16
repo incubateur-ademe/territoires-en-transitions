@@ -11,7 +11,7 @@
 #                   la preprod, de prod_anon et des previews. Sans dump, pas
 #                   d'export : le bucket garde celui de la veille, que ses
 #                   lecteurs restaurent à nouveau.
-#   restore-prod-anon             (preprod) restauration de cet export, comme les previews
+#   restore-prod-anon             (preprod) restauration de cet export et des fichiers SNBC3 chiffrés
 set -eu
 
 repository="https://github.com/incubateur-ademe/territoires-en-transitions.git"
@@ -40,7 +40,7 @@ backup-and-export-prod-anon)
   # le disque : rien à retélécharger.
   dump="/tmp/backups/backup-$(date -u +%Y-%m-%d).dump"
   bash backup.sh || { echo "✗ Backup en échec : pas d'export anonymisé" >&2; exit 1; }
-  bash anon-export.sh "$dump" || { echo "✗ Export anonymisé en échec" >&2; exit 1; }
+  bash anon-export.sh "$dump" --storage-files || { echo "✗ Export anonymisé en échec" >&2; exit 1; }
   ;;
 restore-prod-anon)
   # Pas de date : seul le dernier export est restauré.
@@ -54,7 +54,7 @@ restore-prod-anon)
     AWS_ACCESS_KEY_ID="$PROD_ANON_AWS_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$PROD_ANON_AWS_SECRET_ACCESS_KEY" \
     aws s3 cp "s3://$PROD_ANON_BUCKET/prod-anon.dump" "$dump" \
     --endpoint-url "$PROD_ANON_ENDPOINT_URL" --region "$PROD_ANON_REGION" --only-show-errors
-  bash restore.sh "$dump"
+  bash restore.sh "$dump" --storage-files
   ;;
 *)
   echo "Usage : tet-db backup-and-export-prod-anon | restore-prod-anon" >&2

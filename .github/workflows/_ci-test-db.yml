@@ -149,8 +149,9 @@ jobs:
             --volume "$GITHUB_WORKSPACE:/workspace:ro" \
             --volume "$RUNNER_TEMP/yq:/usr/local/bin/yq:ro" \
             --workdir /workspace \
-            --user postgres \
-            --entrypoint bash "$postgres_image" data_layer/backup/test-restore.sh
+            --entrypoint bash "$postgres_image" -ec '
+              apk add --no-cache openssl coreutils >/dev/null
+              exec su-exec postgres bash data_layer/backup/test-restore.sh'
 
       - name: Check that restored personal data columns are classified
         run: |
