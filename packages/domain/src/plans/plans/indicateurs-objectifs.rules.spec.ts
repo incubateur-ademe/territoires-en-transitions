@@ -4,6 +4,8 @@ import {
   buildDepot,
   sortIndicateursObjectifs,
   computeAvancementObjectif,
+  computeCheminParcouru,
+  computeTendanceObjectif,
   computeEcartRythme,
   computeEvolutionObjectif,
   trimResultatsAvantDepart,
@@ -13,6 +15,7 @@ import {
   LigneValeurIndicateurObjectif,
   pickObjectifs,
   hasTrajectoireSnbc,
+  IndicateurResultat,
   pickObjectifAHorizon,
   pickResultats,
 } from './indicateurs-objectifs.rules';
@@ -743,5 +746,150 @@ describe('trimResultatsAvantDepart', () => {
       trimResultatsAvantDepart(points, { annee: 2015, valeur: 1 })
     ).toEqual(points);
     expect(trimResultatsAvantDepart(points, null)).toEqual(points);
+  });
+});
+
+describe('computeTendanceObjectif', () => {
+  const serie = (
+    valeurs: Record<number, number>,
+    source: IndicateurResultat['source'] = COLLECTIVITE
+  ): IndicateurResultat[] =>
+    Object.entries(valeurs).map(([annee, valeur]) => ({
+      dateValeur: `${annee}-01-01`,
+      valeur,
+      source,
+    }));
+
+  // l'exemple du proto : 152 en 2015, −3/an de 2021 à 2024, objectif 90 en 2030
+  const ges = {
+    points: serie({ 2015: 152, 2018: 142, 2021: 133, 2022: 130, 2024: 124 }),
+    depart: { annee: 2015, valeur: 152 },
+    cible: { annee: 2030, valeur: 90 },
+  };
+
+  it('prolonge le rythme des dernières années jusqu’à l’échéance', () => {
+    const tendance = computeTendanceObjectif(ges);
+    expect(tendance?.depuis.annee).toBe(2021);
+    expect(tendance?.rythmeAnnuel).toBeCloseTo(-3);
+    expect(tendance?.projection).toBeCloseTo(106);
+    expect(tendance?.part).toBeCloseTo(46 / 62);
+    expect(tendance?.etat).toBe('insuffisante');
+  });
+
+  it('vaut aussi à la hausse : en bonne voie', () => {
+    const tendance = computeTendanceObjectif({
+      points: serie({ 2021: 180, 2022: 260, 2023: 330, 2025: 500 }),
+      depart: { annee: 2021, valeur: 180 },
+      cible: { annee: 2030, valeur: 800 },
+    });
+    expect(tendance?.rythmeAnnuel).toBeCloseTo(80);
+    expect(tendance?.projection).toBeCloseTo(900);
+    expect(tendance?.part).toBe(1);
+    expect(tendance?.etat).toBe('en-bonne-voie');
+  });
+
+  it('signale une tendance qui s’éloigne de l’objectif', () => {
+    const tendance = computeTendanceObjectif({
+      points: serie({ 2018: 38, 2019: 37.5, 2021: 36 }),
+      depart: { annee: 2018, valeur: 38 },
+      cible: { annee: 2030, valeur: 45 },
+    });
+    expect(tendance?.etat).toBe('eloigne');
+    expect(tendance?.part).toBe(0);
+  });
+
+  it('ne projette plus rien une fois l’objectif atteint', () => {
+    const tendance = computeTendanceObjectif({
+      points: serie({ 2020: 100, 2022: 80, 2024: 55 }),
+      depart: { annee: 2020, valeur: 100 },
+      cible: { annee: 2030, valeur: 60 },
+    });
+    expect(tendance?.etat).toBe('atteint');
+    expect(tendance?.projection).toBe(55);
+    expect(tendance?.part).toBe(1);
+  });
+
+  it('ne fait pas passer sous zéro une grandeur jamais négative', () => {
+    const tendance = computeTendanceObjectif({
+      points: serie({ 2022: 30, 2023: 20, 2024: 10 }),
+      depart: { annee: 2022, valeur: 30 },
+      cible: { annee: 2030, valeur: 5 },
+    });
+    expect(tendance?.projection).toBe(0);
+    expect(tendance?.etat).toBe('en-bonne-voie');
+  });
+
+  it('s’appuie sur les années antérieures quand le départ est le dernier résultat', () => {
+    const tendance = computeTendanceObjectif({
+      points: serie({ 2021: 130, 2022: 125, 2023: 120 }),
+      depart: { annee: 2023, valeur: 120 },
+      cible: { annee: 2030, valeur: 90 },
+    });
+    expect(tendance?.rythmeAnnuel).toBeCloseTo(-5);
+    expect(tendance?.projection).toBeCloseTo(85);
+    expect(tendance?.etat).toBe('en-bonne-voie');
+  });
+
+  it('ignore les résultats d’une autre source que le dernier', () => {
+    const points = [
+      ...serie({ 2020: 300, 2021: 290 }, openDataSource('citepa')),
+      ...serie({ 2022: 200, 2023: 195, 2024: 190 }),
+    ];
+    const tendance = computeTendanceObjectif({
+      points,
+      depart: { annee: 2020, valeur: 300 },
+      cible: { annee: 2030, valeur: 150 },
+    });
+    expect(tendance?.depuis.annee).toBe(2022);
+    expect(tendance?.rythmeAnnuel).toBeCloseTo(-5);
+  });
+
+  it('renvoie null sous trois résultats dans la fenêtre', () => {
+    // 2017 est hors de la fenêtre de 2024
+    expect(
+      computeTendanceObjectif({
+        ...ges,
+        points: serie({ 2016: 150, 2017: 148, 2024: 124 }),
+      })
+    ).toBeNull();
+    expect(
+      computeTendanceObjectif({
+        ...ges,
+        points: serie({ 2023: 127, 2024: 124 }),
+      })
+    ).toBeNull();
+  });
+
+  it('renvoie null sans objectif à venir, sans départ ou si le départ est l’objectif', () => {
+    expect(
+      computeTendanceObjectif({ ...ges, cible: { annee: 2024, valeur: 90 } })
+    ).toBeNull();
+    expect(computeTendanceObjectif({ ...ges, cible: null })).toBeNull();
+    expect(computeTendanceObjectif({ ...ges, depart: null })).toBeNull();
+    expect(
+      computeTendanceObjectif({ ...ges, depart: { annee: 2015, valeur: 90 } })
+    ).toBeNull();
+  });
+});
+
+describe('computeCheminParcouru', () => {
+  const cible = { annee: 2030, valeur: 90 };
+
+  it('borne la part parcourue entre 0 et 1', () => {
+    const depart = { annee: 2015, valeur: 152 };
+    expect(
+      computeCheminParcouru(depart, { annee: 2024, valeur: 121 }, cible)
+    ).toBeCloseTo(0.5);
+    expect(
+      computeCheminParcouru(depart, { annee: 2024, valeur: 160 }, cible)
+    ).toBe(0);
+    expect(
+      computeCheminParcouru(depart, { annee: 2024, valeur: 80 }, cible)
+    ).toBe(1);
+  });
+
+  it('vaut 0 tant qu’aucun résultat ne suit le départ', () => {
+    const depart = { annee: 2024, valeur: 124 };
+    expect(computeCheminParcouru(depart, depart, cible)).toBe(0);
   });
 });

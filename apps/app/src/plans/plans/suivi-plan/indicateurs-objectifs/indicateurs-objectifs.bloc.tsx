@@ -12,6 +12,7 @@ import { useCurrentCollectivite } from '@tet/api/collectivites';
 import {
   getHorizonParDefaut,
   INDICATEURS_OBJECTIFS_HORIZONS,
+  INDICATEURS_OBJECTIFS_LECTURES,
   PlanNode,
 } from '@tet/domain/plans';
 import { Alert, Button, ButtonGroup, Icon, SearchCombobox } from '@tet/ui';
@@ -103,6 +104,14 @@ export const IndicateursObjectifsBloc = ({
     'indicateursHorizon',
     parseAsNumberLiteral(INDICATEURS_OBJECTIFS_HORIZONS).withDefault(
       getHorizonParDefaut(new Date().getFullYear())
+    )
+  );
+  // Deux lectures de l'avancement sont à l'essai ; l'URL choisit, pour les
+  // comparer sur un même plan.
+  const [lecture] = useQueryState(
+    'indicateursLecture',
+    parseAsStringLiteral(INDICATEURS_OBJECTIFS_LECTURES).withDefault(
+      'rythme-lineaire'
     )
   );
   const [source, setSource] = useQueryState(
@@ -393,6 +402,7 @@ export const IndicateursObjectifsBloc = ({
                           collectiviteId={collectiviteId}
                           indicateur={indicateur}
                           horizon={horizon}
+                          lecture={lecture}
                           canMutateValeurs={canMutateValeurs}
                           showSources={hasReglementaires}
                           poignee={poignee}

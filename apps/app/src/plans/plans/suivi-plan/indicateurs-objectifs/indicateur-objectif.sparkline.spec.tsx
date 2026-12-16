@@ -382,3 +382,41 @@ describe('IndicateurObjectifSparkline : référence issue d’une source', () =>
     ]);
   });
 });
+
+describe('IndicateurObjectifSparkline : tendance', () => {
+  const renderAvecTendance = (
+    tendance: { annee: number; valeur: number } | null
+  ) =>
+    render(
+      <IndicateurObjectifSparkline
+        resultats={[
+          { dateValeur: '2021-01-01', valeur: 133, source: COLLECTIVITE },
+          { dateValeur: '2024-01-01', valeur: 124, source: COLLECTIVITE },
+        ]}
+        objectifs={[{ annee: 2030, valeur: 90 }]}
+        cible={{ annee: 2030, valeur: 90 }}
+        tendance={tendance}
+        formatValeur={String}
+      />
+    ).container;
+
+  it('prolonge la courbe en pointillés jusqu’à la valeur projetée', () => {
+    const container = renderAvecTendance({ annee: 2030, valeur: 106 });
+
+    const ligne = container.querySelector('[data-test$="tendance-ligne"]');
+    expect(ligne?.getAttribute('stroke-dasharray')).toBe('4 4');
+    expect(container.querySelector('[data-test$="tendance-point"]')).not.toBe(
+      null
+    );
+    const lignes = [
+      ...container.querySelectorAll('[data-test$="resultats-texte"] li'),
+    ].map((li) => li.textContent);
+    expect(lignes).toContain('2030 : Au rythme actuel 106');
+  });
+
+  it('ne dessine rien de plus sans tendance', () => {
+    const container = renderAvecTendance(null);
+
+    expect(container.querySelector('[data-test$="tendance-ligne"]')).toBe(null);
+  });
+});

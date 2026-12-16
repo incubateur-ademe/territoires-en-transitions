@@ -6,7 +6,11 @@ import { RouterOutput } from '@tet/api';
 import { IndicateurPeriodes } from '@tet/domain/indicateurs';
 import {
   computeAvancementObjectif,
+  computeCheminParcouru,
   computeEvolutionObjectif,
+  computeTendanceObjectif,
+  getHorizonParDefaut,
+  IndicateursObjectifsLecture,
   pickDepart,
   pickDernier,
   pickObjectifAHorizon,
@@ -22,6 +26,7 @@ import {
   IndicateurObjectifAvancement,
 } from './indicateur-objectif.avancement';
 import { IndicateurObjectifSparkline } from './indicateur-objectif.sparkline';
+import { IndicateurObjectifTendance } from './indicateur-objectif.tendance';
 
 export type IndicateurObjectif =
   RouterOutput['plans']['suivi']['getIndicateursObjectifs'][number];
@@ -48,6 +53,7 @@ export const IndicateurObjectifCard = ({
   collectiviteId,
   indicateur,
   horizon,
+  lecture = 'rythme-lineaire',
   canMutateValeurs,
   showSources,
   poignee,
@@ -55,6 +61,8 @@ export const IndicateurObjectifCard = ({
   collectiviteId: number;
   indicateur: IndicateurObjectif;
   horizon: number;
+  /** Comment l'avancement se lit : écart au rythme linéaire, ou tendance */
+  lecture?: IndicateursObjectifsLecture;
   canMutateValeurs: boolean;
   /** Les badges de source, seulement pour un plan rattaché à un dépôt PCAET */
   showSources: boolean;
@@ -92,13 +100,33 @@ export const IndicateurObjectifCard = ({
   const objectifsAHorizon = objectifs.filter(({ annee }) => annee <= horizon);
   const cible = pickObjectifAHorizon(objectifs, horizon);
   const depart = pickDepart(points, departDepot);
+  const anneeCourante = new Date().getFullYear();
+  const dernierResultat = pickDernier(points);
   const avancement = computeAvancementObjectif({
     depart,
-    dernier: pickDernier(points),
+    dernier: dernierResultat,
     cible,
-    anneeCourante: new Date().getFullYear(),
+    anneeCourante,
   });
   const evolutionObjectif = computeEvolutionObjectif(depart, cible);
+
+  // Prolonger quelques années de résultats n'a de sens que jusqu'au prochain
+  // horizon ; une échéance passée garde son verdict.
+  const horizonTendance = getHorizonParDefaut(anneeCourante);
+  const isTendanceLisible =
+    lecture === 'tendance' &&
+    !!depart &&
+    !!dernierResultat &&
+    !!cible &&
+    cible.annee >= anneeCourante &&
+    cible.annee > dernierResultat.annee &&
+    cible.annee > depart.annee &&
+    depart.annee <= dernierResultat.annee &&
+    depart.valeur !== cible.valeur;
+  const tendance =
+    isTendanceLisible && horizon <= horizonTendance
+      ? computeTendanceObjectif({ points, depart, cible })
+      : null;
 
   return (
     <article
@@ -204,6 +232,11 @@ export const IndicateurObjectifCard = ({
           objectifs={objectifsAHorizon}
           cible={cible}
           depart={avancement || evolutionObjectif !== null ? depart : null}
+          tendance={
+            tendance && tendance.etat !== 'atteint'
+              ? { annee: tendance.cible.annee, valeur: tendance.projection }
+              : null
+          }
           formatValeur={formatNombre}
         />
       ) : (
@@ -233,11 +266,25 @@ export const IndicateurObjectifCard = ({
                   </span>
                 )}
               </span>
-              {avancement && (
-                <IndicateurObjectifAvancement
-                  avancement={avancement}
-                  formatValeur={formatValeur}
+              {isTendanceLisible && depart && dernierResultat ? (
+                <IndicateurObjectifTendance
+                  depart={depart}
+                  cible={cible}
+                  chemin={computeCheminParcouru(depart, dernierResultat, cible)}
+                  tendance={tendance}
+                  horizonTendance={
+                    horizon > horizonTendance ? horizonTendance : null
+                  }
+                  unite={unite}
+                  formatNombre={formatNombre}
                 />
+              ) : (
+                avancement && (
+                  <IndicateurObjectifAvancement
+                    avancement={avancement}
+                    formatValeur={formatValeur}
+                  />
+                )
               )}
             </>
           ) : (
