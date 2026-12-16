@@ -962,12 +962,12 @@ describe('countLecturesCalculables', () => {
     });
   });
 
-  it('ne compte aucune tendance au-delà du prochain horizon', () => {
+  it('compte aussi la tendance à un horizon lointain', () => {
     expect(
       countLecturesCalculables(indicateurs, {
         horizon: 2050,
         anneeCourante: 2026,
       }).nbTendanceCalculable
-    ).toBe(0);
+    ).toBe(2);
   });
 });

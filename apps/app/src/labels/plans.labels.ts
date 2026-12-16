@@ -935,8 +935,6 @@ export const plansLabels = {
   indicateursObjectifsTendanceEloigne: "La tendance s'éloigne de l'objectif",
   indicateursObjectifsTendanceIndisponible:
     'Pas assez de résultats pour estimer une tendance',
-  indicateursObjectifsTendanceHorizonLointain: (annee: number): string =>
-    `Tendance estimée jusqu'en ${annee} seulement`,
   indicateursObjectifsTendanceDetail: (
     debut: number,
     fin: number,
@@ -950,7 +948,7 @@ export const plansLabels = {
   indicateursObjectifsInfobulleRestant: (annee: number, part: string): string =>
     `Restant pour l'objectif ${annee} : ${part}`,
   indicateursObjectifsTendanceFormule: (annees: number): string =>
-    `La tendance est la variation moyenne par an des résultats des ${annees} dernières années, prolongée jusqu'à l'année de l'objectif. Le pourcentage est la part du chemin, entre la valeur de départ et l'objectif, qui serait faite à ce rythme.`,
+    `La tendance est la variation moyenne par an des résultats des ${annees} dernières années, prolongée jusqu'à l'année de l'objectif. Le pourcentage est la part du chemin, entre la valeur de départ et l'objectif, qui serait faite à ce rythme. Plus l'échéance est lointaine, plus l'estimation est incertaine : les pointillés s'espacent.`,
   indicateursObjectifsSurvolTendance: 'Au rythme actuel',
   indicateursObjectifsAvisTitre: 'Votre avis sur cette présentation',
   indicateursObjectifsAvisUtile:

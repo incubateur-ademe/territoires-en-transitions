@@ -746,9 +746,7 @@ export function computeLecturesObjectif({
     anneeCourante,
   });
 
-  // Prolonger quelques années de résultats n'a de sens que jusqu'au prochain
-  // horizon ; une échéance passée garde son verdict.
-  const horizonTendance = getHorizonParDefaut(anneeCourante);
+  // une échéance passée garde le verdict de l'autre lecture
   const isTendanceLisible =
     !!depart &&
     !!dernier &&
@@ -758,10 +756,9 @@ export function computeLecturesObjectif({
     cible.annee > depart.annee &&
     depart.annee <= dernier.annee &&
     depart.valeur !== cible.valeur;
-  const tendance =
-    isTendanceLisible && horizon <= horizonTendance
-      ? computeTendanceObjectif({ points, depart, cible })
-      : null;
+  const tendance = isTendanceLisible
+    ? computeTendanceObjectif({ points, depart, cible })
+    : null;
 
   return {
     cible,
@@ -770,7 +767,6 @@ export function computeLecturesObjectif({
     avancement,
     tendance,
     isTendanceLisible,
-    horizonTendance,
   };
 }
 

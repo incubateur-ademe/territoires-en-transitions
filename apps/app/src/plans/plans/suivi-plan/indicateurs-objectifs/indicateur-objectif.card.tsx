@@ -100,7 +100,6 @@ export const IndicateurObjectifCard = ({
     avancement,
     tendance: tendanceCalculee,
     isTendanceLisible: isTendanceCalculable,
-    horizonTendance,
   } = computeLecturesObjectif({
     points,
     objectifs,
@@ -218,7 +217,11 @@ export const IndicateurObjectifCard = ({
           depart={avancement || evolutionObjectif !== null ? depart : null}
           tendance={
             tendance && tendance.etat !== 'atteint'
-              ? { annee: tendance.cible.annee, valeur: tendance.projection }
+              ? {
+                  annee: tendance.cible.annee,
+                  valeur: tendance.projection,
+                  rythmeAnnuel: tendance.rythmeAnnuel,
+                }
               : null
           }
           formatValeur={formatNombre}
@@ -256,9 +259,6 @@ export const IndicateurObjectifCard = ({
                   cible={cible}
                   chemin={computeCheminParcouru(depart, dernierResultat, cible)}
                   tendance={tendance}
-                  horizonTendance={
-                    horizon > horizonTendance ? horizonTendance : null
-                  }
                   unite={unite}
                   formatNombre={formatNombre}
                 />
