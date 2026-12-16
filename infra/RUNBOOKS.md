@@ -2,8 +2,134 @@
 
 Procédures ponctuelles, sorties du [README](README.md) pour qu'il reste lisible.
 
+- [Fichiers SNBC3 en préprod](#fichiers-snbc3-en-préprod)
+- [Étendre la restauration des fichiers](#étendre-la-restauration-des-fichiers)
 - [Restauration complète de la base et bascule](#restauration-complète-de-la-base-et-bascule)
 - [Lock Terraform fantôme](#lock-terraform-fantôme)
+
+## Fichiers SNBC3 en préprod
+
+Le reset nocturne restaure les fichiers SNBC3 du même backup que les indicateurs.
+Seule la préprod peut déchiffrer cette pièce jointe. Les previews et le miroir
+continuent à utiliser les données SQL de l'export anonymisé.
+
+Pour une [release importée](../apps/backend/src/indicateurs/trajectoires/import-snbc3/README.md),
+la préprod récupère `standalone.xlsx`, `methodologie.pdf` et `manifest.json`.
+L'export vérifie le commit, la version et les empreintes SHA-256 du classeur
+et du PDF. Il refuse un import complet inachevé ou une release incomplète.
+Le rapport du dernier import et le marqueur de traitement restent hors transfert.
+Les valeurs des indicateurs suivent la restauration PostgreSQL habituelle.
+
+### Mise en service et rotation de la clé
+
+Le certificat de `prod/db-backup` et la clé privée de `preprod/db-restore`
+doivent provenir de la même paire. Pour une rotation, commencer à l'étape 3.
+Si le `terraform apply` de l'étape 4 a échoué, conserver la paire déjà déposée
+et reprendre à l'étape 4 sans changer la révision. Si la paire doit être
+remplacée, reprendre à l'étape 3.
+
+1. Prévoir les accès S3 avant le premier backup qui suit le merge.
+   Les conteneurs récupèrent les scripts de `main` à chaque exécution.
+   Appliquer `infra/prod`. Faire accorder par un admin de l'organisation
+   `ObjectStorageObjectsRead` sur `tet-prod` à `tet-prod-storage-files-reader`.
+   La policy du bucket limite la lecture aux trois fichiers de la release
+   dans `trajectoires-snbc3`. Terraform dépose les
+   deux secrets `storage-files-s3-*` de prod. La préprod utilise sa propre clé
+   `supabase-storage-s3-*` pour écrire et relire les fichiers.
+2. Créer uniquement les deux secrets vides. Un `apply` complet tenterait de
+   pousser les variables de `db-backup` et `db-restore` avant le dépôt des valeurs.
+
+   ```sh
+   terraform -chdir=infra/coolify apply \
+     -target='scaleway_secret.coolify_env_manual["preprod/storage-files-private-key"]' \
+     -target='scaleway_secret.coolify_env_manual["prod/storage-files-recipient-cert"]'
+   ```
+
+3. Générer une paire dédiée sur le poste de l'opérateur. Définir `dir` avec
+   le chemin d'un répertoire privé vide hors du dépôt.
+
+   ```sh
+   : "${dir:?Répertoire privé requis}"
+   umask 077
+   openssl req -x509 -newkey rsa:3072 -noenc -days 3650 -subj /CN=tet-preprod-storage-files \
+     -keyout "$dir/key.pem" -out "$dir/cert.pem"
+   infra/scripts/coolify-env-secret-set.sh preprod storage-files-private-key < "$dir/key.pem"
+   SECRET_PROJECT_ID="$(terraform -chdir=infra/platform output -raw prod_project_id)" \
+     infra/scripts/coolify-env-secret-set.sh prod storage-files-recipient-cert < "$dir/cert.pem"
+   ```
+
+   Supprimer la copie locale de la clé une fois les deux dépôts confirmés.
+   Seul le certificat public va en prod. À chaque remplacement de la paire,
+   y compris lors d'une reprise de la mise en service, incrémenter
+   `coolify_env_revision` dans `infra/coolify/terraform.tfvars` avant l'étape 4.
+   Terraform ignore les valeurs des secrets et ne rejouerait donc pas un push
+   déjà réussi.
+4. Attendre la fin des tâches en cours. Dans Coolify, si `preprod/db-restore`
+   tourne déjà, arrêter cette application pour suspendre `restore-prod-anon`
+   pendant la bascule. Redéployer `prod/db-backup` une fois le manifeste appliqué
+   avec succès.
+
+   ```sh
+   terraform -chdir=infra/coolify apply && \
+     APP_ID=prod/db-backup infra/scripts/coolify-deploy.sh
+   ```
+
+5. Vérifier dans Coolify qu'une [tâche `backup-and-export-prod-anon`](README.md#backups-de-la-bdd-de-prod)
+   lancée après ce déploiement a réussi. L'envoi de `prod-anon.dump` seul
+   ne suffit pas, car il a lieu même si le chiffrement avec le nouveau
+   certificat échoue. En cas d'échec, laisser `preprod/db-restore` à l'arrêt.
+   Après succès, redéployer cette application pour reprendre les restaurations
+   planifiées avec la clé correspondante.
+
+   ```sh
+   APP_ID=preprod/db-restore infra/scripts/coolify-deploy.sh
+   ```
+
+6. Après le restore, comparer les empreintes du
+   [classeur](https://api.preprod.territoiresentransitions.fr/api/v1/trajectoires/snbc3/public/outil)
+   et du [PDF](https://api.preprod.territoiresentransitions.fr/api/v1/trajectoires/snbc3/public/methodologie)
+   au manifeste de la release restaurée. Supprimer les téléchargements privés
+   après contrôle. Ces lectures ne lancent aucun import.
+
+### Reprise après échec
+
+Si un contrôle ou le chiffrement échoue, la tâche de prod signale l'échec
+et publie le dump anonymisé sans les pièces jointes du périmètre concerné.
+La préprod refuse cet export avant de vider les tables. La preview peut
+toujours se construire si seul SNBC3 échoue. Vérifier la release en prod,
+les droits de lecture et les deux PEM avant le prochain export.
+
+Pour SNBC3, la préprod relit les octets à la clé physique `tet-preprod/<bucket>/<nom>/<version Storage>`.
+Une divergence bloque le reset. Les métadonnées Storage sont remplacées
+dans une seule transaction après vérification des fichiers.
+En cas d'échec SQL, le fichier déjà copié peut rester sans référence. Relancer
+`tet-db restore-prod-anon` réutilise un fichier identique et refuse un contenu différent.
+Le reste de la restauration de la base s'effectue ensuite, table par table.
+
+## Étendre la restauration des fichiers
+
+Les [périmètres](../data_layer/backup/storage-files/transfer.sh)
+déterminent quels fichiers physiques suivent le dump. La présence d'un objet
+dans `storage.objects` ne suffit pas à autoriser sa copie.
+
+Pour ajouter un périmètre à `STORAGE_SCOPES`, définir dans son script la
+sélection depuis le dump, la validation, le nettoyage en cas d'échec et la
+restauration en préprod. Pour des fichiers physiques, la fonction
+`restore_<périmètre>` doit les vérifier et le SQL déclare les buckets et
+les fichiers avant la mise à jour des métadonnées. Limiter les lectures S3 aux
+chemins retenus dans la [policy de prod](prod/storage.tf) et couvrir la
+restauration dans le [test existant](../data_layer/backup/test-restore.sh).
+Tout ajout en preview exige un export adapté à tous les lecteurs du dump
+et une étape explicite dans le [workflow](../.github/workflows/preview-db-prod.yml).
+
+| Évolution possible | Points à vérifier avant toute copie |
+| --- | --- |
+| SNBC3 en preview | Autoriser explicitement les livrables publics et vérifier leur cohérence avec le millésime des indicateurs. |
+| Exports PCAET en préprod | Sélectionner les exports figés référencés par `demarche_pcaet_export` et distinguer le plan complet de sa version expurgée. Les indicateurs sont déjà en base. |
+| Bibliothèque, preuves et annexes en préprod | Définir les droits, la confidentialité et la volumétrie par collectivité. L'anonymisation SQL ne modifie pas le contenu des fichiers. |
+
+Les sources temporaires de l'import IA et les ZIP d'audit expirent avec
+leurs traitements. Leurs jobs sont exclus de la restauration.
 
 ## Restauration complète de la base et bascule
 

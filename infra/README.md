@@ -967,7 +967,7 @@ export sous les mêmes noms.
 | Où (Team / environnement) | Application  | Tâche                         | Heure (UTC) | Ce qu'elle fait                                                           |
 | ------------------------- | ------------ | ----------------------------- | ----------- | ------------------------------------------------------------------------- |
 | TeT / production          | `db-backup`  | `backup-and-export-prod-anon` | 22:00       | `backup.sh` vers `tet-database-backups`, puis `anon-export.sh` de ce dump |
-| TeT / preprod             | `db-restore` | `restore-prod-anon`           | 02:00       | `restore.sh` de l'export anonymisé de la nuit (`tet-prod-anon`)            |
+| TeT / preprod             | `db-restore` | `restore-prod-anon`           | 02:00       | `restore.sh` de l'export anonymisé et des [fichiers SNBC3](RUNBOOKS.md#fichiers-snbc3-en-préprod) |
 | TeT - Data / production   | `db-restore` | `restore-prod-anon`           | 02:00       | même export dans le schéma `prod_anon` de `tet-stats-pg`                  |
 
 Rétention par le cycle de vie du bucket, par préfixe : tous les dumps sous `daily/`
@@ -1033,8 +1033,9 @@ prod (22:00) : backup.sh ── backup-<J>.dump ── restore.sh + ───►
 1. [`anon-export.sh`](../data_layer/backup/anon-export.sh), dans la tâche de la prod, après
    le backup du soir : ce dump, encore sur le disque, passe par `restore.sh` et `clean_data.sql` dans une base jetable démarrée dans le conteneur,
    puis part dans `tet-prod-anon` ([`data/prod-anon-bucket.tf`](data/prod-anon-bucket.tf)).
-   Seules les tables de `restore-config.yml` y ont des données ; leur liste est dans
-   `anon_export.tables`. Si le backup échoue, pas d'export : le bucket garde celui de la
+   La liste des tables restaurées est dans `anon_export.tables`. Seule la préprod
+   déchiffre les [fichiers SNBC3](RUNBOOKS.md#fichiers-snbc3-en-préprod) de
+   `anon_export.snbc3`, hors de cette liste. Si le backup échoue, le bucket garde l'export de la
    veille, que ses lecteurs restaurent à nouveau. Il se fait côté prod :
    la preprod, le tier data et GitHub restaurent ce fichier, et une archive pg_dump
    exécute son SQL ; ils n'ont qu'une clé de lecture de l'export.

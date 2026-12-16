@@ -89,8 +89,8 @@ fi
 # Note : "pas d'argument" et "latest" sont distincts intentionnellement —
 # "pas d'argument = aujourd'hui" est conservé pour l'usage local
 # (./restore.sh tout court restaure le backup du jour). La tâche preprod
-# passe la date de la veille (infra/db-tasks/tet-db.sh), anon-export.sh
-# le chemin du dump déjà téléchargé.
+# passe le chemin de l'export anonymisé et --storage-files.
+[[ $# -le 1 || ( $# == 2 && $2 == --storage-files ) ]] || exit 2
 if [ -z "${1:-}" ]; then
     DATE=$(date -u +%Y-%m-%d)
     echo "No argument provided, using today's date: $DATE"
@@ -155,7 +155,7 @@ for group in "${GROUP_ORDER[@]}"; do
         echo "Could not read $group from $RESTORE_CONFIG. Check the configuration and yq installation."
         exit 1
     fi
-    GROUP_TABLES+=("$tables")
+    group_tables=""
     while IFS= read -r table; do
         if ! [[ "$table" =~ ^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$ ]]; then
             echo "Invalid table name in $group: $table"
@@ -164,7 +164,12 @@ for group in "${GROUP_ORDER[@]}"; do
         [[ "$table" == *.* ]] || table="public.$table"
         RESTORE_TABLES+=("$table")
         table_values+="${table_values:+,}('$table')"
+        if [[ ${2:-} == --storage-files && ( $table == storage.buckets || $table == storage.objects ) ]]; then
+            continue
+        fi
+        group_tables+="${group_tables:+$'\n'}$table"
     done <<< "$tables"
+    GROUP_TABLES+=("$group_tables")
 done
 
 if ! missing_tables=$(PGCONNECT_TIMEOUT="${PGCONNECT_TIMEOUT:-10}" "${PSQL[@]}" -d "$TO_DB_URL" -Atc \
@@ -289,6 +294,13 @@ echo "Restoring to $(echo "$TO_DB_URL" | sed 's|://[^@]*@|://***@|') from $DUMP_
 if [ -z "${CI:-}" ]; then
     echo "Waiting for 10 seconds before starting the restore, please double check urls"
     sleep 10
+fi
+
+# En préprod, remplacer les deux tables Storage après vérification des fichiers.
+# Les dépendances vidées par CASCADE seront restaurées par les groupes suivants.
+if [[ ${2:-} == --storage-files ]]; then
+    source "$SCRIPT_DIR/storage-files/transfer.sh"
+    restore_storage_files "$DUMP_FILE"
 fi
 
 # --- Truncation phase: reverse group order (dependents first) ---

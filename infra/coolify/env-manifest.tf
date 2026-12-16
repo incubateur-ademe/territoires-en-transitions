@@ -66,6 +66,7 @@ locals {
     "queue-redis-url", "queue-redis-tls-ca", "postgres-tls-ca",
     "cockpit-token", "cockpit-metrics-push-url", "cockpit-logs-push-url",
     "rencontres-s3-access-key-id", "rencontres-s3-secret-access-key",
+    "storage-files-s3-access-key-id", "storage-files-s3-secret-access-key",
   ]
 
   # Fournies par l'image ou par le déploiement : les poser dans Coolify
@@ -376,7 +377,10 @@ locals {
       # Restauration de l'export anonymisé de la prod (mot de passe de tous
       # les comptes : le hash bcrypt de restore-encrypted-password).
       db-restore = merge(local.coolify_env_common["db-task"], {
-        TO_DB_URL = { secret = "supabase-database-url" }
+        TO_DB_URL                       = { secret = "supabase-database-url" }
+        STORAGE_FILES_ACCESS_KEY_ID     = { secret = "supabase-storage-s3-access-key-id" }
+        STORAGE_FILES_SECRET_ACCESS_KEY = { secret = "supabase-storage-s3-secret-access-key" }
+        STORAGE_FILES_PRIVATE_KEY       = { secret = "storage-files-private-key", multiline = true }
       })
     }
 
@@ -537,13 +541,16 @@ locals {
       # (backup.sh), sans droit de suppression. Puis export anonymisé
       # (anon-export.sh).
       db-backup = merge(local.coolify_env_common["db-task"], {
-        FROM_DB_URL                  = { secret = "supabase-database-url" }
-        BACKEND_URL                  = { value = local.coolify_env_settings.prod.backend_url }
-        BACKUP_BUCKET                = { value = "tet-database-backups" }
-        BACKUP_REGION                = { value = "fr-par" }
-        BACKUP_ENDPOINT_URL          = { value = "https://s3.fr-par.scw.cloud" }
-        BACKUP_AWS_ACCESS_KEY_ID     = { secret = "backup-s3-access-key-id" }
-        BACKUP_AWS_SECRET_ACCESS_KEY = { secret = "backup-s3-secret-access-key" }
+        FROM_DB_URL                     = { secret = "supabase-database-url" }
+        BACKEND_URL                     = { value = local.coolify_env_settings.prod.backend_url }
+        BACKUP_BUCKET                   = { value = "tet-database-backups" }
+        BACKUP_REGION                   = { value = "fr-par" }
+        BACKUP_ENDPOINT_URL             = { value = "https://s3.fr-par.scw.cloud" }
+        BACKUP_AWS_ACCESS_KEY_ID        = { secret = "backup-s3-access-key-id" }
+        BACKUP_AWS_SECRET_ACCESS_KEY    = { secret = "backup-s3-secret-access-key" }
+        STORAGE_FILES_ACCESS_KEY_ID     = { secret = "storage-files-s3-access-key-id" }
+        STORAGE_FILES_SECRET_ACCESS_KEY = { secret = "storage-files-s3-secret-access-key" }
+        STORAGE_FILES_RECIPIENT_CERT    = { secret = "storage-files-recipient-cert", multiline = true }
       })
 
       aldo = merge(local.coolify_env_common.aldo, {

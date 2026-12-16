@@ -61,6 +61,14 @@ locals {
       description = "COCKPIT_LOGS_PUSH_URL d'Alloy : push Loki de la source de logs custom du Cockpit."
       value       = module.cockpit.logs_push_url
     }
+    "storage-files-s3-access-key-id" = {
+      description = "Clé S3 de lecture des fichiers SNBC3."
+      value       = scaleway_iam_api_key.storage_files_reader.access_key
+    }
+    "storage-files-s3-secret-access-key" = {
+      description = "Secret S3 de lecture des fichiers SNBC3."
+      value       = scaleway_iam_api_key.storage_files_reader.secret_key
+    }
     "rencontres-s3-access-key-id" = {
       description = "S3_ACCESS_KEY_ID de rencontres : clé de l'application IAM tet-prod-rencontres-storage (rencontres.tf)."
       value       = scaleway_iam_api_key.rencontres_storage.access_key
