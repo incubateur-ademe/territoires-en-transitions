@@ -35,10 +35,12 @@
 #   JOBS                   (optionnel) parallélisme du chargement, défaut 4
 #   MAX_EXPORT_AGE_HOURS   (optionnel) âge maximal de l'export, défaut 30
 set -euo pipefail
+# Même commande que la restauration de la preprod (infra/db-tasks/tet-db.sh).
+[ "$*" = restore-prod-anon ] || { echo "Usage : tet-db restore-prod-anon" >&2; exit 2; }
 # Une exécution à la fois : deux lancements rempliraient le même prod_next, et
 # le premier à basculer publierait un miroir à moitié chargé.
-exec 9>/tmp/refresh-prod-mirror.lock
-flock -n 9 || { echo "✗ refresh-prod-mirror tourne déjà" >&2; exit 1; }
+exec 9>/tmp/tet-db.lock
+flock -n 9 || { echo "✗ tet-db tourne déjà" >&2; exit 1; }
 
 : "${STATS_DB_URL:?STATS_DB_URL non défini}"
 MIRROR_SCHEMA="${MIRROR_SCHEMA:-prod_anon}"
@@ -100,7 +102,7 @@ created="$(pg_restore -l "$EXPORT/prod-anon.dump" | sed -n 's/^; *Archive create
 age_hours=$(( ($(date -u +%s) - $(date -u -d "$created" +%s)) / 3600 ))
 echo "→ Export du ${created} (${age_hours} h)"
 if [ "$age_hours" -gt "${MAX_EXPORT_AGE_HOURS:-30}" ]; then
-  echo "✗ Export de plus de ${MAX_EXPORT_AGE_HOURS:-30} h : la tâche backup-database de la prod a-t-elle échoué ? Miroir inchangé." >&2
+  echo "✗ Export de plus de ${MAX_EXPORT_AGE_HOURS:-30} h : la tâche backup-and-export-prod-anon de la prod a-t-elle échoué ? Miroir inchangé." >&2
   exit 1
 fi
 
