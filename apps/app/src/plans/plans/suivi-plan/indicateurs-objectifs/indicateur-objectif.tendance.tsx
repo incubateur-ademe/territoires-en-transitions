@@ -19,18 +19,12 @@ const HACHURES =
   'repeating-linear-gradient(135deg, currentColor 0 3px, transparent 3px 6px)';
 
 const getBadge = (
-  tendance: TendanceObjectif | null,
-  horizonTendance: number | null
+  tendance: TendanceObjectif | null
 ): { variant: ColorVariant; libelle: string } => {
   if (!tendance) {
     return {
       variant: 'grey',
-      libelle:
-        horizonTendance === null
-          ? appLabels.indicateursObjectifsTendanceIndisponible
-          : appLabels.indicateursObjectifsTendanceHorizonLointain(
-              horizonTendance
-            ),
+      libelle: appLabels.indicateursObjectifsTendanceIndisponible,
     };
   }
   const { etat, cible, part } = tendance;
@@ -85,7 +79,6 @@ export const IndicateurObjectifTendance = ({
   cible,
   chemin,
   tendance,
-  horizonTendance = null,
   unite,
   formatNombre,
 }: {
@@ -94,12 +87,10 @@ export const IndicateurObjectifTendance = ({
   /** Part du chemin déjà parcourue, de 0 à 1 */
   chemin: number;
   tendance: TendanceObjectif | null;
-  /** L'horizon jusqu'où la tendance s'estime, quand celui affiché le dépasse */
-  horizonTendance?: number | null;
   unite: string;
   formatNombre: (valeur: number) => string;
 }) => {
-  const badge = getBadge(tendance, horizonTendance);
+  const badge = getBadge(tendance);
   const projete = Math.max(chemin, tendance?.part ?? 0);
   const lignes = [
     {

@@ -9,7 +9,6 @@ import {
   computeCheminParcouru,
   computeEvolutionObjectif,
   computeTendanceObjectif,
-  getHorizonParDefaut,
   IndicateursObjectifsLecture,
   pickDepart,
   pickDernier,
@@ -110,9 +109,7 @@ export const IndicateurObjectifCard = ({
   });
   const evolutionObjectif = computeEvolutionObjectif(depart, cible);
 
-  // Prolonger quelques années de résultats n'a de sens que jusqu'au prochain
-  // horizon ; une échéance passée garde son verdict.
-  const horizonTendance = getHorizonParDefaut(anneeCourante);
+  // une échéance passée garde le verdict de l'autre lecture
   const isTendanceLisible =
     lecture === 'tendance' &&
     !!depart &&
@@ -123,10 +120,9 @@ export const IndicateurObjectifCard = ({
     cible.annee > depart.annee &&
     depart.annee <= dernierResultat.annee &&
     depart.valeur !== cible.valeur;
-  const tendance =
-    isTendanceLisible && horizon <= horizonTendance
-      ? computeTendanceObjectif({ points, depart, cible })
-      : null;
+  const tendance = isTendanceLisible
+    ? computeTendanceObjectif({ points, depart, cible })
+    : null;
 
   return (
     <article
@@ -234,7 +230,11 @@ export const IndicateurObjectifCard = ({
           depart={avancement || evolutionObjectif !== null ? depart : null}
           tendance={
             tendance && tendance.etat !== 'atteint'
-              ? { annee: tendance.cible.annee, valeur: tendance.projection }
+              ? {
+                  annee: tendance.cible.annee,
+                  valeur: tendance.projection,
+                  rythmeAnnuel: tendance.rythmeAnnuel,
+                }
               : null
           }
           formatValeur={formatNombre}
@@ -272,9 +272,6 @@ export const IndicateurObjectifCard = ({
                   cible={cible}
                   chemin={computeCheminParcouru(depart, dernierResultat, cible)}
                   tendance={tendance}
-                  horizonTendance={
-                    horizon > horizonTendance ? horizonTendance : null
-                  }
                   unite={unite}
                   formatNombre={formatNombre}
                 />
