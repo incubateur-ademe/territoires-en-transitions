@@ -25,7 +25,8 @@ Par exemple les images docker construites par les actions ne sont pas tirées ou
 | [\_ci-infra.yml](./workflows/_ci-infra.yml)                       | Validations statiques de `infra/` : Terraform, scripts, règles d'alerte et config Alloy. |
 | [\_prepare-test-db.yml](./workflows/_prepare-test-db.yml)         | Préparation de la base de test, partagée entre `_ci.yml` et `dev.yml`.                   |
 | [preview-build.yml](./workflows/preview-build.yml)                | Images de la preview d'une PR labellisée, puis `preview-deploy.yml` la déploie.          |
-| [\_preview-build.yml](./workflows/_preview-build.yml)             | Build des images de preview, appelé par `preview-build.yml`.                             |
+| [preview-ronde.yml](./workflows/preview-ronde.yml)                | Preview d'une PR à la demande, lancée par Ronde pour une recette ou à la main.           |
+| [\_preview-build.yml](./workflows/_preview-build.yml)             | Build des images de preview, partagé par les deux précédents.                            |
 
 Les workflows internes portent le préfixe `_` et exposent seulement `workflow_call`. Les points d'entrée appellent `_ci.yml`, qui délègue chaque famille de validations à un sous-workflow `_ci-*.yml`. Ces sous-workflows séparent les responsabilités même lorsqu'ils n'ont qu'un seul appelant.
 

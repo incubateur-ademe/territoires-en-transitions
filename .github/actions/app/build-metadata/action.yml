@@ -1,6 +1,12 @@
 name: build-metadata
 description: Calcule les métadonnées de build/déploiement (hash git, version, timestamps)
 
+inputs:
+  path:
+    description: Dossier du dépôt dont lire le commit, relatif à la racine du workspace
+    required: false
+    default: .
+
 outputs:
   git-short-hash:
     description: Hash court du commit courant
@@ -21,6 +27,7 @@ runs:
   steps:
     - id: meta
       shell: bash
+      working-directory: ${{ inputs.path }}
       run: |
         echo "git-short-hash=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
         echo "git-commit-timestamp=$(git show -s --format=%cI HEAD)" >> "$GITHUB_OUTPUT"

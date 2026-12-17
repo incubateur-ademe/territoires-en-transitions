@@ -1,6 +1,7 @@
 # Construit et pousse les images d'une preview (app, backend, site) à un commit
-# donné. Appelé par preview-build.yml (label de preview). Il exécute le code de
-# la PR : aucun token de déploiement ici.
+# donné. Appelé par preview-build.yml (label de preview) et preview-ronde.yml
+# (lancement depuis Ronde). Il exécute le code de la PR : aucun token de
+# déploiement ici.
 name: Build des images de preview
 
 on:
@@ -33,16 +34,26 @@ jobs:
         app: [app, backend, site]
 
     steps:
-      # Le commit de tête, celui que Coolify déploie (pull/<n>/head), pas le
-      # commit de merge que teste la CI.
+      # Deux checkouts : les actions locales viennent de la ref du workflow
+      # (main pour un lancement depuis Ronde), jamais du commit à construire,
+      # qui n'est que le contexte de build.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Le commit de tête, celui que Coolify déploie, pas le commit de merge
+      # que teste la CI.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.sha }}
+          path: source
           persist-credentials: false
           fetch-depth: 0
 
       - id: meta
         uses: ./.github/actions/app/build-metadata
+        with:
+          path: source
 
       - uses: ./.github/actions/docker/login
         with:
@@ -64,6 +75,7 @@ jobs:
         env:
           BRYNTUM_ACCESS_TOKEN: ${{ secrets.BRYNTUM_ACCESS_TOKEN }}
         with:
+          context: source
           dockerfile: apps/${{ matrix.app }}/Dockerfile
           image: ${{ steps.image.outputs.path }}
           cache-scope: tet-${{ matrix.app }}

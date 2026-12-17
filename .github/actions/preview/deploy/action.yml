@@ -15,6 +15,12 @@ inputs:
   db:
     description: Base de départ, seed (base seedée de la CI) ou prod (copie anonymisée de la prod)
     required: true
+  reset:
+    description: >
+      true : repart d'une base neuve même si la base en place est déjà la bonne.
+      Changer de base supprime la preview dans tous les cas.
+    required: false
+    default: 'false'
   seed-tag:
     description: Tag de l'image supabase_db_tet de la CI (variable PREVIEW_DB_SEED_TAG)
     required: false
@@ -65,6 +71,7 @@ runs:
         REGISTRY: ${{ inputs.db-registry }}
         SEED_TAG: ${{ inputs.seed-tag }}
         DB: ${{ inputs.db }}
+        RESET: ${{ inputs.reset }}
         PR_ID: ${{ inputs.pr }}
         COMMIT: ${{ inputs.commit }}
       run: |
@@ -94,7 +101,9 @@ runs:
         [ "$current" = absente ] && current=seed
         echo "Base voulue : $DB ; en place : $current."
         docker buildx imagetools create -t "$REGISTRY/db:$COMMIT" "$src"
-        [ "$current" = "$DB" ] || echo "reset=true" >>"$GITHUB_OUTPUT"
+        if [ "$RESET" = true ] || [ "$current" != "$DB" ]; then
+          echo "reset=true" >>"$GITHUB_OUTPUT"
+        fi
 
     - name: Déploie sur Coolify
       id: deploy

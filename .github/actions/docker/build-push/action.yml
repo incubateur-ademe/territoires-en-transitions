@@ -2,8 +2,14 @@ name: docker-build-push
 description: Build une image Docker (BuildKit build-args/secrets/cache registre) et la pousse vers le registre
 
 inputs:
+  context:
+    description: >
+      Contexte de build, relatif à la racine du workspace : la racine d'une copie
+      du repo.
+    required: false
+    default: .
   dockerfile:
-    description: Chemin du Dockerfile (le contexte de build est toujours la racine du repo)
+    description: Chemin du Dockerfile, relatif au contexte
     required: true
   image:
     description: Chemin complet de l'image à tagger et pousser (registry/org/nom:tag)
@@ -69,6 +75,7 @@ runs:
       # directement dans le script) pour éviter qu'une valeur contenant des
       # guillemets ou un `$(...)` ne casse ou n'injecte dans le script shell.
       env:
+        CONTEXT: ${{ inputs.context }}
         DOCKERFILE: ${{ inputs.dockerfile }}
         IMAGE: ${{ inputs.image }}
         CACHE_SCOPE: ${{ inputs.cache-scope }}
@@ -80,6 +87,7 @@ runs:
         GH_TOKEN: ${{ github.token }}
       run: |
         set -euo pipefail
+        cd "$CONTEXT"
 
         # Une promotion ou un redéploiement du même commit n'a pas besoin de
         # recompiler ni de réexporter le cache. Un registre indisponible ou un

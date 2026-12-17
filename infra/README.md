@@ -827,6 +827,15 @@ backend et site au commit de tête (images taguées du SHA complet), puis
 Coolify lit le compose sur `main`, pas sur la branche de la PR : une modification de
 `preview/docker-compose.yml` ne vaut pour les previews qu'une fois mergée.
 
+**Preview pour une recette** : [`preview-ronde.yml`](../.github/workflows/preview-ronde.yml)
+construit et déploie la même preview sans label, pour une PR donnée, brouillon compris. C'est
+le workflow que lance Ronde quand un testeur prépare une recette sur une branche
+([`recette/README.md`](../recette/README.md)) ; à la main :
+`gh workflow run preview-ronde.yml --ref main -f pr=<n> -f db=seed` (ou `db=prod-anon`). Il
+repart d'une base neuve, sauf `-f reset=false` : les données saisies sur la preview de cette PR
+sont perdues. Sur une PR labellisée, le push suivant redéploie la preview sur la base de son
+label. Suppression à la fermeture de la PR, comme les autres.
+
 **Accès à la base d'une preview** (opérateurs, VPN actif) : `make preview-db-tunnel pr=<n>`
 ouvre un tunnel SSH (`tet-ops`) vers son conteneur `db`, qui ne publie aucun port, sur
 `postgresql://postgres:postgres@localhost:55432/postgres`. Le port évite ceux de la stack
@@ -1166,7 +1175,9 @@ Coolify, reconfigure le proxy : revérifier ensuite les flags ci-dessus.
 - **Previews** : `preview-build` construit les images d'une PR labellisée pour une preview (code
   de la PR, sans token Coolify), puis `preview-deploy`, lancé par `workflow_run` depuis
   `main`, la déploie avec le token de l'environnement `preview-scaleway`, restreint à
-  `main` pour la même raison.
+  `main` pour la même raison. `preview-ronde`, lancé par Ronde ou à la main, enchaîne les deux
+  temps sans label : il refuse de tourner ailleurs que sur `main`, et le token Coolify reste
+  dans l'environnement GitHub, Ronde ne le voit pas.
 - **Infra (à venir)** : `fmt` + `validate` + `plan` en commentaire de PR sur `infra/**`,
   `apply` sur `main` avec approbation manuelle (GitHub Environments), authentification
   Scaleway par OIDC plutôt que par clés long-lived.
