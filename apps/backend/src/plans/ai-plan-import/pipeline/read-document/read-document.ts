@@ -1,4 +1,5 @@
 import { failure, Result, success } from '@tet/backend/utils/result.type';
+import { AI_PLAN_IMPORT_DOCUMENT_FORMATS } from '@tet/domain/plans';
 import {
   buildDocument,
   DocumentBlock,
@@ -172,25 +173,10 @@ export const isTabularMimeType = (mimeType: string): boolean => {
   return kind === 'csv' || kind === 'xlsx';
 };
 
-const classifyMimeType = (mimeType: string): DocumentKind | null => {
-  if (mimeType === 'application/pdf') {
-    return 'pdf';
-  }
-  if (
-    mimeType ===
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-  ) {
-    return 'docx';
-  }
-  if (mimeType === 'text/csv' || mimeType === 'application/csv') {
-    return 'csv';
-  }
-  if (
-    mimeType ===
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
-    mimeType === 'application/vnd.ms-excel'
-  ) {
-    return 'xlsx';
-  }
-  return null;
-};
+const classifyMimeType = (mimeType: string): DocumentKind | null =>
+  (Object.keys(AI_PLAN_IMPORT_DOCUMENT_FORMATS) as DocumentKind[]).find(
+    (kind) =>
+      AI_PLAN_IMPORT_DOCUMENT_FORMATS[kind].mimeTypes.some(
+        (supportedMimeType) => supportedMimeType === mimeType
+      )
+  ) ?? null;

@@ -1,3 +1,4 @@
+import type { ElectrificationImportDocumentKind } from '@tet/domain/plans';
 import type {
   DocumentValueContext,
   DocumentValueRequest,
@@ -19,6 +20,7 @@ export type ElectrificationValueRequest = DocumentValueRequest & {
 export type ElectrificationValueContext =
   DocumentValueContext<ElectrificationValueRequest> &
     DocumentFieldContext<ElectrificationFieldRequest> & {
+      documentKind?: ElectrificationImportDocumentKind;
       onWarning?: (issue: ImportIssue) => void;
       engagementInterpretations?: ElectrificationEngagementInterpretation[];
       onUnmatchedEngagement?: (

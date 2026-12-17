@@ -11,6 +11,7 @@ import {
 import { ColumnTableContext, readColumnTable } from './read-column-table';
 import {
   linesFromPositionedItems,
+  groupRows,
   locateLines,
   positionItems,
   reconstructPageLines,
@@ -87,6 +88,31 @@ export const readPdfPages: PdfReader = async (buffer) => {
           buildPage(pageNumber - 1, lines, {
             width: viewport.width,
             height: viewport.height,
+            // Garder les fragments avant toute heuristique de colonnes : un
+            // formulaire peut juxtaposer un libellé et plusieurs valeurs courtes.
+            fragments: groupRows(positioned)
+              .flat()
+              .map((item, lineIndex) => {
+                const location: DocumentLocation = {
+                  pageIndex: pageNumber - 1,
+                  lineIndex,
+                  rect: [
+                    item.x,
+                    viewport.height - item.y,
+                    item.right,
+                    viewport.height - item.y + item.fontSize,
+                  ],
+                };
+                return {
+                  text: item.text,
+                  location,
+                  links: DocumentLinksRules.withTextLinks(
+                    item.text,
+                    location,
+                    item.links ?? []
+                  ),
+                };
+              }),
             ...((lineLinks.length > 0 || unattachedLinks.length > 0) && {
               links: [...lineLinks, ...unattachedLinks],
             }),

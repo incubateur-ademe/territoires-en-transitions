@@ -1,8 +1,13 @@
-import { mapTabularStatut } from '../../pipeline/analyze-workbook/map-tabular-statut';
+import {
+  mapProgressValue,
+  mapTabularStatut,
+} from '../../pipeline/analyze-workbook/map-tabular-statut';
 import { ElectrificationDocumentDates as Dates } from './electrification-document-dates.rules';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { ElectrificationConfig, FicheImportRules } from '@tet/domain/plans';
 import { ImportIssue } from '../../models/import-issue';
+import { electrificationFichesDocument } from '@tet/backend/plans/plans/electrification/config/electrification-fiches-document.config';
+import { DocumentFieldInterpretationRules } from '../../pipeline/document/document-field-interpretation.rules';
 import { DocumentValues as Values } from '../../pipeline/document/document-values.rules';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 import {
@@ -114,25 +119,49 @@ export class ElectrificationFichesDocumentRules {
   ): Result<Fiche['champs'], ImportIssue[]> {
     const get = (key: ElectrificationFicheFieldName) =>
       fields.get(key)?.value ?? null;
+    const readNames = (key: 'structures' | 'partenaires') => {
+      const field = fields.get(key);
+      if (!field?.value) return null;
+      const reading = DocumentFieldInterpretationRules.readNames(
+        {
+          kind: 'names',
+          source: field.source,
+          field: electrificationFichesDocument.fields[key].label,
+          groups: Values.nameGroups(field.value, context?.documentKind),
+        },
+        context
+      );
+      if (reading.uncertain)
+        context?.onWarning?.(
+          Errors.valueIssue('REVIEW_ELECTRIFICATION_NAMES', field.source)
+        );
+      return reading.names;
+    };
     const champs: Fiche['champs'] = {
       ...FormRules.createEmptyFields(),
       titre: get('titre'),
       description: get('description'),
       objectifs: get('objectifs'),
-      structures: Values.names(get('structures')),
-      partenaires: Values.names(get('partenaires')),
+      structures: readNames('structures'),
+      partenaires: readNames('partenaires'),
     };
     const issues: ImportIssue[] = [];
-    const explicitStatut = get('statut');
-    champs.statut =
-      explicitStatut === null ? null : mapTabularStatut(explicitStatut);
-    if (explicitStatut !== null && champs.statut === null)
-      issues.push(
-        Errors.valueIssue('INVALID_ELECTRIFICATION_STATUS', {
-          text: explicitStatut,
-          location: fields.get('statut')?.source.location,
-        })
+    const status = fields.get('statut');
+    const label = status?.value;
+    // Seul un pourcentage explicite est un taux d'avancement.
+    const progress = label?.endsWith('%') ? mapProgressValue(label) : null;
+    const explicitStatut = progress ?? (label ? mapTabularStatut(label) : null);
+    champs.statut = explicitStatut;
+    if (status?.value && (progress || !explicitStatut)) {
+      context?.onWarning?.(
+        Errors.valueIssue(
+          progress
+            ? 'INTERPRETED_ELECTRIFICATION_STATUS'
+            : 'OMITTED_ELECTRIFICATION_STATUS',
+          status.source
+        )
       );
+    }
     for (const key of ['dateDebut', 'dateFin'] as const) {
       const field = fields.get(key);
       if (!field?.value) continue;

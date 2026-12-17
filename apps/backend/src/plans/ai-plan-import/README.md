@@ -1,9 +1,9 @@
 # Import IA d'un plan d'actions
 
-Une collectivité dépose son PCAET en PDF, Word, Excel ou CSV, ou son document
-Électrification en DOCX. L'import en tire les axes, sous-axes, actions et
-sous-actions, puis crée le plan dans Territoires en Transitions. Le plan créé
-est marqué "importé par l'IA" et reste à relire.
+Une collectivité dépose son PCAET en PDF, Word, Excel ou CSV, ou l'annexe 3
+de sa convention Électrification en DOCX ou PDF. L'import en tire les axes,
+sous-axes, actions et sous-actions, puis crée le plan dans Territoires en
+Transitions. Le plan créé est marqué "importé par l'IA" et reste à relire.
 
 Deux fournisseurs de modèles sont branchés derrière `LlmService`, au choix par
 `LLM_PROVIDER` :
@@ -65,7 +65,8 @@ Garde-fous à l'entrée (`enqueue-import/`, `ai-plan-import.constants.ts`) :
 - tout type de plan s'importe, et un plan peut ne pas en avoir : le profil
   `generic` sert de repli au moteur documentaire. Le type PCAET y ajoute les
   secteurs réglementaires ; le type Électrification impose son parcours dédié
-  (annexe 3 en DOCX) et reste refusé par le profil `generic` ;
+  (annexe 3 en DOCX ou PDF, y compris les scans avec OCR) et reste refusé
+  par le profil `generic` ;
 - le serveur applique la liste `AI_PLAN_IMPORT_ALLOWED_PROFILES`, pour les
   capacités et le lancement. Électrification exige aussi le flag
   `is-electrification-plan-creation-enabled`, que le mode super-admin actif
@@ -288,17 +289,45 @@ Leur lecture conserve aussi l'approximation des textes libres, avec le texte
 source et un avertissement. Électrification conserve ses contrôles de citation
 et ses diagnostics propres.
 
+Dans l'annexe 3, le lecteur reconnaît les différences typographiques et un
+deux-points final. Pour les autres variantes, l'IA ne peut choisir que parmi
+les libellés du canevas proposés pour la section.
+
+Pour les pilotes et partenaires, les puces et les points-virgules séparent les
+entrées. Dans un PDF, une ligne qui commence par une minuscule prolonge le nom
+précédent. L'IA lit ces groupes par lots pour distinguer les noms composés,
+les listes et les absences déclarées. Ses citations doivent couvrir toute la
+saisie dans l'ordre. Seul un groupe entier peut être déclaré absent.
+
+En cas de doute, l'import conserve la saisie et signale le champ à vérifier.
+Sans réponse exploitable, il sépare aussi les noms sur une virgule ou une
+barre oblique espacée devant une majuscule ou un guillemet, hors parenthèses
+et guillemets. Les doublons sont ignorés sans tenir compte de la casse.
+Dans un tableur, la lecture seule conserve les libellés des pilotes et
+partenaires sans les interpréter. La relecture finale utilise son appel
+habituel pour repérer les absences explicites. Elle peut écarter un champ
+uniquement si son identifiant et sa citation intégrale concordent. Les
+sigles ambigus, les listes mixtes et les champs hors de l'échantillon
+relu sont conservés.
+
+Le compte rendu signale les libellés rapprochés, les pourcentages convertis en
+statut et les statuts non reconnus. Dans ce dernier cas, il reprend la saisie
+d'origine. Une nouvelle fiche sans statut peut recevoir celui par défaut.
+Une date de fin antérieure à la date de début bloque toujours la création.
+
 Les [valeurs et leurs preuves](pipeline/document/document-values.rules.ts)
 partagent aussi un [contrat de réponse](pipeline/document/document-value.schema.ts).
 Chaque quantité doit citer son occurrence exacte, son unité et son année si
-elles sont renseignées, sans omettre d'autre nombre de la cellule. Une absence
-doit citer toute la cellule et ne peut pas effacer un nombre ou Oui/Non. Les
+elles sont renseignées, sans omettre d'autre nombre de la cellule. Pour les
+indicateurs et engagements, une absence doit citer toute la cellule et ne peut
+pas effacer un nombre ou Oui/Non. Les
 [références](resolve-import-reference/import-reference-evidence.rules.ts)
 utilisent la destination réelle des liens et refusent les destinations
 contradictoires, illisibles ou les codes partiels. Électrification applique ces
 règles à l'extraction et revérifie les preuves lors de la reprise. Ses règles
 de catalogue, le rattachement aux sections du formulaire et ses diagnostics
-restent propres au profil. Le format des checkpoints reste inchangé.
+restent propres au profil. Les décisions sur les organismes sont enregistrées
+avec les autres interprétations de champs dans les checkpoints de version 2.
 
 Dans le pipeline :
 
@@ -532,7 +561,9 @@ modèle une fois par fiche.
 - **consolidation** : les actions notées sous 90 sont reprises contre la source,
   par lots de 5.
 - **enrichment** : les sous-actions, par lots de 30 actions.
-- **qualitativeReview** : un avis d'ensemble sur le brouillon, sans la source.
+- **qualitativeReview** donne un avis d'ensemble sur le brouillon, sans la
+  source. Pour les fiches du tableur épinglées à la lecture, elle signale
+  aussi les absences de pilotes et de partenaires décrites plus haut.
 
 Ces étapes améliorent le brouillon sans en être une condition : un lot en
 échec laisse ses actions telles quelles, avec un avertissement et le compte

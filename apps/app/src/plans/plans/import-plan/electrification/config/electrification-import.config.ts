@@ -2,13 +2,14 @@ import { appLabels } from '@/app/labels/catalog';
 import {
   AiPlanImportProfileEnum,
   ELECTRIFICATION_PLAN_TYPE_KEY,
+  ElectrificationImportFormatRules,
   type PlanType,
 } from '@tet/domain/plans';
 import type { AiImportFormConfig } from '../../ai-import-form.config';
 
 export const electrificationImportConfig = {
   profile: AiPlanImportProfileEnum.ELECTRIFICATION,
-  fileExtensions: ['.docx'],
+  fileExtensions: ElectrificationImportFormatRules.extensions,
   fileHint: appLabels.importElectrificationFormat,
   formatError: appLabels.importElectrificationFormatErreur,
   description: appLabels.importElectrificationDescription,

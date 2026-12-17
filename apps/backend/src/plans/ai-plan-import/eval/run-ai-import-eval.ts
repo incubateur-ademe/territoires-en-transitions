@@ -1,16 +1,17 @@
 /**
  * Évalue l'extraction d'un document local selon son profil.
  *
- * Les profils générique et Électrification peuvent appeler le fournisseur
+ * Les profils enregistrés peuvent appeler le fournisseur
  * configuré : lancement humain uniquement
  * (cf. "Paid external AI calls" dans le CLAUDE.md racine).
  *
  *   make ai-import-eval f=plan.pdf [ref=eval-out/reference.json] [out=…]
  *
  * `--lecture-seule` sur un tableur s'exécute sans démarrer Nest ni aucun
- * modèle. Électrification initialise le modèle uniquement si nécessaire.
+ * modèle. Chaque profil détermine quand initialiser le fournisseur.
  */
 import { print } from './eval-output';
+import { ElectrificationEvalProfile } from '../electrification/eval/electrification-eval-profile';
 import { evaluateImport } from './evaluate-import';
 import { readEvalInput } from './read-eval-input';
 
@@ -36,7 +37,9 @@ process.on('unhandledRejection', (reason) => {
 });
 
 const main = async (): Promise<number> => {
-  const input = await readEvalInput();
+  const input = await readEvalInput({
+    profiles: [new ElectrificationEvalProfile()],
+  });
   if (input.mode === 'exit') {
     print(input.message);
     return input.code;

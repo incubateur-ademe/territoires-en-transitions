@@ -174,7 +174,7 @@ describe('buildTabularActions', () => {
       },
     });
     expect(fiches[2].action).toMatchObject({
-      structurePilote: null,
+      structurePilote: 'à définir',
       statut: StatutEnum.REALISE,
     });
     expect(budgetCheck).toEqual({
@@ -322,11 +322,14 @@ describe('numberedTitle', () => {
 });
 
 describe('joinPilotes', () => {
-  it('coupe sur « / » et oublie « à définir »', () => {
+  it('sépare les pilotes et garde les valeurs textuelles pour la relecture', () => {
     expect(joinPilotes(['Région (AOM) /CCPG / Communes'])).toBe(
       'Région (AOM), CCPG, Communes'
     );
-    expect(joinPilotes(['à définir'])).toBeNull();
+    expect(joinPilotes(['à définir', 'N/A', 'Néant', 'NC'])).toBe(
+      'à définir, N/A, Néant, NC'
+    );
+    expect(joinPilotes([' ', '-', '?'])).toBeNull();
     expect(joinPilotes(['Interco', 'Interco'])).toBe('Interco');
   });
 });

@@ -1,3 +1,4 @@
+import type { DocumentKind } from './document-page';
 import { DocumentDates } from './document-dates.rules';
 import {
   DocumentFieldContext,
@@ -16,12 +17,18 @@ export class DocumentFieldInterpretationRules {
     context?: DocumentFieldContext<Request>
   ): { value: string; interpreted: boolean } | null {
     const { source, labels } = request;
+    const normalized = DocumentLabels.normalize(source.text);
     const exact = labels.find(
-      (label) =>
-        DocumentLabels.normalize(label) ===
-        DocumentLabels.normalize(source.text)
+      (label) => DocumentLabels.normalize(label) === normalized
     );
     if (exact) return { value: exact, interpreted: false };
+    if (normalized.endsWith(':')) {
+      const key = normalized.slice(0, -1).trimEnd();
+      const matches = labels.filter(
+        (label) => DocumentLabels.normalize(label) === key
+      );
+      if (matches.length === 1) return { value: matches[0], interpreted: true };
+    }
     const interpretation = this.find(source, 'label', context);
     const label =
       interpretation?.value && labels.includes(interpretation.value)
@@ -36,6 +43,27 @@ export class DocumentFieldInterpretationRules {
     )
       context?.onUnparsedField?.(request);
     return null;
+  }
+
+  static readNames<
+    Request extends Extract<DocumentFieldRequest, { kind: 'names' }>
+  >(request: Request, context?: DocumentFieldContext<Request>) {
+    const { source, groups } = request;
+    const interpretation = this.find(source, 'names', context);
+    if (
+      !interpretation &&
+      groups.length &&
+      !source.links.length &&
+      source.text.length <= 1000
+    )
+      context?.onUnparsedField?.(request);
+    const items = interpretation?.items;
+    return {
+      names: DocumentValues.names(groups, items),
+      uncertain:
+        groups.length > 0 &&
+        (!items || items.some((item) => item.status === 'unresolved')),
+    };
   }
 
   static readDate<
@@ -90,7 +118,9 @@ export class DocumentFieldInterpretationRules {
   static hasValidSources({
     interpretations,
     sources,
+    documentKind,
   }: {
+    documentKind: DocumentKind;
     interpretations: readonly DocumentFieldInterpretation[];
     sources: readonly Pick<DocumentFieldRequest['source'], 'id' | 'text'>[];
   }): boolean {
@@ -104,6 +134,12 @@ export class DocumentFieldInterpretationRules {
               source.id === interpretation.sourceId &&
               source.text === interpretation.text
           ) &&
+          (interpretation.kind !== 'names' ||
+            interpretation.items === null ||
+            DocumentValues.hasNameEvidence(
+              DocumentValues.nameGroups(interpretation.text, documentKind),
+              interpretation.items
+            )) &&
           (interpretation.kind !== 'date' ||
             interpretation.status !== 'absent' ||
             (interpretation.value !== null &&

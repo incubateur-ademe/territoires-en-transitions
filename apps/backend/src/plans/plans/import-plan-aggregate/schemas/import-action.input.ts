@@ -102,9 +102,12 @@ const dateSchema = z
   )
   .optional();
 
-/** Virgule séparatrice d'une liste, hors parenthèses, guillemets et « … ». */
-export const LIST_ITEM_SEPARATOR =
-  /,(?![^()]*\))(?=(?:(?:[^"]*"){2})*[^"]*$)(?![^«]*»)/;
+/** Ne coupe ni un libellé entre guillemets ni une précision entre parenthèses. */
+const outsideName = /(?![^()]*\))(?=(?:(?:[^"]*"){2})*[^"]*$)(?![^«]*»)/;
+export const LIST_ITEM_SEPARATOR = new RegExp(',' + outsideName.source);
+export const ORGANIZATION_SEPARATOR = new RegExp(
+  /(?:\s*,\s*|\s+\/\s+)/.source + outsideName.source
+);
 
 const listSchema = z
   .preprocess(richTextPreprocessor, z.string())

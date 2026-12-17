@@ -1443,6 +1443,16 @@ describe('runImportPipeline', () => {
         ) {
           throw new Error(`Appel inattendu au modèle : ${step}`);
         }
+        if (step === 'qualitativeReview') {
+          const id = args.prompt.match(/\[([\w.]+)\] à définir/)?.[1];
+          return success({
+            data: {
+              avis: 'Extraction cohérente',
+              absencesPilotes: id ? [{ id, quote: 'à définir' }] : [],
+            },
+            tokens,
+          });
+        }
         return route?.(args as never);
       }) as never);
       return llm;
@@ -1502,6 +1512,8 @@ describe('runImportPipeline', () => {
           'AMBITION n°2 Pour un territoire préservé > Maîtriser la ressource en eau > 6 - Réduire les fuites des réseaux',
         ]);
         const [first] = outcome.draft.actions;
+        expect(first.structurePilote).toBe('Région, Interco');
+        expect(outcome.draft.actions[2].structurePilote).toBeNull();
         expect(first.sousActions.map(({ statut }) => statut)).toEqual([
           'En cours',
           'À venir',
