@@ -23,7 +23,6 @@ export const indicateursLabels = {
   indicateurSupprimerPeriode: (periode: string) =>
     `Supprimer la période ${periode}`,
   indicateurValeurAbsente: 'Non renseigné',
-  indicateurSousIndicateursTotal: 'Total',
   indicateurSousIndicateursTotalDonneesCollectivite:
     'Total (données de la collectivité)',
   indicateurSegmentationSecteur: 'Par secteurs',

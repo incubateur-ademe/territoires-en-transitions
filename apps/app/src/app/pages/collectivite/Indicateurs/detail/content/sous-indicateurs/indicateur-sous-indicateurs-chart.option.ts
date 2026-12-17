@@ -122,14 +122,16 @@ const toChartSeries = ({
   );
   const resultatTotalDatasets = toOptionalDatasets({
     id: RESULTAT_TOTAL_DATASET_ID,
-    name: appLabels.indicateurSousIndicateursTotal,
+    name: appLabels.indicateurSousIndicateursTotalDonneesCollectivite,
     color: SOUS_INDICATEURS_TOTAL_COLOR,
     dates,
     valeurs: resultatTotal,
   });
   const objectifTotalDatasets = toOptionalDatasets({
     id: OBJECTIF_TOTAL_DATASET_ID,
-    name: toObjectifName(appLabels.indicateurSousIndicateursTotal),
+    name: toObjectifName(
+      appLabels.indicateurSousIndicateursTotalDonneesCollectivite
+    ),
     color: SOUS_INDICATEURS_TOTAL_COLOR,
     dates,
     valeurs: objectifTotal,
