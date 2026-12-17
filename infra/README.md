@@ -993,6 +993,12 @@ applications Git et les flags de métriques Traefik de chaque serveur.
 Pas de S3 storage de backups dans notre Team : preprod et prod sont sur des RDB managées,
 et les bases des previews sont jetables.
 
+## Synchronisation Grist Électrification
+
+La [commande de vérification et de publication](../doc/development/publish-electrification-data.md#lancer-une-synchronisation)
+se lance à la demande dans le terminal Coolify du backend de préprod ou de prod.
+Chaque environnement utilise son propre secret `grist-api-key`.
+
 ## Backups de la BDD de prod
 
 Les RDB n'ont pas d'endpoint public : le backup et la restauration tournent dans Coolify, sur

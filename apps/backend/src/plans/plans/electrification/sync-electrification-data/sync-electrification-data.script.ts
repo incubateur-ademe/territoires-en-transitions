@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import ConfigurationService from '@tet/backend/utils/config/configuration.service';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { electrificationDataKindSchema } from '../publish-electrification-data/publish-electrification-data.input';
@@ -7,11 +8,11 @@ import { SyncElectrificationDataModule } from './sync-electrification-data.modul
 import { SyncElectrificationDataService } from './sync-electrification-data.service';
 
 const logger = new Logger('sync-electrification-data.script');
-const usage = `Usage : sync-electrification-data.script.js
-  --kind <catalogue|laureats> --mode <verify|publish>
-  --actor <opérateur> --run-url <url GitHub Actions>
+const usage = `node dist/plans/plans/electrification/sync-electrification-data/sync-electrification-data.script.js
+  --kind <catalogue|laureats> --actor <prenom.nom> [--mode verify|publish]
 
-Lit Grist et vérifie les références dans la base cible. verify ne publie rien.
+Lit Grist et vérifie les références dans la base du backend courant.
+Par défaut, verify ne publie rien. Seul --mode publish active une version.
 Aucun import de plan, appel IA ou modification de Grist.`;
 
 async function main() {
@@ -20,7 +21,6 @@ async function main() {
       kind: { type: 'string' },
       mode: { type: 'string', default: 'verify' },
       actor: { type: 'string' },
-      'run-url': { type: 'string' },
       help: { type: 'boolean', default: false },
     },
   });
@@ -31,32 +31,37 @@ async function main() {
   const mode = z.enum(['verify', 'publish']).parse(values.mode);
   const actor = z
     .string()
-    .regex(/^[a-zA-Z0-9_-]+(?:\[bot\])?$/)
+    .regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/)
     .parse(values.actor);
-  const workflowRun = z
-    .url()
-    .regex(/^https:\/\/github\.com\/[^/]+\/[^/]+\/actions\/runs\/\d+$/)
-    .parse(values['run-url']);
   const kind = electrificationDataKindSchema.parse(values.kind);
   const app = await NestFactory.createApplicationContext(
     SyncElectrificationDataModule
   );
   try {
+    const config = app.get(ConfigurationService);
+    for (const key of ['SUPABASE_DATABASE_URL', 'GRIST_API_KEY'] as const) {
+      if (!config.get(key)?.trim()) {
+        logger.error(`Variable manquante dans le backend : ${key}`);
+        process.exitCode = 1;
+        return;
+      }
+    }
     const result = await app
       .get(SyncElectrificationDataService)
       .sync(kind, mode === 'publish', {
-        publishedBy: `github:${actor}`,
-        workflowRun,
+        publishedBy: `coolify:${actor}`,
       });
     if (!result.success) {
-      // Les payloads et contacts privés de Grist ne doivent pas apparaître dans les logs publics.
+      // Ne pas journaliser le contenu de l'annuaire.
       logger.error(
         `Synchronisation refusée : ${result.error}. Consulter le guide de publication.`
       );
       process.exitCode = 1;
       return;
     }
-    logger.log(JSON.stringify(result.data));
+    logger.log(
+      JSON.stringify({ environment: config.get('ENV_NAME'), ...result.data })
+    );
   } finally {
     await app.close();
   }

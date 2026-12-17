@@ -70,7 +70,7 @@ describe('Publication des données Électrification', () => {
   const laureatsDocumentId = 'test-laureats-document';
   let cleanupRole: (() => Promise<void>) | undefined;
   let cleanupCommune: (() => Promise<void>) | undefined;
-  const syncOperator = `github:test-${randomUUID()}`;
+  const syncOperator = `coolify:test-${randomUUID()}`;
   const restorePublications: (() => Promise<void>)[] = [];
   const programme = PlanReferenceProgrammeEnum.ELECTRIFICATION;
   const deactivate = (table: typeof catalogues | typeof listes) =>
@@ -776,10 +776,7 @@ describe('Publication des données Électrification', () => {
       version: randomUUID(),
       validFrom: '2026-11-12T00:00:00.000Z',
     });
-    const auditContext = {
-      publishedBy: syncOperator,
-      workflowRun: 'https://github.com/test/repo/actions/runs/123',
-    };
+    const auditContext = { publishedBy: syncOperator };
 
     const publishReferences = async (
       codes: string[],
@@ -1660,7 +1657,7 @@ describe('Publication des données Électrification', () => {
       }
     );
 
-    test('le workflow calcule la version, date la première publication et ne réécrit pas un contenu inchangé', async () => {
+    test('la synchronisation calcule la version, date la première publication et ne réécrit pas un contenu inchangé', async () => {
       await deactivate(listes);
       const rows = [sourceLaureat()];
       mockLaureats(rows);
@@ -1697,15 +1694,15 @@ describe('Publication des données Électrification', () => {
       const metadata = await activeList();
       expect(metadata).toMatchObject({
         ...auditContext,
+        activatedBy: syncOperator,
+        workflowRun: null,
+        activationWorkflowRun: null,
         sourceRevision: 'revision-laureats',
         publishedAt: new Date(published.data.validFrom),
       });
 
       expect(
-        await sync.sync('laureats', true, {
-          ...auditContext,
-          workflowRun: 'https://github.com/test/repo/actions/runs/456',
-        })
+        await sync.sync('laureats', true, { publishedBy: adminUser.id })
       ).toMatchObject({
         success: true,
         data: {
@@ -1730,10 +1727,7 @@ describe('Publication des données Électrification', () => {
       rows[0]['Code territoire'] = 'reference-stable';
 
       expect(
-        await sync.sync('laureats', true, {
-          ...auditContext,
-          publishedBy: adminUser.id,
-        })
+        await sync.sync('laureats', true, { publishedBy: adminUser.id })
       ).toMatchObject({
         success: true,
         data: { version: preview.version },
@@ -1952,7 +1946,7 @@ describe('Publication des données Électrification', () => {
       expect(await data.getCatalogue()).toEqual(previousCatalogue);
     });
 
-    test('le workflow synchronise le catalogue sans remplacer les lauréats ni les versions précédentes', async () => {
+    test('synchronise le catalogue sans remplacer les lauréats ni les versions précédentes', async () => {
       const previousCatalogue = catalogue();
       const previousLaureats = laureats();
       await publish('catalogue', previousCatalogue);
