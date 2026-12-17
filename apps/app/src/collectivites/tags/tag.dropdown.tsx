@@ -1,18 +1,13 @@
 import { SHARE_ICON } from '@/app/plans/fiches/share-fiche/fiche-share-info';
 import { useCurrentCollectivite } from '@tet/api/collectivites';
 import { TagType, TagWithCollectiviteId } from '@tet/domain/collectivites';
-import {
-  Option,
-  OptionValue,
-  SelectFilter,
-  SelectMultipleProps,
-} from '@tet/ui';
+import { Option, OptionValue, SelectFilter, SelectFilterProps } from '@tet/ui';
 import { useCreateTag } from './use-create-tag';
 import { useDeleteTag } from './use-delete-tag';
 import { useUpdateTag } from './use-update-tag';
 
 export type TagDropdownProps = Omit<
-  SelectMultipleProps,
+  SelectFilterProps,
   'options' | 'onChange' | 'placeholder'
 > & {
   values?: number[];

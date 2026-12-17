@@ -64,6 +64,27 @@ describe('countActiveFicheFilters', () => {
       expect(countActiveFicheFilters(filters as FormFilters)).toBe(2);
     });
 
+    it('ignore une liste à choix unique désélectionnée dans le formulaire', () => {
+      const filters = {
+        hasDateDeFinPrevisionnelle: '',
+        hasBudget: 'WITH',
+      } as unknown as FormFilters;
+      expect(countActiveFicheFilters(filters)).toBe(1);
+    });
+
+    it('ignore la case « mutualisée avec d’autres collectivités » décochée', () => {
+      expect(
+        countActiveFicheFilters({
+          sharedWithCollectivites: false,
+        } as FormFilters)
+      ).toBe(0);
+      expect(
+        countActiveFicheFilters({
+          sharedWithCollectivites: true,
+        } as FormFilters)
+      ).toBe(1);
+    });
+
     it('should count array filters with content', () => {
       const filters: Partial<FormFilters> = {
         ficheIds: [1, 2, 3],

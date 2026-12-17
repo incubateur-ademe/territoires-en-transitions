@@ -8,11 +8,14 @@ export const SecteursFilterDropdown = ({
   onChange,
   disabled,
   dataTest,
+  small,
 }: {
   values: SecteurReglementaire[];
   onChange: (secteurs: SecteurReglementaire[]) => void;
   disabled?: boolean;
   dataTest?: string;
+  /** Variante compacte */
+  small?: boolean;
 }) => (
   <SelectFilter
     values={values}
@@ -23,5 +26,6 @@ export const SecteursFilterDropdown = ({
     disabled={disabled}
     isSearcheable
     dataTest={dataTest}
+    small={small}
   />
 );

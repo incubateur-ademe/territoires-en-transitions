@@ -48,6 +48,18 @@ export const WITH_OR_WITHOUT_FILTERS_KEYS = [
 export type WithOrWithoutFilterKeys =
   (typeof WITH_OR_WITHOUT_FILTERS_KEYS)[number];
 
+/**
+ * Valeur sans effet sur le filtrage : absente, liste à choix unique
+ * désélectionnée (`''`), case décochée ou liste vide. Elle n'est ni reportée
+ * dans l'URL, ni comptée parmi les filtres actifs.
+ */
+export const isEmptyFilterValue = (value: unknown): boolean =>
+  value === undefined ||
+  value === null ||
+  value === '' ||
+  value === false ||
+  (Array.isArray(value) && value.length === 0);
+
 export const isFilterKey = (key: string): key is FilterKeys => {
   if ((NON_UI_FILTER_KEYS as readonly string[]).includes(key)) {
     return false;
