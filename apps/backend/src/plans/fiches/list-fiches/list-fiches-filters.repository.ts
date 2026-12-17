@@ -1,4 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { excludeConfidentielRow } from '@tet/backend/collectivites/documents/confidentiel.utils';
+import { annexeTable } from '@tet/backend/collectivites/documents/models/annexe.table';
+import { bibliothequeFichierTable } from '@tet/backend/collectivites/documents/models/bibliotheque-fichier.table';
 import { ficheActionBudgetTable } from '@tet/backend/plans/fiches/fiche-action-budget/fiche-action-budget.table';
 import { ficheActionNoteTable } from '@tet/backend/plans/fiches/fiche-action-note/fiche-action-note.table';
 import { ficheActionSecteurAttributionTable } from '@tet/backend/plans/fiches/fiche-secteurs/fiche-action-secteur-attribution.table';
@@ -51,7 +54,10 @@ import { ficheActionActionTable } from '../shared/models/fiche-action-action.tab
 import { ficheActionAxeTable } from '../shared/models/fiche-action-axe.table';
 import { ficheActionInstanceGouvernanceTableTag } from '../shared/models/fiche-action-instance-gouvernance';
 import { ficheActionPiloteTable } from '../shared/models/fiche-action-pilote.table';
-import { DescriptionSearchScope } from './fiches-restreintes.rules';
+import {
+  DescriptionSearchScope,
+  FichesReadScope,
+} from './fiches-restreintes.rules';
 import {
   isSousActionsMatchingEnabled,
   SousActionFieldFilters,
@@ -357,19 +363,62 @@ export class ListFichesFiltersRepository {
     ficheIdColumn: T['columns'][keyof T['columns']],
     fiche: FicheTable = ficheActionTable
   ): SQLWrapper | undefined {
-    if (isNil(hasLinkedEntity)) {
+    return this.getExistsOrNotExistsCondition(hasLinkedEntity, () =>
+      this.databaseService.db
+        .select({ ficheId: ficheIdColumn })
+        .from(linkedTable)
+        .where(eq(ficheIdColumn, fiche.id))
+    );
+  }
+
+  /**
+   * `exists` (true) ou `not exists` (false) sur la sous-requête, rien si le
+   * filtre n'est pas renseigné.
+   */
+  private getExistsOrNotExistsCondition(
+    hasAny: boolean | undefined,
+    buildQuery: () => SQLWrapper
+  ): SQLWrapper | undefined {
+    if (isNil(hasAny)) {
       return;
     }
-    const linkedEntityQuery = this.databaseService.db
-      .select({
-        ficheId: ficheIdColumn,
-      })
-      .from(linkedTable)
-      .where(eq(ficheIdColumn, fiche.id));
+    const query = buildQuery();
+    return hasAny ? exists(query) : notExists(query);
+  }
 
-    return hasLinkedEntity
-      ? exists(linkedEntityQuery)
-      : notExists(linkedEntityQuery);
+  /**
+   * Présence (ou absence) d'au moins un document lié à la fiche, en ne
+   * comptant que les documents que l'utilisateur peut voir (cf.
+   * `FicheAnnexesService.listForFiches`).
+   */
+  private getHasDocumentsLiesCondition(
+    hasDocumentsLies: boolean | undefined,
+    {
+      canReadDocuments,
+      canReadConfidentiel,
+    }: Pick<FichesReadScope, 'canReadDocuments' | 'canReadConfidentiel'>
+  ): SQLWrapper | undefined {
+    return this.getExistsOrNotExistsCondition(hasDocumentsLies, () =>
+      this.databaseService.db
+        .select({ ficheId: annexeTable.ficheId })
+        .from(annexeTable)
+        .leftJoin(
+          bibliothequeFichierTable,
+          eq(annexeTable.fichierId, bibliothequeFichierTable.id)
+        )
+        .where(
+          and(
+            eq(annexeTable.ficheId, ficheActionTable.id),
+            // sans droit de lecture, aucun document n'est visible
+            canReadDocuments ? undefined : sql`false`,
+            excludeConfidentielRow({
+              fichierIdColumn: annexeTable.fichierId,
+              confidentielColumn: bibliothequeFichierTable.confidentiel,
+              canReadConfidentiel,
+            })
+          )
+        )
+    );
   }
 
   private getNotesCondition(
@@ -701,12 +750,13 @@ export class ListFichesFiltersRepository {
   getConditions({
     collectiviteId,
     filters = {},
-    descriptionSearch,
+    readScope,
   }: {
     collectiviteId: number | null;
     filters?: ListFichesRequestFilters;
-    descriptionSearch: DescriptionSearchScope;
+    readScope: FichesReadScope;
   }): (SQLWrapper | SQL | undefined)[] {
+    const { descriptionSearch } = readScope;
     const { actionFilters, sousActionFieldFilters } =
       splitFiltersBySousActionScope(filters);
     const conditions: (SQLWrapper | SQL | undefined)[] = [];
@@ -863,6 +913,10 @@ export class ListFichesFiltersRepository {
         ficheActionActionTable,
         ficheActionActionTable.ficheId
       )
+    );
+
+    conditions.push(
+      this.getHasDocumentsLiesCondition(filters.hasDocumentsLies, readScope)
     );
 
     conditions.push(
