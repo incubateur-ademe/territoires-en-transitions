@@ -219,6 +219,7 @@ export const searchParametersParser: Record<FilterKeys, Parser<any>> = {
   statuts: parseAsArrayOfWithFlag(parseAsString),
   priorites: parseAsArrayOfWithFlag(parseAsString),
   cibles: parseAsArrayOfWithFlag(parseAsString),
+  secteursReglementaires: parseAsArrayOfWithFlag(parseAsString),
   anneesNotes: parseAsArrayOfWithFlag(parseAsString),
   utilisateurPiloteIds: parseAsArrayOfWithFlag(parseAsString),
   utilisateurReferentIds: parseAsArrayOfWithFlag(parseAsString),

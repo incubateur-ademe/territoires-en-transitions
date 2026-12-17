@@ -16,6 +16,7 @@ export const generalCountByToFilterKeyMapping = {
   priorite: 'priorites',
   libreTags: 'libreTagsIds',
   cibles: 'cibles',
+  secteursReglementaires: 'secteursReglementaires',
   financeurs: 'financeurIds',
   thematiques: 'thematiqueIds',
   indicateurs: 'hasIndicateurLies',
