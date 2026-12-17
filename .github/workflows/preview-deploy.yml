@@ -27,6 +27,11 @@ on:
       refresh_pr:
         type: string
         required: true
+    secrets:
+      SCW_REGISTRY_SECRET_KEY:
+        required: true
+      COOLIFY_TOKEN:
+        required: true
 
 permissions: {}
 

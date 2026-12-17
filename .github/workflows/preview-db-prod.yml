@@ -251,3 +251,7 @@ jobs:
     uses: ./.github/workflows/preview-deploy.yml
     with:
       refresh_pr: ${{ inputs.refresh_pr }}
+    # GitHub exige de transmettre aussi les secrets de l'environnement preview-scaleway.
+    secrets:
+      SCW_REGISTRY_SECRET_KEY: ${{ secrets.SCW_REGISTRY_SECRET_KEY }}
+      COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
