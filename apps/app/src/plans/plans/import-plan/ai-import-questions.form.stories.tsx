@@ -4,6 +4,7 @@ import { AiImportQuestionsForm } from './ai-import-questions.form';
 import {
   actionLevelDoubt,
   actionsWithoutFicheDoubt,
+  planStructureDoubt,
   themeGroupingDoubt,
 } from './ai-import-questions.fixture';
 
@@ -27,6 +28,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const NiveauDeLAction: Story = {};
+
+/** Les numéros des fiches contredisent les titres lus comme des axes. */
+export const StructureDuPlan: Story = {
+  args: { doubts: [planStructureDoubt] },
+};
 
 /** Les questions de la lecture posées ensemble, la réponse proposée cochée. */
 export const TroisQuestions: Story = {

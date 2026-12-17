@@ -29,6 +29,8 @@ export const proposedChoiceOf = (doubt: ImportDoubt): ImportChoice => {
       return { kind: 'theme-grouping', grouping: doubt.proposed };
     case 'actions-without-fiche':
       return { kind: 'actions-without-fiche', actions: doubt.proposed };
+    case 'plan-structure':
+      return { kind: 'plan-structure', structure: doubt.proposed };
   }
 };
 

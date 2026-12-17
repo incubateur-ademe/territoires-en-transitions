@@ -18,6 +18,8 @@ const documentLevelSchema = z.object({
   count: z.number().int().nonnegative(),
 });
 
+export type DocumentLevel = z.output<typeof documentLevelSchema>;
+
 /**
  * D'où viennent les étapes : titrées « Action 1 – … » dans une fiche nommée
  * (`fiche`, ou absent), ou énumérées « A – … » ou en puces sous le titre qui
@@ -102,11 +104,51 @@ export type ActionsWithoutFicheDoubt = z.output<
   typeof actionsWithoutFicheDoubtSchema
 >;
 
+/**
+ * Ce qui fait les axes et les sous-axes quand les numéros des fiches
+ * contredisent les titres au-dessus d'elles : les numéros (« 2.1.3 » va dans
+ * 2.1, dans l'axe 2) ou les titres tels que lus.
+ */
+export const planStructureValues = ['numbering', 'headings'] as const;
+export const planStructureSchema = z.enum(planStructureValues);
+export type PlanStructure = z.output<typeof planStructureSchema>;
+
+const numberedLabelsSchema = z.array(
+  z.object({ number: z.string(), label: z.string() })
+);
+
+export const structureNumberingSchema = z.object({
+  axes: numberedLabelsSchema.min(2),
+  /** Seulement ceux que le document titre. */
+  sousAxes: numberedLabelsSchema,
+});
+
+export type StructureNumbering = z.output<typeof structureNumberingSchema>;
+
+const structureReadingSchema = z.object({
+  axes: documentLevelSchema.nullable(),
+  sousAxes: documentLevelSchema.nullable(),
+});
+
+export const planStructureDoubtSchema = z.object({
+  kind: z.literal('plan-structure'),
+  actions: documentLevelSchema,
+  readings: z.object({
+    numbering: structureReadingSchema,
+    headings: structureReadingSchema,
+  }),
+  numbering: structureNumberingSchema,
+  proposed: planStructureSchema,
+});
+
+export type PlanStructureDoubt = z.output<typeof planStructureDoubtSchema>;
+
 /** Un doute relevé à la lecture : chaque sorte rejoint l'union. */
 export const importDoubtSchema = z.discriminatedUnion('kind', [
   actionLevelDoubtSchema,
   themeGroupingDoubtSchema,
   actionsWithoutFicheDoubtSchema,
+  planStructureDoubtSchema,
 ]);
 
 export type ImportDoubt = z.output<typeof importDoubtSchema>;
@@ -122,6 +164,10 @@ export const importChoiceSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('actions-without-fiche'),
     actions: actionsWithoutFicheSchema,
+  }),
+  z.object({
+    kind: z.literal('plan-structure'),
+    structure: planStructureSchema,
   }),
 ]);
 
@@ -208,6 +254,8 @@ export const proposedChoiceOf = (doubt: ImportDoubt): ImportChoice => {
       return { kind: 'theme-grouping', grouping: doubt.proposed };
     case 'actions-without-fiche':
       return { kind: 'actions-without-fiche', actions: doubt.proposed };
+    case 'plan-structure':
+      return { kind: 'plan-structure', structure: doubt.proposed };
   }
 };
 
@@ -233,6 +281,7 @@ export type ReadingChoices = {
   etapesFrom?: EtapesFrom;
   themeGrouping?: { grouping: ThemeGrouping; groups: ThemeGroup[] };
   actionsWithoutFiche?: ActionsWithoutFiche;
+  planStructure?: { structure: PlanStructure; numbering: StructureNumbering };
 };
 
 export const toReadingChoices = (
@@ -268,6 +317,21 @@ export const toReadingChoices = (
       }
       case 'actions-without-fiche':
         return { ...readingChoices, actionsWithoutFiche: choice.actions };
+      case 'plan-structure': {
+        const doubt = doubts.find(
+          (doubt): doubt is PlanStructureDoubt =>
+            doubt.kind === 'plan-structure'
+        );
+        return doubt
+          ? {
+              ...readingChoices,
+              planStructure: {
+                structure: choice.structure,
+                numbering: doubt.numbering,
+              },
+            }
+          : readingChoices;
+      }
     }
   }, {});
 
