@@ -4,14 +4,14 @@ import { cn, TableHeaderCell } from '@tet/ui';
 import type { JSX, PropsWithChildren, ReactNode } from 'react';
 
 type Props = PropsWithChildren<{
-  color: string;
+  color?: string;
   indentationRem?: number;
   isBold?: boolean;
   toggle?: ReactNode;
   actions?: ReactNode;
 }>;
 
-const SeriesSwatch = ({ color }: { color: string }): JSX.Element => (
+const SeriesSwatch = ({ color }: { color?: string }): JSX.Element => (
   <span
     aria-hidden
     className="h-1 w-5 shrink-0 rounded-sm"

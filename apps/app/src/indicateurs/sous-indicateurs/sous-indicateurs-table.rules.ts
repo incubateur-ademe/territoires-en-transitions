@@ -7,7 +7,7 @@ import {
 } from '@tet/domain/indicateurs';
 import { uniq } from 'es-toolkit';
 import type { IndicateurValeurField } from '../valeurs/grid/types';
-import { toSousIndicateurColorOf } from './sous-indicateurs-colors';
+import { toRootChildColorOf } from './sous-indicateurs-colors';
 import {
   resolveRootSegmentation,
   scopeNodesToSegmentation,
@@ -66,7 +66,7 @@ export type SousIndicateurTableRow = Readonly<{
   categoryNames?: readonly string[];
   indicateurId: number;
   label: string;
-  color: string;
+  color?: string;
   depth: number;
   cells: readonly SousIndicateurRowCell[];
 }>;
@@ -276,13 +276,6 @@ const listRootTableNodes = ({
   });
 };
 
-export const listSousIndicateurIdsInTableOrder = (
-  params: Readonly<{
-    rootId: number;
-    nodesById: ReadonlyMap<number, SousIndicateurNode>;
-  }>
-): number[] => uniq(listRootTableNodes(params).map(({ node }) => node.id));
-
 const toMissingLabelsLister =
   ({
     parent,
@@ -448,6 +441,11 @@ const toTotalContext = ({
   ),
 });
 
+const ROOT_CHILD_DEPTH = 0;
+
+const isRootChild = ({ depth }: Readonly<{ depth: number }>): boolean =>
+  depth === ROOT_CHILD_DEPTH;
+
 export const buildSousIndicateursTableData = ({
   rootId,
   ...context
@@ -457,8 +455,8 @@ export const buildSousIndicateursTableData = ({
     rootId,
     nodesById: context.nodesById,
   });
-  const colorOf = toSousIndicateurColorOf(
-    tableNodes.map(({ node }) => node.id)
+  const colorOf = toRootChildColorOf(
+    tableNodes.filter(isRootChild).map(({ node }) => node.id)
   );
   const parentRowKeys = new Set(
     tableNodes.map(({ parentRowKey }) => parentRowKey)
@@ -509,7 +507,7 @@ export const buildSousIndicateursTableData = ({
         categoryNames: node.categoryNames,
         indicateurId: node.id,
         label: node.label,
-        color: colorOf(node.id),
+        color: isRootChild({ depth }) ? colorOf(node.id) : undefined,
         depth,
         cells: toRowCells({ cellsByDate, columns }),
       })

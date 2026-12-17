@@ -5,7 +5,6 @@ import {
   countDescendantRows,
   findLatestResultatDate,
   toSousIndicateurNode,
-  listSousIndicateurIdsInTableOrder,
   toIncoherentDetailSum,
   type SousIndicateurCell,
   type SousIndicateurDatedValeur,
@@ -830,13 +829,43 @@ describe('buildSousIndicateursTableData', () => {
     expect(rows.map(({ isExpandable }) => isExpandable)).toEqual([false]);
   });
 
-  it('donne une couleur différente à chaque sous-indicateur', () => {
-    const { rows } = toTableData();
+  it('donne une couleur différente à chaque sous-indicateur direct, celle de la palette commune au graphique', () => {
+    const { rows } = toTableData({
+      nodesById: toNodes([
+        { id: 1, label: 'Racine', enfantIds: [3, 2] },
+        { id: 2, label: 'Premier', enfantIds: [] },
+        { id: 3, label: 'Second', enfantIds: [] },
+      ]),
+    });
 
-    expect(new Set(rows.map(({ color }) => color)).size).toBe(rows.length);
+    expect(
+      rows.map(({ indicateurId, color }) => [indicateurId, color])
+    ).toEqual([
+      [2, '#91B2EE'],
+      [3, '#FFCA79'],
+    ]);
   });
 
-  it('donne la même couleur à un sous-indicateur atteint par deux chemins', () => {
+  it('ne colore pas la ligne de second niveau d’un sous-indicateur aussi rattaché directement', () => {
+    const { rows } = toTableData({
+      nodesById: toNodes([
+        { id: 1, label: 'Racine', enfantIds: [2, 3] },
+        { id: 2, label: 'Premier', enfantIds: [3] },
+        { id: 3, label: 'Second', enfantIds: [] },
+      ]),
+    });
+
+    expect(
+      rows
+        .filter(({ indicateurId }) => indicateurId === 3)
+        .map(({ depth, color }) => [depth, color])
+    ).toEqual([
+      [1, undefined],
+      [0, '#FFCA79'],
+    ]);
+  });
+
+  it('ne colore pas un sous-indicateur de second niveau, absent du graphique', () => {
     const { rows } = toTableData({
       nodesById: toNodes([
         { id: 1, label: 'Racine', enfantIds: [2, 3] },
@@ -846,27 +875,11 @@ describe('buildSousIndicateursTableData', () => {
       ]),
     });
 
-    const colorsOfShared = rows
-      .filter(({ indicateurId }) => indicateurId === 4)
-      .map(({ color }) => color);
-    expect(colorsOfShared).toHaveLength(2);
-    expect(new Set(colorsOfShared).size).toBe(1);
-  });
-});
-
-describe('listSousIndicateurIdsInTableOrder', () => {
-  it("liste les identifiants dans l'ordre des lignes du tableau, sans doublon", () => {
     expect(
-      listSousIndicateurIdsInTableOrder({
-        rootId: 1,
-        nodesById: toNodes([
-          { id: 1, label: 'Racine', enfantIds: [2, 3] },
-          { id: 2, label: 'Premier', enfantIds: [4] },
-          { id: 3, label: 'Second', enfantIds: [4] },
-          { id: 4, label: 'Partagé', enfantIds: [] },
-        ]),
-      })
-    ).toEqual([2, 4, 3]);
+      rows
+        .filter(({ indicateurId }) => indicateurId === 4)
+        .map(({ color }) => color)
+    ).toEqual([undefined, undefined]);
   });
 });
 

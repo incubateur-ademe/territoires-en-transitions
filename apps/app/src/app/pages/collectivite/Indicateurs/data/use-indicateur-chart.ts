@@ -1,6 +1,5 @@
 import { useListIndicateurs } from '@/app/indicateurs/indicateurs/use-list-indicateurs';
 import { useListIndicateurValeurs } from '@/app/indicateurs/valeurs/use-list-indicateur-valeurs';
-import { PALETTE_LIGHT } from '@/app/ui/charts/echarts/constants';
 import { useCollectiviteId } from '@tet/api/collectivites';
 import {
   getPeriodicitesAvecVersionsEnConflit,
@@ -36,6 +35,7 @@ import {
 } from './use-indicateur-sources';
 import { type SourceFilter, useSourceFilter } from './use-source-filter';
 import { type GetSourceLabel, getSourceLabel } from './get-source-label';
+import { type SegmentItem, toSegmentItemById } from './to-segment-item-by-id';
 
 type PreparedSegment = {
   definition: IndicateurDetaille;
@@ -62,7 +62,7 @@ export type IndicateurChartInfo = {
   typesSegmentation: Segmentation[];
   segmentation: Segmentation | undefined;
   setSegmentation: Dispatch<SetStateAction<Segmentation | undefined>>;
-  segmentItemParId: Map<number, { id: number; name: string; color: string }>;
+  segmentItemParId: Map<number, SegmentItem>;
   sourceFilter: SourceFilter;
   getColorBySourceId: GetColorBySourceId;
   getSourceLabel: GetSourceLabel;
@@ -193,25 +193,7 @@ export const useIndicateurChartInfo = ({
         ({ segmentation: candidate }) => candidate === segmentation
       )?.indicateurs ?? [];
 
-    const segmentItemParId = new Map<
-      number,
-      { id: number; name: string; color: string }
-    >();
-    indicateurEnfants
-      ?.toSorted((left, right) =>
-        left.identifiantReferentiel && right.identifiantReferentiel
-          ? left.identifiantReferentiel.localeCompare(
-              right.identifiantReferentiel
-            )
-          : 0
-      )
-      .forEach(({ id, titreCourt, titre }, index) =>
-        segmentItemParId.set(id, {
-          id,
-          name: titreCourt ?? titre,
-          color: PALETTE_LIGHT[index % PALETTE_LIGHT.length],
-        })
-      );
+    const segmentItemParId = toSegmentItemById(indicateurEnfants ?? []);
 
     const moyenne = periodicite
       ? prepareMoyenne(sourceFilter.moyenne, periodicite)
