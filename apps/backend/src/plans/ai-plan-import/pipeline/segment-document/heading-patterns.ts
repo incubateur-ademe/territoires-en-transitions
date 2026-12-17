@@ -22,9 +22,14 @@ export const SECTION_LEVEL = 0;
 export const FICHE_LEVEL = 3;
 
 const MAX_TITLE_LENGTH = 120;
+// « MESURE 1.5.2 | Accompagner… » : le numéro à plusieurs rangs et son
+// séparateur disent le titre, même long.
+const MAX_NUMBERED_FICHE_LENGTH = 250;
+const NUMBERED_FICHE =
+  /^(?:fiche(?:[\s-]*(?:actions?|projets?|mesures?))?|action|mesure)\s*(?:n[°º]\s*)?\d+(?:\.\d+)+\s*[:|\-–—]\s*\p{Lu}/iu;
 const SENTENCE_MIN_WORDS = 12;
 
-const SEPARATOR = String.raw`\s*[:.\-–—)]?\s*`;
+const SEPARATOR = String.raw`\s*[:.|\-–—)]?\s*`;
 const NUMBER = String.raw`(?:n[°º]\s*|#\s*)?`;
 
 // Les motifs suivent la façon dont les plans français nomment leurs niveaux.
@@ -123,7 +128,10 @@ export const matchHeading = (
   // tableau) : la longueur n'y prouve rien.
   if (
     line.length === 0 ||
-    (line.length > MAX_TITLE_LENGTH && !MARKDOWN.test(line) && !inMarkdown) ||
+    (line.length > MAX_TITLE_LENGTH &&
+      !MARKDOWN.test(line) &&
+      !inMarkdown &&
+      !isLongNumberedFiche(line)) ||
     isSentence(line) ||
     FIELD_VALUE.test(line) ||
     isFicheLabel(line)
@@ -257,6 +265,11 @@ export const matchHeading = (
   }
   return null;
 };
+
+const isLongNumberedFiche = (line: string): boolean =>
+  line.length <= MAX_NUMBERED_FICHE_LENGTH &&
+  NUMBERED_FICHE.test(line) &&
+  !line.endsWith('.');
 
 const isCutAtColumnEdge = (text: string): boolean =>
   /[-–]$/u.test(text.trim()) ||
