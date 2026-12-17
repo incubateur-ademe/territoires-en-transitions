@@ -16,6 +16,9 @@ import {
   SANS_PRIORITE_LABEL,
   SANS_REFERENT_LABEL,
   SANS_RESULTATS_ATTENDUS_LABEL,
+  SANS_SECTEUR_REGLEMENTAIRE_LABEL,
+  SECTEUR_REGLEMENTAIRE_LABELS,
+  SecteurReglementaire,
   SANS_SERVICE_TAG_LABEL,
   SANS_SOUS_THEMATIQUE_LABEL,
   SANS_STATUT_LABEL,
@@ -25,6 +28,7 @@ import {
   cibleEnumValues,
   participationCitoyenneEnumValues,
   prioriteEnumValues,
+  secteurReglementaireEnumValues,
   statutEnumValues,
   statutFicheActionToColor,
 } from '@tet/domain/plans';
@@ -69,6 +73,7 @@ export class CountByRules {
       priorite: prioriteEnumValues,
       effetsAttendus: ficheActionResultatsAttenduValues,
       cibles: cibleEnumValues,
+      secteursReglementaires: secteurReglementaireEnumValues,
       participationCitoyenneType: participationCitoyenneEnumValues,
     };
     return countByPropertyToEnumMapping[countByProperty] ?? null;
@@ -84,6 +89,7 @@ export class CountByRules {
       priorite: SANS_PRIORITE_LABEL,
       effetsAttendus: SANS_RESULTATS_ATTENDUS_LABEL,
       cibles: SANS_CIBLE_LABEL,
+      secteursReglementaires: SANS_SECTEUR_REGLEMENTAIRE_LABEL,
       participationCitoyenneType: SANS_PARTICIPATION_CITOYENNE_LABEL,
       partenaires: SANS_PARTENAIRE_LABEL,
       services: SANS_SERVICE_TAG_LABEL,
@@ -186,7 +192,12 @@ export class CountByRules {
       const allowedValues = this.getListAllowedValues(countByProperty);
       allowedValues?.forEach((allowedValue) => {
         countByMap[allowedValue] = {
-          label: allowedValue,
+          label:
+            countByProperty === 'secteursReglementaires'
+              ? SECTEUR_REGLEMENTAIRE_LABELS[
+                  allowedValue as SecteurReglementaire
+                ]
+              : allowedValue,
           value: allowedValue,
           count: 0,
           color:
@@ -338,6 +349,15 @@ export class CountByRules {
             };
           }
           countByMap[value].count++;
+        });
+      } else {
+        this.addNullValueToCountByMap(countByMap);
+      }
+    } else if (countByProperty === 'secteursReglementaires') {
+      const secteurs = fiche.secteurs ?? [];
+      if (secteurs.length) {
+        secteurs.forEach((secteur) => {
+          countByMap[secteur].count++;
         });
       } else {
         this.addNullValueToCountByMap(countByMap);

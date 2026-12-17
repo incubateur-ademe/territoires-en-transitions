@@ -143,6 +143,7 @@ const toMaskedFicheRestreinte = (
   piliersEci: null,
   objectifs: null,
   cibles: null,
+  secteurs: null,
   ressources: null,
   financements: null,
   budgetPrevisionnel: null,

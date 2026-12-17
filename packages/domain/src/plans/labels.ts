@@ -26,6 +26,7 @@ export const EN_COURS_SANS_AVANCEMENT_LABEL = 'En cours à jauge 0 %' as const;
 export const NON_MODIFIEE_DEPUIS_PLUS_D_UN_AN_LABEL =
   "Non modifiée depuis plus d'un an" as const;
 export const SANS_CIBLE_LABEL = 'Sans cible';
+export const SANS_SECTEUR_REGLEMENTAIRE_LABEL = 'Sans secteur réglementaire';
 export const SANS_PARTICIPATION_CITOYENNE_LABEL = 'Non défini';
 export const SANS_RESULTATS_ATTENDUS_LABEL = 'Non défini';
 export const SANS_PILIERS_ECI_LABEL = 'Sans pilier ECI';

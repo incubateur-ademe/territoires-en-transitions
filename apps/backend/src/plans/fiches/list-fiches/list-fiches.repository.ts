@@ -4,6 +4,7 @@ import {
   ListFichesSortValue,
   QueryOptionsSchema,
 } from '@tet/backend/plans/fiches/list-fiches/list-fiches.request';
+import { ficheActionSecteurAttributionTable } from '@tet/backend/plans/fiches/fiche-secteurs/fiche-action-secteur-attribution.table';
 import { actionImpactActionTable } from '@tet/backend/plans/fiches/shared/models/action-impact-action.table';
 import { ficheActionIndicateurTable } from '@tet/backend/plans/fiches/shared/models/fiche-action-indicateur.table';
 import { ficheActionTable } from '@tet/backend/plans/fiches/shared/models/fiche-action.table';
@@ -419,6 +420,7 @@ export class ListFichesRepository {
         pilotes: ficheActionPilotes.pilotes,
         libreTags: ficheActionLibreTags.libreTags,
         thematiques: ficheActionThematiques.thematiques,
+        secteurs: ficheActionSecteurAttributionTable.secteurs,
         indicateurs: ficheActionIndicateurs.indicateurs,
         sousThematiques: ficheActionSousThematiques.sousThematiques,
         structures: ficheActionStructureTags.structureTags,
@@ -554,6 +556,10 @@ export class ListFichesRepository {
       .leftJoin(
         actionImpactActionTable,
         eq(actionImpactActionTable.actionId, sql`${ficheActionTable.id}::text`)
+      )
+      .leftJoin(
+        ficheActionSecteurAttributionTable,
+        eq(ficheActionSecteurAttributionTable.ficheId, ficheActionTable.id)
       )
       .where(inArray(ficheActionTable.id, ficheIds));
 

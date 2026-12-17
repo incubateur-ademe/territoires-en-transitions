@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { modifiedSinceSchema } from '../utils/modified-since.enum';
 import { cibleEnumSchema } from './fiches/cible.enum.schema';
 import { prioriteEnumSchema } from './fiches/priorite.enum.schema';
+import { secteurReglementaireEnumValues } from './fiches/secteur-reglementaire.enum.schema';
 import { statutEnumSchema } from './fiches/statut.enum.schema';
 
 export const typePeriodeEnumValues = [
@@ -88,6 +89,10 @@ export const listFichesRequestFiltersObjectSchema = z.object({
     .array(cibleEnumSchema)
     .optional()
     .describe('Liste des cibles séparées par des virgules'),
+  secteursReglementaires: z
+    .array(z.enum(secteurReglementaireEnumValues))
+    .optional()
+    .describe('Liste des secteurs réglementaires séparés par des virgules'),
 
   notes: z
     .enum(notesOptionValues)
