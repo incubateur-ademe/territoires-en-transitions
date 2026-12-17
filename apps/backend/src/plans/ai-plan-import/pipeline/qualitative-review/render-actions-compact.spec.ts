@@ -16,7 +16,7 @@ const toAction = (overrides: Partial<ExtractedAction>): ExtractedAction =>
 
 describe('renderActionsCompact', () => {
   it('rend une ligne par action avec ses champs renseignés', () => {
-    const rendu = renderActionsCompact([
+    const { text: rendu } = renderActionsCompact([
       toAction({
         titre: "1.1.1 Réduire l'autosolisme",
         description: 'Développer le covoiturage',
@@ -31,7 +31,7 @@ describe('renderActionsCompact', () => {
   });
 
   it('rend les niveaux sous l’axe comme un seul sous-axe', () => {
-    const rendu = renderActionsCompact([
+    const { text: rendu } = renderActionsCompact([
       withAxisPath(toAction({ titre: 'Cadastre solaire' }), [
         'Ambition 2',
         'Développer les EnR',
@@ -46,7 +46,7 @@ describe('renderActionsCompact', () => {
   });
 
   it("marque les sous-actions d'une ligne [SA] sous leur action parente", () => {
-    const rendu = renderActionsCompact([
+    const { text: rendu } = renderActionsCompact([
       toAction({
         sousActions: [
           {

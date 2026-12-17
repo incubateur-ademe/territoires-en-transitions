@@ -13,7 +13,7 @@ export const DEFAULT_REVIEW_MAX_TOKENS = 30_000;
 export const renderActionsCompact = (
   actions: ExtractedAction[],
   { maxTokens = DEFAULT_REVIEW_MAX_TOKENS }: { maxTokens?: number } = {}
-): string => {
+): { text: string; count: number } => {
   const lines: string[] = [];
   let tokens = 0;
   for (const [index, action] of actions.entries()) {
@@ -21,11 +21,11 @@ export const renderActionsCompact = (
     tokens += estimateTokenCount(rendered) + 1;
     if (tokens > maxTokens && lines.length > 0) {
       lines.push(`… et ${actions.length - index} autres actions non listées.`);
-      break;
+      return { text: lines.join('\n'), count: index };
     }
     lines.push(rendered);
   }
-  return lines.join('\n');
+  return { text: lines.join('\n'), count: actions.length };
 };
 
 const renderAction = (action: ExtractedAction): string =>

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { LlmService } from '@tet/backend/utils/llm/llm.service';
 import { electrificationImportStepStates } from '@tet/backend/plans/plans/electrification/config/electrification-import.config';
 import { PlanVerificationRepository } from '@tet/backend/plans/plans/verify-plan/plan-verification.repository';
 import { buildRequesterUser } from '@tet/backend/users/models/auth.models';
@@ -22,7 +23,7 @@ import {
 import { CompletePlanImportService } from '../../generate-import-draft/complete-plan-import.service';
 import { StoredImportCheckpoint } from '../../models/import-checkpoint';
 import { AiPlanImportProfileEnum } from '../../models/import-profile';
-import { readDocument } from '../../pipeline/read-document/read-document';
+import { readImportSource } from '../../pipeline/read-document/read-import-source';
 import { StepStates } from '../../pipeline/run-import-pipeline';
 import { ElectrificationExtractionCheckpoint } from '../extract-plan/electrification-extraction-checkpoint.schema';
 import { ElectrificationExtractionErrors } from '../extract-plan/electrification-extraction.errors';
@@ -45,7 +46,8 @@ export class GenerateElectrificationImportService implements ImportGenerator {
     private readonly verification: PlanVerificationRepository,
     private readonly transactions: TransactionManager,
     private readonly authorization: ElectrificationImportProfileAdapter,
-    private readonly completion: CompletePlanImportService
+    private readonly completion: CompletePlanImportService,
+    private readonly llm: LlmService
   ) {}
 
   async generate(
@@ -225,7 +227,7 @@ export class GenerateElectrificationImportService implements ImportGenerator {
       return failure<ImportIssue[]>([
         ElectrificationExtractionErrors.issue('SOURCE_UNREADABLE'),
       ]);
-    // Un job ou un fichier modifié ne doit jamais déclencher un OCR générique.
+    // Recontrôler le fichier stocké avant toute lecture ou transcription.
     if (!this.authorization.validateSource(source.data.mimeType).success)
       return failure([
         ElectrificationExtractionErrors.issue(
@@ -233,13 +235,11 @@ export class GenerateElectrificationImportService implements ImportGenerator {
         ),
       ]);
     const document = await telemetry.measureDocument(() =>
-      readDocument(source.data)
+      readImportSource(this.llm, source.data)
     );
     if (!document.success)
       return failure([
-        ElectrificationExtractionErrors.issue(
-          'INVALID_ELECTRIFICATION_DOCUMENT'
-        ),
+        ElectrificationExtractionErrors.fromDocument(document.error),
       ]);
     telemetry.setDocument(source.data, document.data);
     return success({ document: document.data });

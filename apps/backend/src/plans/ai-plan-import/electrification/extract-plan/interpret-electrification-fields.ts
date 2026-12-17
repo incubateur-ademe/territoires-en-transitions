@@ -34,8 +34,8 @@ export class InterpretElectrificationFields {
     return this.readStages(input, ['section', 'field', 'date']);
   }
 
-  static readUnits(input: InterpretationInput) {
-    return this.readStages(input, ['unit']);
+  static readRemaining(input: InterpretationInput) {
+    return this.readStages(input, ['unit', 'names']);
   }
 
   private static async readStages(
@@ -69,7 +69,18 @@ export class InterpretElectrificationFields {
             });
           }
         );
+      const names = requests.filter((request) => request.kind === 'names');
+      if (names.length) {
+        const result = await InterpretDocumentField.readNames({
+          requests: names,
+          llm: input.llm,
+          signal: input.signal,
+        });
+        interpretations.push(...result.interpretations);
+        tokens.push(result.tokens);
+      }
       for (const request of requests) {
+        if (request.kind === 'names') continue;
         const result = await InterpretDocumentField.run({
           request:
             request.kind === 'unit'

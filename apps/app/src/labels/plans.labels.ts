@@ -3,6 +3,8 @@ import {
   AI_PLAN_IMPORT_PROFILE_LABELS,
   AiPlanImportProfile,
   AiPlanImportProfileEnum,
+  aiPlanImportProfileValues,
+  ElectrificationImportFormatRules,
   OrigineSecteurs,
   SECTEUR_REGLEMENTAIRE_LABELS,
   StatutFigeantJauge,
@@ -10,6 +12,11 @@ import {
 import { plural } from '@tet/ui/labels/plural';
 
 const nbIndicateurs = plural({ one: 'indicateur', other: 'indicateurs' });
+
+const formatImportProfiles = (profiles: readonly AiPlanImportProfile[]) =>
+  new Intl.ListFormat('fr').format(
+    profiles.map((profile) => AI_PLAN_IMPORT_PROFILE_LABELS[profile])
+  );
 
 type ImportPlanContent = {
   axes: number;
@@ -386,6 +393,8 @@ export const plansLabels = {
   importPlanSupportSousTitre:
     "Envoyez-nous votre plan d'actions (PDF, Excel) via le support en ligne ou à l'adresse contact@territoiresentransitions.fr",
   importPlanSupportEnvoyez: 'Envoyez-nous votre document (PDF ou Excel) via le',
+  importPlanIaContacterEquipe:
+    'Pour demander un import à notre équipe, contactez-nous via le',
   importPlanSupportChat: 'chat en ligne',
   importPlanSupportOuAdresse: 'ou à l’adresse',
   importPlanSupportEmail: 'contact@territoiresentransitions.fr',
@@ -396,20 +405,26 @@ export const plansLabels = {
   importPlanIaChoixTitre: "Importer un plan avec l'IA",
   importPlanIaTypesCompatiblesSousTitre: (
     profiles: readonly AiPlanImportProfile[]
-  ) =>
-    profiles.includes(AiPlanImportProfileEnum.GENERIC)
-      ? 'depuis un fichier, pour tous les types de plan'
-      : `depuis un fichier, pour ${new Intl.ListFormat('fr').format(
-          profiles.map((profile) => AI_PLAN_IMPORT_PROFILE_LABELS[profile])
-        )}`,
+  ) => {
+    if (!profiles.includes(AiPlanImportProfileEnum.GENERIC)) {
+      return `depuis un fichier, pour ${formatImportProfiles(profiles)}`;
+    }
+    const unavailable = aiPlanImportProfileValues.filter(
+      (profile) => !profiles.includes(profile)
+    );
+    return unavailable.length
+      ? `depuis un fichier, sauf pour les plans ${formatImportProfiles(
+          unavailable
+        )}`
+      : 'depuis un fichier, pour tous les types de plan';
+  },
   importPlanIaEtapeReperage: 'Repérage des actions',
   importPlanIaContact:
     'Un résultat qui ne correspond pas à votre fichier ? Écrivez-nous via le live chat avec votre fichier et quelques mots de contexte.',
   importPlanIaFormatsAcceptes:
     'PDF, Word (.docx), Excel (.xlsx) ou CSV, 25 Mo maximum',
-  importElectrificationFormat: 'Annexe 3 de la convention signée sur Word',
-  importElectrificationFormatErreur:
-    'Utilisez le document de votre convention au format Word (.docx).',
+  importElectrificationFormat: `Annexe 3 de la convention signée, ${ElectrificationImportFormatRules.label}`,
+  importElectrificationFormatErreur: `Utilisez le document de votre convention au format ${ElectrificationImportFormatRules.label}.`,
   importElectrificationDescription:
     'Importez l’annexe 3 remplie de votre convention Électrification. Le plan sera créé après validation du document. Les sous-actions sont conservées et les actions référencées par un lien TeT sont rattachées sans modifier leurs données. Les budgets et financements ne sont pas importés.',
   importPlanIaProfilIndisponible:
@@ -417,10 +432,8 @@ export const plansLabels = {
   importPlanIaIndisponible:
     "L'import IA n'est pas disponible pour votre collectivité avec vos droits actuels.",
   importPlanIaTypesAutorises: (profiles: readonly AiPlanImportProfile[]) =>
-    `L'import IA est disponible pour les plans ${new Intl.ListFormat(
-      'fr'
-    ).format(
-      profiles.map((profile) => AI_PLAN_IMPORT_PROFILE_LABELS[profile])
+    `L'import IA est disponible pour les plans ${formatImportProfiles(
+      profiles
     )}. Sélectionnez un type disponible pour continuer.`,
   importPlanIaFichierSuggere:
     "Programme d'actions déposé à l'étape Documents, pré-sélectionné pour vous.",

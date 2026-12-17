@@ -50,7 +50,15 @@ import { CollectiviteRole, PlatformRole } from '@tet/domain/users';
 import { FeatureFlagEnum, NotifiedOnEnum } from '@tet/domain/utils';
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import assert from 'node:assert';
+import sharp from 'sharp';
 import { randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import type { LlmCallEvent } from '@tet/backend/utils/llm/llm-observer';
+import { readEvalInput } from '../eval/read-eval-input';
+import { evaluateImport } from '../eval/evaluate-import';
+import { ElectrificationEvalProfile } from './eval/electrification-eval-profile';
 import {
   afterAll,
   afterEach,
@@ -74,8 +82,259 @@ import { aiPlanImportStepRunTable } from '../models/ai-plan-import-step-run.tabl
 import { AiPlanImportProfileEnum } from '../models/import-profile';
 import { NotifyPlanImportService } from '../notify-plan-import/notify-plan-import.service';
 import { buildInMemoryDocumentStorage } from '../pipeline/__fixtures__/in-memory-document-storage';
-import { buildElectrificationDocument } from './extract-plan/__fixtures__/electrification-document.test-fixture';
+import {
+  buildElectrificationDocument,
+  buildElectrificationPdfFixture,
+} from './extract-plan/__fixtures__/electrification-document.test-fixture';
+import { buildTestPdf } from '../pipeline/__fixtures__/build-test-pdf';
 import { PrepareElectrificationImportService } from './extract-plan/prepare-electrification-import.service';
+
+describe('Évaluation CLI par profil', () => {
+  let directory: string;
+  const profiles = [new ElectrificationEvalProfile()];
+
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'electrification-eval-'));
+  });
+  afterEach(async () => {
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  test.each(['docx', 'pdf', 'échec OCR'] as const)(
+    "évalue le canevas %s depuis les arguments jusqu'au rapport avec un faux LLM",
+    async (kind) => {
+      const source = join(
+        directory,
+        kind === 'docx' ? 'source.docx' : 'source.pdf'
+      );
+      const catalogue = join(directory, 'catalogue.json');
+      const output = join(directory, 'resultat.json');
+      const pdf = buildElectrificationPdfFixture();
+      const repository = new FakeLlmRepository();
+      const events: LlmCallEvent[] = [];
+      const llm = new LlmService(repository, {
+        onCall: (event) => events.push(event),
+      });
+      const close = vi.fn(async () => undefined);
+      const createLlm = vi.fn(async () => ({
+        llm,
+        events,
+        provider: 'fake',
+        model: 'fake-model',
+        close,
+      }));
+      let buffer =
+        kind === 'docx' ? await buildElectrificationDocument() : pdf.buffer;
+      if (kind === 'échec OCR') {
+        repository.capabilities.ocr = true;
+        const jpeg = await sharp({
+          create: { width: 10, height: 10, channels: 3, background: 'white' },
+        })
+          .jpeg()
+          .toBuffer();
+        buffer = buildTestPdf(
+          [0, 1].map(() => ({
+            kind: 'image' as const,
+            jpeg,
+            width: 10,
+            height: 10,
+          }))
+        );
+        vi.spyOn(repository, 'complete')
+          .mockResolvedValueOnce(
+            success({
+              completed: true,
+              text: 'Première page transcrite',
+              usage: {
+                ...emptyTokenUsage(),
+                promptTokens: 10,
+                candidatesTokens: 5,
+                totalTokens: 15,
+              },
+            })
+          )
+          .mockResolvedValueOnce(failure({ kind: 'truncated' }));
+      } else {
+        vi.spyOn(repository, 'complete').mockImplementation(async (request) =>
+          success({
+            completed: true,
+            text: JSON.stringify(
+              pdf.layout(JSON.parse(request.prompt).fragments)
+            ),
+            usage: emptyTokenUsage(),
+          })
+        );
+      }
+      await writeFile(source, buffer);
+      await writeFile(catalogue, JSON.stringify(electrificationConfig));
+      const input = await readEvalInput({
+        profiles,
+        args: [
+          '--file',
+          source,
+          '--out',
+          output,
+          '--profile',
+          AiPlanImportProfileEnum.ELECTRIFICATION,
+          '--catalogue',
+          catalogue,
+        ],
+      });
+      assert(input.mode === 'profile', JSON.stringify(input));
+      expect(createLlm).not.toHaveBeenCalled();
+      const code = await evaluateImport(input, vi.fn(), createLlm);
+      const report = JSON.parse(await readFile(output, 'utf-8'));
+      expect(code).toBe(kind === 'échec OCR' ? 1 : 0);
+      expect(report).toMatchObject({
+        profile: AiPlanImportProfileEnum.ELECTRIFICATION,
+        referencesResolved: false,
+        stage: kind === 'échec OCR' ? 'document' : 'extraction',
+        status: kind === 'échec OCR' ? 'failed' : 'done',
+        metrics: { calls: kind === 'docx' ? 0 : kind === 'pdf' ? 1 : 2 },
+      });
+      if (kind === 'échec OCR') {
+        expect(report).toMatchObject({
+          checkpoint: null,
+          report: { issues: [{ code: 'ELECTRIFICATION_DOCUMENT_OCR_FAILED' }] },
+          metrics: { failedCalls: 1, tokens: { totalTokens: 15 } },
+        });
+      } else {
+        expect(report.checkpoint).toMatchObject({
+          documentKind: kind,
+          response: {
+            fiches: [
+              {
+                champs: {
+                  titre:
+                    kind === 'docx'
+                      ? 'Action synthétique'
+                      : 'Action PDF synthétique',
+                },
+              },
+            ],
+          },
+        });
+      }
+      expect(createLlm).toHaveBeenCalledTimes(kind === 'docx' ? 0 : 1);
+      expect(close).toHaveBeenCalledTimes(kind === 'docx' ? 0 : 1);
+    }
+  );
+
+  test.each([
+    {
+      args: ['--profile', AiPlanImportProfileEnum.ELECTRIFICATION],
+      message: '--catalogue <json> est obligatoire',
+    },
+    {
+      args: [
+        '--profile',
+        AiPlanImportProfileEnum.ELECTRIFICATION,
+        '--no-sous-actions',
+      ],
+      message: "--no-sous-actions n'est pas applicable",
+    },
+    {
+      args: [
+        '--profile',
+        AiPlanImportProfileEnum.GENERIC,
+        '--catalogue',
+        'catalogue.json',
+      ],
+      message: '--catalogue est réservé au profil',
+    },
+  ])(
+    'refuse les options invalides avant de lire la source : $message',
+    async ({ args, message }) => {
+      expect(
+        await readEvalInput({
+          profiles,
+          args: ['--file', join(directory, 'absent.docx'), ...args],
+        })
+      ).toMatchObject({
+        mode: 'exit',
+        code: 1,
+        message: expect.stringContaining(message),
+      });
+    }
+  );
+
+  test("annonce dans l'aide les options refusées par le profil", async () => {
+    const help = await readEvalInput({ profiles, args: ['--help'] });
+    assert(help.mode === 'exit');
+    expect(help.code).toBe(0);
+    expect(help.message).toContain(
+      `--profile ${AiPlanImportProfileEnum.ELECTRIFICATION} --catalogue <json>`
+    );
+    expect(help.message).toMatch(/incompatible avec [^\n]*--type-plan/);
+    expect(
+      await readEvalInput({
+        profiles,
+        args: [
+          '--file',
+          join(directory, 'absent.docx'),
+          '--profile',
+          AiPlanImportProfileEnum.ELECTRIFICATION,
+          '--type-plan',
+          'Mobilité',
+        ],
+      })
+    ).toMatchObject({
+      mode: 'exit',
+      code: 1,
+      message: expect.stringContaining("--type-plan n'est pas applicable"),
+    });
+  });
+
+  test.each([AiPlanImportProfileEnum.GENERIC, AiPlanImportProfileEnum.PCAET])(
+    'conserve les choix et les options du profil %s',
+    async (profile) => {
+      const file = join(directory, 'source.csv');
+      await writeFile(file, 'axe;titre\nMobilité;Covoiturage');
+      const input = await readEvalInput({
+        profiles,
+        args: [
+          '--file',
+          file,
+          '--profile',
+          profile,
+          '--type-plan',
+          'Mobilité',
+          '--no-verifications',
+          '--action-level',
+          'etape',
+        ],
+      });
+      expect(input).toMatchObject({
+        mode: 'generic',
+        mimeType: 'text/csv',
+        options: {
+          profile,
+          withSecteurs: profile === AiPlanImportProfileEnum.PCAET,
+          planTypeLabel:
+            profile === AiPlanImportProfileEnum.PCAET ? undefined : 'Mobilité',
+          withVerifications: false,
+          withSousActions: true,
+          choices: [{ kind: 'action-level', actionLevel: 'etape' }],
+        },
+      });
+    }
+  );
+
+  test('conserve la lecture seule sans démarrer le modèle', async () => {
+    const file = join(directory, 'source.csv');
+    await writeFile(file, 'axe;titre\nMobilité;Covoiturage');
+    const input = await readEvalInput({
+      profiles,
+      args: ['--file', file, '--lecture-seule'],
+    });
+    assert(input.mode === 'workbook');
+    const createLlm = vi.fn(() => {
+      throw new Error('Modèle interdit en lecture seule');
+    });
+    expect(await evaluateImport(input, vi.fn(), createLlm)).toBe(0);
+    expect(createLlm).not.toHaveBeenCalled();
+  });
+});
 
 describe(
   'Import Électrification — parcours complet',
@@ -149,18 +408,25 @@ describe(
         .from(indicateurValeurTable)
         .where(eq(indicateurValeurTable.collectiviteId, collectiviteId()));
     const enqueue = async (
-      document: Parameters<typeof buildElectrificationDocument>[0] = {},
+      document:
+        | Parameters<typeof buildElectrificationDocument>[0]
+        | { buffer: Buffer; filename: string; mimeType: string } = {},
       requester = user()
     ) => {
-      const buffer = await buildElectrificationDocument(document);
+      const file =
+        document && 'buffer' in document
+          ? document
+          : {
+              buffer: await buildElectrificationDocument(document),
+              filename: 'plan-electrification.docx',
+              mimeType: DOCX_MIME,
+            };
       const result = await app.get(EnqueueImportService).enqueue({
         collectiviteId: collectiviteId(),
         user: requester,
         file: {
-          buffer,
-          filename: 'plan-electrification.docx',
-          mimeType: DOCX_MIME,
-          size: buffer.length,
+          ...file,
+          size: file.buffer.length,
         },
         options: {
           profile: AiPlanImportProfileEnum.ELECTRIFICATION,
@@ -241,6 +507,7 @@ describe(
     });
 
     beforeEach(async () => {
+      llm.capabilities.ocr = false;
       uploadedObjects.length = 0;
       // La bibliothèque utilise Supabase directement ; le worker utilise DocumentStorageService.
       vi.spyOn(app.get(SupabaseService), 'saveInStorage').mockImplementation(
@@ -391,6 +658,230 @@ describe(
       await app.close();
     });
 
+    test.each(['texte', 'scan'] as const)(
+      'importe un PDF %s avec les règles de création, de rattachement et de reprise existantes',
+      async (kind) => {
+        const [existing] =
+          kind === 'texte'
+            ? await db.db
+                .insert(ficheActionTable)
+                .values({
+                  collectiviteId: collectiviteId(),
+                  titre: 'Titre existant conservé',
+                })
+                .returning()
+            : [];
+        const target = existing
+          ? `https://app.territoiresentransitions.fr/collectivite/${collectiviteId()}/plans/fiches/${
+              existing.id
+            }`
+          : undefined;
+        const pdf = buildElectrificationPdfFixture(target);
+        llm.capabilities.ocr = kind === 'scan';
+        const buffer =
+          kind === 'texte'
+            ? pdf.buffer
+            : buildTestPdf([
+                {
+                  kind: 'image',
+                  width: 10,
+                  height: 10,
+                  jpeg: await sharp({
+                    create: {
+                      width: 10,
+                      height: 10,
+                      channels: 3,
+                      background: 'white',
+                    },
+                  })
+                    .jpeg()
+                    .toBuffer(),
+                },
+              ]);
+        const complete = vi
+          .mocked(llm.complete)
+          .mockImplementation(async (request) =>
+            success({
+              completed: true,
+              text: request.images?.length
+                ? `${pdf.transcription}\n1/1`
+                : JSON.stringify(
+                    pdf.layout(JSON.parse(request.prompt).fragments)
+                  ),
+              usage: {
+                ...emptyTokenUsage(),
+                promptTokens: 10,
+                candidatesTokens: 2,
+                totalTokens: 12,
+              },
+            })
+          );
+        if (kind === 'texte')
+          vi.spyOn(repository, 'markDone').mockResolvedValueOnce(
+            failure(AiPlanImportErrorEnum.UPDATE_JOB_ERROR)
+          );
+        const jobId = await enqueue({
+          buffer,
+          filename: 'convention.pdf',
+          mimeType: 'application/pdf',
+        });
+
+        await worker.generate(jobId);
+
+        if (kind === 'texte') {
+          expect(await status(jobId)).toMatchObject({
+            status: 'failed',
+            resumable: true,
+          });
+          const job = await readJob(jobId);
+          expect(job.checkpoint).toMatchObject({
+            documentKind: 'pdf',
+            tokens: { totalTokens: 12 },
+            response: {
+              fiches: [
+                expect.objectContaining({
+                  sousActions: [
+                    expect.objectContaining({
+                      champs: expect.objectContaining({
+                        titre: 'Préparer les travaux',
+                      }),
+                    }),
+                  ],
+                  indicateurs: [expect.any(Object)],
+                }),
+              ],
+            },
+            sources: expect.arrayContaining([
+              expect.objectContaining({
+                text: 'Fiche existante',
+                links: [expect.objectContaining({ target, kind: 'hyperlink' })],
+              }),
+            ]),
+          });
+          expect(
+            (
+              await storage.downloadDocument({
+                bucketId: AI_PLAN_IMPORT_SOURCE_BUCKET,
+                key: job.sourcePath,
+              })
+            ).success
+          ).toBe(false);
+          await router
+            .createCaller({
+              user: getAuthUserFromUserCredentials(support.user),
+            })
+            .plans.aiImport.resumeAiImport({ jobId });
+          await worker.generate(jobId);
+        }
+        expect(await status(jobId)).toMatchObject({
+          status: 'done',
+          report: {
+            issues: expect.arrayContaining([
+              expect.objectContaining({
+                code: 'ELECTRIFICATION_PDF_LAYOUT_INTERPRETED',
+                kind: 'warning',
+              }),
+            ]),
+          },
+        });
+        const fiches = await readFiches();
+        expect(fiches).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              titre: existing
+                ? 'Titre existant conservé'
+                : 'Action PDF synthétique',
+            }),
+          ])
+        );
+        if (existing) {
+          expect(
+            await db.db
+              .select()
+              .from(ficheActionAxeTable)
+              .where(eq(ficheActionAxeTable.ficheId, existing.id))
+          ).not.toHaveLength(0);
+          // Une fiche TeT référencée est rattachée sans modifier ses enfants ni ses indicateurs.
+          expect(fiches).toHaveLength(1);
+          expect(await readValeurs()).toMatchObject([{ objectif: 0 }]);
+        } else {
+          expect(fiches).toContainEqual(
+            expect.objectContaining({
+              titre: 'Préparer les travaux',
+              dateFin: expect.stringContaining('2028-06-30'),
+            })
+          );
+          expect(await readValeurs()).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({ objectif: 0 }),
+              expect.objectContaining({
+                resultat: 0,
+                dateValeur: '2026-01-01',
+              }),
+              expect.objectContaining({
+                objectif: 5,
+                dateValeur: '2030-01-01',
+              }),
+            ])
+          );
+        }
+        expect((await readJob(jobId)).stats).toMatchObject({
+          document: { kind: 'pdf', ocrPages: kind === 'scan' ? 1 : 0 },
+          llm: { calls: kind === 'scan' ? 2 : 1 },
+        });
+        expect(complete).toHaveBeenCalledTimes(kind === 'scan' ? 2 : 1);
+      }
+    );
+
+    test.each(['ocr_failed', 'scanned_too_long'] as const)(
+      'signale la cause de lecture PDF %s sans créer de plan',
+      async (kind) => {
+        llm.capabilities.ocr = true;
+        vi.mocked(llm.complete).mockResolvedValue(
+          failure({ kind: 'truncated' })
+        );
+        const jpeg = await sharp({
+          create: { width: 10, height: 10, channels: 3, background: 'white' },
+        })
+          .jpeg()
+          .toBuffer();
+        const buffer = buildTestPdf(
+          Array.from({ length: kind === 'ocr_failed' ? 1 : 61 }, () => ({
+            kind: 'image' as const,
+            jpeg,
+            width: 10,
+            height: 10,
+          }))
+        );
+        const jobId = await enqueue({
+          buffer,
+          filename: 'scan.pdf',
+          mimeType: 'application/pdf',
+        });
+        await worker.generate(jobId);
+        expect(await status(jobId)).toMatchObject({
+          status: 'failed',
+          report: {
+            issues: [
+              expect.objectContaining({
+                code: `ELECTRIFICATION_DOCUMENT_${kind.toUpperCase()}`,
+                message: expect.stringContaining(
+                  kind === 'ocr_failed'
+                    ? 'pages scannées impossible'
+                    : '61 pages'
+                ),
+              }),
+            ],
+          },
+        });
+        expect(await readAxes()).toEqual([]);
+        expect(await readFiches()).toEqual([]);
+        expect(llm.complete).toHaveBeenCalledTimes(
+          kind === 'ocr_failed' ? 1 : 0
+        );
+      }
+    );
+
     test('importe sans liste publiée en mode super-admin, avec les flags fermés et un catalogue valide', async () => {
       laureats.laureats = [];
       vi.spyOn(data, 'getLaureats').mockResolvedValue(
@@ -510,6 +1001,8 @@ describe(
           'Sous-axe (facultatif)': '1.4',
           'Date de début prévisionnelle': '31/02/2026',
           'Date de fin prévisionnelle': 'T1 2027',
+          "État d'avancement au moment de la signature":
+            'Soumis au prochain conseil',
           "Code de l'action de référence ou URL de l'action (facultatif)":
             '1.4.1',
         },
@@ -526,6 +1019,11 @@ describe(
               code: 'INTERPRETED_ELECTRIFICATION_ENGAGEMENT',
               kind: 'warning',
               message: expect.stringContaining(engagement.libelleSource),
+            }),
+            expect.objectContaining({
+              code: 'OMITTED_ELECTRIFICATION_STATUS',
+              kind: 'warning',
+              message: expect.stringContaining('Soumis au prochain conseil'),
             }),
           ]),
         },

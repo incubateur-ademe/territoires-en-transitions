@@ -378,20 +378,23 @@ describe('readDocument', () => {
     }
   });
 
-  it('lit un CSV sur une seule page, colonnes séparées par une tabulation', async () => {
-    const result = await readDocument({
-      buffer: Buffer.from('axe;titre\nMobilité;Covoiturage', 'utf-8'),
-      mimeType: CSV_MIME,
-    });
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.kind).toBe('csv');
-      expect(result.data.pages.map((page) => page.text)).toEqual([
-        'axe\ttitre\nMobilité\tCovoiturage',
-      ]);
-      expect(result.data.workbook).toHaveLength(1);
+  it.each([CSV_MIME, 'application/csv'])(
+    'lit un CSV (%s) sur une seule page, colonnes séparées par une tabulation',
+    async (mimeType) => {
+      const result = await readDocument({
+        buffer: Buffer.from('axe;titre\nMobilité;Covoiturage', 'utf-8'),
+        mimeType,
+      });
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.kind).toBe('csv');
+        expect(result.data.pages.map((page) => page.text)).toEqual([
+          'axe\ttitre\nMobilité\tCovoiturage',
+        ]);
+        expect(result.data.workbook).toHaveLength(1);
+      }
     }
-  });
+  );
 
   it('renvoie empty_text sur un CSV vide', async () => {
     const result = await readDocument({
@@ -401,21 +404,25 @@ describe('readDocument', () => {
     expect(result).toEqual({ success: false, error: { kind: 'empty_text' } });
   });
 
-  it('lit un Excel, une page par feuille, colonnes séparées par une tabulation', async () => {
-    const buffer = await makeXlsx([
-      ['axe', 'titre'],
-      ['Mobilité', 'Covoiturage'],
-    ]);
-    const result = await readDocument({ buffer, mimeType: XLSX_MIME });
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.pages).toHaveLength(1);
-      expect(result.data.pages[0].label).toBe('Feuille');
-      expect(result.data.pages[0].text).toBe(
-        'axe\ttitre\nMobilité\tCovoiturage'
-      );
+  it.each([XLSX_MIME, 'application/vnd.ms-excel'])(
+    'lit un Excel (%s), une page par feuille, colonnes séparées par une tabulation',
+    async (mimeType) => {
+      const buffer = await makeXlsx([
+        ['axe', 'titre'],
+        ['Mobilité', 'Covoiturage'],
+      ]);
+      const result = await readDocument({ buffer, mimeType });
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.kind).toBe('xlsx');
+        expect(result.data.pages).toHaveLength(1);
+        expect(result.data.pages[0].label).toBe('Feuille');
+        expect(result.data.pages[0].text).toBe(
+          'axe\ttitre\nMobilité\tCovoiturage'
+        );
+      }
     }
-  });
+  );
 
   it('inclut les dates et garde les colonnes vides intérieures', async () => {
     const workbook = new ExcelJS.Workbook();

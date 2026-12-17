@@ -407,6 +407,20 @@ Conserver une source identifiable et des références lauréat/collectivité
 uniques. `validUntil: null` signifie que la liste n'expire pas automatiquement.
 La publication d'une liste ne modifie pas le feature flag de création.
 
+### Tester sur une preview de PR
+
+Pour tester en mode super-admin sur une [preview](../../infra/README.md#previews)
+sans catalogue actif, utiliser les commandes ci-dessus avec une session
+distincte par environnement.
+
+1. Exporter le catalogue actif de préprod (`https://api.preprod.territoiresentransitions.fr`)
+   avec `export --kind catalogue`. Conserver sa version et son contenu.
+2. Cibler le backend de la preview (`https://<numéro de PR>-api.preview.territoiresentransitions.fr`)
+   et son fichier de session. Exécuter `verify`, puis `publish` si la vérification
+   réussit. Ne pas copier la liste des lauréats.
+3. Vérifier la disponibilité du type Électrification dans le formulaire d'import
+   de la preview. Rétablir ensuite les droits initiaux dans chaque environnement.
+
 ## Source faisant autorité pour chaque donnée
 
 | Donnée                                                                                                                              | Source de maintenance                                                                                                                                         |

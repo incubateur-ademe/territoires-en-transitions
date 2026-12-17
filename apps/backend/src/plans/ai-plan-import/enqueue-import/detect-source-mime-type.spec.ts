@@ -48,10 +48,13 @@ describe('detectSourceMimeType', () => {
     ).toBeNull();
   });
 
-  it('reconnait un CSV texte déclaré comme csv', () => {
-    const csv = Buffer.from('axe,titre\n1,Action', 'utf-8');
-    expect(detectSourceMimeType(csv, 'text/csv')).toBe('text/csv');
-  });
+  it.each(['text/csv', 'application/csv', 'text/plain'])(
+    'reconnait un CSV texte déclaré comme %s et renvoie le MIME canonique',
+    (declaredMimeType) => {
+      const csv = Buffer.from('axe,titre\n1,Action', 'utf-8');
+      expect(detectSourceMimeType(csv, declaredMimeType)).toBe('text/csv');
+    }
+  );
 
   it('reconnait un CSV que Windows déclare comme Excel', () => {
     const csv = Buffer.from('axe,titre\n1,Action', 'utf-8');
