@@ -19,6 +19,8 @@ import {
   ElectrificationValueRequest,
 } from './electrification-value-interpretation.schema';
 
+type TargetRequest = Extract<ElectrificationValueRequest, { kind: 'target' }>;
+type Definition = ElectrificationConfig['engagements'][number];
 type Table = ElectrificationDocumentSource[][];
 type Engagement = ElectrificationExtractionResponse['engagements'][number];
 type Columns = {
@@ -108,18 +110,95 @@ export class ElectrificationEngagementsDocumentRules {
       const label = ElectrificationCatalogueRules.normalizeEngagementLabel(
         engagement.text
       );
-      const matchingLabels = catalogue.engagements.filter(
-        (item) =>
-          ElectrificationCatalogueRules.normalizeEngagementLabel(
-            item.libelleSource
-          ) === label
-      );
-      const candidates = matchingLabels.filter(
+      const onAxis = catalogue.engagements.filter(
         (item) => item.axeNumero === Number(axeNumero)
       );
+      const matchesLabel = (text: string) =>
+        ElectrificationCatalogueRules.normalizeEngagementLabel(text) === label;
+      // Un alias local ne peut pas masquer un libellé officiel d'un autre axe.
+      const official = catalogue.engagements.filter((item) =>
+        matchesLabel(item.libelleSource)
+      );
+      const candidates = official.length
+        ? official.filter((item) => item.axeNumero === Number(axeNumero))
+        : onAxis.filter((item) => item.libellesAnnexe?.some(matchesLabel));
       const match = valueContext?.engagementInterpretations?.find(
         ({ sourceId }) => sourceId === engagement.id
       );
+      if (
+        valueContext?.pendingEngagements?.sources.has(engagement.id) &&
+        valueContext.review
+      ) {
+        const options: { value: string; label: string }[] = [];
+        const requested = new Set<string>();
+        let rejection: ImportIssue | undefined;
+        for (const candidate of onAxis) {
+          const request = this.targetRequest(candidate, cible, engagement.text);
+          // Une même cellule peut avoir plusieurs lectures selon les cibles
+          // publiées. Deux candidats aux mêmes règles partagent un seul appel.
+          const candidateKey = JSON.stringify([cible.id, request.targets]);
+          const interpretation =
+            valueContext.pendingEngagements.interpretations.get(candidateKey);
+          if (interpretation === 'contradiction') {
+            rejection = Errors.rejectedValue(interpretation, cible);
+            continue;
+          }
+          const warnings: ImportIssue[] = [];
+          const parsed = this.readEngagement(
+            candidate,
+            engagement.id,
+            request,
+            {
+              ...valueContext,
+              interpretations: interpretation
+                ? [interpretation]
+                : valueContext.interpretations,
+              onWarning: (issue) => warnings.push(issue),
+              onUnparsedValue: valueContext.onUnparsedValue
+                ? (value) => {
+                    if (requested.has(candidateKey)) return;
+                    requested.add(candidateKey);
+                    valueContext.onUnparsedValue?.({ ...value, candidateKey });
+                  }
+                : undefined,
+            }
+          );
+          if (!parsed.success) {
+            rejection ??= parsed.error[0];
+            continue;
+          }
+          options.push({
+            value: candidate.code,
+            label: candidate.libelleSource,
+          });
+          valueContext.review.candidates.push({
+            ...parsed.data,
+            warnings,
+            interpretation,
+          });
+        }
+        if (requested.size) {
+          issues.push(
+            Errors.issue('INVALID_ELECTRIFICATION_TARGET', cible.location)
+          );
+          continue;
+        }
+        if (options.length) {
+          valueContext.review.items.push({
+            kind: 'selection',
+            id: engagement.id,
+            label: [axe, engagement.text, cible.text.trim()]
+              .filter(Boolean)
+              .join(' - '),
+            options,
+          });
+          continue;
+        }
+        if (rejection) {
+          issues.push(rejection);
+          continue;
+        }
+      }
       const definition =
         identified ??
         (candidates.length === 1
@@ -129,15 +208,17 @@ export class ElectrificationEngagementsDocumentRules {
           : undefined);
       if (
         !identified &&
-        !matchingLabels.length &&
+        !candidates.length &&
+        !official.length &&
         !match &&
+        engagement.text.trim() &&
         engagement.text.length <= 2000 &&
         !engagement.links.length
       ) {
-        const available = catalogue.engagements.flatMap(
-          ({ code, axeNumero: numero, libelleSource }) =>
-            numero === Number(axeNumero) ? [{ code, label: libelleSource }] : []
-        );
+        const available = onAxis.map(({ code, libelleSource }) => ({
+          code,
+          label: libelleSource,
+        }));
         if (available.length)
           valueContext?.onUnmatchedEngagement?.({
             source: engagement,
@@ -158,6 +239,22 @@ export class ElectrificationEngagementsDocumentRules {
         continue;
       }
 
+      if (
+        !identified &&
+        !match &&
+        label !==
+          ElectrificationCatalogueRules.normalizeEngagementLabel(
+            definition.libelleSource
+          )
+      ) {
+        valueContext?.onWarning?.(
+          Errors.engagementMatch(
+            'ANNEXE_ELECTRIFICATION_ENGAGEMENT',
+            engagement,
+            definition
+          )
+        );
+      }
       if (selectedCodes.has(definition.code)) {
         issues.push(
           ElectrificationEngagementsErrors.duplicate(
@@ -167,34 +264,14 @@ export class ElectrificationEngagementsDocumentRules {
         );
       }
       selectedCodes.add(definition.code);
-      const targets = this.parseTargets(
+      const parsed = this.readEngagement(
         definition,
-        cible,
-        engagement.text,
+        engagement.id,
+        this.targetRequest(definition, cible, engagement.text),
         valueContext
       );
-      if (!targets.success) {
-        issues.push(...targets.error);
-        continue;
-      }
-      issues.push(
-        ...ElectrificationEngagementValuesRules.validate(
-          definition,
-          targets.data.map((target) => ({
-            ...target,
-            location: cible.location,
-          }))
-        )
-      );
-      engagements.push({
-        code: definition.code,
-        source: engagement.id,
-        cibles: targets.data,
-        ...(!definition.cibles.length &&
-        !Interpretation.isAbsent(cible, valueContext)
-          ? { description: cible.text.trim() }
-          : {}),
-      });
+      if (!parsed.success) issues.push(...parsed.error);
+      else engagements.push(parsed.data);
     }
     return issues.length ? failure(issues) : success(engagements);
   }
@@ -224,16 +301,39 @@ export class ElectrificationEngagementsDocumentRules {
       : null;
   }
 
-  private static parseTargets(
-    definition: ElectrificationConfig['engagements'][number],
-    source: ElectrificationDocumentSource,
-    label: string,
+  private static readEngagement(
+    definition: Definition,
+    source: string,
+    request: TargetRequest,
     context?: ElectrificationValueContext
-  ): Result<Engagement['cibles'], ImportIssue[]> {
-    const targets: Extract<
-      ElectrificationValueRequest,
-      { kind: 'target' }
-    >['targets'] = [];
+  ): Result<Engagement, ImportIssue[]> {
+    const targets = this.parseTargets(definition, request, context);
+    if (!targets.success) return targets;
+    const issues = ElectrificationEngagementValuesRules.validate(
+      definition,
+      targets.data.map((target) => ({
+        ...target,
+        location: request.source.location,
+      }))
+    );
+    if (issues.length) return failure(issues);
+    return success({
+      code: definition.code,
+      source,
+      cibles: targets.data,
+      ...(!definition.cibles.length &&
+      !Interpretation.isAbsent(request.source, context)
+        ? { description: request.source.text.trim() }
+        : {}),
+    });
+  }
+
+  private static targetRequest(
+    definition: Definition,
+    source: ElectrificationDocumentSource,
+    label: string
+  ): TargetRequest {
+    const targets: TargetRequest['targets'] = [];
     for (const cible of definition.cibles) {
       const rules = cible.reglesImport;
       targets.push({
@@ -245,7 +345,7 @@ export class ElectrificationEngagementsDocumentRules {
         units: rules.unites,
       });
     }
-    const request: ElectrificationValueRequest = {
+    return {
       kind: 'target',
       source,
       label,
@@ -258,6 +358,14 @@ export class ElectrificationEngagementsDocumentRules {
         : null,
       keys: targets.map(({ key }) => key),
     };
+  }
+
+  private static parseTargets(
+    definition: Definition,
+    request: TargetRequest,
+    context?: ElectrificationValueContext
+  ): Result<Engagement['cibles'], ImportIssue[]> {
+    const { source, targets } = request;
     let pending = false;
     const values = Interpretation.isAbsent(source, context)
       ? []

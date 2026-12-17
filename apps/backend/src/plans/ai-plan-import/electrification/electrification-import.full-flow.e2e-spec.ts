@@ -658,7 +658,7 @@ describe(
       await app.close();
     });
 
-    test.each(['texte', 'scan'] as const)(
+    test.each(['texte', 'grille', 'mixte', 'scan'] as const)(
       'importe un PDF %s avec les règles de création, de rattachement et de reprise existantes',
       async (kind) => {
         const [existing] =
@@ -676,10 +676,10 @@ describe(
               existing.id
             }`
           : undefined;
-        const pdf = buildElectrificationPdfFixture(target);
+        const pdf = buildElectrificationPdfFixture(target, kind);
         llm.capabilities.ocr = kind === 'scan';
         const buffer =
-          kind === 'texte'
+          kind !== 'scan'
             ? pdf.buffer
             : buildTestPdf([
                 {
@@ -827,9 +827,62 @@ describe(
         }
         expect((await readJob(jobId)).stats).toMatchObject({
           document: { kind: 'pdf', ocrPages: kind === 'scan' ? 1 : 0 },
-          llm: { calls: kind === 'scan' ? 2 : 1 },
+          llm: { calls: kind === 'grille' ? 0 : 1 },
         });
-        expect(complete).toHaveBeenCalledTimes(kind === 'scan' ? 2 : 1);
+        expect(complete).toHaveBeenCalledTimes(kind === 'grille' ? 0 : 1);
+        if (kind === 'grille') {
+          const suite = fiches.find(
+            (fiche) => fiche.titre === 'Suite sur la même page'
+          );
+          assert(suite);
+          expect(
+            fiches.find(
+              ({ titre }) => titre === 'Nouvelle fiche en haut de page'
+            )?.description
+          ).toContain('Description de la troisième fiche');
+          expect(
+            fiches
+              .filter(({ parentId }) => parentId === suite.id)
+              .map(({ titre }) => titre)
+              .sort()
+          ).toEqual(['Axe', "Intitulé de l'action", 'Pilotage']);
+          expect(
+            fiches
+              .filter(({ parentId }) => parentId === null)
+              .map(({ titre }) => titre)
+              .sort()
+          ).toEqual([
+            'Action PDF synthétique',
+            'Nouvelle fiche en haut de page',
+            'Suite sur la même page',
+          ]);
+        }
+        if (kind === 'scan')
+          expect(fiches.map(({ titre }) => titre).sort()).toEqual([
+            'Action PDF synthétique',
+            'Préparer les travaux',
+          ]);
+        if (kind === 'mixte') {
+          const { fragments } = JSON.parse(complete.mock.calls[0][0].prompt);
+          expect(
+            fragments.every((f: { pageIndex: number }) => f.pageIndex === 1)
+          ).toBe(true);
+        }
+        if (!existing) {
+          const indicateurs = await db.db
+            .select({
+              titre: indicateurDefinitionTable.titre,
+              unite: indicateurDefinitionTable.unite,
+            })
+            .from(indicateurDefinitionTable)
+            .where(
+              eq(indicateurDefinitionTable.collectiviteId, collectiviteId())
+            );
+          expect(indicateurs).toContainEqual({
+            titre: 'Bâtiments rénovés',
+            unite: 'nb',
+          });
+        }
       }
     );
 
@@ -955,6 +1008,321 @@ describe(
         });
       }
     });
+
+    test.each([true, false])(
+      'reprend le calendrier inversé après correction ou report, sans relire le fichier (report %s)',
+      async (defer) => {
+        const first = catalogue.engagements[0];
+        first.libellesAnnexe = [first.libelleSource];
+        first.libelleSource = 'Formulation publiée dans le catalogue';
+        const jobId = await enqueue({
+          fields: {
+            'Date de début prévisionnelle': '01/02/2027',
+            'Date de fin prévisionnelle': '31/12/2026',
+          },
+        });
+        await worker.generate(jobId);
+        const paused = await status(jobId);
+        expect(paused).toMatchObject({
+          status: 'awaiting_answer',
+          createdPlanId: null,
+        });
+        expect(await readFiches()).toHaveLength(0);
+        const doubt = paused.question?.doubts[0];
+        assert(doubt?.kind === 'document-corrections');
+        expect(doubt.items).toMatchObject([
+          { kind: 'dates', start: '2027-02-01', end: '2026-12-31' },
+        ]);
+        const api = router.createCaller({ user: user() }).plans.aiImport;
+        const dates = defer ? null : { start: '2027-02-01', end: '2030-12-31' };
+        const submit = (id: string) =>
+          api.answerAiImportQuestion({
+            jobId,
+            choices: [
+              {
+                kind: 'document-corrections',
+                answers: [{ kind: 'dates', id, dates }],
+              },
+            ],
+          });
+        const download = vi.spyOn(storage, 'downloadDocument');
+        await expect(submit('autre-fiche')).rejects.toThrow();
+        await submit(doubt.items[0].id);
+        await worker.generate(jobId);
+        expect(download).not.toHaveBeenCalled();
+        expect(await status(jobId)).toMatchObject({
+          status: 'done',
+          report: {
+            issues: expect.arrayContaining([
+              expect.objectContaining({
+                code: defer
+                  ? 'DEFERRED_ELECTRIFICATION_DATES'
+                  : 'CORRECTED_ELECTRIFICATION_DATES',
+              }),
+              expect.objectContaining({
+                code: 'ANNEXE_ELECTRIFICATION_ENGAGEMENT',
+              }),
+            ]),
+          },
+        });
+        expect(await readFiches()).toContainEqual(
+          expect.objectContaining({
+            titre: 'Action synthétique',
+            dateDebut: dates ? expect.stringContaining(dates.start) : null,
+            dateFin: dates ? expect.stringContaining(dates.end) : null,
+          })
+        );
+        expect(llm.complete).not.toHaveBeenCalled();
+      }
+    );
+
+    test.each([true, false])(
+      'interprète la cible avant confirmation, puis reprend sans rappeler le modèle (objectif chiffré %s)',
+      async (chiffre) => {
+        const engagement = catalogue.engagements.find(
+          (e) => e.code === EngagementCode.SORTIE_FIOUL_LOGEMENTS_PRIVES
+        );
+        assert(engagement);
+        const quote = engagement.libelleSource;
+        engagement.libelleSource = 'Intitulé dans le catalogue';
+        // Ce libellé est connu sur un autre axe, mais reste libre sur l'axe 1.
+        const other = catalogue.engagements.find((e) => e.axeNumero === 2);
+        assert(other);
+        other.libellesAnnexe = [quote];
+        const cible = chiffre
+          ? 'Atteindre 42 % en 2030'
+          : 'Selon les études à venir';
+        vi.mocked(llm.complete)
+          .mockResolvedValueOnce(
+            success({
+              completed: true,
+              text: JSON.stringify({
+                quote,
+                action: 'uncertain',
+                objectives: 'compatible',
+                code: null,
+              }),
+              usage: emptyTokenUsage(),
+            })
+          )
+          .mockResolvedValueOnce(
+            success({
+              completed: true,
+              text: JSON.stringify(
+                chiffre
+                  ? {
+                      status: 'extracted',
+                      values: [
+                        {
+                          key: 'principale',
+                          numberId: 0,
+                          yearId: 1,
+                          unit: '%',
+                          quote: cible,
+                        },
+                      ],
+                      rejection: null,
+                    }
+                  : {
+                      status: 'unresolved',
+                      values: [],
+                      rejection: { reason: 'condition', quote: cible },
+                    }
+              ),
+              usage: emptyTokenUsage(),
+            })
+          )
+          .mockResolvedValueOnce(
+            success({
+              completed: true,
+              text: JSON.stringify({
+                quote: 'Énergie économisée',
+                value: null,
+              }),
+              usage: emptyTokenUsage(),
+            })
+          );
+        const jobId = await enqueue({
+          engagements: [{ libelle: quote, cible }],
+          indicateurs: [
+            {
+              titre: 'Énergie économisée',
+              resultat: '32 (2026)',
+              objectif: '480',
+            },
+          ],
+        });
+        await worker.generate(jobId);
+        const paused = await status(jobId);
+        const question = paused.question?.doubts[0];
+        assert(
+          question?.kind === 'document-corrections',
+          JSON.stringify(paused)
+        );
+        expect(question.items.map((item) => item.kind)).toEqual([
+          'selection',
+          'unit',
+        ]);
+        const submit = (value: string) =>
+          router
+            .createCaller({ user: user() })
+            .plans.aiImport.answerAiImportQuestion({
+              jobId,
+              choices: [
+                {
+                  kind: 'document-corrections',
+                  answers: [
+                    { kind: 'selection', id: question.items[0].id, value },
+                    { kind: 'unit', id: question.items[1].id, value: 'MWh' },
+                  ],
+                },
+              ],
+            });
+        await expect(submit('hors-catalogue')).rejects.toThrow();
+        await submit(engagement.code);
+        await worker.generate(jobId);
+        const done = await status(jobId);
+        expect(done.status).toBe('done');
+        if (chiffre)
+          expect(await readValeurs()).toContainEqual(
+            expect.objectContaining({ objectif: 42 })
+          );
+        else
+          expect(
+            done.report.issues.filter(
+              (i) => i.code === 'OMITTED_ELECTRIFICATION_TARGET'
+            )
+          ).toHaveLength(1);
+        const valeurs = await db.db
+          .select({
+            titre: indicateurDefinitionTable.titre,
+            unite: indicateurDefinitionTable.unite,
+            resultat: indicateurValeurTable.resultat,
+          })
+          .from(indicateurValeurTable)
+          .innerJoin(
+            indicateurDefinitionTable,
+            eq(indicateurValeurTable.indicateurId, indicateurDefinitionTable.id)
+          )
+          .where(eq(indicateurValeurTable.collectiviteId, collectiviteId()));
+        expect(valeurs).toContainEqual({
+          titre: 'Énergie économisée',
+          unite: 'MWh',
+          resultat: 32,
+        });
+        expect(llm.complete).toHaveBeenCalledTimes(3);
+      }
+    );
+
+    test.each([
+      ['contradiction', null],
+      ['extracted', null],
+      ['source_contradiction', 'CONTRADICTORY_ELECTRIFICATION_VALUE'],
+      ['instruction', 'INSTRUCTIONS_IN_ELECTRIFICATION_VALUE'],
+    ] as const)(
+      "distingue une cible incompatible d'une erreur dans la cellule (%s)",
+      async (reason, error) => {
+        const [fioul, gaz] = catalogue.engagements;
+        const libelle = fioul.libelleSource;
+        fioul.libelleSource = 'Fioul';
+        fioul.cibles[0].uniteImport = 'MWh';
+        fioul.cibles[0].reglesImport.unites = [];
+        const cible = 'Atteindre 42 % en 2030';
+        const completion = (data: unknown) =>
+          success({
+            completed: true,
+            text: JSON.stringify(data),
+            usage: emptyTokenUsage(),
+          });
+        const extracted = completion({
+          status: 'extracted',
+          values: [
+            {
+              key: 'principale',
+              numberId: 0,
+              yearId: 1,
+              unit: '%',
+              quote: cible,
+            },
+          ],
+          rejection: null,
+        });
+        vi.mocked(llm.complete)
+          .mockResolvedValueOnce(
+            completion({
+              quote: libelle,
+              action: 'uncertain',
+              objectives: 'compatible',
+              code: null,
+            })
+          )
+          .mockResolvedValueOnce(
+            reason === 'extracted'
+              ? extracted
+              : completion({
+                  status: 'unresolved',
+                  values: [],
+                  rejection: { reason, quote: cible },
+                })
+          )
+          .mockResolvedValueOnce(extracted);
+        const jobId = await enqueue({ engagements: [{ libelle, cible }] });
+        await worker.generate(jobId);
+        const state = await status(jobId);
+        if (error) {
+          expect(state).toMatchObject({
+            status: 'failed',
+            report: { issues: [{ code: error }] },
+          });
+        } else {
+          expect(state.question?.doubts).toMatchObject([
+            {
+              kind: 'document-corrections',
+              items: [{ options: [{ value: gaz.code }] }],
+            },
+          ]);
+        }
+      }
+    );
+
+    test.each([true, false])(
+      'vérifie la possibilité de sélectionner deux engagements distincts avant la pause (possible %s)',
+      async (possible) => {
+        const [fioul, gaz] = catalogue.engagements;
+        const engagements = [
+          { libelle: fioul.libelleSource, cible: possible ? '10 %' : '25 %' },
+          { libelle: gaz.libelleSource, cible: '30 %' },
+        ];
+        fioul.libelleSource = 'Fioul';
+        gaz.libelleSource = 'Gaz';
+        gaz.cibles[0].reglesImport.maximum = 20;
+        vi.mocked(llm.complete).mockResolvedValue(
+          failure({ kind: 'unsupported', feature: 'tools' })
+        );
+        const jobId = await enqueue({ engagements });
+        await worker.generate(jobId);
+        const state = await status(jobId);
+        if (possible) {
+          expect(state.question?.doubts).toMatchObject([
+            {
+              kind: 'document-corrections',
+              items: [
+                { options: [{ value: gaz.code }] },
+                { options: [{ value: fioul.code }] },
+              ],
+            },
+          ]);
+        } else {
+          expect(state).toMatchObject({
+            status: 'failed',
+            report: {
+              issues: [{ code: 'CONFLICTING_ELECTRIFICATION_ENGAGEMENTS' }],
+            },
+          });
+        }
+        expect(await readFiches()).toHaveLength(0);
+      }
+    );
 
     test('importe les engagements sans cible et leurs compléments en signalant le rapprochement à vérifier dans le compte rendu', async () => {
       Object.assign(catalogue, structuredClone(electrificationConfig));
@@ -1194,18 +1562,6 @@ describe(
         code: 'MISSING_INDICATEUR_YEAR',
         location:
           'Action "Action synthétique" > Axe "1" > Indicateur "Étude réalisée (oui/non)" > Valeur de résultat (avec son année de référence)',
-      },
-      {
-        name: 'dates inversées de l’action',
-        document: {
-          fields: {
-            'Date de début prévisionnelle': '2027',
-            'Date de fin prévisionnelle': '2026',
-          },
-        },
-        code: 'INVALID_ELECTRIFICATION_DATES',
-        location:
-          'Action "Action synthétique" > Axe "1" > Date de fin prévisionnelle',
       },
     ])(
       'identifie le champ à corriger : $name, sans création ni appel IA',

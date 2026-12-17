@@ -1,3 +1,6 @@
+import { CorrectionsChoice } from '../../models/document-corrections';
+import { AwaitingAnswer } from '../../generate-import-draft/generate-import.types';
+import { ElectrificationCorrectionsRules } from './electrification-corrections.rules';
 import { ElectrificationDataService } from '@tet/backend/plans/plans/electrification/publish-electrification-data/electrification-data.service';
 import { Injectable } from '@nestjs/common';
 import { PermissionService } from '@tet/backend/users/authorizations/permission.service';
@@ -22,6 +25,10 @@ import { InterpretElectrificationValues } from './interpret-electrification-valu
 import { LlmService } from '@tet/backend/utils/llm/llm.service';
 import { ElectrificationEngagementMatchingRules } from './electrification-engagement-matching.rules';
 
+type Prepared = {
+  checkpoint: ElectrificationExtractionCheckpoint;
+  prepared: ResolvedElectrificationFiches;
+};
 type PrepareInput = {
   collectiviteId: number;
   catalogueVersion: string;
@@ -44,18 +51,18 @@ export class PrepareElectrificationImportService {
     private readonly llm: LlmService
   ) {}
 
-  async prepare(
-    input: PrepareInput,
+  prepare(
+    input: PrepareInput & { interactive?: false },
     context: ServiceSecondArg
-  ): Promise<
-    Result<
-      {
-        checkpoint: ElectrificationExtractionCheckpoint;
-        prepared: ResolvedElectrificationFiches;
-      },
-      ImportIssue[]
-    >
-  > {
+  ): Promise<Result<Prepared, ImportIssue[]>>;
+  prepare(
+    input: PrepareInput & { interactive: true; choice?: CorrectionsChoice },
+    context: ServiceSecondArg
+  ): Promise<Result<Prepared | AwaitingAnswer, ImportIssue[]>>;
+  async prepare(
+    input: PrepareInput & { interactive?: boolean; choice?: CorrectionsChoice },
+    context: ServiceSecondArg
+  ): Promise<Result<Prepared | AwaitingAnswer, ImportIssue[]>> {
     if (
       typeof input.catalogueVersion !== 'string' ||
       !input.catalogueVersion.trim() ||
@@ -100,6 +107,7 @@ export class PrepareElectrificationImportService {
         document: input.document,
         catalogue: catalogue.data,
         signal: input.signal,
+        interactive: input.interactive,
       });
       if (!extraction.success) return extraction;
       checkpoint = extraction.data;
@@ -116,6 +124,26 @@ export class PrepareElectrificationImportService {
         ]);
       }
       checkpoint = parsed.data;
+    }
+    if (checkpoint.review) {
+      if (input.interactive && !input.choice) {
+        await input.onCheckpoint?.(checkpoint);
+        return success({
+          awaitingAnswer: true,
+          doubts: [
+            { kind: 'document-corrections', items: checkpoint.review.items },
+          ],
+        });
+      }
+      if (
+        !input.interactive ||
+        !input.choice ||
+        !ElectrificationCorrectionsRules.apply(checkpoint, input.choice)
+      ) {
+        return failure([
+          Errors.issue('INCOMPATIBLE_ELECTRIFICATION_CHECKPOINT'),
+        ]);
+      }
     }
     const draft = ElectrificationExtractionRules.adapt(
       checkpoint.response,

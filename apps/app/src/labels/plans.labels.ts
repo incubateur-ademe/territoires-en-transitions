@@ -533,6 +533,15 @@ export const plansLabels = {
   importPlanIaTermineContenu: (content: ImportPlanContent): string =>
     `Votre plan compte ${formatImportPlanContent(content)}.`,
   importPlanIaEnAttenteReponse: 'Réponse attendue',
+  importPlanIaDatesInversees:
+    'Dans le document, la fin précède le début. Corrigez les dates ici ou complétez le calendrier plus tard.',
+  importPlanIaReporterDates:
+    'Importer cette action sans dates et compléter le calendrier plus tard',
+  importPlanIaDateDebut: 'Date de début',
+  importPlanIaDateFin: 'Date de fin',
+  importPlanIaUnite: 'Quelle unité utilisez-vous pour cet indicateur ?',
+  importPlanIaConfirmerCorrespondance:
+    'Quel engagement du catalogue correspond à cette phrase ? Les objectifs seront repris sans conversion.',
   importPlanIaQuestionDocumentLu: ({ count }: { count: number }): string =>
     count > 1
       ? `Votre document est lu. ${count} précisions avant de créer le plan.`

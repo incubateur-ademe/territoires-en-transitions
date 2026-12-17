@@ -3630,6 +3630,13 @@ describe('Résolution des fiches actions Électrification', () => {
       'ne rapproche pas automatiquement E05 avec %s',
       async (_name, changeLabel, axe, action, objectives) => {
         const label = changeLabel(template.sections[0].rows[4][1].text);
+        if (axe === 2) {
+          const local = config.engagements.find(
+            (item) => item.axeNumero === axe
+          );
+          assert(local);
+          local.libellesAnnexe = [label];
+        }
         await useEngagement(label, '25 %', axe);
         if (axe === 3) {
           expectedInterpretationCalls = 1;

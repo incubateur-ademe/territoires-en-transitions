@@ -29,6 +29,7 @@ const ALL_ACTIONS_INSTRUCTION =
 
 /** La consigne de chaque sorte de choix ; null quand il n'en demande pas. */
 const READING_CHOICE_INSTRUCTIONS = {
+  'document-corrections': () => null,
   'action-level': ({ actionLevel, etapesFrom = 'fiche' }) =>
     actionLevel ? ACTION_LEVEL_INSTRUCTIONS[etapesFrom][actionLevel] : null,
   // Les thèmes se règlent dans les unités ou le squelette, avant l'extraction.

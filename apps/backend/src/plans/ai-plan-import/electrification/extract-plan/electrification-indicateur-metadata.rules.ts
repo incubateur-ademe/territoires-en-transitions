@@ -80,6 +80,7 @@ export class ElectrificationIndicateurMetadataRules {
       context
     );
     if (!interpretation) return success(null);
+    if (interpretation.value === null && context?.review) return success(null);
     if (interpretation.value === null)
       return failure([Errors.valueIssue('MISSING_INDICATEUR_UNIT', source)]);
     context?.onWarning?.(Errors.interpretedUnit(source, interpretation.value));

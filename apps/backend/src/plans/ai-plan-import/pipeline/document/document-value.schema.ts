@@ -34,6 +34,7 @@ const valueRejectionSchema = z.strictObject({
     'approximation',
     'ambiguity',
     'contradiction',
+    'source_contradiction',
     'condition',
     'instruction',
   ]),

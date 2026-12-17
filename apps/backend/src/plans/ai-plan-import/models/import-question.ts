@@ -1,3 +1,8 @@
+import {
+  answersEveryCorrection,
+  correctionsChoiceSchema,
+  correctionsDoubtSchema,
+} from './document-corrections';
 import { isEqual } from 'es-toolkit';
 import { z } from 'zod';
 
@@ -145,6 +150,7 @@ export type PlanStructureDoubt = z.output<typeof planStructureDoubtSchema>;
 
 /** Un doute relevé à la lecture : chaque sorte rejoint l'union. */
 export const importDoubtSchema = z.discriminatedUnion('kind', [
+  correctionsDoubtSchema,
   actionLevelDoubtSchema,
   themeGroupingDoubtSchema,
   actionsWithoutFicheDoubtSchema,
@@ -156,6 +162,7 @@ export type ImportDoubtKind = ImportDoubt['kind'];
 
 /** Le choix de l'utilisateur pour un doute, de la même sorte. */
 export const importChoiceSchema = z.discriminatedUnion('kind', [
+  correctionsChoiceSchema,
   z.object({ kind: z.literal('action-level'), actionLevel: actionLevelSchema }),
   z.object({
     kind: z.literal('theme-grouping'),
@@ -243,11 +250,22 @@ export const answersEveryDoubt = (
 ): boolean =>
   hasUniqueKinds(choices) &&
   choices.length === doubts.length &&
-  doubts.every((doubt) => choices.some(({ kind }) => kind === doubt.kind));
+  doubts.every((doubt) =>
+    choices.some(
+      (choice) =>
+        choice.kind === doubt.kind &&
+        (doubt.kind !== 'document-corrections' ||
+          (choice.kind === 'document-corrections' &&
+            answersEveryCorrection(doubt.items, choice)))
+    )
+  );
 
 /** Ce qu'obtient l'utilisateur qui continue sans rien changer. */
 export const proposedChoiceOf = (doubt: ImportDoubt): ImportChoice => {
   switch (doubt.kind) {
+    case 'document-corrections':
+      // Les corrections ne sont jamais approuvées par défaut.
+      return { kind: doubt.kind, answers: [] };
     case 'action-level':
       return { kind: 'action-level', actionLevel: doubt.proposed };
     case 'theme-grouping':
@@ -290,6 +308,8 @@ export const toReadingChoices = (
 ): ReadingChoices =>
   choices.reduce<ReadingChoices>((readingChoices, choice) => {
     switch (choice.kind) {
+      case 'document-corrections':
+        return readingChoices;
       case 'action-level': {
         const etapesFrom = doubts.find(
           (doubt) => doubt.kind === 'action-level'

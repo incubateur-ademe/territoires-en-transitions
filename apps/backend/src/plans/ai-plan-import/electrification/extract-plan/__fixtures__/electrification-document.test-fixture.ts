@@ -5,8 +5,11 @@ import {
   TestPdfPage,
 } from '../../../pipeline/__fixtures__/build-test-pdf';
 
-/** Deux pages, dont une fiche continuée après le saut de page. Modèle scripté, sans réseau. */
-export function buildElectrificationPdfFixture(referenceTarget?: string) {
+/** Une fiche à cheval sur deux pages. Modèle scripté, sans réseau. */
+export function buildElectrificationPdfFixture(
+  referenceTarget?: string,
+  layout: 'texte' | 'grille' | 'mixte' | 'scan' = 'texte'
+) {
   const sections = [
     {
       heading: template.sections[0].heading,
@@ -18,6 +21,7 @@ export function buildElectrificationPdfFixture(referenceTarget?: string) {
     {
       heading: template.sections[1].heading,
       rows: [
+        ['Rattachement'],
         ['Axe', '1'],
         ["Intitulé de l'action", 'Action PDF synthétique'],
         ["Description de l'action", 'Rénover les bâtiments du territoire'],
@@ -44,6 +48,39 @@ export function buildElectrificationPdfFixture(referenceTarget?: string) {
       ],
     },
   ];
+  const thirdFiche = ['Rattachement'];
+  if (layout === 'grille') {
+    const rows = sections[1].rows;
+    // L'intitulé précède l'axe dans les deux premières fiches.
+    [rows[1], rows[2]] = [rows[2], rows[1]];
+    // Sous-actions et indicateurs déplacés, y compris la colonne de référence vide.
+    for (const row of rows.slice(-5)) row.reverse();
+    // Une deuxième fiche sans séparateur, puis une troisième en haut de page.
+    rows.push(
+      ["Intitulé de l'action", 'Suite sur la même page'],
+      ['Axe', '1'],
+      ['Sous-actions (facultatif)'],
+      ['Intitulé de la sous-action', 'Date de fin'],
+      ['Pilotage', ''],
+      ['Axe', '2029-01-15'],
+      ["Intitulé de l'action", '2029-02-15'],
+      thirdFiche,
+      ["Description de l'action", 'Description de la troisième fiche'],
+      ['Axe', '1'],
+      ["Intitulé de l'action", 'Nouvelle fiche en haut de page']
+    );
+  }
+  if (layout === 'scan') {
+    // L'exemple C reprend le titre B et contient une fiche complète.
+    sections.push({
+      heading: template.sections[2].heading,
+      rows: [
+        [template.sections[1].heading],
+        ['Axe', '1'],
+        ["Intitulé de l'action", 'Exemple à exclure'],
+      ],
+    });
+  }
   const normalize = (text: string) => text.replace(/\s+/g, ' ').trim();
   const pages: TestPdfPage[] = [{ kind: 'text', blocks: [], annotations: [] }];
   let y = 780;
@@ -64,9 +101,17 @@ export function buildElectrificationPdfFixture(referenceTarget?: string) {
     draw(section.heading);
     y -= 25;
     for (const row of section.rows) {
-      if (row[0] === 'Indicateurs de suivi') {
+      if (row[0] === 'Indicateurs de suivi' || row === thirdFiche) {
         pages.push({ kind: 'text', blocks: [] });
         y = 780;
+      }
+      if (layout === 'grille' || (layout === 'mixte' && pages.length === 1)) {
+        const page = pages.at(-1);
+        if (page?.kind === 'text') {
+          page.cells ??= [];
+          for (const [col] of row.entries())
+            page.cells.push([23 + col * 140, y - 5, 140, 25]);
+        }
       }
       row.forEach((text, col) => {
         if (text.trim()) draw(text, col);
@@ -78,9 +123,12 @@ export function buildElectrificationPdfFixture(referenceTarget?: string) {
     buffer: buildTestPdf(pages),
     transcription: sections
       .map((section) =>
-        [section.heading, ...section.rows.map((row) => row.join(' | '))].join(
-          '\n'
-        )
+        [
+          '| ' + section.heading + ' | | | |',
+          ...section.rows.map((row) =>
+            row.length === 1 ? `| ${row[0]} | |` : `| ${row.join(' | ')} |`
+          ),
+        ].join('\n')
       )
       .join('\n'),
     layout: (fragments: { id: number; text: string }[]) => {
@@ -93,6 +141,16 @@ export function buildElectrificationPdfFixture(referenceTarget?: string) {
         if (index < 0) throw new Error(`Fragment de test absent : ${text}`);
         return [available.splice(index, 1)[0].id];
       };
+      if (layout === 'mixte') {
+        return {
+          blocks: [
+            {
+              type: 'table',
+              rows: sections[1].rows.slice(-3).map((row) => row.map(ids)),
+            },
+          ],
+        };
+      }
       return {
         blocks: sections.flatMap((section) => [
           { type: 'paragraph', fragments: ids(section.heading) },

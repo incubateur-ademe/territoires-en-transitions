@@ -25,6 +25,7 @@ type InterpretationInput = {
   catalogue: ElectrificationConfig;
   llm: Pick<LlmService, 'generateStructured'>;
   signal?: AbortSignal;
+  interactive?: boolean;
   valueContext?: ElectrificationValueContext;
 };
 
@@ -92,6 +93,24 @@ export class InterpretElectrificationFields {
           llm: input.llm,
           signal: input.signal,
         });
+        input.signal?.throwIfAborted();
+        if (
+          !result.success &&
+          input.interactive &&
+          (request.kind === 'unit' || request.kind === 'date')
+        ) {
+          const source = {
+            sourceId: request.source.id,
+            text: request.source.text,
+            value: null,
+          };
+          interpretations.push(
+            request.kind === 'unit'
+              ? { ...source, kind: 'unit' }
+              : { ...source, kind: 'date', status: 'unresolved' }
+          );
+          continue;
+        }
         if (!result.success)
           return failure([Errors.issue(result.error, request.source.location)]);
         interpretations.push(result.data.interpretation);

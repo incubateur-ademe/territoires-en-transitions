@@ -16,6 +16,20 @@ export class ElectrificationGristEngagementsRules {
         }
         seen.add(code);
       }
+      // Une formulation approuvée par ligne. Le code est explicite, même
+      // lorsqu'un seul engagement figure sur cet axe aujourd'hui.
+      const aliases = new Map<string, string[]>();
+      for (const row of (axe.Libelles_annexe ?? '').split('\n')) {
+        if (!row.trim()) continue;
+        const separator = row.indexOf('|');
+        const code = row.slice(0, separator).trim();
+        const label = row.slice(separator + 1).trim();
+        if (separator < 1 || !codes.includes(code) || !label)
+          throw new Error(
+            "Libellé d'annexe sans code de cet axe ou sans texte"
+          );
+        aliases.set(code, [...(aliases.get(code) ?? []), label]);
+      }
       const labels = this.splitLabels(axe.Parametre_signe, codes);
       return [...labels].map(([code, libelleSource]) => {
         const cibles = this.readCibles(libelleSource);
@@ -23,6 +37,7 @@ export class ElectrificationGristEngagementsRules {
           code,
           axeNumero: axe.Numero,
           libelleSource,
+          ...(aliases.has(code) ? { libellesAnnexe: aliases.get(code) } : {}),
           actionTitre: cibles.length
             ? null
             : /_{2,}/u.test(libelleSource)

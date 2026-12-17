@@ -128,6 +128,11 @@ export const electrificationExtractionErrors = {
     kind: 'document-error',
     message: `Utilisez le canevas Électrification au format ${ElectrificationImportFormatRules.label}.`,
   },
+  ELECTRIFICATION_PDF_PAGE_NUMBER_ONLY: {
+    kind: 'document-error',
+    message:
+      'Seul le numéro de cette page est lisible. Vérifiez le scan ou retirez la page si elle est vide.',
+  },
   INCOMPLETE_ELECTRIFICATION_PDF: {
     kind: 'document-error',
     message:
@@ -137,6 +142,16 @@ export const electrificationExtractionErrors = {
     kind: 'processing-error',
     message:
       "La lecture des tableaux du PDF n'a pas abouti. Réessayez l'import ou utilisez le document Word d'origine.",
+  },
+  ELECTRIFICATION_PDF_LAYOUT_TIMEOUT: {
+    kind: 'processing-error',
+    message:
+      'La lecture du tableau a dépassé le délai prévu. Réessayez avec un PDF plus lisible ou le fichier Word.',
+  },
+  ELECTRIFICATION_PDF_LAYOUT_TRUNCATED: {
+    kind: 'processing-error',
+    message:
+      "La lecture du tableau s'est interrompue avant sa dernière ligne. Utilisez le document Word si possible.",
   },
   INVALID_ELECTRIFICATION_PDF_LAYOUT: {
     kind: 'document-error',
@@ -192,6 +207,25 @@ export const electrificationExtractionErrors = {
     message:
       "Des unités différentes sont indiquées. Gardez une seule unité, celle du catalogue si l'indicateur est référencé par code.",
   },
+  CORRECTED_ELECTRIFICATION_DATES: {
+    kind: 'warning',
+    message: "Calendrier corrigé pendant l'import.",
+  },
+  DEFERRED_ELECTRIFICATION_DATES: {
+    kind: 'warning',
+    message:
+      'Calendrier à compléter sur la fiche. Les dates initiales étaient inversées.',
+  },
+  ANNEXE_ELECTRIFICATION_ENGAGEMENT: {
+    kind: 'warning',
+    message:
+      'Formulation reconnue dans le catalogue. Vérifiez le périmètre et les cibles avec la convention.',
+  },
+  CONFIRMED_ELECTRIFICATION_ENGAGEMENT: {
+    kind: 'warning',
+    message:
+      "Engagement confirmé pendant l'import. Vérifiez le périmètre et les cibles avec la convention.",
+  },
   INVALID_ELECTRIFICATION_DATES: {
     kind: 'document-error',
     message:
@@ -207,6 +241,11 @@ export const electrificationExtractionErrors = {
     message: `Tableau des engagements : les titres de colonnes ont été modifiés. Colonnes attendues : ${Object.values(
       electrificationEngagementsDocument.columns
     ).join(', ')}. Ne modifiez pas la ligne d'en-tête.`,
+  },
+  CONFLICTING_ELECTRIFICATION_ENGAGEMENTS: {
+    kind: 'document-error',
+    message:
+      'Plusieurs lignes ne peuvent pas être rattachées à des engagements distincts. Vérifiez les doublons, les axes et les valeurs des engagements retenus.',
   },
   INVALID_ELECTRIFICATION_ENGAGEMENT: {
     kind: 'document-error',
@@ -374,6 +413,7 @@ export class ElectrificationExtractionErrors {
 
   static engagementMatch(
     code:
+      | 'ANNEXE_ELECTRIFICATION_ENGAGEMENT'
       | 'INTERPRETED_ELECTRIFICATION_ENGAGEMENT'
       | 'UNTOLERATED_ELECTRIFICATION_ENGAGEMENT',
     source: Pick<ElectrificationDocumentSource, 'text' | 'location'>,
@@ -397,6 +437,7 @@ export class ElectrificationExtractionErrors {
       approximation: 'APPROXIMATE_ELECTRIFICATION_VALUE',
       ambiguity: 'UNRESOLVED_ELECTRIFICATION_VALUE',
       contradiction: 'CONTRADICTORY_ELECTRIFICATION_VALUE',
+      source_contradiction: 'CONTRADICTORY_ELECTRIFICATION_VALUE',
       condition: 'CONDITIONAL_ELECTRIFICATION_VALUE',
       instruction: 'INSTRUCTIONS_IN_ELECTRIFICATION_VALUE',
     } as const satisfies Record<

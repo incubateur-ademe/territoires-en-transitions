@@ -8,6 +8,7 @@ import {
   DocumentLocation,
   DocumentPage,
 } from '../document/document-page';
+import { readCellRectangles } from './pdf-table-grid';
 import { ColumnTableContext, readColumnTable } from './read-column-table';
 import {
   linesFromPositionedItems,
@@ -27,7 +28,12 @@ export type PdfReader = (buffer: Buffer) => Promise<DocumentPage[]>;
 
 export type ReadPdfError = { kind: 'parse_failed' } | { kind: 'timeout' };
 
-export const readPdfPages: PdfReader = async (buffer) => {
+export const readPdfFormPages: PdfReader = (buffer) =>
+  readPdfPages(buffer, true);
+export const readPdfPages = async (
+  buffer: Buffer,
+  withGrid = false
+): Promise<DocumentPage[]> => {
   const document = await getDocumentProxy(new Uint8Array(buffer));
   try {
     const pages: DocumentPage[] = [];
@@ -86,6 +92,16 @@ export const readPdfPages: PdfReader = async (buffer) => {
         );
         pages.push(
           buildPage(pageNumber - 1, lines, {
+            ...(withGrid &&
+            positioned.length &&
+            !positioned.some((item) => item.rotated)
+              ? {
+                  cellRectangles: await page
+                    .getOperatorList()
+                    .then(readCellRectangles)
+                    .catch(() => []),
+                }
+              : {}),
             width: viewport.width,
             height: viewport.height,
             // Garder les fragments avant toute heuristique de colonnes : un

@@ -127,24 +127,31 @@ export class ElectrificationCatalogueRules {
     }));
     catalogue.engagements.forEach((engagement, index) => {
       const location = `catalogue.engagements[${index}]`;
-      const label = this.normalizeEngagementLabel(engagement.libelleSource);
-      const identity = JSON.stringify([engagement.axeNumero, label]);
-      const owner = labels.get(identity);
-      if (
-        !label ||
-        codeLabels.some(
-          (entry) => entry.label === label && entry.code !== engagement.code
-        ) ||
-        (owner !== undefined && owner !== engagement.code)
-      ) {
-        issues.push(
-          this.issue(
-            'DUPLICATE_CATALOGUE_REFERENCE',
-            `${location}.libelleSource`
-          )
-        );
+      for (const [index, text] of [
+        engagement.libelleSource,
+        ...(engagement.libellesAnnexe ?? []),
+      ].entries()) {
+        const label = this.normalizeEngagementLabel(text);
+        const identity = JSON.stringify([engagement.axeNumero, label]);
+        const owner = labels.get(identity);
+        if (
+          !label ||
+          codeLabels.some(
+            (entry) => entry.label === label && entry.code !== engagement.code
+          ) ||
+          (owner !== undefined && owner !== engagement.code)
+        ) {
+          issues.push(
+            this.issue(
+              'DUPLICATE_CATALOGUE_REFERENCE',
+              index === 0
+                ? `${location}.libelleSource`
+                : `${location}.libellesAnnexe[${index - 1}]`
+            )
+          );
+        }
+        labels.set(identity, engagement.code);
       }
-      labels.set(identity, engagement.code);
       if (codes.has(engagement.code)) {
         issues.push(this.issue('DUPLICATE_CATALOGUE_REFERENCE', location));
       }

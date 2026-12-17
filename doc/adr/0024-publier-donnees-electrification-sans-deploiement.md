@@ -103,6 +103,19 @@ références externes publiées avec les définitions TeT dans l'environnement c
 Sans correspondance publiée,
 un code reste `pending` ; un ancien mapping du catalogue actif ne le réactive pas.
 
+### Formulations des engagements
+
+Depuis le 17 décembre 2026, la colonne texte facultative `Libelles_annexe` de
+`V1_3_Axes` permet de publier des formulations déjà vérifiées par l'équipe
+métier. Chaque ligne associe un code de l'axe à un seul texte, au format
+`E01 | Texte exact figurant dans l'annexe`. Les cibles continuent à provenir
+de `Parametre_signe`. Un code étranger à l'axe ou un libellé désignant deux
+engagements du même axe empêche la publication.
+
+En l'absence de cette colonne, le catalogue existant reste utilisable.
+Pour activer des formulations validées, vérifier puis publier le catalogue par
+le canal habituel. Les imports déjà commencés gardent leur version.
+
 **Tolérance des libellés existants - décision du 19 novembre 2026, remplacée par
 [Contrat unique avant activation](#contrat-unique-avant-activation-en-production---19-novembre-2026).** L'identité
 publiée de l'engagement prime sur sa formulation. La synchronisation peut conserver

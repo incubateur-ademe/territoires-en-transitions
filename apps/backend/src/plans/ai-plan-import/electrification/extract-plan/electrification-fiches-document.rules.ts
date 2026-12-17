@@ -188,13 +188,25 @@ export class ElectrificationFichesDocumentRules {
     if (
       FicheImportRules.validateFields(champs).includes('INVALID_FICHE_DATES')
     ) {
-      issues.push(
-        Errors.invalidDates(
-          get('dateDebut'),
-          get('dateFin'),
-          fields.get('dateFin')?.source.location
-        )
-      );
+      const source = fields.get('titre')?.source ?? fields.get('axe')?.source;
+      if (context?.review && source && champs.dateDebut && champs.dateFin) {
+        context.review.items.push({
+          id: source.id,
+          kind: 'dates',
+          label: champs.titre || source.location,
+          start: champs.dateDebut,
+          end: champs.dateFin,
+        });
+        champs.dateDebut = null;
+        champs.dateFin = null;
+      } else
+        issues.push(
+          Errors.invalidDates(
+            get('dateDebut'),
+            get('dateFin'),
+            fields.get('dateFin')?.source.location
+          )
+        );
     }
     return issues.length ? failure(issues) : success(champs);
   }

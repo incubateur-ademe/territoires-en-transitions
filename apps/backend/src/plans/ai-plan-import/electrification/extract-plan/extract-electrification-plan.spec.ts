@@ -16,10 +16,198 @@ import { ReadElectrificationPdf } from './read-electrification-pdf';
 import {
   buildDocument,
   buildPage,
+  ReadDocument,
 } from '../../pipeline/document/document-page';
 import { DocumentLinksRules } from '../../pipeline/document/document-links.rules';
 
+async function readPdf(document: ReadDocument, blocks: unknown[]) {
+  const repository = new FakeLlmRepository();
+  const complete = vi.spyOn(repository, 'complete').mockResolvedValue(
+    success({
+      completed: true,
+      text: JSON.stringify({ blocks }),
+      usage: emptyTokenUsage(),
+    })
+  );
+  const result = await ReadElectrificationPdf.run({
+    document,
+    llm: new LlmService(repository),
+  });
+  return { result, calls: complete.mock.calls.length };
+}
+
+function ocrPage(pageIndex: number, rows: string[][]) {
+  return buildPage(
+    pageIndex,
+    rows.map((row) => ({ text: row.join(' | ') })),
+    {
+      source: 'ocr',
+      columnCounts: rows.map((row) => row.length),
+      fragments: rows.flatMap((row, lineIndex) =>
+        row
+          .map((text, col) => ({
+            text,
+            links: [],
+            location: { pageIndex, lineIndex, col: col + 1 },
+          }))
+          .filter((cell) => cell.text)
+      ),
+    }
+  );
+}
+
 describe('ExtractElectrificationPlan', () => {
+  it.each([
+    ['A. Engagements', 'paragraph', 0],
+    ['C. Exemples', 'paragraph', 0],
+    ['A. Martin', 'table', 1],
+  ] as const)(
+    'distingue un titre de section et une donnée dans une grille partiellement vide (%s)',
+    async (text, type, expectedCalls) => {
+      const document = buildDocument('pdf', [
+        buildPage(0, [{ text }], {
+          cellRectangles: [
+            [0, 0, 80, 20],
+            [80, 0, 160, 20],
+          ],
+          fragments: [
+            {
+              text,
+              links: [],
+              location: { pageIndex: 0, rect: [1, 2, 70, 18] },
+            },
+          ],
+        }),
+      ]);
+      const { result, calls } = await readPdf(document, [
+        { type: 'table', rows: [[[0], []]] },
+      ]);
+      assert(result.success, JSON.stringify(result));
+      expect(result.data.document.blocks).toMatchObject([{ type }]);
+      expect(calls).toBe(expectedCalls);
+    }
+  );
+
+  it('conserve les sous-actions après un titre qui ressemble à la section C en haut de page', async () => {
+    const document = buildDocument('pdf', [
+      ocrPage(0, [
+        ['B. Fiches actions'],
+        ['Axe', '1'],
+        ["Intitulé de l'action", 'Rénovation'],
+        ['Sous-actions (facultatif)', ''],
+        ['Intitulé de la sous-action', 'Date de fin'],
+      ]),
+      ocrPage(1, [
+        ['C. Exemple de déploiement', ''],
+        ['Suivre les travaux', '2029'],
+      ]),
+    ]);
+    const { result, calls } = await readPdf(document, [
+      {
+        type: 'table',
+        rows: [
+          [[0], []],
+          [[1], [2]],
+        ],
+      },
+    ]);
+    assert(result.success, JSON.stringify(result));
+    const table = result.data.document.blocks?.[1];
+    assert(table?.type === 'table');
+    expect(table.rows.slice(-2)).toMatchObject([
+      [{ text: 'C. Exemple de déploiement' }, { text: '' }],
+      [{ text: 'Suivre les travaux' }, { text: '2029' }],
+    ]);
+    expect(calls).toBe(1);
+  });
+
+  it.each([false, true])(
+    'respecte la limite reconstruite après des sous-actions ambiguës (nouvelle fiche %s)',
+    async (nouvelleFiche) => {
+      const rows = [
+        ['B. Fiches actions'],
+        ['Axe', '1'],
+        ["Intitulé de l'action", 'Rénovation'],
+        ['Sous-actions (facultatif)'],
+        ['Intitulé de la sous-action', 'Date de fin'],
+        ['Axe', nouvelleFiche ? '2' : 'après validation'],
+        [
+          "Intitulé de l'action",
+          nouvelleFiche ? 'Mobilité' : 'après notification',
+        ],
+      ];
+      const document = buildDocument('pdf', [ocrPage(0, rows)]);
+      let id = 0;
+      const [heading, ...fields] = rows.map((row) => row.map(() => [id++]));
+      const tables = nouvelleFiche
+        ? [fields.slice(0, 4), fields.slice(4)]
+        : [fields];
+      const { result, calls } = await readPdf(document, [
+        { type: 'paragraph', fragments: heading[0] },
+        ...tables.map((rows) => ({ type: 'table', rows })),
+      ]);
+      assert(result.success, JSON.stringify(result));
+      expect(calls).toBe(1);
+      const blocks = result.data.document.blocks?.filter(
+        (block) => block.type === 'table'
+      );
+      expect(blocks?.map((block) => block.rows.length)).toEqual(
+        nouvelleFiche ? [4, 2] : [6]
+      );
+    }
+  );
+
+  it.each([false, true])(
+    'conserve un axe fusionné sur deux lignes et reconstruit uniquement la grille ambiguë (bord décalé %s)',
+    async (decale) => {
+      const document = buildDocument('pdf', [
+        buildPage(0, [{ text: 'Axe 1' }], {
+          cellRectangles: [
+            [0, decale ? 5 : 0, 10, 20],
+            [10, 10, 20, 20],
+            [10, 0, 20, 10],
+            [20, 10, 30, 20],
+            [20, 0, 30, 10],
+            [30, 10, 40, 20],
+            [30, 0, 40, 10],
+          ],
+          fragments: [
+            {
+              text: 'Axe 1',
+              links: [],
+              location: { pageIndex: 0, rect: [1, 12, 9, 18] },
+            },
+            {
+              text: 'Isolation',
+              links: [],
+              location: { pageIndex: 0, rect: [11, 12, 19, 18] },
+            },
+            {
+              text: 'Chauffage',
+              links: [],
+              location: { pageIndex: 0, rect: [11, 2, 19, 8] },
+            },
+          ],
+        }),
+      ]);
+      const { result, calls } = await readPdf(document, [
+        {
+          type: 'table',
+          rows: [
+            [[0], [1], [], []],
+            [[0], [2], [], []],
+          ],
+        },
+      ]);
+      assert(result.success, JSON.stringify(result));
+      expect(calls).toBe(decale ? 1 : 0);
+      const table = result.data.document.blocks?.[0];
+      assert(table?.type === 'table');
+      expect(table.rows[1][0]).toBe(table.rows[0][0]);
+      expect(table.rows[1][1].text).toBe('Chauffage');
+    }
+  );
+
   it.each([false, true])(
     'rattache une annotation OCR au tableau avant le titre suivant, déplacement vers une autre page : %s',
     async (moveToAnotherPage) => {
@@ -55,24 +243,11 @@ describe('ExtractElectrificationPlan', () => {
           ],
         }),
       ]);
-      const repository = new FakeLlmRepository();
-      vi.spyOn(repository, 'complete').mockResolvedValue(
-        success({
-          completed: true,
-          text: JSON.stringify({
-            blocks: [
-              { type: 'table', rows: [[moveToAnotherPage ? [0] : [0, 2]]] },
-              { type: 'paragraph', fragments: [1] },
-              { type: 'table', rows: [[moveToAnotherPage ? [3, 2] : [3]]] },
-            ],
-          }),
-          usage: emptyTokenUsage(),
-        })
-      );
-      const result = await ReadElectrificationPdf.run({
-        document,
-        llm: new LlmService(repository),
-      });
+      const { result } = await readPdf(document, [
+        { type: 'table', rows: [[moveToAnotherPage ? [0] : [0, 2]]] },
+        { type: 'paragraph', fragments: [1] },
+        { type: 'table', rows: [[[], moveToAnotherPage ? [3, 2] : [3]]] },
+      ]);
       if (moveToAnotherPage) {
         expect(result).toMatchObject({
           success: false,
@@ -81,6 +256,12 @@ describe('ExtractElectrificationPlan', () => {
         return;
       }
       assert(result.success, JSON.stringify(result));
+      expect(result.data.document.blocks?.[2]).toMatchObject({
+        location: { pageIndex: 1, tableIndex: 1 },
+        rows: [
+          [{ text: '', location: { pageIndex: 1 } }, { text: 'Autre fiche' }],
+        ],
+      });
       expect(result.data.document.blocks?.[0]).toMatchObject({
         type: 'table',
         rows: [
@@ -122,18 +303,9 @@ describe('ExtractElectrificationPlan', () => {
           ],
         }),
       ]);
-      const repository = new FakeLlmRepository();
-      vi.spyOn(repository, 'complete').mockResolvedValue(
-        success({
-          completed: true,
-          text: JSON.stringify({ blocks: [{ type: 'table', rows: [[[0]]] }] }),
-          usage: emptyTokenUsage(),
-        })
-      );
-      const result = await ReadElectrificationPdf.run({
-        document,
-        llm: new LlmService(repository),
-      });
+      const { result } = await readPdf(document, [
+        { type: 'table', rows: [[[0]]] },
+      ]);
       assert(result.success, JSON.stringify(result));
       expect(result.data.document.blocks).toMatchObject([
         { type: 'table', rows: [[{ text: '0' }]] },
@@ -162,20 +334,9 @@ describe('ExtractElectrificationPlan', () => {
         ],
       }),
     ]);
-    const repository = new FakeLlmRepository();
-    vi.spyOn(repository, 'complete').mockResolvedValue(
-      success({
-        completed: true,
-        text: JSON.stringify({
-          blocks: [{ type: 'paragraph', fragments: [0, 1] }],
-        }),
-        usage: emptyTokenUsage(),
-      })
-    );
-    const result = await ReadElectrificationPdf.run({
-      document,
-      llm: new LlmService(repository),
-    });
+    const { result } = await readPdf(document, [
+      { type: 'paragraph', fragments: [0, 1] },
+    ]);
     assert(result.success, JSON.stringify(result));
     expect(result.data.document.blocks).toMatchObject([
       { text: target, links: [{ target, kind: 'text' }] },
@@ -240,7 +401,7 @@ describe('ExtractElectrificationPlan', () => {
     }
   );
 
-  it.each(['page vide', 'échec OCR'] as const)(
+  it.each(['page vide', 'pagination seule', 'échec OCR'] as const)(
     'refuse une lecture PDF incomplète (%s) avant la reconstruction',
     async (kind) => {
       const pdf = buildElectrificationPdfFixture();
@@ -250,7 +411,19 @@ describe('ExtractElectrificationPlan', () => {
       });
       assert(read.success);
       if (kind === 'page vide') read.data.pages[1].source = 'empty';
-      else
+      else if (kind === 'pagination seule') {
+        read.data.pages[1] = buildPage(1, [{ text: 'Page 2 sur 2' }], {
+          height: 1000,
+          source: 'text',
+          fragments: [
+            {
+              text: 'Page 2 sur 2',
+              links: [],
+              location: { pageIndex: 1, rect: [200, 10, 250, 22] },
+            },
+          ],
+        });
+      } else
         read.data.ocrFailures.push({
           pageIndex: 1,
           reason: 'transcription impossible',
@@ -264,7 +437,14 @@ describe('ExtractElectrificationPlan', () => {
       });
       expect(result).toMatchObject({
         success: false,
-        error: [{ code: 'INCOMPLETE_ELECTRIFICATION_PDF' }],
+        error: [
+          kind === 'pagination seule'
+            ? {
+                code: 'ELECTRIFICATION_PDF_PAGE_NUMBER_ONLY',
+                location: 'Page 2',
+              }
+            : { code: 'INCOMPLETE_ELECTRIFICATION_PDF' },
+        ],
       });
       expect(complete).not.toHaveBeenCalled();
     }
