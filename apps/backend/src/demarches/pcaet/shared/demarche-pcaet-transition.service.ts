@@ -56,6 +56,8 @@ export type DemarchePcaetTransitionStamps = {
   transmittedOffPlatform?: boolean;
   publishedAt?: string;
   adoptedAt?: string;
+  /** Instant inscrit au journal, à défaut le début de la transaction. */
+  journalisedAt?: string;
 };
 
 /**

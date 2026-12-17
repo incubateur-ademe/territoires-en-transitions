@@ -164,13 +164,9 @@ describe('Bascule « instruit hors plateforme » par un super admin', () => {
       transmittedOffPlatform: false,
       amontModifiable: false,
     });
-    // Le journal est écrit dans la même transaction que la transmission, à
-    // quelques secondes près.
-    const ecartMs = Math.abs(
-      new Date(reprise.transmittedAt as string).getTime() -
-        new Date(transmise.transmittedAt as string).getTime()
+    expect(new Date(reprise.transmittedAt as string)).toEqual(
+      new Date(transmise.transmittedAt as string)
     );
-    expect(ecartMs).toBeLessThan(30_000);
     expect(new Date(reprise.avisDeadlineAt as string)).toEqual(
       computeAvisDeadline(new Date(reprise.transmittedAt as string))
     );
