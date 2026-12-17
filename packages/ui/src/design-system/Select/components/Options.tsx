@@ -324,6 +324,8 @@ const Option = ({
   const disabled = option.disabled ?? false;
   const isActive = values?.includes(option.value);
   const isUserCreated = createProps?.userCreatedOptions.includes(option.value);
+  /** Option à part (« Désélectionner », « Sans pilote »…) : texte simple */
+  const isPlainOption = option.value === ITEM_ALL || !!option.pinned;
   return (
     <div className="group flex w-full">
       <button
@@ -355,9 +357,9 @@ const Option = ({
           )}
         </div>
         <div className="flex mr-auto my-auto">
-          {renderOptionItem && option.value !== ITEM_ALL ? (
+          {renderOptionItem && !isPlainOption ? (
             renderOptionItem(option)
-          ) : createProps && option.value !== ITEM_ALL ? (
+          ) : createProps && !isPlainOption ? (
             <Badge
               title={option.label}
               icon={option.icon}
