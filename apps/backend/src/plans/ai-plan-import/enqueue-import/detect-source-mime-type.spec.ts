@@ -79,8 +79,12 @@ describe('detectSourceMimeType', () => {
     expect(detectSourceMimeType(csv, 'text/csv')).toBe('text/csv');
   });
 
-  it('garde son type à un CSV dont le texte cite la signature PDF', () => {
-    const csv = Buffer.from('axe,titre\n1,Expliquer %PDF-1.7', 'utf-8');
+  it.each([
+    ['dans une phrase', 'axe,titre\n1,Expliquer %PDF-1.7'],
+    ['en début de ligne', 'axe,titre\n%PDF-1.7,exemple'],
+    ['après un caractère accentué', 'axe,titre\n1,é%PDF-1.7'],
+  ])('garde son type à un CSV qui cite la signature PDF %s', (_cas, texte) => {
+    const csv = Buffer.from(texte, 'utf-8');
     expect(detectSourceMimeType(csv, 'text/csv')).toBe('text/csv');
   });
 
