@@ -32,6 +32,8 @@ module "postgres" {
   database_name      = "tet"
   private_network_id = local.private_network_id
 
+  personal_users = var.pg_personal_users
+
   backup_schedule_frequency = 24
   backup_schedule_retention = 7
 

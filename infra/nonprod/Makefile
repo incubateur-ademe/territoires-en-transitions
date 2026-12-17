@@ -5,7 +5,7 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 
 .DEFAULT_GOAL := help
-.PHONY: help bootstrap-supabase-auth-roles-sql bootstrap-supabase-roles-sql bootstrap-storage-sql restore-preprod-db cockpit-rules
+.PHONY: help bootstrap-supabase-auth-roles-sql bootstrap-supabase-roles-sql bootstrap-storage-sql restore-preprod-db team-access cockpit-rules
 
 help:
 	@echo "Cibles disponibles :"
@@ -23,6 +23,10 @@ help:
 	@echo "                        Remplace la base preprod par un dump complet de prod"
 	@echo "                        (schéma + données, anonymisé). list=true : tri du dump"
 	@echo "                        seulement. Runbook : infra/RUNBOOKS.md « Restauration complète »."
+	@echo "  team-access           Droits des utilisateurs personnels (pg_personal_users) :"
+	@echo "                        lecture et écriture sur les données. À lancer après l'apply"
+	@echo "                        qui les crée et après une migration qui ajoute une table, une"
+	@echo "                        colonne, ou active la RLS sur une table existante."
 	@echo "  cockpit-rules         Pousse les règles d'alerte de ../observability/rules"
 	@echo "                        dans le Cockpit du projet principal (API Mimir)."
 	@echo ""
@@ -101,6 +105,11 @@ restore-preprod-db: export TARGET = preprod
 restore-preprod-db:
 	@test -n "$(d)" || { echo "Usage : make restore-preprod-db d=backup-AAAA-MM-JJ.dump [list=true]"; exit 1; }
 	@../scripts/restore-db.sh
+
+# Utilisateurs personnels : cf. ../scripts/team-access.sh.
+team-access: export TARGET = preprod
+team-access:
+	@../scripts/team-access.sh
 
 # Règles d'alerte : cf. ../scripts/cockpit-rules.sh.
 cockpit-rules:

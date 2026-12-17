@@ -19,3 +19,13 @@ server_ssh_authorized_keys = [
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDexs5zbJYkTLcrf3SVlnROQp560aIQKWs3jLQGuioaP marc.rutkowski",
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJPhdQZJQjDqOxLp6P+NIGHBtkOqG4Wr0ip7c7tgFZuK leny.bernard"
 ]
+
+# Utilisateurs Postgres personnels, pour se connecter à la base depuis un client
+# SQL (cf. infra/README.md). Après l'apply : make team-access.
+pg_personal_users = [
+  "emilien_escalle",
+  "fred_arnoux",
+  "gael_servaud",
+  "leny_bernard",
+  "marc_rutkowski",
+]

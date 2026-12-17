@@ -97,6 +97,12 @@ variable "pg_is_ha_cluster" {
   default     = false
 }
 
+variable "pg_personal_users" {
+  description = "Utilisateurs Postgres personnels (prenom_nom), un par membre de l'équipe qui se connecte à la base depuis un client SQL. Versionnée dans terraform.tfvars."
+  type        = set(string)
+  default     = []
+}
+
 variable "pg_volume_size_in_gb" {
   description = "Taille du volume Postgres en GB. La base restaurée pèse ~9,4 GB (8 GB de données, 1,5 GB d'index) : 10 GB saturent pendant une restauration (volume en disk_full, instance en lecture seule). Le volume s'agrandit à chaud mais ne se réduit pas : réduire impose de recréer l'instance."
   type        = number
