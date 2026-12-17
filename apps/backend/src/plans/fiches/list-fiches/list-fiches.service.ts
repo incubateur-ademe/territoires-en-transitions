@@ -7,7 +7,10 @@ import {
 import CollectivitesService from '@tet/backend/collectivites/services/collectivites.service';
 import FicheActionPermissionsService from '@tet/backend/plans/fiches/fiche-action-permissions.service';
 import { QueryOptionsSchema } from '@tet/backend/plans/fiches/list-fiches/list-fiches.request';
-import { PermissionService } from '@tet/backend/users/authorizations/permission.service';
+import {
+  NonReferentielPermissionOperation,
+  PermissionService,
+} from '@tet/backend/users/authorizations/permission.service';
 import { AuthUser } from '@tet/backend/users/models/auth.models';
 import { catchDatabaseFailure } from '@tet/backend/utils/database/catch-database-failure';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
@@ -21,10 +24,12 @@ import {
 import { ResourceType } from '@tet/domain/users';
 import { failure, Result, success } from '../../../utils/result.type';
 import {
+  FichesReadScope,
   FichesRestreintesAccess,
   getDescriptionSearchScope,
   getFichesRestreintesAccess,
   maskFichesRestreintes,
+  UNRESTRICTED_READ_SCOPE,
 } from './fiches-restreintes.rules';
 import { formatFiltersForLogs } from './list-fiches-filters.repository';
 import {
@@ -68,6 +73,7 @@ type ReadableFichesFilters =
       kind: 'filters';
       filters: ListFichesRequestFilters;
       access: FichesRestreintesAccess;
+      readScope: FichesReadScope;
     }
   | { kind: 'no_readable_fiche' };
 
@@ -213,12 +219,12 @@ export default class ListFichesService {
   ): Promise<
     Result<{ data: FicheWithRelations[]; count: number }, ListFichesQueryError>
   > {
-    return this.listFichesRepository.listFichesWithDescriptionSearch({
+    return this.listFichesRepository.listFichesWithReadScope({
       collectiviteId,
       filters,
       queryOptions,
       tx,
-      descriptionSearch: 'all',
+      readScope: UNRESTRICTED_READ_SCOPE,
     });
   }
 
@@ -234,19 +240,39 @@ export default class ListFichesService {
     },
     { user, tx }: FichesReadContext
   ): Promise<ReadableFichesFilters> {
-    const canReadFichesRestreintes =
-      await this.fichePermissionService.hasReadFichePermission(
-        { collectiviteId, restreint: true },
+    const isAllowedOnCollectivite = (
+      operation: NonReferentielPermissionOperation
+    ) =>
+      this.permissionService.isAllowed(
         user,
-        true,
+        operation,
+        ResourceType.COLLECTIVITE,
+        { collectiviteId },
         tx
       );
-
+    // Le filtre « documents liés » ne compte que les documents que
+    // l'utilisateur voit dans l'onglet des documents de la fiche.
+    const [canReadFichesRestreintes, readDocuments, readConfidentiel] =
+      await Promise.all([
+        this.fichePermissionService.hasReadFichePermission(
+          { collectiviteId, restreint: true },
+          user,
+          true,
+          tx
+        ),
+        isAllowedOnCollectivite('collectivites.documents.read'),
+        isAllowedOnCollectivite('collectivites.documents.read_confidentiel'),
+      ]);
     const access = getFichesRestreintesAccess({
       canReadFichesRestreintes,
       filters,
       readsMaskedFields,
     });
+    const readScope: FichesReadScope = {
+      descriptionSearch: getDescriptionSearchScope(access),
+      canReadDocuments: readDocuments.success,
+      canReadConfidentiel: readConfidentiel.success,
+    };
 
     const areFichesRestreintesExcluded = access === 'excluded';
     if (areFichesRestreintesExcluded) {
@@ -258,10 +284,11 @@ export default class ListFichesService {
         kind: 'filters',
         filters: { ...filters, restreint: false },
         access,
+        readScope,
       };
     }
 
-    return { kind: 'filters', filters, access };
+    return { kind: 'filters', filters, access, readScope };
   }
 
   /**
@@ -313,7 +340,7 @@ export default class ListFichesService {
         collectiviteId,
         filters: readable.filters,
         tx,
-        descriptionSearch: getDescriptionSearchScope(readable.access),
+        readScope: readable.readScope,
       });
     });
   }
@@ -359,12 +386,12 @@ export default class ListFichesService {
     }
 
     const fichesResult =
-      await this.listFichesRepository.listFichesWithDescriptionSearch({
+      await this.listFichesRepository.listFichesWithReadScope({
         collectiviteId,
         filters: readable.filters,
         queryOptions,
         tx,
-        descriptionSearch: getDescriptionSearchScope(readable.access),
+        readScope: readable.readScope,
       });
     if (!fichesResult.success) {
       return fichesResult;

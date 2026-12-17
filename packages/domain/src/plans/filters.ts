@@ -43,6 +43,10 @@ export const listFichesRequestFiltersObjectSchema = z.object({
     .boolean()
     .optional()
     .describe(`A mesure(s) des référentiels associée(s)`),
+  hasDocumentsLies: z.coerce
+    .boolean()
+    .optional()
+    .describe(`A des document(s) associé(s)`),
   hasBudget: z.coerce.boolean().optional().describe(`A un budget renseigné`),
   doesBelongToSeveralPlans: z.coerce
     .boolean()

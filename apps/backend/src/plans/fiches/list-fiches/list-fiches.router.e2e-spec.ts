@@ -1,5 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { addTestCollectivite } from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
+import { seedTestDocument } from '@tet/backend/collectivites/documents/documents.test-fixture';
+import { annexeTable } from '@tet/backend/collectivites/documents/models/annexe.table';
 import { financeurTagTable } from '@tet/backend/collectivites/tags/financeur-tag.table';
 import { libreTagTable } from '@tet/backend/collectivites/tags/libre-tag.table';
 import { partenaireTagTable } from '@tet/backend/collectivites/tags/partenaire-tag.table';
@@ -969,6 +971,120 @@ describe('ListFichesRouter', () => {
             id: testFicheId,
           })
         );
+      });
+
+      const listIdsByDocumentsLies = async (
+        user: AuthenticatedUser,
+        hasDocumentsLies: boolean
+      ) => {
+        const { data } = await router
+          .createCaller({ user })
+          .plans.fiches.listFiches({
+            collectiviteId: testCollectiviteId,
+            filters: { hasDocumentsLies },
+          });
+        return data.map((f) => f.id);
+      };
+
+      /** Crée une fiche par élément, avec l'annexe donnée (ou sans annexe) */
+      const createFichesWithAnnexes = async (
+        annexes: (
+          | { url: string; titre: string }
+          | { fichierId: number }
+          | null
+        )[]
+      ) => {
+        // les annexes sont supprimées en cascade avec les fiches
+        const { ficheIds } = await withOnTestFinished(createFiches)({
+          caller: router.createCaller({ user: testUser }),
+          ficheInputs: annexes.map(() => ({
+            collectiviteId: testCollectiviteId,
+          })),
+        });
+        const annexeRows = annexes.flatMap((annexe, index) =>
+          annexe
+            ? [
+                {
+                  ...annexe,
+                  collectiviteId: testCollectiviteId,
+                  ficheId: ficheIds[index],
+                  modifiedBy: testUser.id,
+                },
+              ]
+            : []
+        );
+        if (annexeRows.length > 0) {
+          await db.db.insert(annexeTable).values(annexeRows);
+        }
+        return ficheIds;
+      };
+
+      test("Fetch avec filtre sur le fait d'avoir au moins un document lié", async () => {
+        const [ficheAvecDocument, ficheSansDocument] =
+          await createFichesWithAnnexes([
+            { url: 'https://example.com/document', titre: 'Document de test' },
+            null,
+          ]);
+
+        const idsAvecDocuments = await listIdsByDocumentsLies(testUser, true);
+        expect(idsAvecDocuments).toContain(ficheAvecDocument);
+        expect(idsAvecDocuments).not.toContain(ficheSansDocument);
+
+        const idsSansDocuments = await listIdsByDocumentsLies(testUser, false);
+        expect(idsSansDocuments).toContain(ficheSansDocument);
+        expect(idsSansDocuments).not.toContain(ficheAvecDocument);
+      });
+
+      test('Le filtre documents liés ignore les fichiers confidentiels sans le droit de les lire', async () => {
+        const confidentiel = await seedTestDocument({
+          databaseService: db,
+          collectiviteId: testCollectiviteId,
+          filename: 'confidentiel.pdf',
+          confidentiel: true,
+        });
+        const [ficheAvecConfidentiel] = await createFichesWithAnnexes([
+          { fichierId: confidentiel.id },
+        ]);
+
+        // l'admin lit les documents confidentiels
+        expect(await listIdsByDocumentsLies(testUser, true)).toContain(
+          ficheAvecConfidentiel
+        );
+
+        // un visiteur vérifié non membre ne les voit pas dans la fiche
+        const { user: visiteur } = await addTestUser(db, {
+          collectiviteId: null,
+          role: CollectiviteRole.LECTURE,
+        });
+        const visiteurUser = getAuthUserFromUserCredentials(visiteur);
+        expect(await listIdsByDocumentsLies(visiteurUser, true)).not.toContain(
+          ficheAvecConfidentiel
+        );
+        expect(await listIdsByDocumentsLies(visiteurUser, false)).toContain(
+          ficheAvecConfidentiel
+        );
+      });
+
+      test('Le filtre documents liés ne voit aucun document sans le droit de lire les documents', async () => {
+        const [ficheAvecDocument] = await createFichesWithAnnexes([
+          { url: 'https://example.com/document', titre: 'Document de test' },
+        ]);
+
+        // clé d'API limitée à la lecture des plans, sans les documents
+        const cleApiSansDocuments: AuthenticatedUser = {
+          ...testUser,
+          jwtPayload: {
+            ...testUser.jwtPayload,
+            client_id: 'cle-api-test',
+            permissions: ['plans.read', 'plans.fiches.read'],
+          },
+        };
+        expect(
+          await listIdsByDocumentsLies(cleApiSansDocuments, true)
+        ).not.toContain(ficheAvecDocument);
+        expect(
+          await listIdsByDocumentsLies(cleApiSansDocuments, false)
+        ).toContain(ficheAvecDocument);
       });
     });
 

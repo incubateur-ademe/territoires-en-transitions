@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { excludeConfidentielRow } from '@tet/backend/collectivites/documents/confidentiel.utils';
 import { buildFilesizeSql } from '@tet/backend/collectivites/documents/file-info.utils';
 import { annexeTable } from '@tet/backend/collectivites/documents/models/annexe.table';
 import { bibliothequeFichierTable } from '@tet/backend/collectivites/documents/models/bibliotheque-fichier.table';
@@ -8,7 +9,7 @@ import { createdByNom, dcpTable } from '@tet/backend/users/models/dcp.table';
 import { sqlToDateTimeISO } from '@tet/backend/utils/column.utils';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import type { StoredDocumentHash } from '@tet/domain/collectivites';
-import { and, asc, eq, inArray, isNull, or, SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, SQL, sql } from 'drizzle-orm';
 
 export type AnnexeListRow = {
   fichierId: number | null;
@@ -43,14 +44,13 @@ export class FicheAnnexesRepository {
     ];
 
     // exclut les fichiers confidentiels si l'utilisateur n'a pas le droit
-    if (!canReadConfidentiel) {
-      conditions.push(
-        or(
-          isNull(bibliothequeFichierTable.confidentiel),
-          eq(bibliothequeFichierTable.confidentiel, false)
-        )
-      );
-    }
+    conditions.push(
+      excludeConfidentielRow({
+        fichierIdColumn: annexeTable.fichierId,
+        confidentielColumn: bibliothequeFichierTable.confidentiel,
+        canReadConfidentiel,
+      })
+    );
 
     return this.databaseService.db
       .select({

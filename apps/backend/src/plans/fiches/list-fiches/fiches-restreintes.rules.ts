@@ -13,6 +13,25 @@ export type FichesRestreintesAccess = 'readable' | 'masked' | 'excluded';
 
 export type DescriptionSearchScope = 'all' | 'unrestrictedFichesOnly';
 
+/**
+ * Ce que l'utilisateur peut lire, dont dépendent certains filtres : la
+ * recherche dans les descriptions et les documents liés.
+ */
+export type FichesReadScope = {
+  descriptionSearch: DescriptionSearchScope;
+  /** Sinon, le filtre « documents liés » ne voit aucun document */
+  canReadDocuments: boolean;
+  /** Sinon, le filtre « documents liés » ignore les fichiers confidentiels */
+  canReadConfidentiel: boolean;
+};
+
+/** Pour les lectures internes, sans contrôle d'accès */
+export const UNRESTRICTED_READ_SCOPE: FichesReadScope = {
+  descriptionSearch: 'all',
+  canReadDocuments: true,
+  canReadConfidentiel: true,
+};
+
 export const getDescriptionSearchScope = (
   access: FichesRestreintesAccess
 ): DescriptionSearchScope =>
