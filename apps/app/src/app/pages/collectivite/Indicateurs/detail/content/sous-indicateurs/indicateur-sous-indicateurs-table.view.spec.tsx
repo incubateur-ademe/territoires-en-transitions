@@ -1,4 +1,7 @@
-import { makeCollectiviteIndicateursUrl } from '@/app/app/paths';
+import {
+  makeCollectiviteIndicateursUrl,
+  OPEN_SOUS_INDICATEURS_KEY_SEARCH_PARAMETER,
+} from '@/app/app/paths';
 import type { SousIndicateursTableState } from '@/app/indicateurs/sous-indicateurs/sous-indicateurs-table-state.rules';
 import type {
   SousIndicateurCell,
@@ -14,6 +17,7 @@ import { getIndicateurValeurFieldLabel } from '@/app/indicateurs/valeurs/grid/in
 import type { SousIndicateursCapabilities } from '@/app/indicateurs/sous-indicateurs/sous-indicateurs-capabilities.rules';
 import { appLabels } from '@/app/labels/catalog';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { withNuqsTestingAdapter } from 'nuqs/adapters/testing';
 import {
   IndicateurPeriodes,
   type IndicateurPeriode,
@@ -153,6 +157,7 @@ type RenderOptions = {
   capabilities?: SousIndicateursCapabilities;
   commentairesOf?: (periode: IndicateurPeriode) => PeriodeCommentaires;
   areCommentairesReady?: boolean;
+  searchParams?: string;
 };
 
 const renderTable = (
@@ -166,8 +171,10 @@ const renderTable = (
     capabilities = { canTotaliser: true, canEditStructure: true },
     commentairesOf = () => NO_COMMENTAIRES,
     areCommentairesReady = true,
+    searchParams = '',
   }: RenderOptions = {}
 ) => {
+  const onUrlUpdate = vi.fn();
   const useSousIndicateursTable = vi.fn(() => state);
   const saveValeur = vi.fn().mockResolvedValue(true);
   const declarePeriodes = vi.fn().mockResolvedValue(undefined);
@@ -214,7 +221,8 @@ const renderTable = (
         capabilities={capabilities}
         privateMode={{ isConfidentiel, onChange: onPrivateModeChange }}
       />
-    </IndicateurSousIndicateursTableProvider>
+    </IndicateurSousIndicateursTableProvider>,
+    { wrapper: withNuqsTestingAdapter({ searchParams, onUrlUpdate }) }
   );
   return {
     useSousIndicateursTable,
@@ -229,6 +237,7 @@ const renderTable = (
     onNameEditingEnd,
     onCreated,
     onPrivateModeChange,
+    onUrlUpdate,
   };
 };
 
@@ -1299,6 +1308,32 @@ describe('IndicateurSousIndicateursTable', () => {
         .getAttribute('aria-expanded')
     ).toBe('true');
     expect(screen.queryByRole('rowheader', { name: /^Verre/ })).toBeNull();
+  });
+
+  it("garde les lignes dépliées dans l'adresse de la page, pour les retrouver au retour d'un sous-indicateur", async () => {
+    const { onUrlUpdate } = renderReadyTable(
+      toData({ totalCells: COMPLETE_TOTAL_CELLS })
+    );
+
+    expand('Ménagers');
+    expand('Ordures');
+
+    await vi.waitFor(() =>
+      expect(
+        onUrlUpdate.mock.lastCall?.[0].searchParams.get(
+          OPEN_SOUS_INDICATEURS_KEY_SEARCH_PARAMETER
+        )
+      ).toBe('1/2,1/2/3')
+    );
+  });
+
+  it("déplie les lignes gardées dans l'adresse de la page", () => {
+    renderReadyTable(toData({ totalCells: COMPLETE_TOTAL_CELLS }), {
+      searchParams: `?${OPEN_SOUS_INDICATEURS_KEY_SEARCH_PARAMETER}=1/2,1/2/3`,
+    });
+
+    expect(screen.getByRole('rowheader', { name: /^Verre/ })).toBeDefined();
+    expect(screen.queryByRole('rowheader', { name: /^Bouteilles/ })).toBeNull();
   });
 
   it('replie une ligne dépliée et cache aussi ses petits-enfants', () => {

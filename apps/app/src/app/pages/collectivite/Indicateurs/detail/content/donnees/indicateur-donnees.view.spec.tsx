@@ -1,6 +1,7 @@
 import type { SousIndicateursTableState } from '@/app/indicateurs/sous-indicateurs/sous-indicateurs-table-state.rules';
 import { appLabels } from '@/app/labels/catalog';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { withNuqsTestingAdapter } from 'nuqs/adapters/testing';
 import type { IndicateurDetaille } from '@tet/domain/indicateurs';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -159,7 +160,8 @@ const renderDonnees = (
           </IndicateurSousIndicateursTableProvider>
         </IndicateurActionsProvider>
       </IndicateurChartProvider>
-    </IndicateurDataProvider>
+    </IndicateurDataProvider>,
+    { wrapper: withNuqsTestingAdapter() }
   );
   return { useSousIndicateursTable, createSousIndicateur };
 };

@@ -6,6 +6,7 @@ import {
 } from '@/app/indicateurs/sous-indicateurs/sous-indicateurs-table.rules';
 import { appLabels } from '@/app/labels/catalog';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { withNuqsTestingAdapter } from 'nuqs/adapters/testing';
 import {
   IndicateurPeriodes,
   IndicateurPeriodiciteEnum,
@@ -216,7 +217,8 @@ const renderTable = ({
           </IndicateurSousIndicateursTableProvider>
         </IndicateurActionsProvider>
       </IndicateurChartProvider>
-    </IndicateurDataProvider>
+    </IndicateurDataProvider>,
+    { wrapper: withNuqsTestingAdapter() }
   );
   return { saveValeur, actions, deletePeriode };
 };

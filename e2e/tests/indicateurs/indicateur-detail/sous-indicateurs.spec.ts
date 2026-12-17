@@ -246,4 +246,33 @@ test.describe("Sous-indicateurs d'un indicateur personnalisé", () => {
     ).toBeFocused();
     expect(createRequestUrls).toHaveLength(1);
   });
+
+  test("Les lignes dépliées le restent au retour d'un sous-indicateur", async ({
+    page,
+    indicateurs,
+    indicateurDetailPom,
+  }) => {
+    const recyclablesId = await indicateurs.create(owner, {
+      collectiviteId,
+      titre: 'Recyclables',
+      parentId: enfantIds[0],
+    });
+    await indicateurDetailPom.goto(collectiviteId, parentId);
+
+    await page.getByRole('button', { name: 'Déplier Ménagers' }).click();
+    const recyclables = page.getByRole('rowheader', { name: /^Recyclables/ });
+    await expect(recyclables).toBeVisible();
+
+    await recyclables.hover();
+    await page.getByRole('link', { name: 'Ouvrir Recyclables' }).click();
+    await expect(page).toHaveURL(
+      new RegExp(`/indicateurs/perso/${recyclablesId}$`)
+    );
+    await page.goBack();
+
+    await expect(recyclables).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Replier Ménagers' })
+    ).toHaveAttribute('aria-expanded', 'true');
+  });
 });
