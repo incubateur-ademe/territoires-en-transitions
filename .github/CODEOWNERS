@@ -1,0 +1,9 @@
+# Règles du WAF de l'incubateur : relues par l'équipe secops (waf/README.md). Les autres
+# fichiers n'ont pas de propriétaire. CODEOWNERS et les fichiers qui pilotent le clone du
+# build (.gitmodules, .gitattributes, .lfsconfig) en font partie : les modifier pourrait
+# masquer ou remplacer le contenu de waf/.
+/waf/                 @incubateur-ademe/secops
+/.github/CODEOWNERS   @incubateur-ademe/secops
+/.gitmodules          @incubateur-ademe/secops
+/.gitattributes       @incubateur-ademe/secops
+/.lfsconfig           @incubateur-ademe/secops
