@@ -398,10 +398,12 @@ stateDiagram-v2
   instruit --> publie : publier [estPilote, dossierComplet, documentsAvalComplets]
   instruit_hors_plateforme --> publie : publier [estPilote, dossierComplet, documentsAvalComplets]
   publie --> archive : pcaet_suivant_adopte [pcaetSuivantAdopte]
+  transmis_pour_avis --> instruit_hors_plateforme : declarer_instruit_hors_plateforme [estSuperAdmin]
+  instruit_hors_plateforme --> transmis_pour_avis : remettre_en_instruction [estSuperAdmin, dossierComplet]
 ```
 
-`instruit_hors_plateforme` n'a pas de flèche entrante : c'est un statut de
-création, pas l'arrivée d'une transition.
+`instruit_hors_plateforme` est un statut de création. Seule une correction de
+super admin y mène ou en ramène.
 
 ## Conséquences
 

@@ -25,5 +25,16 @@ export class TransmettrePourAvisDemarchePcaetRouter {
         });
         return this.getResultDataOrThrowError(result);
       }),
+
+    /** Réservé au super admin par le guard `estSuperAdmin`. */
+    remettreEnInstruction: this.trpc.authedProcedure
+      .input(demarchePcaetTransitionInputSchema)
+      .mutation(async ({ input, ctx }) => {
+        const result = await this.transmettreService.remettreEnInstruction(
+          input,
+          { user: ctx.user }
+        );
+        return this.getResultDataOrThrowError(result);
+      }),
   });
 }

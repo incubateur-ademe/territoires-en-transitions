@@ -45,17 +45,24 @@ describe('définition du cycle de vie', () => {
       'delai_avis_echu',
       'pcaet_suivant_adopte',
     ];
+    const SUPER_ADMIN = [
+      'declarer_instruit_hors_plateforme',
+      'remettre_en_instruction',
+    ];
 
     for (const [nom, def] of Object.entries(DEMARCHE_PCAET_TRANSITIONS)) {
       if (SANS_ACTEUR.includes(nom)) {
         expect(def.guards).not.toContain('estPilote');
+        expect(def.guards).not.toContain('estSuperAdmin');
+      } else if (SUPER_ADMIN.includes(nom)) {
+        expect(def.guards).toContain('estSuperAdmin');
       } else {
         expect(def.guards).toContain('estPilote');
       }
     }
   });
 
-  it('le cycle est linéaire, sans retour en arrière', () => {
+  it('le cycle est linéaire, hors correction d’un super admin', () => {
     const chemin = (status: DemarchePcaetStatus) =>
       demarchePcaetWorkflow
         .getReachableTransitions(status)
@@ -74,13 +81,17 @@ describe('définition du cycle de vie', () => {
     // Deux chemins vers `instruit` : les avis rendus, ou le délai échu.
     expect(chemin('transmis_pour_avis')).toEqual([
       'avis_tous_rendus → instruit',
+      'declarer_instruit_hors_plateforme → instruit_hors_plateforme',
       'delai_avis_echu → instruit',
     ]);
     // L'instruction close ne se défait pas : pas de retour à l'élaboration.
     expect(chemin('instruit')).toEqual(['publier → publie']);
-    // L'autre entrée de la finalisation rejoint la même suite, et une seule :
-    // rien ne ramène un dépôt hors plateforme dans le circuit d'avis.
-    expect(chemin('instruit_hors_plateforme')).toEqual(['publier → publie']);
+    // L'autre entrée de la finalisation rejoint la même suite ; seul un super
+    // admin ramène un dépôt hors plateforme dans le circuit d'avis.
+    expect(chemin('instruit_hors_plateforme')).toEqual([
+      'publier → publie',
+      'remettre_en_instruction → transmis_pour_avis',
+    ]);
     // Un dossier publié vaut adopté : il ne se reprend pas, seul le suivant
     // l'archive.
     expect(chemin('publie')).toEqual(['pcaet_suivant_adopte → archive']);

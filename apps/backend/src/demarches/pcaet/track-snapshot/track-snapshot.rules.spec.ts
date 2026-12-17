@@ -24,6 +24,15 @@ describe('listBlocagesDossier', () => {
   });
 });
 
+describe('listBlocagesDossier, corrections de super admin', () => {
+  it('ne les compte ni comme étapes atteignables ni comme blocages', () => {
+    expect(listBlocagesDossier('transmis_pour_avis', {})).toEqual({
+      transitionsAtteignables: ['avis_tous_rendus', 'delai_avis_echu'],
+      bloquePar: ['avisTousRendus', 'delaiAvisEcoule'],
+    });
+  });
+});
+
 describe('countAvis', () => {
   it('compte les avis attendus et rendus de chaque saisine', () => {
     expect(

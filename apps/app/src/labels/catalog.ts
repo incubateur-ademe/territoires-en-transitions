@@ -464,6 +464,7 @@ export const appLabels = {
     TRANSITION_NOT_ALLOWED:
       'Cette action n’est pas possible au statut actuel de la démarche.',
     NON_PILOTE: 'Seul un pilote de la démarche peut réaliser cette action.',
+    NON_SUPER_ADMIN: 'Seul un super admin peut réaliser cette action.',
     DOSSIER_INCOMPLET:
       'Le dossier doit être complet (pièces requises, diagnostic et programme d’actions) pour être transmis.',
     DELAI_AVIS_NON_ECOULE:

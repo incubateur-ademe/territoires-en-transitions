@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { test } from 'tests/main.fixture';
 import { DemarchePcaetPom } from './demarche-pcaet.pom';
+import { createDemarcheTransmise } from './demarche-pcaet.utils';
 
 /**
  * Le dépôt d'un PCAET déjà transmis pour avis hors de la plateforme : la
@@ -67,5 +68,43 @@ test.describe('Démarche PCAET - dépôt hors plateforme', () => {
     );
     expect(rangDiagnostic).toBeGreaterThanOrEqual(0);
     expect(rangDeliberation).toBeGreaterThan(rangDiagnostic);
+  });
+
+  test('un super admin déclare hors plateforme un dossier transmis', async ({
+    collectivites,
+    page,
+  }) => {
+    const { collectivite } = await collectivites.addCollectiviteAndUser({
+      userArgs: {
+        autoLogin: true,
+        isSupport: true,
+        isSuperAdminRoleEnabled: true,
+      },
+    });
+    const collectiviteId = collectivite.data.id;
+    await createDemarcheTransmise({ collectiviteId });
+
+    await new DemarchePcaetPom(page).goto(collectiviteId);
+    const ligne = page.getByRole('row', { name: /PCAET transmis e2e/ });
+    await expect(ligne).toContainText('Transmis pour avis');
+
+    await ligne.getByRole('button').last().click();
+    await page
+      .getByRole('button', { name: 'Passer en « Instruit hors plateforme »' })
+      .click();
+    await page.getByRole('button', { name: 'Confirmer' }).click();
+
+    await expect(ligne).toContainText('Instruit hors plateforme');
+
+    // La correction inverse est proposée à son tour, et elle seule.
+    await ligne.getByRole('button').last().click();
+    await expect(
+      page.getByRole('button', { name: 'Passer en « Transmis pour avis »' })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', {
+        name: 'Passer en « Instruit hors plateforme »',
+      })
+    ).toBeHidden();
   });
 });
