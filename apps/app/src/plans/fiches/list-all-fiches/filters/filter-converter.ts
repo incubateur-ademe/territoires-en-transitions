@@ -23,6 +23,7 @@ import {
   FilterKeys,
   Filters,
   FormFilters,
+  isEmptyFilterValue,
   PrioriteOrNot,
   StatutOrNot,
   WITH,
@@ -238,14 +239,6 @@ const emptyFilters = Object.keys(searchParametersParser).reduce((acc, key) => {
   return acc;
 }, {} as Record<FilterKeys, null>);
 
-const parameterMustBeNull = (value: any) => {
-  return (
-    value === undefined ||
-    value === '' ||
-    value === false ||
-    (Array.isArray(value) && value.length === 0)
-  );
-};
 export function useFicheFiltersFromUrl(): {
   filters: FormFilters;
   setFilters: (filters: Partial<FormFilters> | null) => void;
@@ -269,7 +262,7 @@ export function useFicheFiltersFromUrl(): {
 
   const setFilters = (filters: Partial<FormFilters> | null) => {
     const sanitizedFilters = mapValues(filters ?? {}, (value: any) => {
-      if (parameterMustBeNull(value)) {
+      if (isEmptyFilterValue(value)) {
         //nuqs expect null values only when a param is not present
         return null;
       }

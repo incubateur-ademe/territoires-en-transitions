@@ -11,12 +11,15 @@ export const AxesFilterDropdown = ({
   onChange,
   disabled,
   dataTest,
+  small,
 }: {
   options: SelectOption[];
   values: number[];
   onChange: (axeIds: number[]) => void;
   disabled?: boolean;
   dataTest?: string;
+  /** Variante compacte */
+  small?: boolean;
 }) => (
   <SelectFilter
     values={values}
@@ -27,5 +30,6 @@ export const AxesFilterDropdown = ({
     disabled={disabled || options.length === 0}
     isSearcheable
     dataTest={dataTest}
+    small={small}
   />
 );

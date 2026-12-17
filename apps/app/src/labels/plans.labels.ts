@@ -301,6 +301,16 @@ export const plansLabels = {
   ficheSupprimerBudgetDescription:
     "Ce budget sera supprimé définitivement de l'action. Souhaitez-vous vraiment supprimer ce budget ?",
 
+  /** Filtres : groupes du panneau « Toutes les actions » */
+  filtresGroupePerimetre: 'Périmètre',
+  filtresGroupeStatutEtCalendrier: 'Statut et calendrier',
+  filtresGroupeActeurs: 'Acteurs',
+  filtresGroupeCategorisation: 'Catégorisation',
+  filtresGroupeIndicateursEtMesures: 'Indicateurs et mesures des référentiels',
+  filtresGroupeBudget: 'Budget',
+  filtresGroupeNotes: 'Notes',
+  filtresActifs: plural({ one: 'filtre actif', other: 'filtres actifs' }),
+
   /** Filtres */
   filtreNoObjectif: 'Sans objectif',
   filtreNoReferent: 'Sans personne élue référente',

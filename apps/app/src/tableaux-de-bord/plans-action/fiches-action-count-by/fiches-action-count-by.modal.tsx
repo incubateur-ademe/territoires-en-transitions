@@ -105,6 +105,7 @@ export const FichesActionCountByModal = ({
         ) : (
           <ToutesLesFichesFiltersForm
             title={appLabels.tdbCreationModulePersonnalise2}
+            className="p-4 lg:p-8"
             filters={{
               ...fromFiltersToFormFilters(filtre),
               ...readonlyFilters,

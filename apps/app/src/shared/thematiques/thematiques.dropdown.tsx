@@ -1,7 +1,7 @@
 import { useGetThematiqueOptions } from '@/app/shared/thematiques/use-get-thematique-and-sous-thematique-options';
-import { SelectFilter, SelectMultipleProps } from '@tet/ui';
+import { SelectFilter, SelectFilterProps } from '@tet/ui';
 
-type Props = Omit<SelectMultipleProps, 'values' | 'onChange' | 'options'> & {
+type Props = Omit<SelectFilterProps, 'values' | 'onChange' | 'options'> & {
   values?: number[];
   onChange: (selectedThematiqueIds: number[]) => void;
 };

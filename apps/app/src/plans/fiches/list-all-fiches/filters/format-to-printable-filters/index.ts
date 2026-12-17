@@ -50,27 +50,29 @@ export const CHECKBOX_FILTERS_KEYS = [
   'noObjectif',
   'noPlan',
   'withSousActionsMatches',
+  'sharedWithCollectivites',
 ] as const;
 export type CheckboxFilterKeys = (typeof CHECKBOX_FILTERS_KEYS)[number];
 export const filtersByCheckboxProperties: Record<
   CheckboxFilterKeys,
-  { onlyShowCategory: boolean; defaultValue: boolean }
+  { onlyShowCategory: boolean }
 > = {
-  noPilote: { onlyShowCategory: true, defaultValue: false },
-  ameliorationContinue: { onlyShowCategory: true, defaultValue: false },
-  restreint: { onlyShowCategory: true, defaultValue: false },
-  noServicePilote: { onlyShowCategory: true, defaultValue: false },
-  noStatut: { onlyShowCategory: true, defaultValue: false },
-  noPriorite: { onlyShowCategory: true, defaultValue: false },
-  noReferent: { onlyShowCategory: true, defaultValue: false },
-  doesBelongToSeveralPlans: { onlyShowCategory: true, defaultValue: false },
-  noTag: { onlyShowCategory: true, defaultValue: false },
-  noThematique: { onlyShowCategory: true, defaultValue: false },
-  noTitre: { onlyShowCategory: true, defaultValue: false },
-  noDescription: { onlyShowCategory: true, defaultValue: false },
-  noObjectif: { onlyShowCategory: true, defaultValue: false },
-  noPlan: { onlyShowCategory: true, defaultValue: false },
-  withSousActionsMatches: { onlyShowCategory: true, defaultValue: false },
+  noPilote: { onlyShowCategory: true },
+  ameliorationContinue: { onlyShowCategory: true },
+  restreint: { onlyShowCategory: true },
+  noServicePilote: { onlyShowCategory: true },
+  noStatut: { onlyShowCategory: true },
+  noPriorite: { onlyShowCategory: true },
+  noReferent: { onlyShowCategory: true },
+  doesBelongToSeveralPlans: { onlyShowCategory: true },
+  noTag: { onlyShowCategory: true },
+  noThematique: { onlyShowCategory: true },
+  noTitre: { onlyShowCategory: true },
+  noDescription: { onlyShowCategory: true },
+  noObjectif: { onlyShowCategory: true },
+  noPlan: { onlyShowCategory: true },
+  withSousActionsMatches: { onlyShowCategory: true },
+  sharedWithCollectivites: { onlyShowCategory: true },
 };
 
 const periodRelatedKeys: FilterKeys[] = [
@@ -211,13 +213,8 @@ const createDefaultFilterCategory = (
   value: any,
   getFilterValuesWithLabels: ToFilterValues
 ): FilterCategory<FilterKeys> | null => {
-  /**
-   * Allow to remove filters that are equal to their default value (when a checkbox is not checked by default)
-   */
-  if (
-    isCheckboxFilter(key) &&
-    value === filtersByCheckboxProperties[key].defaultValue
-  ) {
+  // case décochée : pas de filtre
+  if (isCheckboxFilter(key) && value === false) {
     return null;
   }
 
