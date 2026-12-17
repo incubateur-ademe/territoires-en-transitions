@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { excludeConfidentielRow } from '@tet/backend/collectivites/documents/confidentiel.utils';
 import { annexeTable } from '@tet/backend/collectivites/documents/models/annexe.table';
 import { bibliothequeFichierTable } from '@tet/backend/collectivites/documents/models/bibliotheque-fichier.table';
+import { getVisibleAnnexesCondition } from '@tet/backend/plans/fiches/fiche-annexes/fiche-annexes.repository';
 import { ficheActionBudgetTable } from '@tet/backend/plans/fiches/fiche-action-budget/fiche-action-budget.table';
 import { ficheActionNoteTable } from '@tet/backend/plans/fiches/fiche-action-note/fiche-action-note.table';
 import { ficheActionSecteurAttributionTable } from '@tet/backend/plans/fiches/fiche-secteurs/fiche-action-secteur-attribution.table';
@@ -388,11 +388,12 @@ export class ListFichesFiltersRepository {
 
   /**
    * Présence (ou absence) d'au moins un document lié à la fiche, en ne
-   * comptant que les documents que l'utilisateur peut voir (cf.
-   * `FicheAnnexesService.listForFiches`).
+   * comptant que les documents que l'utilisateur voit dans l'onglet Documents
+   * de la fiche (même condition de visibilité).
    */
   private getHasDocumentsLiesCondition(
     hasDocumentsLies: boolean | undefined,
+    collectiviteId: number | null,
     {
       canReadDocuments,
       canReadConfidentiel,
@@ -411,11 +412,7 @@ export class ListFichesFiltersRepository {
             eq(annexeTable.ficheId, ficheActionTable.id),
             // sans droit de lecture, aucun document n'est visible
             canReadDocuments ? undefined : sql`false`,
-            excludeConfidentielRow({
-              fichierIdColumn: annexeTable.fichierId,
-              confidentielColumn: bibliothequeFichierTable.confidentiel,
-              canReadConfidentiel,
-            })
+            getVisibleAnnexesCondition({ collectiviteId, canReadConfidentiel })
           )
         )
     );
@@ -916,7 +913,11 @@ export class ListFichesFiltersRepository {
     );
 
     conditions.push(
-      this.getHasDocumentsLiesCondition(filters.hasDocumentsLies, readScope)
+      this.getHasDocumentsLiesCondition(
+        filters.hasDocumentsLies,
+        collectiviteId,
+        readScope
+      )
     );
 
     conditions.push(

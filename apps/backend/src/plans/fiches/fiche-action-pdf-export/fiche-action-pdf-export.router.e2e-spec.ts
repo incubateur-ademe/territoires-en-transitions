@@ -1,4 +1,6 @@
 import { addTestCollectiviteAndUser } from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
+import { seedTestDocument } from '@tet/backend/collectivites/documents/documents.test-fixture';
+import { annexeTable } from '@tet/backend/collectivites/documents/models/annexe.table';
 import {
   getAuthUser,
   getAuthUserFromUserCredentials,
@@ -9,6 +11,9 @@ import {
   YOLO_DODO,
 } from '@tet/backend/test';
 import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
+import { addTestUser } from '@tet/backend/users/users/users.test-fixture';
+import { DatabaseService } from '@tet/backend/utils/database/database.service';
+import { withOnTestFinished } from '@tet/backend/utils/test-fixture.utils';
 import { TrpcRouter } from '@tet/backend/utils/trpc/trpc.router';
 import { CollectiviteRole } from '@tet/domain/users';
 import { allSectionKeys } from '@tet/pdf-components';
@@ -19,6 +24,7 @@ import { createFiche, createFiches, createPlan } from '../fiches.test-fixture';
 import { FICHE_ACTION_PDF_EXPORT_CONFIG } from './fiche-action-pdf-export.config';
 
 let router: TrpcRouter;
+let db: DatabaseService;
 let yoloDodo: AuthenticatedUser;
 let yalaDada: AuthenticatedUser;
 let noPermUser: AuthenticatedUser;
@@ -30,6 +36,7 @@ const MINIMAL_SECTION_KEYS = ['intro'] as const;
 beforeAll(async () => {
   const app = await getTestApp();
   router = await getTestRouter(app);
+  db = await getTestDatabase(app);
   yoloDodo = await getAuthUser(YOLO_DODO);
   yalaDada = await getAuthUser(YALA_DADA);
   noPermUser = getAuthUserFromUserCredentials({
@@ -428,4 +435,62 @@ describe('generatePdf - authorization', () => {
     const buffer = Buffer.from(result.pdf, 'base64');
     expect(buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
   }, 30_000);
+
+  it('in all mode, evaluates the linked documents filter with the documents the user can read', async () => {
+    const { collectivite, user: admin } = await withOnTestFinished(
+      addTestCollectiviteAndUser
+    )(db, { user: { role: CollectiviteRole.ADMIN } });
+    const adminUser = getAuthUserFromUserCredentials(admin);
+    const confidentiel = await seedTestDocument({
+      databaseService: db,
+      collectiviteId: collectivite.id,
+      filename: 'confidentiel.pdf',
+      confidentiel: true,
+    });
+    // les annexes sont supprimées en cascade avec les fiches
+    const {
+      ficheIds: [ficheId],
+    } = await withOnTestFinished(createFiches)({
+      caller: router.createCaller({ user: adminUser }),
+      ficheInputs: [
+        { collectiviteId: collectivite.id, titre: 'Test export - documents' },
+      ],
+    });
+    await db.db.insert(annexeTable).values({
+      fichierId: confidentiel.id,
+      collectiviteId: collectivite.id,
+      ficheId,
+      modifiedBy: admin.id,
+    });
+
+    const exportWithDocumentsLies = (
+      user: AuthenticatedUser,
+      hasDocumentsLies: boolean
+    ) =>
+      router.createCaller({ user }).plans.fiches.generatePdf({
+        mode: 'all',
+        collectiviteId: collectivite.id,
+        filters: { ficheIds: [ficheId], hasDocumentsLies },
+        sections: [...MINIMAL_SECTION_KEYS],
+        notesYears: 'all',
+      });
+
+    // l'admin lit le document confidentiel
+    expect(
+      (await exportWithDocumentsLies(adminUser, true)).includedFicheIds
+    ).toEqual([ficheId]);
+
+    // un visiteur vérifié non membre lit la fiche mais pas le document
+    const { user: visiteur } = await withOnTestFinished(addTestUser)(db, {
+      collectiviteId: null,
+      role: CollectiviteRole.LECTURE,
+    });
+    const visiteurUser = getAuthUserFromUserCredentials(visiteur);
+    expect(
+      (await exportWithDocumentsLies(visiteurUser, false)).includedFicheIds
+    ).toEqual([ficheId]);
+    await expect(exportWithDocumentsLies(visiteurUser, true)).rejects.toThrow(
+      /Aucune fiche/
+    );
+  }, 60_000);
 });

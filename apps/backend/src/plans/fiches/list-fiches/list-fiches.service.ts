@@ -228,7 +228,37 @@ export default class ListFichesService {
     });
   }
 
-  private async getReadableFichesFilters(
+  /**
+   * Identifiants des fiches qui satisfont les filtres, évalués avec ce que
+   * l'utilisateur peut lire (comme la liste), par exemple pour que le filtre
+   * « documents liés » ne compte pas les documents qu'il ne voit pas. Ni les
+   * fiches restreintes ni les droits de lecture des fiches ne sont contrôlés :
+   * c'est à l'appelant de le faire.
+   */
+  async listFicheIdsWithUserReadScope(
+    {
+      collectiviteId,
+      filters = {},
+      queryOptions,
+    }: ListFichesQueryInput & { collectiviteId: number },
+    { user, tx }: FichesReadContext
+  ): Promise<Result<number[], ListFichesQueryError>> {
+    return catchDatabaseFailure(async () => {
+      const { readScope } = await this.getFichesReadScope(
+        { collectiviteId, filters, readsMaskedFields: false },
+        { user, tx }
+      );
+      return this.listFichesRepository.listFicheIdsWithReadScope({
+        collectiviteId,
+        filters,
+        queryOptions,
+        tx,
+        readScope,
+      });
+    });
+  }
+
+  private async getFichesReadScope(
     {
       collectiviteId,
       filters,
@@ -239,7 +269,7 @@ export default class ListFichesService {
       readsMaskedFields: boolean;
     },
     { user, tx }: FichesReadContext
-  ): Promise<ReadableFichesFilters> {
+  ): Promise<{ access: FichesRestreintesAccess; readScope: FichesReadScope }> {
     const isAllowedOnCollectivite = (
       operation: NonReferentielPermissionOperation
     ) =>
@@ -273,6 +303,25 @@ export default class ListFichesService {
       canReadDocuments: readDocuments.success,
       canReadConfidentiel: readConfidentiel.success,
     };
+    return { access, readScope };
+  }
+
+  private async getReadableFichesFilters(
+    {
+      collectiviteId,
+      filters,
+      readsMaskedFields,
+    }: {
+      collectiviteId: number;
+      filters: ListFichesRequestFilters;
+      readsMaskedFields: boolean;
+    },
+    context: FichesReadContext
+  ): Promise<ReadableFichesFilters> {
+    const { access, readScope } = await this.getFichesReadScope(
+      { collectiviteId, filters, readsMaskedFields },
+      context
+    );
 
     const areFichesRestreintesExcluded = access === 'excluded';
     if (areFichesRestreintesExcluded) {

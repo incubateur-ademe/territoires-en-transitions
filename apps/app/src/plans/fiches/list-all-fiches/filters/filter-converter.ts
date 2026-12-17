@@ -7,7 +7,7 @@ import {
   Statut,
   typePeriodeEnumValues,
 } from '@tet/domain/plans';
-import { mapValues } from 'es-toolkit/object';
+import { mapValues, omitBy } from 'es-toolkit/object';
 import {
   createParser,
   parseAsArrayOf,
@@ -132,10 +132,17 @@ export const fromFiltersToFormFilters = (filters: Filters): FormFilters => {
   };
 };
 
-/** Les axes choisis dans le formulaire incluent leurs sous-axes */
+/**
+ * Les axes choisis dans le formulaire incluent leurs sous-axes. Un champ
+ * effacé vaut `''` dans le formulaire : il ne filtre pas.
+ */
 export const fromFormFiltersToFilters = (
-  filters: Partial<FormFilters>
+  formFilters: Partial<FormFilters>
 ): Filters & Pick<ListFichesRequestFilters, 'withSousAxes'> => {
+  const filters = omitBy(
+    formFilters,
+    (value) => (value as unknown) === ''
+  ) as Partial<FormFilters>;
   const { statuts: formStatuts, priorites: formPriorites, ...rest } = filters;
 
   return {

@@ -975,12 +975,13 @@ describe('ListFichesRouter', () => {
 
       const listIdsByDocumentsLies = async (
         user: AuthenticatedUser,
-        hasDocumentsLies: boolean
+        hasDocumentsLies: boolean,
+        collectiviteId = testCollectiviteId
       ) => {
         const { data } = await router
           .createCaller({ user })
           .plans.fiches.listFiches({
-            collectiviteId: testCollectiviteId,
+            collectiviteId,
             filters: { hasDocumentsLies },
           });
         return data.map((f) => f.id);
@@ -1063,6 +1064,47 @@ describe('ListFichesRouter', () => {
         expect(await listIdsByDocumentsLies(visiteurUser, false)).toContain(
           ficheAvecConfidentiel
         );
+      });
+
+      test("Le filtre documents liés ne compte aucun document d'une fiche partagée depuis la collectivité avec qui elle est partagée", async () => {
+        const [fichePartagee] = await createFichesWithAnnexes([
+          { url: 'https://example.com/document', titre: 'Document de test' },
+        ]);
+        const { collectivite: autreCollectivite } = await addTestCollectivite(
+          db
+        );
+        await setUserCollectiviteRole(db, {
+          userId: testUserId,
+          collectiviteId: autreCollectivite.id,
+          role: CollectiviteRole.ADMIN,
+        });
+        // le partage est supprimé en cascade avec la fiche
+        await db.db.insert(ficheActionSharingTable).values({
+          ficheId: fichePartagee,
+          collectiviteId: autreCollectivite.id,
+        });
+        // document joint à la fiche partagée par l'autre collectivité
+        await db.db.insert(annexeTable).values({
+          url: 'https://example.com/document-autre-collectivite',
+          titre: "Document de l'autre collectivité",
+          collectiviteId: autreCollectivite.id,
+          ficheId: fichePartagee,
+          modifiedBy: testUser.id,
+        });
+
+        // la collectivité propriétaire voit son document
+        expect(await listIdsByDocumentsLies(testUser, true)).toContain(
+          fichePartagee
+        );
+
+        // l'onglet Documents de l'autre collectivité ne montre aucun document
+        // d'une fiche dont elle n'est pas propriétaire, pas même le sien
+        expect(
+          await listIdsByDocumentsLies(testUser, true, autreCollectivite.id)
+        ).not.toContain(fichePartagee);
+        expect(
+          await listIdsByDocumentsLies(testUser, false, autreCollectivite.id)
+        ).toContain(fichePartagee);
       });
 
       test('Le filtre documents liés ne voit aucun document sans le droit de lire les documents', async () => {

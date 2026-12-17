@@ -856,6 +856,7 @@ export const ToutesLesFichesFiltersForm = ({
                   options={WITH_OR_WITHOUT_FILTERS_OPTIONS[name]}
                   control={control}
                   disabled={isReadonly(name)}
+                  dataTest={`fiches.filtres.${name}`}
                 />
               ))}
             </FilterGroup>
