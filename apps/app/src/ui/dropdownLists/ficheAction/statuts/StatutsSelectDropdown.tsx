@@ -1,5 +1,5 @@
 import { appLabels } from '@/app/labels/catalog';
-import FicheStatutBadge from '@/app/plans/fiches/show-fiche/components/fiche-statut.badge';
+import { FicheStatutBadge } from '@tet/views';
 import { ficheActionStatutOptions } from '@/app/ui/dropdownLists/listesStatiques';
 import { SizeVariant } from '@tet/design-tokens';
 import { Statut } from '@tet/domain/plans';

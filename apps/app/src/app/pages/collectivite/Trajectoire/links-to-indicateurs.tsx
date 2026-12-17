@@ -3,7 +3,7 @@ import {
   makeCollectiviteIndicateursUrl,
 } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
-import { Dataset } from '@/app/ui/charts/echarts/utils';
+import { Dataset } from '@tet/views';
 import { Button } from '@tet/ui';
 
 type IndicateurWithId = Dataset & {

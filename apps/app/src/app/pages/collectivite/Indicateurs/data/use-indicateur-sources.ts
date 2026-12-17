@@ -1,4 +1,4 @@
-import { PALETTE } from '@/app/ui/charts/echarts';
+import { PALETTE } from '@tet/views';
 import { useQuery } from '@tanstack/react-query';
 import { RouterInput, useTRPC } from '@tet/api';
 import { SOURCES_TRAJECTOIRE } from '@tet/domain/indicateurs';

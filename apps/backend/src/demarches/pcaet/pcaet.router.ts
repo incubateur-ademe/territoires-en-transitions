@@ -24,12 +24,18 @@ import { ListDossiersInstructionRouter } from './list-dossiers-instruction/list-
 import { ListDemarchesPcaetRouter } from './list-demarches-pcaet/list-demarches-pcaet.router';
 import { ListDemarchesCouvrantesRouter } from './list-demarches-couvrantes/list-demarches-couvrantes.router';
 import { ListPublicDemarchesPcaetRouter } from './list-public-demarches-pcaet/list-public-demarches-pcaet.router';
+import { ListVueNationaleRouter } from './list-vue-nationale/list-vue-nationale.router';
+import { GetPagePcaetRouter } from './get-page-pcaet/get-page-pcaet.router';
+import { GetPagePcaetProgrammeRouter } from './get-page-pcaet-programme/get-page-pcaet-programme.router';
+import { GetPagePcaetDocumentsRouter } from './get-page-pcaet-documents/get-page-pcaet-documents.router';
+import { GetResumePcaetCollectiviteRouter } from './get-resume-pcaet-collectivite/get-resume-pcaet-collectivite.router';
 import { GetPublicDemarchePcaetRouter } from './get-public-demarche-pcaet/get-public-demarche-pcaet.router';
 import { GetPublicDiagnosticRouter } from './get-public-diagnostic/get-public-diagnostic.router';
 import { ListContactsRouter } from './list-contacts/list-contacts.router';
 import { ListPlansRouter } from './list-plans/list-plans.router';
 import { PublierDemarchePcaetRouter } from './publier-demarche/publier-demarche.router';
 import { ReferentsPcaetRouter } from './referents/referents-pcaet.router';
+import { CartographieRouter } from './cartographie/cartographie.router';
 import { DemarchePcaetDemoRouter } from './demo/demo.router';
 import { TransmettrePourAvisDemarchePcaetRouter } from './transmettre-pour-avis/transmettre-pour-avis.router';
 import { UpdateDemarchePcaetRouter } from './update-demarche-pcaet/update-demarche-pcaet.router';
@@ -43,6 +49,11 @@ export class PcaetRouter {
     private readonly trpc: TrpcService,
     private readonly listDemarchesPcaetRouter: ListDemarchesPcaetRouter,
     private readonly listPublicDemarchesPcaetRouter: ListPublicDemarchesPcaetRouter,
+    private readonly listVueNationaleRouter: ListVueNationaleRouter,
+    private readonly getPagePcaetRouter: GetPagePcaetRouter,
+    private readonly getPagePcaetProgrammeRouter: GetPagePcaetProgrammeRouter,
+    private readonly getPagePcaetDocumentsRouter: GetPagePcaetDocumentsRouter,
+    private readonly getResumePcaetCollectiviteRouter: GetResumePcaetCollectiviteRouter,
     private readonly listDemarchesCouvrantesRouter: ListDemarchesCouvrantesRouter,
     private readonly getPublicDemarchePcaetRouter: GetPublicDemarchePcaetRouter,
     private readonly getPublicDiagnosticRouter: GetPublicDiagnosticRouter,
@@ -75,6 +86,7 @@ export class PcaetRouter {
     private readonly demarchePcaetExportsRouter: DemarchePcaetExportsRouter,
     private readonly listContactsRouter: ListContactsRouter,
     private readonly referentsPcaetRouter: ReferentsPcaetRouter,
+    private readonly cartographieRouter: CartographieRouter,
     private readonly trackSnapshotRouter: TrackSnapshotRouter,
     private readonly demoRouter: DemarchePcaetDemoRouter
   ) {}
@@ -82,6 +94,11 @@ export class PcaetRouter {
   router = this.trpc.mergeRouters(
     this.listDemarchesPcaetRouter.router,
     this.listPublicDemarchesPcaetRouter.router,
+    this.listVueNationaleRouter.router,
+    this.getPagePcaetRouter.router,
+    this.getPagePcaetProgrammeRouter.router,
+    this.getPagePcaetDocumentsRouter.router,
+    this.getResumePcaetCollectiviteRouter.router,
     this.listDemarchesCouvrantesRouter.router,
     this.getPublicDemarchePcaetRouter.router,
     this.getPublicDiagnosticRouter.router,
@@ -117,6 +134,7 @@ export class PcaetRouter {
       documents: this.pcaetDocumentsRouter.router,
       exports: this.demarchePcaetExportsRouter.router,
       referents: this.referentsPcaetRouter.router,
+      cartographie: this.cartographieRouter.router,
       demo: this.demoRouter.router,
     })
   );

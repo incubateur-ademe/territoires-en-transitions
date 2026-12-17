@@ -15,7 +15,7 @@ import {
 } from '@tet/domain/demarches';
 import { useTrackDemarcheView } from '@/app/demarches/use-demarche-tracker';
 import { Button, cn, Event } from '@tet/ui';
-import { listDiagnosticTabs } from '../../diagnostic/diagnostic.tabs.utils';
+import { listDiagnosticTabs } from '@tet/views';
 import { usePcaetDiagnosticTabQueryState } from '../../diagnostic/use-pcaet-diagnostic-tab-query-state';
 import type { DossierInstructionRef } from '../dossier-instruction-ref';
 import { useDiagnosticInstruction } from './data/use-diagnostic-instruction';
@@ -196,7 +196,6 @@ export const DossierInstructionPage = ({
       {etape === PcaetInstructionPartieEnum.DIAGNOSTIC && (
         <EtapeDiagnosticSection
           dossierRef={dossierRef}
-          demarcheId={dossier.demarcheId}
           showCompletion={isDemarchePcaetEnCours(dossier.status)}
         />
       )}

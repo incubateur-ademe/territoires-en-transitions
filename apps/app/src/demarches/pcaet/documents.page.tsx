@@ -1,11 +1,9 @@
 'use client';
 
-import { DemarcheSection } from '@/app/demarches/components/section';
-import { DocumentsBloc } from '@/app/demarches/components/documents-bloc';
 import { demarchePcaetAutosaveKeys } from '@/app/demarches/pcaet/data/autosave-keys';
 import { DemarcheShell } from '@/app/demarches/components/shell';
 import { getDemarcheParcours } from '@/app/demarches/steps';
-import { DemarcheDocumentsTable } from '@/app/demarches/components/documents.table';
+import { makeRenderDemarcheDocumentUpload } from '@/app/demarches/components/render-demarche-document-upload';
 import { useDemarchePcaet } from '@/app/demarches/pcaet/data/use-demarche';
 import { AvisDeposesList } from '@/app/demarches/pcaet/components/avis-deposes.list';
 import { PROGRAMME_ACTIONS_DOCUMENT_ID } from '@/app/demarches/pcaet/constants';
@@ -37,6 +35,11 @@ import {
   isPublieDemarchePcaetStatus,
 } from '@tet/domain/demarches';
 import { AutosaveBadge, EmptyCard, Event } from '@tet/ui';
+import {
+  DemarcheDocumentsTable,
+  DemarcheSection,
+  DocumentsBloc,
+} from '@tet/views';
 import { notFound } from 'next/navigation';
 import { ComponentProps } from 'react';
 
@@ -213,7 +216,11 @@ export const DemarchePcaetDocumentsPage = () => {
           // Adopté, le dossier ne se complète plus : il se lit.
           hideEmptyRows: isPublieDemarchePcaetStatus(demarche.statut),
           onAddFichier: addFichier,
-          uploadOptionsByDocumentId,
+          renderUpload: makeRenderDemarcheDocumentUpload({
+            demarcheType: demarche.type,
+            config: snapshot.config,
+            uploadOptionsByDocumentId,
+          }),
           onRemoveDocument: removeDocument,
           onToggleCouverture: setCouverture,
           onCreateAdditional: createDocumentAdditional,

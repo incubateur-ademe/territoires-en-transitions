@@ -1,4 +1,4 @@
-import FichePrioriteBadge from '@/app/plans/fiches/show-fiche/components/fiche-priorite.badge';
+import { FichePrioriteBadge } from '@tet/views';
 import PrioritesSelectDropdown from '@/app/ui/dropdownLists/ficheAction/priorites/PrioritesSelectDropdown';
 import { TableCell } from '@tet/ui';
 import { ActionGenericCellProps } from './types';

@@ -18,7 +18,7 @@ import { useState, type ReactNode } from 'react';
 import type { DemarchePcaetCompletion } from '../completion';
 import { getEcheanceAvis, type EcheanceAvisPhase } from '../echeance-avis';
 import { EcheanceAvisInfo, EcheanceAvisMention } from '../echeance-avis.view';
-import { DemarcheCompletionBadge } from './completion.badge';
+import { DemarcheCompletionBadge } from '@tet/views';
 
 import type { DemarchePcaet, DemarchePcaetTopicStatut } from '../types';
 

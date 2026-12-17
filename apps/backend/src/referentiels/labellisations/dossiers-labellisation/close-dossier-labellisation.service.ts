@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { InvalidateVueNationaleCacheService } from '@tet/backend/collectivites/site/invalidate-vue-nationale-cache/invalidate-vue-nationale-cache.service';
 import { PermissionService } from '@tet/backend/users/authorizations/permission.service';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
 import { ServiceSecondArg } from '@tet/backend/utils/nest/service-second-arg.utils';
@@ -33,7 +34,8 @@ import { CloseDossierLabellisationInput } from './dossiers-labellisation.input';
 export class CloseDossierLabellisationService {
   constructor(
     private readonly permissionService: PermissionService,
-    private readonly transactionManager: TransactionManager
+    private readonly transactionManager: TransactionManager,
+    private readonly invalidateVueNationaleCacheService: InvalidateVueNationaleCacheService
   ) {}
 
   async closeDossier(
@@ -48,7 +50,7 @@ export class CloseDossierLabellisationService {
       return isAllowed;
     }
 
-    return this.transactionManager.executeSingle(async (tx) => {
+    const result = await this.transactionManager.executeSingle(async (tx) => {
       // Audit verrouillé puis lu dans la transaction : deux décisions
       // simultanées sur le même audit ne passent pas toutes les deux la garde.
       // Verrou à part : avec la jointure, Drizzle qualifie `FOR UPDATE OF` du
@@ -165,6 +167,11 @@ export class CloseDossierLabellisationService {
         }
       }
     });
+
+    if (result.success && input.decision !== 'clore') {
+      await this.invalidateVueNationaleCacheService.invalidate();
+    }
+    return result;
   }
 
   private async getPostAuditScores(auditId: number, tx: Transaction) {

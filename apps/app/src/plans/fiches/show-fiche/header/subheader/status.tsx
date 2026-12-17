@@ -1,4 +1,4 @@
-import FicheStatutBadge from '@/app/plans/fiches/show-fiche/components/fiche-statut.badge';
+import { FicheStatutBadge } from '@tet/views';
 import { useFicheContext } from '@/app/plans/fiches/show-fiche/context/fiche-context';
 import { ficheActionStatutOptions } from '@/app/ui/dropdownLists/listesStatiques';
 import { isStatut, Statut } from '@tet/domain/plans';

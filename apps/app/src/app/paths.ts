@@ -195,6 +195,18 @@ export const makeReferentsPcaetUrl = ({
     collectiviteId.toString()
   );
 
+const cartographiePcaetPath = `${collectivitePath}/cartographie-pcaet`;
+
+export const makeCartographiePcaetUrl = ({
+  collectiviteId,
+}: {
+  collectiviteId: number;
+}) =>
+  cartographiePcaetPath.replace(
+    `:${collectiviteParam}`,
+    collectiviteId.toString()
+  );
+
 const demandeAvisParam = 'demandeAvisId';
 
 /**

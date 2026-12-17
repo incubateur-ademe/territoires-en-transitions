@@ -59,6 +59,7 @@
     "@tet/domain": "workspace:*",
     "@tet/pdf-components": "workspace:*",
     "@tet/ui": "workspace:*",
+    "@tet/views": "workspace:*",
     "@trpc/client": "11.8.1",
     "@trpc/server": "11.8.1",
     "@trpc/tanstack-react-query": "11.8.1",

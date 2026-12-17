@@ -1,7 +1,6 @@
 import { appLabels } from '@/app/labels/catalog';
-import FicheStatutBadge from '@/app/plans/fiches/show-fiche/components/fiche-statut.badge';
+import { FicheStatutBadge, ReactECharts } from '@tet/views';
 import { getChartOption } from '@/app/tableaux-de-bord/plans-action/fiches-action-count-by/utils/get-chart-option';
-import { ReactECharts } from '@/app/ui/charts/echarts/ReactECharts';
 import { SANS_STATUT_LABEL, Statut } from '@tet/domain/plans';
 import { Tooltip } from '@tet/ui';
 

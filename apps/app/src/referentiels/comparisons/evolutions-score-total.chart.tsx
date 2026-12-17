@@ -2,11 +2,7 @@ import { escape as escapeHtml, round } from 'es-toolkit';
 import { actionAvancementColors } from '@/app/app/theme';
 import { appLabels } from '@/app/labels/catalog';
 import { getTextFormattedDate } from '@/app/utils/formatUtils';
-import {
-  EChartsOption,
-  ReactECharts,
-  TOOLBOX_BASE,
-} from '@/app/ui/charts/echarts';
+import { EChartsOption, ReactECharts, getToolboxBase } from '@tet/views';
 import {
   ReferentielId,
   SnapshotJalon,
@@ -268,12 +264,12 @@ export const ScoreTotalEvolutionsChart = ({
     ],
     toolbox: isDownloadable
       ? {
-          ...TOOLBOX_BASE,
+          ...getToolboxBase(),
           top: 1,
           right: 3,
           feature: {
             saveAsImage: {
-              ...TOOLBOX_BASE.feature.saveAsImage,
+              ...getToolboxBase().feature.saveAsImage,
               name: `${referentielId}_referentiel_progression-total`,
             },
           },

@@ -1,7 +1,9 @@
 import { getUpdatedMetadata } from '@/site/src/utils/getUpdatedMetadata';
 import { isPcaetLaunched } from '@/site/src/utils/is-pcaet-launched';
+import { isPcaetPublicLaunched } from '@/site/src/utils/is-pcaet-public-launched';
 import { Metadata, ResolvingMetadata } from 'next';
 import { notFound } from 'next/navigation';
+import { DemarchePcaetConsultationSection } from './demarche-pcaet-consultation.section';
 import { DemarchePcaetCTASection } from './demarche-pcaet-cta.section';
 import { DemarchePcaetDemoSection } from './demarche-pcaet-demo.section';
 import { DemarchePcaetEtapesSection } from './demarche-pcaet-etapes.section';
@@ -35,9 +37,12 @@ const DemarchePcaetPage = async () => {
     notFound();
   }
 
+  const pcaetPublicLaunched = await isPcaetPublicLaunched();
+
   return (
     <>
-      <DemarchePcaetHeroSection />
+      <DemarchePcaetHeroSection hasSeparator={!pcaetPublicLaunched} />
+      {pcaetPublicLaunched && <DemarchePcaetConsultationSection />}
       <DemarchePcaetEtapesSection etapes={DEPOT_ETAPES} />
       <DemarchePcaetDemoSection />
       <DemarchePcaetFAQSection />

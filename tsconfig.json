@@ -9,6 +9,9 @@
       "path": "./packages/ui"
     },
     {
+      "path": "./packages/views"
+    },
+    {
       "path": "./packages/domain"
     },
     {

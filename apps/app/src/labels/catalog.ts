@@ -2,6 +2,7 @@ import { ENV } from '@tet/api/environmentVariables';
 import { ReferentielId } from '@tet/domain/referentiels';
 import { plural } from '@tet/ui/labels/plural';
 import { APP_BASE_URL } from '@tet/ui/utils/constants';
+import { viewsLabels } from '@tet/views';
 import { collectivitesLabels } from './collectivites.labels';
 import { demarchesLabels } from './demarches.labels';
 import { indicateursLabels } from './indicateurs.labels';
@@ -25,6 +26,7 @@ const formatsSupportes = plural({
 });
 
 export const appLabels = {
+  ...viewsLabels,
   ...sharedLabels,
   ...collectivitesLabels,
   ...demarchesLabels,
@@ -1108,7 +1110,6 @@ export const appLabels = {
   scoreRealiseLabel: 'Score réalisé :',
   dateDerniereLabellisation: 'Date de la dernière labellisation :',
   mutationSuccess: 'Modification enregistrée',
-  mutationError: "Erreur lors de l'enregistrement",
   comptesAssocies: 'Vos comptes ont été associés.',
   mutationErreurReseauSauvegarde:
     "La connexion réseau semble être interrompue. Vos données ne peuvent pas être sauvegardées pour l'instant. Veuillez attendre que votre connexion soit rétablie pour utiliser l'application.",
@@ -1478,7 +1479,6 @@ export const appLabels = {
 
   instructionTitre: 'Suivi des demandes d’avis',
   uneErreurEstSurvenue: 'Une erreur est survenue',
-  indicateurValeursGrille: 'Valeurs des indicateurs',
   indicateurCellule: (rowLabel: string, year: number): string =>
     `${rowLabel}, ${year}`,
   indicateurCelluleChamp: (
@@ -1491,14 +1491,8 @@ export const appLabels = {
   indicateurReordonnerCible: (cible: string): string => `Réordonner ${cible}`,
   indicateurReinitialiserOrdre: "Réinitialiser l'ordre",
   indicateurOrdreReinitialise: 'Ordre réinitialisé',
-  indicateurAnneeReferenceAbbreviation: 'réf.',
-  indicateurAnneeReferenceChamp: 'Année de référence',
-  indicateurAnneeReferencePlaceholder: 'année de référence',
   indicateurAnneeOptionnelleAbbreviation: 'opt.',
   indicateurAnneeOptionnelleChamp: 'Année optionnelle',
-  indicateurValeurRequise: 'Requis',
-  pcaetDiagnosticIndicateurValeurRequiseAide:
-    "Les champs marqués d'une étoile sont requis.",
   indicateurAjouterAnnee: 'Ajouter une année',
   indicateurAjouterAnneeChamp: 'Année',
   /** Une même année peut porter un résultat et un objectif : le message ne dit
@@ -1507,14 +1501,11 @@ export const appLabels = {
   indicateurAnneeSupprimee: 'Année supprimée',
   indicateurAnneeInvalide: (min: number, max: number): string =>
     `Saisissez une année entre ${min} et ${max}.`,
-  indicateurAnneeDejaPresente: 'Cette année est déjà affichée.',
   indicateurRetirerAnnee: (year: number): string => `Retirer l'année ${year}`,
   indicateurRetirerAnneeTitre: 'Retirer cette année ?',
   indicateurRetirerAnneeMessage:
     'Les valeurs saisies restent enregistrées et réapparaîtront si vous rajoutez cette année.',
   indicateurRetirerAnneeConfirmer: 'Retirer',
-  indicateurAnneeReferenceInvalide: (min: number, max: number): string =>
-    `Saisissez une année entre ${min} et ${max}.`,
   indicateurColonneAnnee: 'colonne année',
   indicateurLigne: 'ligne',
   indicateurGroupe: 'groupe',

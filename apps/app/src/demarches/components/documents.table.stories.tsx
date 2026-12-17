@@ -5,7 +5,8 @@ import type {
   DemarcheDocumentDepose,
   DemarcheDocumentsConfig,
 } from '@tet/domain/demarches';
-import { DemarcheDocumentsTable } from './documents.table';
+import { DemarcheDocumentsTable } from '@tet/views';
+import { makeRenderDemarcheDocumentUpload } from './render-demarche-document-upload';
 
 const config: DemarcheDocumentsConfig = {
   additionalAmont: true,
@@ -110,6 +111,10 @@ const meta: Meta<typeof DemarcheDocumentsTable> = {
     documents,
     documentsAdditional,
     coverage: [],
+    renderUpload: makeRenderDemarcheDocumentUpload({
+      demarcheType: 'pcaet',
+      config,
+    }),
     onAddFichier: () => undefined,
     onRemoveDocument: () => undefined,
     onToggleCouverture: () => undefined,

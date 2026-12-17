@@ -1,6 +1,7 @@
 import { usePathname } from 'next/navigation';
 
 import { homePath, makeDemandesAvisUrl } from '@/app/app/paths';
+import { useCartographieAccess } from '@/app/demarches/pcaet/cartographie/data/use-cartographie-access';
 import { useReferentsAccess } from '@/app/demarches/pcaet/referents/data/use-referents-access';
 import { useCanReadDemarchesPcaet } from '@/app/demarches/pcaet/use-is-enabled';
 import { useIsPriorisationEnabled } from '@/app/collectivites/priorisation-leviers/use-is-priorisation-enabled';
@@ -35,6 +36,13 @@ export const useHeaderNav = () => {
     enabled:
       collectivite?.collectiviteType === collectiviteTypeEnum.SERVICE_NATIONAL,
   });
+  const cartographieAccess = useCartographieAccess({
+    collectiviteId: collectivite?.collectiviteId ?? 0,
+    enabled:
+      collectivite?.collectiviteType ===
+        collectiviteTypeEnum.SERVICE_NATIONAL ||
+      collectivite?.collectiviteType === collectiviteTypeEnum.DREAL,
+  });
 
   const rootUrl = collectivite
     ? isServiceDeconcentre(collectivite.collectiviteType)
@@ -53,6 +61,7 @@ export const useHeaderNav = () => {
       isDemarchePcaetEnabled,
       isPriorisationEnabled,
       canReadReferentsPcaet: referentsAccess.canRead,
+      canReadCartographiePcaet: cartographieAccess.canRead,
     }),
     secondaryNav: makeSecondaryNav({
       user,

@@ -1,5 +1,7 @@
-import { IndicateurHeaderTitleCell } from '@/app/indicateurs/valeurs/grid/indicateur-title.header-cell';
-import { IndicateurValeurPeriodeHeaderCell } from '@/app/indicateurs/valeurs/grid/indicateur-valeur-periode.header-cell';
+import {
+  IndicateurHeaderTitleCell,
+  IndicateurValeurPeriodeHeaderCell,
+} from '@tet/views';
 import { appLabels } from '@/app/labels/catalog';
 import {
   IndicateurPeriodes,

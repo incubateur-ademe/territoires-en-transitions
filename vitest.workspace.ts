@@ -6,5 +6,6 @@ export default [
   'packages/domain/vitest.config.mts',
   'packages/ui/vitest.config.mts',
   'packages/ui/vitest.storybook.config.mts',
+  'packages/views/vitest.config.mts',
   'packages/pdf-components/vitest.config.mts',
 ];

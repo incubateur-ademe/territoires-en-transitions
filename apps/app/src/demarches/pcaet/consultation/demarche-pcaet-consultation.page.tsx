@@ -1,11 +1,13 @@
 'use client';
 
 import { useDownloadDocument } from '@/app/collectivites/documents/data/use-download-document';
-import { DemarcheDocumentsTable } from '@/app/demarches/components/documents.table';
-import { DocumentsBloc } from '@/app/demarches/components/documents-bloc';
-import { DemarcheSection } from '@/app/demarches/components/section';
-import { PlansContenu } from '@/app/demarches/pcaet/components/plans-contenu';
-import { DiagnosticTabs } from '@/app/demarches/pcaet/diagnostic/diagnostic.tabs';
+import {
+  DemarcheDocumentsTable,
+  DemarcheSection,
+  DocumentsBloc,
+} from '@tet/views';
+import { DemarchePlansContenu } from '@/app/demarches/pcaet/components/demarche-plans-contenu';
+import { PcaetDiagnosticTabs } from '@/app/demarches/pcaet/diagnostic/pcaet-diagnostic.tabs';
 import {
   DEMARCHE_SECTION_KEYS,
   type DemarcheSectionKey,
@@ -135,7 +137,7 @@ export const DemarchePcaetConsultationPage = ({
           title={appLabels.instructionDossierEtapePlan}
           description={appLabels.instructionDossierEtapePlanDescription}
         >
-          <PlansContenu
+          <DemarchePlansContenu
             plans={data.plans}
             emptyTitle={appLabels.instructionDossierPlanAucun}
             dataTestPrefix="demarches.pcaet.consultation"
@@ -162,13 +164,11 @@ const DiagnosticSection = ({
   });
 
   return (
-    <DiagnosticTabs
-      demarcheId={demarcheId}
+    <PcaetDiagnosticTabs
       diagnostic={data ?? null}
       isLoading={isLoading}
       isError={isError}
       onRetry={() => refetch()}
-      isReadonly
       showCompletion={isDemarchePcaetEnCours(status)}
       title={appLabels.instructionDossierEtapeDiagnostic}
       description={appLabels.instructionDossierEtapeDiagnosticDescription}

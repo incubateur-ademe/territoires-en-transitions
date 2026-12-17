@@ -302,6 +302,20 @@ export const backendConfigurationSchema = z
       .describe(
         "Clé TeT de l'API Communs (Authorization: Bearer), pour les secteurs réglementaires des fiches"
       ),
+    // Optionnelles : sans elles, le cache de la vue nationale du site expire
+    // seul au bout d'une heure.
+    SITE_URL: z
+      .url()
+      .optional()
+      .describe(
+        'Url du site public (ex : https://territoiresentransitions.fr), pour vider le cache de la vue nationale'
+      ),
+    SITE_REVALIDATE_SECRET: z
+      .string()
+      .optional()
+      .describe(
+        'Secret partagé avec le site (Authorization: Bearer) pour vider le cache de la vue nationale'
+      ),
     // Serveur MCP (utils/mcp) : optionnelle, le backend démarre sans elle ;
     // les outils analytiques répondent alors ANALYTICS_DATABASE_NOT_CONFIGURED.
     ANALYTICS_DATABASE_URL: z

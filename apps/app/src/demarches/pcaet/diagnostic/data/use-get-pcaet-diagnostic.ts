@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { RouterOutput, useTRPC } from '@tet/api';
 import { useCollectiviteId } from '@tet/api/collectivites';
-import { listDiagnosticTabs } from '../diagnostic.tabs.utils';
+import { listDiagnosticTabs } from '@tet/views';
 
 export type PcaetDiagnostic =
   RouterOutput['demarches']['pcaet']['diagnostic']['get'];

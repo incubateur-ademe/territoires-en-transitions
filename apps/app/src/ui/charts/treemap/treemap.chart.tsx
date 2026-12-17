@@ -1,10 +1,10 @@
 import {
-  CHART_FONT_FAMILY,
+  getChartFontFamily,
   EChartsOption,
   ReactECharts,
-} from '@/app/ui/charts/echarts';
+  useResizeGraphOnContainerSizeUpdate,
+} from '@tet/views';
 import { renderToString } from '@/app/ui/charts/echarts/renderToString';
-import { useResizeGraphOnContainerSizeUpdate } from '@/app/ui/charts/echarts/use-resize-graph-on-container-size-update';
 import { readCaption } from '@/app/ui/charts/matrix/read-children';
 import { cn, preset } from '@tet/ui';
 import type { TreemapSeriesOption } from 'echarts/charts';
@@ -216,7 +216,7 @@ const buildOption = <
   selectedTileId?: TTileId;
   hoveredNodeByKey: ReadonlyMap<string, HoveredNode<TIntensity, TGroupId>>;
 }): EChartsOption => ({
-  textStyle: { fontFamily: CHART_FONT_FAMILY },
+  textStyle: { fontFamily: getChartFontFamily() },
   tooltip: {
     trigger: 'item',
     confine: true,

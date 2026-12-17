@@ -53,4 +53,13 @@ if [ "${RUN_MIGRATIONS:-}" = "true" ]; then
   fi
 fi
 
+if [ "${ENV_NAME:-}" = "preview" ] && [ -n "${SUPABASE_DATABASE_URL:-}" ]; then
+  psql "$SUPABASE_DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f preview-recette.sql ||
+    echo "Preview : données de recette non chargées." >&2
+  psql "$SUPABASE_DATABASE_URL" -v ON_ERROR_STOP=1 \
+    -c 'refresh materialized view stats.collectivite' \
+    -c 'refresh materialized view site_labellisation' ||
+    echo "Preview : site_labellisation non rafraîchie." >&2
+fi
+
 exec node dist/main.js

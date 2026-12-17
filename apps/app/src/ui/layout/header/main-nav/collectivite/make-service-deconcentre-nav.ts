@@ -1,4 +1,5 @@
 import {
+  makeCartographiePcaetUrl,
   makeCollectiviteUsersUrl,
   makeDemandesAvisUrl,
   makeReferentsPcaetUrl,
@@ -14,10 +15,12 @@ export const makeServiceDeconcentreNav = ({
   user,
   currentCollectivite,
   canReadReferentsPcaet,
+  canReadCartographiePcaet,
 }: {
   user: UserWithRolesAndPermissions;
   currentCollectivite: CollectiviteCurrent;
   canReadReferentsPcaet: boolean;
+  canReadCartographiePcaet: boolean;
 }): HeaderProps['mainNav'] => {
   const { collectiviteId } = currentCollectivite;
 
@@ -37,15 +40,22 @@ export const makeServiceDeconcentreNav = ({
     ],
     endItems: filterNavItems([
       {
-        isVisible: canReadReferentsPcaet,
+        isVisible: canReadReferentsPcaet || canReadCartographiePcaet,
         children: appLabels.referentsPcaetMenuConfiguration,
         icon: 'settings-3-line',
         dataTest: 'nav-configuration',
         links: [
           {
+            isVisible: canReadReferentsPcaet,
             children: appLabels.referentsPcaetTitre,
             dataTest: 'nav-referents-pcaet',
             href: makeReferentsPcaetUrl({ collectiviteId }),
+          },
+          {
+            isVisible: canReadCartographiePcaet,
+            children: appLabels.cartographiePcaetTitre,
+            dataTest: 'nav-cartographie-pcaet',
+            href: makeCartographiePcaetUrl({ collectiviteId }),
           },
         ],
       },

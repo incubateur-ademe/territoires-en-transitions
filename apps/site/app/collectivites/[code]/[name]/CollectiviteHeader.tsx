@@ -27,6 +27,7 @@ type CollectiviteHeaderProps = {
     logo?: StrapiMedia;
     annuaireUrl: string | null;
   };
+  compact?: boolean;
 };
 
 const CollectiviteHeader = ({
@@ -44,16 +45,26 @@ const CollectiviteHeader = ({
     logo,
     annuaireUrl,
   },
+  compact = false,
 }: CollectiviteHeaderProps) => {
+  const hauteurCouverture = compact ? 'h-[200px]' : 'h-[314px]';
   return (
     <div className="flex flex-col md:rounded-[10px] bg-primary-7">
-      <div className="relative w-full h-[314px] overflow-hidden md:rounded-t-[10px]">
+      <div
+        className={classNames(
+          'relative w-full overflow-hidden md:rounded-t-[10px]',
+          hauteurCouverture
+        )}
+      >
         {couverture ? (
           <StrapiImage
             media={couverture}
             sizes={COUVERTURE_SIZES}
             className="object-cover object-center h-full w-full"
-            containerClassName="h-[314px] w-full overflow-hidden"
+            containerClassName={classNames(
+              'w-full overflow-hidden',
+              hauteurCouverture
+            )}
             caption
             priority
           />
@@ -98,13 +109,20 @@ const CollectiviteHeader = ({
       </div>
 
       {/* Texte de présentation de la collectivité */}
-      <div className="py-10 px-8 md:p-16 flex justify-between relative">
+      <div
+        className={classNames('flex justify-between relative', {
+          'py-10 px-8 md:p-16': !compact,
+          'py-8 px-6 md:px-10 gap-6': compact,
+        })}
+      >
         <div>
           {/* Nom de la collectivité */}
           <h1
             className={classNames(
-              'text-grey-1 text-[25px] lg:text-[46px] leading-[30px] lg:leading-[48px] mb-3',
+              'text-grey-1 text-[25px] leading-[30px] mb-3',
               {
+                'lg:text-[46px] lg:leading-[48px]': !compact,
+                'lg:text-[36px] lg:leading-[44px]': compact,
                 'pb-0.5 hover:p-0 hover:border-b-2 flex items-end gap-2 w-fit':
                   !!annuaireUrl,
               }
@@ -185,7 +203,10 @@ const CollectiviteHeader = ({
             <StrapiImage
               media={logo}
               sizes="250px"
-              className="bg-white max-h-[70px] sm:max-h-[100px] lg:max-h-[150px] w-auto"
+              className={classNames(
+                'bg-white max-h-[70px] sm:max-h-[100px] w-auto',
+                compact ? 'lg:max-h-[100px]' : 'lg:max-h-[150px]'
+              )}
               containerClassName="h-fit w-fit"
             />
           </div>

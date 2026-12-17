@@ -1,7 +1,7 @@
 'use client';
 
 import { appLabels } from '@/app/labels/catalog';
-import { JaugeBar } from '@/app/plans/shared/jauge/jauge.bar';
+import { JaugeBar } from '@tet/views';
 import { Alert, Icon } from '@tet/ui';
 import { useRef } from 'react';
 import { AvancementInfoTooltip } from '../avancement-info.tooltip';

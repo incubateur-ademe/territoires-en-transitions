@@ -626,6 +626,7 @@ services:
       # Page Démarche PCAET visible en local ; en prod, elle reste masquée tant
       # que la variable n'est pas posée sur l'hébergeur.
       PCAET_LAUNCHED: ${PCAET_LAUNCHED:-true}
+      PCAET_PUBLIC_LAUNCHED: ${PCAET_PUBLIC_LAUNCHED:-false}
     depends_on:
       <<: *app-depends
       strapi: { condition: service_started }

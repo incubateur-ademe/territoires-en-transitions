@@ -9,7 +9,7 @@ import { useEditState } from '../use-edit-state';
 import { useOpenPreuve } from '../use-open-preuve';
 import { DocumentLastModified } from '../document-last-modified';
 import { DocumentTitle } from '../document-title';
-import { MissingFileBadge } from '../missing-file.badge';
+import { MissingFileBadge } from '@tet/views';
 import { Actions, DocumentCardActions } from './actions';
 import { CommentBlock, Duplicate, Identifier, VisitDate } from './content';
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { DiagnosticTabs } from '@/app/demarches/pcaet/diagnostic/diagnostic.tabs';
+import { PcaetDiagnosticTabs } from '@/app/demarches/pcaet/diagnostic/pcaet-diagnostic.tabs';
 import { DownloadDemarcheExportButton } from '@/app/demarches/pcaet/exports/download-demarche-export.button';
 import { appLabels } from '@/app/labels/catalog';
 import type { DossierInstructionRef } from '../dossier-instruction-ref';
@@ -17,24 +17,20 @@ import { useDiagnosticInstruction } from './data/use-diagnostic-instruction';
  */
 export const EtapeDiagnosticSection = ({
   dossierRef,
-  demarcheId,
   showCompletion,
 }: {
   dossierRef: DossierInstructionRef;
-  demarcheId: number;
   showCompletion: boolean;
 }) => {
   const { diagnostic, isLoading, isError, refetch } =
     useDiagnosticInstruction(dossierRef);
 
   return (
-    <DiagnosticTabs
-      demarcheId={demarcheId}
+    <PcaetDiagnosticTabs
       diagnostic={diagnostic ?? null}
       isLoading={isLoading}
       isError={isError}
       onRetry={() => refetch()}
-      isReadonly
       showCompletion={showCompletion}
       title={appLabels.instructionDossierEtapeDiagnostic}
       description={appLabels.instructionDossierEtapeDiagnosticDescription}

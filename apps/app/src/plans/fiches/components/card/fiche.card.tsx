@@ -5,8 +5,7 @@ import {
 } from '@/app/plans/fiches/list-all-fiches/data/use-list-fiches';
 import { isFicheEditableByCollectiviteUser } from '@/app/plans/fiches/share-fiche/share-fiche.utils';
 import { getFicheActionPlanForCollectivite } from '@/app/plans/fiches/shared/fiche-action-plans.utils';
-import FichePrioriteBadge from '@/app/plans/fiches/show-fiche/components/fiche-priorite.badge';
-import FicheStatutBadge from '@/app/plans/fiches/show-fiche/components/fiche-statut.badge';
+import { FichePrioriteBadge, FicheStatutBadge } from '@tet/views';
 import ListWithTooltip from '@/app/ui/lists/ListWithTooltip';
 import { getModifiedSince } from '@/app/utils/formatUtils';
 import { generateTitle } from '@/app/utils/generate-title';

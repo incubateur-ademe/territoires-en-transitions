@@ -1,5 +1,5 @@
 import { appLabels } from '@/app/labels/catalog';
-import { JaugeBar } from '@/app/plans/shared/jauge/jauge.bar';
+import { JaugeBar } from '@tet/views';
 import { isJaugeFigee, Statut } from '@tet/domain/plans';
 import { Tooltip } from '@tet/ui';
 import { JSX } from 'react';

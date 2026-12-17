@@ -1,7 +1,7 @@
 'use client';
 
-import { DemarcheSection } from '@/app/demarches/components/section';
-import { PlansContenu } from '@/app/demarches/pcaet/components/plans-contenu';
+import { DemarcheSection } from '@tet/views';
+import { DemarchePlansContenu } from '@/app/demarches/pcaet/components/demarche-plans-contenu';
 import { DownloadDemarcheExportButton } from '@/app/demarches/pcaet/exports/download-demarche-export.button';
 import { appLabels } from '@/app/labels/catalog';
 import type { RouterOutput } from '@tet/api';
@@ -34,7 +34,7 @@ export const EtapePlanSection = ({
       ) : null
     }
   >
-    <PlansContenu
+    <DemarchePlansContenu
       plans={plans}
       emptyTitle={appLabels.instructionDossierPlanAucun}
       dataTestPrefix="demarches.pcaet.instruction"

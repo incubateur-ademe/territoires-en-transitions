@@ -1,4 +1,4 @@
-import type { TimeAxisOptions } from '@/app/ui/charts/echarts/utils';
+import type { TimeAxisOptions } from '@tet/views';
 import { appLabels } from '@/app/labels/catalog';
 import {
   getIndicateurPeriodPresentation as getSharedIndicateurPeriodPresentation,

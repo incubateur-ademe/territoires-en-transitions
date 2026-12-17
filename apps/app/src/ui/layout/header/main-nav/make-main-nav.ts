@@ -13,6 +13,7 @@ export const makeMainNav: MakeMainNav = ({
   isDemarchePcaetEnabled,
   isPriorisationEnabled,
   canReadReferentsPcaet = false,
+  canReadCartographiePcaet = false,
 }) => {
   const hasToCompleteRegistration =
     !hasRole(user, PlatformRole.VERIFIED) && user.collectivites.length === 0;
@@ -34,6 +35,7 @@ export const makeMainNav: MakeMainNav = ({
         user,
         currentCollectivite,
         canReadReferentsPcaet,
+        canReadCartographiePcaet,
       });
     }
 

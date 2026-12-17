@@ -1,11 +1,11 @@
 import ChartLegend from '@/app/ui/charts/ChartLegend';
 import {
-  CHART_FONT_FAMILY,
+  getChartFontFamily,
   EChartsOption,
   ReactECharts,
-} from '@/app/ui/charts/echarts';
+  useResizeGraphOnContainerSizeUpdate,
+} from '@tet/views';
 import { renderToString } from '@/app/ui/charts/echarts/renderToString';
-import { useResizeGraphOnContainerSizeUpdate } from '@/app/ui/charts/echarts/use-resize-graph-on-container-size-update';
 import { readCaption } from '@/app/ui/charts/matrix/read-children';
 import { preset } from '@tet/ui';
 import type { BarSeriesOption } from 'echarts/charts';
@@ -81,7 +81,7 @@ const buildOption = <TStatus extends string>({
   tooltipHint?: string;
   selectedBarId: string | undefined;
 }): EChartsOption => ({
-  textStyle: { fontFamily: CHART_FONT_FAMILY },
+  textStyle: { fontFamily: getChartFontFamily() },
   tooltip: {
     trigger: 'item',
     confine: true,
@@ -169,7 +169,8 @@ const StatusBarChart = <TStatus extends string>({
   useResizeGraphOnContainerSizeUpdate({ containerRef: plotRef });
   const caption = readCaption(children);
   const option = useMemo(
-    () => buildOption({
+    () =>
+      buildOption({
         data,
         statusScale,
         formatValue,

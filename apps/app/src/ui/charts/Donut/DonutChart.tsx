@@ -1,5 +1,8 @@
-import { ReactECharts, type EChartsOption } from '@/app/ui/charts/echarts';
-import { CHART_FONT_FAMILY } from '@/app/ui/charts/echarts/constants';
+import {
+  getChartFontFamily,
+  ReactECharts,
+  type EChartsOption,
+} from '@tet/views';
 import { renderToString } from '@/app/ui/charts/echarts/renderToString';
 import { getDataColor } from '@/app/ui/charts/utils';
 import { cn } from '@tet/ui/utils/cn';
@@ -64,7 +67,7 @@ const DonutChart = ({
       : `${Math.round(value)}`;
 
   const option: EChartsOption = {
-    textStyle: { fontFamily: CHART_FONT_FAMILY },
+    textStyle: { fontFamily: getChartFontFamily() },
     tooltip: {
       show: !hasNoData,
       trigger: 'item',

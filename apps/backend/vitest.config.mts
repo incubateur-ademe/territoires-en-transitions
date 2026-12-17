@@ -31,6 +31,7 @@ const globalStateSpecs = [
   'src/indicateurs/import-indicateurs/import-indicateur-definition-atomicity.controller.e2e-spec.ts',
   'src/plans/plans/electrification/publish-electrification-data/publish-electrification-data.router.e2e-spec.ts',
   'src/demarches/pcaet/referents/referents-pcaet.router.e2e-spec.ts',
+  'src/demarches/pcaet/cartographie/cartographie.router.e2e-spec.ts',
   'src/demarches/pcaet/notifications/demarches-pcaet-notifications.e2e-spec.ts',
   'src/demarches/pcaet/notifications/notify-dossier-de-test.e2e-spec.ts',
 ];

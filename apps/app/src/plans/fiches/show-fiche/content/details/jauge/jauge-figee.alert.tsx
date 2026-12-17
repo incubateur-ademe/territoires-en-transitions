@@ -1,5 +1,5 @@
 import { appLabels } from '@/app/labels/catalog';
-import { ficheStatutToColorVariant } from '@/app/plans/fiches/show-fiche/components/fiche-statut.badge';
+import { ficheStatutToColorVariant } from '@tet/views';
 import { variantClassNames } from '@tet/design-tokens';
 import { StatutFigeantJauge } from '@tet/domain/plans';
 import { cn, Icon } from '@tet/ui';

@@ -5,7 +5,7 @@ import {
   makeLineSeries,
   makeOption,
   makeStackedSeries,
-} from '@/app/ui/charts/echarts';
+} from '@tet/views';
 
 export type GrapheTousSecteursProps = {
   titre: string;

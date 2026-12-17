@@ -1,5 +1,7 @@
-import { IndicateurValeursTableLegend } from '@/app/indicateurs/valeurs/grid/indicateur-valeurs.table-legend';
-import { IndicateurValeursTableFrame } from '@/app/indicateurs/valeurs/grid/indicateur-valeurs.table-frame';
+import {
+  IndicateurValeursTableFrame,
+  IndicateurValeursTableLegend,
+} from '@tet/views';
 import { appLabels } from '@/app/labels/catalog';
 import type {
   IndicateurPeriode,

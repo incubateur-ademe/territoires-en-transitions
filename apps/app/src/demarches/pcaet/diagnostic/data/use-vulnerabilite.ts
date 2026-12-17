@@ -5,6 +5,7 @@ import { autosaveMeta } from '@/app/utils/react-query/autosave-status/autosave-s
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { RouterInput, RouterOutput, useTRPC } from '@tet/api';
 import { useCollectiviteId } from '@tet/api/collectivites';
+import type { AddThematiqueFailure } from '@tet/views';
 import { useCallback } from 'react';
 import { demarchePcaetAutosaveKeys } from '../../data/autosave-keys';
 
@@ -14,9 +15,6 @@ type SetLigneInput = Omit<
   RouterInput['demarches']['pcaet']['diagnostic']['setVulnerabiliteLigne'],
   'collectiviteId' | 'demarcheId'
 >;
-
-/** Motif d'échec d'un ajout de thématique, tel que la modale doit le formuler. */
-export type AddThematiqueFailure = 'THEMATIQUE_DEJA_EXISTANT' | 'AUTRE';
 
 /**
  * Clé métier de l'erreur, posée par le formateur d'erreurs tRPC à partir de la

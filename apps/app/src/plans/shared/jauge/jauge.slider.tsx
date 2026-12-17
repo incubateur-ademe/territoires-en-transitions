@@ -1,6 +1,6 @@
 import { JAUGE_MAX, JAUGE_MIN, JAUGE_STEP } from '@tet/domain/plans';
 import { cn, Slider } from '@tet/ui';
-import { getJaugeColors } from './get-jauge-colors';
+import { getJaugeColors } from '@tet/views';
 
 export const JaugeSlider = ({
   value,

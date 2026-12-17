@@ -152,8 +152,6 @@ export const plansLabels = {
   filtresInclureSousActions: 'Inclure les sous-actions',
 
   ficheStatut: 'Statut',
-  ficheJauge: 'Progression',
-  ficheJaugeNonRenseignee: '–\u00a0%',
   ficheJaugeInfo: "À 100 %, l'action passe automatiquement au statut",
   ficheJaugeFigeeTitre: 'Progression figée',
   ficheJaugeFigee: {

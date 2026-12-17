@@ -1,4 +1,4 @@
-import FicheStatutBadge from '@/app/plans/fiches/show-fiche/components/fiche-statut.badge';
+import { FicheStatutBadge } from '@tet/views';
 import { SANS_STATUT_LABEL, Statut } from '@tet/domain/plans';
 import { cn, Tooltip } from '@tet/ui';
 import Link from 'next/link';

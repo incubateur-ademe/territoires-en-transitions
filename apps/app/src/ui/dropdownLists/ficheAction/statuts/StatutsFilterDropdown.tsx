@@ -1,5 +1,5 @@
 import { StatutOrNot } from '@/app/plans/fiches/list-all-fiches/filters/types';
-import FicheStatutBadge from '@/app/plans/fiches/show-fiche/components/fiche-statut.badge';
+import { FicheStatutBadge } from '@tet/views';
 import { ficheActionStatutOptions } from '@/app/ui/dropdownLists/listesStatiques';
 
 import { appLabels } from '@/app/labels/catalog';

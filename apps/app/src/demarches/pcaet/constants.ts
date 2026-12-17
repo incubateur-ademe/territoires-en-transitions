@@ -1,9 +1,6 @@
 import { appLabels } from '@/app/labels/catalog';
 import type { ColorVariant } from '@tet/design-tokens';
-import type {
-  DemarchePcaetTransition,
-  DemarchePcaetVulnerabiliteNiveau,
-} from '@tet/domain/demarches';
+import type { DemarchePcaetTransition } from '@tet/domain/demarches';
 import { PCAET_PLAN_TYPE_KEY } from '@tet/domain/demarches';
 import type { PlanType } from '@tet/domain/plans';
 import type { DemarchePcaetStatut } from '../types';
@@ -109,17 +106,3 @@ export const DEMARCHE_PCAET_TRANSITION_ACTIONS = {
 
 export type DemarchePcaetMenuTransition =
   keyof typeof DEMARCHE_PCAET_TRANSITION_ACTIONS;
-
-// ---------------------------------------------------------------------------
-// Vulnérabilité du territoire
-// ---------------------------------------------------------------------------
-
-export const DEMARCHE_PCAET_VULNERABILITE_NIVEAU_VARIANTS: Record<
-  DemarchePcaetVulnerabiliteNiveau,
-  ColorVariant
-> = {
-  non_concerne: 'grey',
-  faible: 'success',
-  moyen: 'warning',
-  fort: 'error',
-};

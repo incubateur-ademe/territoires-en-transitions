@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { InvalidateVueNationaleCacheService } from '@tet/backend/collectivites/site/invalidate-vue-nationale-cache/invalidate-vue-nationale-cache.service';
 import { PermissionService } from '@tet/backend/users/authorizations/permission.service';
 import { utilisateurSupportTable } from '@tet/backend/users/authorizations/roles/utilisateur-support.table';
 import { dcpTable } from '@tet/backend/users/models/dcp.table';
@@ -27,7 +28,8 @@ import {
 export class UpdateDossierLabellisationService {
   constructor(
     private readonly databaseService: DatabaseService,
-    private readonly permissionService: PermissionService
+    private readonly permissionService: PermissionService,
+    private readonly invalidateVueNationaleCacheService: InvalidateVueNationaleCacheService
   ) {}
 
   private readonly db = this.databaseService.db;
@@ -86,7 +88,7 @@ export class UpdateDossierLabellisationService {
       return isAllowed;
     }
 
-    return this.db.transaction(async (tx) => {
+    const result = await this.db.transaction(async (tx) => {
       const [audit] = await tx
         .select({ valide: auditTable.valide })
         .from(auditTable)
@@ -145,6 +147,11 @@ export class UpdateDossierLabellisationService {
 
       return success(undefined);
     });
+
+    if (result.success) {
+      await this.invalidateVueNationaleCacheService.invalidate();
+    }
+    return result;
   }
 
   async addAuditeur(

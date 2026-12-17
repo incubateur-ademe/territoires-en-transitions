@@ -334,6 +334,9 @@ importers:
       '@tet/ui':
         specifier: workspace:*
         version: link:packages/ui
+      '@tet/views':
+        specifier: workspace:*
+        version: link:packages/views
       '@trpc/client':
         specifier: 11.8.1
         version: 11.8.1(@trpc/server@11.8.1(@typescript/typescript6@6.0.2))(@typescript/typescript6@6.0.2)
@@ -932,6 +935,8 @@ importers:
   packages/pdf-components: {}
 
   packages/ui: {}
+
+  packages/views: {}
 
 packages:
 

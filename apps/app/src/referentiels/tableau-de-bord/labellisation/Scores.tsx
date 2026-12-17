@@ -7,7 +7,7 @@ import { appLabels } from '@/app/labels/catalog';
 import { ActionListItem } from '@/app/referentiels/actions/use-list-actions';
 import { useCycleLabellisation } from '@/app/referentiels/labellisations/useCycleLabellisation';
 import { useReferentielModeById } from '@/app/referentiels/referentiel-mode/use-referentiel-mode';
-import { ReactECharts } from '@/app/ui/charts/echarts';
+import { ReactECharts } from '@tet/views';
 import logoTerritoireEngage from '@/app/ui/logo/logoTerritoireEngage_big.png';
 import { toLocaleFixed } from '@/app/utils/to-locale-fixed';
 import { ReferentielId } from '@tet/domain/referentiels';
