@@ -20,15 +20,15 @@ export const useCorrigerStatutDemarchePcaet = () => {
       meta: { success: appLabels.demarcheDeclarerInstruitHorsPlateformeSucces },
     })
   );
-  const remettreEnInstruction = useMutation(
-    trpc.demarches.pcaet.remettreEnInstruction.mutationOptions({
+  const remettreEnElaboration = useMutation(
+    trpc.demarches.pcaet.remettreEnElaboration.mutationOptions({
       onSuccess,
-      meta: { success: appLabels.demarcheRemettreEnInstructionSucces },
+      meta: { success: appLabels.demarcheRemettreEnElaborationSucces },
     })
   );
 
   return {
     declarer_instruit_hors_plateforme: declarerInstruitHorsPlateforme,
-    remettre_en_instruction: remettreEnInstruction,
+    remettre_en_elaboration: remettreEnElaboration,
   };
 };

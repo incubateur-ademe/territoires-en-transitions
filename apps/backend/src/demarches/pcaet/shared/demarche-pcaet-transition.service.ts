@@ -51,13 +51,11 @@ type TransitionOutcome =
 
 /** Ce qu'une transition écrit sur la démarche en plus de son statut. */
 export type DemarchePcaetTransitionStamps = {
-  transmittedAt?: string | null;
-  avisDeadlineAt?: string | null;
+  transmittedAt?: string;
+  avisDeadlineAt?: string;
   transmittedOffPlatform?: boolean;
   publishedAt?: string;
   adoptedAt?: string;
-  /** Instant inscrit au journal, à défaut le début de la transaction. */
-  journalisedAt?: string;
 };
 
 /**

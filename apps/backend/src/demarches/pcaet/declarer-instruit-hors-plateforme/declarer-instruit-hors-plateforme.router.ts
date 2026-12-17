@@ -26,5 +26,15 @@ export class DeclarerInstruitHorsPlateformeRouter {
         });
         return this.getResultDataOrThrowError(result);
       }),
+
+    /** Réservé au super admin par le guard `estSuperAdmin`. */
+    remettreEnElaboration: this.trpc.authedProcedure
+      .input(demarchePcaetTransitionInputSchema)
+      .mutation(async ({ input, ctx }) => {
+        const result = await this.declarerService.remettreEnElaboration(input, {
+          user: ctx.user,
+        });
+        return this.getResultDataOrThrowError(result);
+      }),
   });
 }

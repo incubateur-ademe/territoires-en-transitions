@@ -44,7 +44,7 @@ export const createDemarcheTransmise = async ({
   collectiviteId: number;
   status?: DemarchePcaetStatus;
   titre?: string;
-  transmittedAt?: Date;
+  transmittedAt?: Date | null;
 }) => {
   const [demarche] = await databaseService.db
     .insert(demarcheTable)
@@ -53,7 +53,7 @@ export const createDemarcheTransmise = async ({
       type: 'pcaet',
       titre,
       status,
-      transmittedAt: transmittedAt.toISOString(),
+      transmittedAt: transmittedAt?.toISOString() ?? null,
       publishedAt: status === 'publie' ? new Date().toISOString() : null,
     })
     .returning({ id: demarcheTable.id });

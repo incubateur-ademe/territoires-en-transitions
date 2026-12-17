@@ -5,65 +5,69 @@ import {
   DemarchePcaetTransitionEnum,
   type DemarchePcaet,
 } from '@tet/domain/demarches';
-import { DemarchePcaetExportRepository } from '../exports/demarche-pcaet-export.repository';
-import { DemarchePcaetExportsStorageService } from '../exports/demarche-pcaet-exports-storage.service';
 import { DemarchePcaetTransitionInput } from '../shared/demarche-pcaet-transition.input';
 import { DemarchePcaetTransitionService } from '../shared/demarche-pcaet-transition.service';
 import { PcaetInstructeursRepository } from '../shared/pcaet-instructeurs.repository';
 import { DeclarerInstruitHorsPlateformeError } from './declarer-instruit-hors-plateforme.errors';
 
+/**
+ * Les corrections d'un super admin sur un dossier créé dans le mauvais circuit :
+ * en élaboration alors qu'il a été instruit ailleurs, ou l'inverse.
+ */
 @Injectable()
 export class DeclarerInstruitHorsPlateformeService {
   constructor(
     private readonly transitionService: DemarchePcaetTransitionService,
-    private readonly instructeursRepository: PcaetInstructeursRepository,
-    private readonly exportRepository: DemarchePcaetExportRepository,
-    private readonly exportsStorageService: DemarchePcaetExportsStorageService
+    private readonly instructeursRepository: PcaetInstructeursRepository
   ) {}
 
   /**
-   * Un super admin sort du circuit d'avis un dossier transmis par erreur, alors
-   * qu'il a été instruit ailleurs. Le dossier devient ce qu'il aurait été déclaré
-   * hors plateforme à la création : sans transmission, échéance ni export figé.
-   *
-   * La date de transmission est effacée à dessein : sa présence vaut attestation
-   * des pièces amont (guard `dossierComplet`), or celles-ci se rouvrent. Le
-   * journal des statuts la garde pour `remettreEnInstruction`.
+   * Le dossier devient ce qu'il aurait été déclaré hors plateforme à la
+   * création : les services qui couvrent la collectivité sont saisis, sans avis
+   * attendu ni notification.
    */
   async declarer(
     input: DemarchePcaetTransitionInput,
     { user, tx }: ServiceSecondArg
   ): Promise<Result<DemarchePcaet, DeclarerInstruitHorsPlateformeError>> {
-    const result = await this.transitionService.apply(
+    return this.transitionService.apply(
       input,
       DemarchePcaetTransitionEnum.DECLARER_INSTRUIT_HORS_PLATEFORME,
       { user, tx },
       async ({ demarche, transaction }) => {
-        await this.instructeursRepository.setSaisinesSource(
-          { demarcheId: demarche.id, source: 'depot_hors_plateforme' },
-          transaction
-        );
-        await this.exportRepository.replaceForTransition(
+        await this.instructeursRepository.saisirInstructeurs(
           {
             demarcheId: demarche.id,
-            transition: DemarchePcaetTransitionEnum.TRANSMETTRE_POUR_AVIS,
-            exports: [],
-            userId: user.id,
+            collectiviteId: demarche.collectiviteId,
+            source: 'depot_hors_plateforme',
           },
           transaction
         );
-        return {
-          transmittedAt: null,
-          avisDeadlineAt: null,
-          transmittedOffPlatform: true,
-        };
+        return { transmittedOffPlatform: true };
       }
     );
+  }
 
-    // Hors de la base, donc une fois la transition acquise seulement.
-    if (result.success) {
-      await this.exportsStorageService.removeAll(result.data.id);
-    }
-    return result;
+  /**
+   * Le dossier revient en élaboration, comme s'il avait été créé dans le
+   * circuit de la plateforme : ses saisines partent, la transmission les
+   * refera et notifiera les services.
+   */
+  async remettreEnElaboration(
+    input: DemarchePcaetTransitionInput,
+    { user, tx }: ServiceSecondArg
+  ): Promise<Result<DemarchePcaet, DeclarerInstruitHorsPlateformeError>> {
+    return this.transitionService.apply(
+      input,
+      DemarchePcaetTransitionEnum.REMETTRE_EN_ELABORATION,
+      { user, tx },
+      async ({ demarche, transaction }) => {
+        await this.instructeursRepository.deleteSaisinesSansAvis(
+          demarche.id,
+          transaction
+        );
+        return { transmittedOffPlatform: false };
+      }
+    );
   }
 }

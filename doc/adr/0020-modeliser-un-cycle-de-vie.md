@@ -398,8 +398,8 @@ stateDiagram-v2
   instruit --> publie : publier [estPilote, dossierComplet, documentsAvalComplets]
   instruit_hors_plateforme --> publie : publier [estPilote, dossierComplet, documentsAvalComplets]
   publie --> archive : pcaet_suivant_adopte [pcaetSuivantAdopte]
-  transmis_pour_avis --> instruit_hors_plateforme : declarer_instruit_hors_plateforme [estSuperAdmin]
-  instruit_hors_plateforme --> transmis_pour_avis : remettre_en_instruction [estSuperAdmin, dossierComplet]
+  en_elaboration --> instruit_hors_plateforme : declarer_instruit_hors_plateforme [estSuperAdmin]
+  instruit_hors_plateforme --> en_elaboration : remettre_en_elaboration [estSuperAdmin]
 ```
 
 `instruit_hors_plateforme` est un statut de création. Seule une correction de
