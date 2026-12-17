@@ -12,6 +12,7 @@ type FicheSearchParameters =
   | 'i'
   | 'il'
   | 'ml'
+  | 'dl'
   | 'iitop'
   | 'fa'
   | 'pa'
@@ -72,6 +73,7 @@ export const nameToparams: Record<
   restreint: 'r',
   hasIndicateurLies: 'il',
   hasMesuresLiees: 'ml',
+  hasDocumentsLies: 'dl',
   hasBudget: 'bu',
   doesBelongToSeveralPlans: 'iitop',
   planActionIds: 'pa',

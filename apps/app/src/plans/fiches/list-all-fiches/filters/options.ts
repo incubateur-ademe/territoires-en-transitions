@@ -1,6 +1,14 @@
 import { appLabels } from '@/app/labels/catalog';
 import { NotesOption } from '@tet/domain/plans';
-import { Filters, WITH, WITH_RECENT, WITHOUT, WITHOUT_RECENT } from './types';
+import {
+  Filters,
+  WITH,
+  WITH_RECENT,
+  WithOrWithoutFilterKeys,
+  WithOrWithoutOptions,
+  WITHOUT,
+  WITHOUT_RECENT,
+} from './types';
 
 export const OPTIONS_PERIOD_TYPE: Array<{
   value: NonNullable<Filters['typePeriode']>;
@@ -10,19 +18,6 @@ export const OPTIONS_PERIOD_TYPE: Array<{
   { value: 'modification', label: appLabels.typePeriodeModification },
   { value: 'debut', label: appLabels.typePeriodeDebut },
   { value: 'fin', label: appLabels.typePeriodeFin },
-];
-
-export const FILTRE_DATE_DE_FIN_PREVISIONNELLE_OPTIONS = [
-  { label: appLabels.optionDateRenseignee, value: WITH },
-  {
-    label: appLabels.optionDateNonRenseignee,
-    value: WITHOUT,
-  },
-];
-
-export const INDICATEURS_OPTIONS = [
-  { label: appLabels.optionActionsAvecIndicateurs, value: WITH },
-  { label: appLabels.optionActionsSansIndicateurs, value: WITHOUT },
 ];
 
 const NOTES_PROPERTIES: Record<
@@ -43,12 +38,37 @@ const NOTES_PROPERTIES: Record<
 
 export const NOTES_OPTIONS = Object.values(NOTES_PROPERTIES);
 
-export const MESURES_LIEES_OPTIONS = [
-  { label: appLabels.optionAvecMesuresLiees, value: WITH },
-  { label: appLabels.optionSansMesuresLiees, value: WITHOUT },
+const withOrWithoutOptions = (
+  withLabel: string,
+  withoutLabel: string
+): Array<{ label: string; value: WithOrWithoutOptions }> => [
+  { label: withLabel, value: WITH },
+  { label: withoutLabel, value: WITHOUT },
 ];
 
-export const BUDGET_OPTIONS = [
-  { label: appLabels.optionActionsAvecBudget, value: WITH },
-  { label: appLabels.optionActionsSansBudget, value: WITHOUT },
-];
+/** Options des filtres « avec / sans », par filtre */
+export const WITH_OR_WITHOUT_FILTERS_OPTIONS: Record<
+  WithOrWithoutFilterKeys,
+  Array<{ label: string; value: WithOrWithoutOptions }>
+> = {
+  hasIndicateurLies: withOrWithoutOptions(
+    appLabels.optionActionsAvecIndicateurs,
+    appLabels.optionActionsSansIndicateurs
+  ),
+  hasMesuresLiees: withOrWithoutOptions(
+    appLabels.optionAvecMesuresLiees,
+    appLabels.optionSansMesuresLiees
+  ),
+  hasDocumentsLies: withOrWithoutOptions(
+    appLabels.optionAvecDocumentsLies,
+    appLabels.optionSansDocumentsLies
+  ),
+  hasDateDeFinPrevisionnelle: withOrWithoutOptions(
+    appLabels.optionDateRenseignee,
+    appLabels.optionDateNonRenseignee
+  ),
+  hasBudget: withOrWithoutOptions(
+    appLabels.optionActionsAvecBudget,
+    appLabels.optionActionsSansBudget
+  ),
+};

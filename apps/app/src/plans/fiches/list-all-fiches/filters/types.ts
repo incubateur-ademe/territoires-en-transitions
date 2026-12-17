@@ -41,6 +41,7 @@ export type FilterKeys = keyof Filters | 'sort';
 export const WITH_OR_WITHOUT_FILTERS_KEYS = [
   'hasIndicateurLies',
   'hasMesuresLiees',
+  'hasDocumentsLies',
   'hasDateDeFinPrevisionnelle',
   'hasBudget',
 ] as const;
@@ -69,18 +70,11 @@ export const isFilterKey = (key: string): key is FilterKeys => {
 
 export type FormFilters = Omit<
   Filters,
-  | 'hasIndicateurLies'
-  | 'hasMesuresLiees'
-  | 'hasDateDeFinPrevisionnelle'
-  | 'hasBudget'
-  | 'statuts'
-  | 'priorites'
+  WithOrWithoutFilterKeys | 'statuts' | 'priorites'
 > & {
+  [K in WithOrWithoutFilterKeys]?: WithOrWithoutOptions;
+} & {
   indicateurIds?: number[];
-  hasIndicateurLies?: WithOrWithoutOptions;
-  hasMesuresLiees?: WithOrWithoutOptions;
-  hasDateDeFinPrevisionnelle?: WithOrWithoutOptions;
-  hasBudget?: WithOrWithoutOptions;
   statuts?: StatutOrNot[];
   priorites?: PrioriteOrNot[];
   sort: SortValue;

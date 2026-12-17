@@ -49,14 +49,11 @@ import { getPlansForAxesFilter, pruneAxesOfPlans } from './axes-filter.utils';
 import { countActiveFicheFilters } from './count-active-fiche-filters';
 import { getFilterLabel } from './labels';
 import {
-  BUDGET_OPTIONS,
-  FILTRE_DATE_DE_FIN_PREVISIONNELLE_OPTIONS,
-  INDICATEURS_OPTIONS,
-  MESURES_LIEES_OPTIONS,
   NOTES_OPTIONS,
   OPTIONS_PERIOD_TYPE,
+  WITH_OR_WITHOUT_FILTERS_OPTIONS,
 } from './options';
-import { FormFilters } from './types';
+import { FormFilters, WithOrWithoutFilterKeys } from './types';
 
 /**
  * https://react-hook-form.com/docs/usecontroller/controller
@@ -161,7 +158,7 @@ const FILTER_GROUP_KEYS = {
     'noTag',
   ],
   budget: ['hasBudget', 'financeurIds'],
-  indicateursEtMesures: ['hasIndicateurLies', 'hasMesuresLiees'],
+  elementsLies: ['hasIndicateurLies', 'hasMesuresLiees', 'hasDocumentsLies'],
   notes: ['notes', 'anneesNotes'],
 } as const satisfies Record<string, ReadonlyArray<keyof FormFilters>>;
 type FilterGroupKey = keyof typeof FILTER_GROUP_KEYS;
@@ -179,7 +176,7 @@ const FILTER_GROUP_TITLES: Record<FilterGroupKey, string> = {
   acteurs: appLabels.filtresGroupeActeurs,
   categorisation: appLabels.filtresGroupeCategorisation,
   budget: appLabels.filtresGroupeBudget,
-  indicateursEtMesures: appLabels.filtresGroupeIndicateursEtMesures,
+  elementsLies: appLabels.filtresGroupeElementsLies,
   notes: appLabels.filtresGroupeNotes,
 };
 
@@ -243,13 +240,7 @@ const CheckboxesRow = ({ children }: { children: ReactNode }) => (
   </FormSectionGrid>
 );
 
-type SelectOptionFilterKey =
-  | 'hasDateDeFinPrevisionnelle'
-  | 'typePeriode'
-  | 'hasBudget'
-  | 'hasIndicateurLies'
-  | 'hasMesuresLiees'
-  | 'notes';
+type SelectOptionFilterKey = WithOrWithoutFilterKeys | 'typePeriode' | 'notes';
 
 /** Liste à choix unique ; désélectionnée, elle vaut `''` (cf. EMPTY_VALUE) */
 const SelectOptionFilter = ({
@@ -420,11 +411,11 @@ export const ToutesLesFichesFiltersForm = ({
   // sélection ne fait que lire ; filtre masqué : aucune requête
   const { isEnabled: isSecteursEnabled, countsByPlanId } =
     useListPlanSecteursCounts(
-    collectiviteId,
-    !isFilterVisible('secteursReglementaires')
-      ? []
-      : readonlyFilters.planActionIds ?? plans.map((plan) => plan.id)
-  );
+      collectiviteId,
+      !isFilterVisible('secteursReglementaires')
+        ? []
+        : readonlyFilters.planActionIds ?? plans.map((plan) => plan.id)
+    );
   const showsSecteursFilter =
     isSecteursEnabled &&
     isFilterVisible('secteursReglementaires') &&
@@ -593,7 +584,9 @@ export const ToutesLesFichesFiltersForm = ({
               {isFilterVisible('hasDateDeFinPrevisionnelle') && (
                 <SelectOptionFilter
                   name="hasDateDeFinPrevisionnelle"
-                  options={FILTRE_DATE_DE_FIN_PREVISIONNELLE_OPTIONS}
+                  options={
+                    WITH_OR_WITHOUT_FILTERS_OPTIONS.hasDateDeFinPrevisionnelle
+                  }
                   control={control}
                   disabled={isReadonly('hasDateDeFinPrevisionnelle')}
                   dataTest="hasDateDeFinPrevisionnelle"
@@ -832,7 +825,7 @@ export const ToutesLesFichesFiltersForm = ({
             <FilterGroup group="budget" {...groupProps}>
               <SelectOptionFilter
                 name="hasBudget"
-                options={BUDGET_OPTIONS}
+                options={WITH_OR_WITHOUT_FILTERS_OPTIONS.hasBudget}
                 control={control}
                 disabled={isReadonly('hasBudget')}
               />
@@ -855,20 +848,16 @@ export const ToutesLesFichesFiltersForm = ({
               </Field>
             </FilterGroup>
 
-            <FilterGroup group="indicateursEtMesures" {...groupProps}>
-              <SelectOptionFilter
-                name="hasIndicateurLies"
-                options={INDICATEURS_OPTIONS}
-                control={control}
-                disabled={isReadonly('hasIndicateurLies')}
-              />
-
-              <SelectOptionFilter
-                name="hasMesuresLiees"
-                options={MESURES_LIEES_OPTIONS}
-                control={control}
-                disabled={isReadonly('hasMesuresLiees')}
-              />
+            <FilterGroup group="elementsLies" {...groupProps}>
+              {FILTER_GROUP_KEYS.elementsLies.map((name) => (
+                <SelectOptionFilter
+                  key={name}
+                  name={name}
+                  options={WITH_OR_WITHOUT_FILTERS_OPTIONS[name]}
+                  control={control}
+                  disabled={isReadonly(name)}
+                />
+              ))}
             </FilterGroup>
 
             {isNotesGroupVisible && (
