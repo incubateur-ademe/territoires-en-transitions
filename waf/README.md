@@ -53,6 +53,8 @@ Sans trafic réel, seules les règles que le code justifie sont posées. Les aut
 | paranoïa 1, seuil 5 | `config.conf`, 30001 | valeurs par défaut de la CRS, écrites pour être explicites | aucune |
 | `text/plain` admis avec l'en-tête `Next-Action` | `before.conf`, 31001 | les Server Actions appelées en JavaScript envoient leurs arguments en `text/plain`, que la règle 920420 refuse. Sans elle, la connexion échoue | `deleteOldAuthCookie` (`apps/app`, page de connexion), `getData` (`apps/site`, liste des actus) |
 | cookies PostHog (`ph_phc_*`) exclus de la CRS | `after.conf` | le cookie contient `$initial_person_info`, où 942290 voit l'opérateur MongoDB `$in` et bloque toute requête du visiteur | posé après consentement (`persistence: localStorage+cookie`), lu par PostHog seul |
+| cookie de session Supabase exclu de la CRS | `after.conf` | jeton en base64 pris pour une attaque : 403 sur toutes les pages pour un utilisateur connecté (préprod, 17/12/2026) | `SUPABASE_AUTH_COOKIE_NAME` de préprod et de prod (`infra/coolify/env-manifest.tf`), ancien nom de prod migré par `proxy-client.ts` |
+| cookies Axeptio (`axeptio_*`) exclus de la CRS | `after.conf` | JSON des choix de consentement pris pour une attaque : 403 sur toutes les pages (préprod, 17/12/2026) | bandeau de consentement (`Consent.tsx`), lu par le script Axeptio seul |
 | 1000 requêtes par IP sur 10 s, chunks Next.js comptés à part | `waf.yaml` | rafales d'un chargement de page à froid, IP partagée d'une collectivité | — |
 
 Méthodes : celles de la CRS (`GET`, `HEAD`, `POST`, `OPTIONS`). Le connecteur MCP, seule route en `DELETE`, est appelé sur `api.territoiresentransitions.fr`, hors du WAF.
