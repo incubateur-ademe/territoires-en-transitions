@@ -1,8 +1,8 @@
 'use client';
 
-import { useGetCollectivite } from '@/app/collectivites/collectivites/use-get-collectivite';
-import { appLabels } from '@/app/labels/catalog';
+import { AddRapportVisiteModal } from '@/app/collectivites/documents/add-rapport-visite.modal';
 import { ReferentielDocumentCard } from '@/app/collectivites/documents/bibliotheque/referentiel-document.card';
+import { appLabels } from '@/app/labels/catalog';
 import SpinnerLoader from '@/app/ui/shared/SpinnerLoader';
 import { useCurrentCollectivite } from '@tet/api/collectivites';
 import { Alert } from '@tet/ui';
@@ -11,7 +11,6 @@ import {
   useReferentielId,
 } from '../referentiel-context';
 import { useListDocumentsReferentiel } from './data/use-list-documents-referentiel';
-import { AddRapportVisiteModal } from '@/app/collectivites/documents/add-rapport-visite.modal';
 import { groupeParDemande } from './groupeParDemande';
 import {
   addInfoToEntry,
@@ -23,15 +22,16 @@ import { useTableData } from './useTableData';
 export const DocumentsView = () => {
   const { collectiviteId, hasCollectivitePermission } =
     useCurrentCollectivite();
-  const { data: identite } = useGetCollectivite(collectiviteId);
-  const isCOT = Boolean(identite?.activeCOT);
   const isReadOnly = !hasCollectivitePermission('referentiels.mutate');
 
   const referentielId = useReferentielId();
   const hierarchie = useGetReferentielDefinitionFromContext()?.hierarchie ?? [];
   const tableData = useTableData(referentielId);
 
-  const documents = useListDocumentsReferentiel({ collectiviteId, referentielId });
+  const documents = useListDocumentsReferentiel({
+    collectiviteId,
+    referentielId,
+  });
   const { labellisation, audit, rapport } =
     documents.status === 'loaded'
       ? documents.documents
@@ -43,9 +43,7 @@ export const DocumentsView = () => {
     .map(addInfoToEntry)
     .sort((a, b) => b.info.timestamp - a.info.timestamp);
 
-  // COT : rapports visibles sur CAE et ECI ; sinon uniquement sur CAE
-  const showRapports =
-    referentielId === 'cae' || (isCOT && referentielId === 'eci');
+  const showRapports = referentielId === 'cae' || referentielId === 'eci';
 
   const showDemandesLabellisationEtAudit =
     demandesLabellisationEtAudit.length > 0;
