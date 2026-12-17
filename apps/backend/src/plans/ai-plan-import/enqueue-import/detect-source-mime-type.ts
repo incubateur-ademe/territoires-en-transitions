@@ -14,9 +14,9 @@ export type SourceMimeType =
   | typeof CSV_MIME;
 
 // Certains outils ajoutent des octets avant la signature (un BOM UTF-8, par
-// exemple). Les lecteurs PDF la cherchent dans le premier kilo-octet. Précédée
-// d'un caractère lisible, elle n'est qu'une citation, dans un CSV par exemple.
-const PDF_SIGNATURE = /(^|[^\x20-\x7e])%PDF-/;
+// exemple). Les lecteurs PDF la cherchent dans le premier kilo-octet. Après du
+// texte lisible, même à la ligne, elle n'est qu'une citation (dans un CSV).
+const PDF_SIGNATURE = /^[^\x21-\x7e]*%PDF-/;
 const PDF_HEADER_BYTES = 1024;
 
 // 'PK\x03\x04' : un .xlsx ou un .docx est une archive ZIP (Office Open XML),
