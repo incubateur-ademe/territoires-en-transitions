@@ -60,6 +60,46 @@ describe('detectPlanStructureDoubt', () => {
     expect(detectPlanStructureDoubt(units, pages)).not.toBeNull();
   });
 
+  it('compte une fois chaque fiche mal rangée, à l’axe ou au sous-axe', () => {
+    const bienRangees = ['1.1.1', '1.1.2', '1.1.3', '2.1.1', '2.1.2', '2.1.3'];
+    const units = [
+      ...bienRangees.map((numero) =>
+        fiche(numero, [`${numero[0]} Axe`, `${numero.slice(0, 3)} Sous-axe`])
+      ),
+      fiche('2.2.1', ['1 Axe']),
+      fiche('1.2.1', ['1 Axe', '1.1 Sous-axe']),
+    ];
+
+    expect(detectPlanStructureDoubt(units, pages)).not.toBeNull();
+    expect(detectPlanStructureDoubt(units.slice(0, 7), pages)).toBeNull();
+  });
+
+  it('lit les numéros à trois chiffres', () => {
+    const numeros = ['1.100', '1.101', '1.102', '2.100', '2.101', '2.102'];
+
+    expect(
+      detectPlanStructureDoubt(
+        numeros.map((numero) => fiche(numero, ['PROGRAMMATION'])),
+        pages
+      )
+    ).not.toBeNull();
+  });
+
+  it('donne à l’axe son titre, pas celui d’une orientation de même numéro', () => {
+    const doubt = detectPlanStructureDoubt(sousUneRubrique, [
+      buildPage(0, [
+        { text: 'Axe 1 : Bâtiments' },
+        { text: 'Orientation 2 : Rénover' },
+        { text: 'Axe 2 : Énergie' },
+      ]),
+    ]);
+
+    expect(doubt?.numbering.axes).toContainEqual({
+      number: '2',
+      label: '2 Énergie',
+    });
+  });
+
   it.each([
     [
       'des axes numérotés comme leurs fiches',
@@ -111,6 +151,41 @@ describe('la réponse sur la structure', () => {
       ['3'],
       ['3'],
     ]);
+  });
+
+  it('lue à l’étape, emmène la fiche et ses étapes dans l’axe de son numéro', () => {
+    const etape = (title: string, headingPath: string[]) =>
+      buildUnit([{ text: title, pageIndex: 4 }], headingPath, 'fiche', {
+        title,
+      });
+    const porteuse = buildUnit(
+      [{ text: 'Mesure 2.1.1 : Accompagner', pageIndex: 4 }],
+      ['PROGRAMMATION 2027–2032'],
+      'section'
+    );
+    const chemin = ['PROGRAMMATION 2027–2032', '2.1.1 Accompagner'];
+
+    const read = applyReadingChoices(
+      [porteuse, etape('1 Recenser', chemin), etape('1.2 Former', chemin)],
+      null,
+      proposedReadingChoices(doubt ? [doubt] : [])
+    );
+
+    expect(read?.map(({ headingPath }) => headingPath)).toEqual([
+      ['2 Logements'],
+      ['2 Logements', '2.1.1 Accompagner'],
+      ['2 Logements', '2.1.1 Accompagner'],
+    ]);
+  });
+
+  it('suit le numéro de la fiche plutôt qu’un sous-axe numéroté autrement', () => {
+    const read = applyReadingChoices(
+      [fiche('2.1.1', ['4 Énergie', '4.1 Réseaux'])],
+      null,
+      proposedReadingChoices(doubt ? [doubt] : [])
+    );
+
+    expect(read?.[0].headingPath).toEqual(['2 Logements']);
   });
 
   it('garde les titres du document quand l’utilisateur les préfère', () => {

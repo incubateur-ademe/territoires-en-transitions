@@ -1,4 +1,4 @@
-import { groupBy, sumBy } from 'es-toolkit';
+import { groupBy, maxBy, orderBy } from 'es-toolkit';
 import type {
   DocumentLevel,
   PlanStructureDoubt,
@@ -12,7 +12,7 @@ import { DocumentUnit } from './document-unit';
 const MIN_NUMBERED_FICHES = 6;
 // Un quart des fiches mal rangées : la lecture des titres ne tient plus.
 const MISPLACED_SHARE = 0.25;
-const LEADING_NUMBER = /^(\d{1,2}(?:\.\d{1,2})*)(?=\s|$)/u;
+const LEADING_NUMBER = /^(\d{1,3}(?:\.\d{1,3})*)(?=\s|$)/u;
 
 /**
  * Le doute sur ce qui est un axe et un sous-axe : les numéros des fiches
@@ -40,20 +40,24 @@ export const detectPlanStructureDoubt = (
     return null;
   }
 
-  const misplacedAxes = countMisplaced(
-    numbered.map(({ unit, axe }) => ({ label: unit.headingPath[0], axe }))
-  );
-  const misplacedSousAxes = countMisplaced(
-    numbered.flatMap(({ unit, sousAxe }) =>
-      sousAxe && unit.headingPath.length > 1
-        ? [{ label: unit.headingPath.slice(0, 2).join(' > '), axe: sousAxe }]
-        : []
-    )
-  );
-  if (
-    Math.max(misplacedAxes, misplacedSousAxes) <
-    numbered.length * MISPLACED_SHARE
-  ) {
+  // Une fiche mal rangée aux deux niveaux ne compte qu'une fois.
+  const misplaced = new Set([
+    ...misplacedUnder(
+      numbered.map(({ unit, axe }) => ({
+        unit,
+        titles: unit.headingPath.slice(0, 1),
+        number: axe,
+      }))
+    ),
+    ...misplacedUnder(
+      numbered.flatMap(({ unit, sousAxe }) =>
+        sousAxe && unit.headingPath.length > 1
+          ? [{ unit, titles: unit.headingPath.slice(0, 2), number: sousAxe }]
+          : []
+      )
+    ),
+  ]);
+  if (misplaced.size < numbered.length * MISPLACED_SHARE) {
     return null;
   }
 
@@ -105,7 +109,11 @@ export const detectPlanStructureDoubt = (
   };
 };
 
-/** Range chaque fiche numérotée sous l'axe et le sous-axe que dit son numéro. */
+/**
+ * Range chaque fiche numérotée sous l'axe et le sous-axe que dit son numéro.
+ * Lue à l'étape, la fiche est le sous-axe de ses étapes : elle le reste, et les
+ * emmène dans son axe.
+ */
 export const placeByNumbering = (
   units: DocumentUnit[],
   { axes, sousAxes }: StructureNumbering
@@ -115,11 +123,28 @@ export const placeByNumbering = (
     sousAxes.map(({ number, label }) => [number, label])
   );
   const known = new Set(axeLabels.values());
-  return units.map((unit) => {
-    const numbers = unit.kind === 'fiche' ? numbersOf(unit.title) : null;
+  const ficheAbove = (unit: DocumentUnit | undefined): string | undefined => {
+    const label = unit?.headingPath.at(-1);
+    const number = leadingNumber(label);
+    return number?.includes('.') && !sousAxeLabels.has(number)
+      ? label
+      : undefined;
+  };
+
+  return units.map((unit, index) => {
+    const title = unit.kind === 'fiche' ? unit.title : undefined;
+    const fiche = ficheAbove(unit);
+    if (fiche && !outranks(title, fiche)) {
+      const axe = axeLabels.get(numbersOf(fiche)?.axe ?? '');
+      if (axe) {
+        return { ...unit, headingPath: [axe, fiche] };
+      }
+    }
+    const numbers = numbersOf(title) ?? numbersOf(openedFiche(unit, index));
     const axe = numbers && axeLabels.get(numbers.axe);
     if (numbers && axe) {
-      const sousAxe = numbers.sousAxe && sousAxeLabels.get(numbers.sousAxe);
+      const sousAxe =
+        title && numbers.sousAxe && sousAxeLabels.get(numbers.sousAxe);
       return { ...unit, headingPath: sousAxe ? [axe, sousAxe] : [axe] };
     }
     // Les titres écartés ne doivent plus passer pour des axes au squelette.
@@ -127,13 +152,42 @@ export const placeByNumbering = (
       ? unit
       : { ...unit, headingPath: [] };
   });
+
+  /** La fiche lue comme sous-axe que cette section ouvre, avant ses étapes. */
+  function openedFiche(unit: DocumentUnit, index: number): string | undefined {
+    const fiche = ficheAbove(units[index + 1]);
+    const opens =
+      unit.kind !== 'fiche' &&
+      fiche !== undefined &&
+      unit.lines[0]?.text.includes(leadingNumber(fiche) ?? fiche);
+    return opens ? fiche : undefined;
+  }
 };
+
+/**
+ * Le titre d'une fiche dit mieux sa place que le titre numéroté au-dessus
+ * d'elle, sauf s'il le prolonge (« 1.1.2 » sous « 1.1 ») ou compte moins de
+ * rangs : c'est alors une étape.
+ */
+const outranks = (title: string | undefined, above: string): boolean => {
+  const number = leadingNumber(title);
+  const aboveNumber = leadingNumber(above) ?? '';
+  return (
+    number !== undefined &&
+    number.includes('.') &&
+    !number.startsWith(`${aboveNumber}.`) &&
+    number.split('.').length >= aboveNumber.split('.').length
+  );
+};
+
+const leadingNumber = (title: string | undefined): string | undefined =>
+  title?.match(LEADING_NUMBER)?.[1];
 
 /** « 1.2.3 Titre » : l'axe 1, le sous-axe 1.2. « 1.2 Titre » : l'axe 1. */
 const numbersOf = (
   title: string | undefined
 ): { axe: string; sousAxe: string | null } | null => {
-  const parts = title?.match(LEADING_NUMBER)?.[1].split('.') ?? [];
+  const parts = leadingNumber(title)?.split('.') ?? [];
   return parts.length < 2
     ? null
     : {
@@ -146,32 +200,37 @@ const numbersOf = (
  * Les fiches dont le numéro contredit le titre qui les range : celui du titre
  * s'il en a un, sinon celui de la plupart des fiches qu'il réunit.
  */
-const countMisplaced = (
-  placed: { label: string | undefined; axe: string }[]
-): number =>
-  sumBy(
-    Object.values(
-      groupBy(
-        placed.filter(({ label }) => label !== undefined),
-        ({ label }) => label as string
-      )
-    ),
-    (group) => {
-      const own = group[0].label?.split(' > ').at(-1)?.match(LEADING_NUMBER);
-      const counts = Object.values(groupBy(group, ({ axe }) => axe));
-      const agreeing = own
-        ? group.filter(({ axe }) => axe === own[1]).length
-        : Math.max(...counts.map(({ length }) => length));
-      return group.length - agreeing;
-    }
-  );
+const misplacedUnder = (
+  placed: { unit: DocumentUnit; titles: string[]; number: string }[]
+): DocumentUnit[] =>
+  Object.values(
+    groupBy(
+      placed.filter(({ titles }) => titles.length > 0),
+      ({ titles }) => titles.join(' > ')
+    )
+  ).flatMap((group) => {
+    const own = group[0].titles.at(-1)?.match(LEADING_NUMBER)?.[1];
+    const majority = maxBy(
+      Object.values(groupBy(group, ({ number }) => number)),
+      ({ length }) => length
+    )?.[0].number;
+    return group
+      .filter(({ number }) => number !== (own ?? majority))
+      .map(({ unit }) => unit);
+  });
 
 /** Le titre que le document donne à chaque numéro d'axe ou de sous-axe. */
 const titlesByNumber = (
   pages: DocumentPage[]
 ): Map<string, { label: string; page: number }> => {
   const titles = new Map<string, { label: string; page: number }>();
-  for (const { match, pageIndex } of detectHeadings(pages)) {
+  // « Orientation 2 » de l'axe 1 ne prend pas le numéro de l'axe 2.
+  const axesFirst = orderBy(
+    detectHeadings(pages),
+    [({ match }) => (match.kind === 'axe' ? 0 : 1)],
+    ['asc']
+  );
+  for (const { match, pageIndex } of axesFirst) {
     if (
       (match.kind === 'axe' || match.kind === 'orientation') &&
       match.number !== null &&
