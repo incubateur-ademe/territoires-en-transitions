@@ -55,27 +55,38 @@ const TENDANCE_STYLES = [
   { espace: 7, opacite: 0.45 },
 ];
 
-/**
- * Ajuste l'espace pour qu'un segment contienne un nombre entier de motifs : il
- * finit sur un vide et le suivant repart sur un tiret, sans raccord visible.
- */
-const getTendancePointilles = (
-  points: { x: number; y: number }[],
-  espace: number
-): string => {
-  const longueur = points
+const getTendanceStyle = (debut: number) => {
+  const nbHorizonsFranchis = INDICATEURS_OBJECTIFS_HORIZONS.filter(
+    (horizon) => horizon <= debut
+  ).length;
+  return TENDANCE_STYLES[
+    Math.min(nbHorizonsFranchis, TENDANCE_STYLES.length - 1)
+  ];
+};
+
+const getLongueur = (points: { x: number; y: number }[]): number =>
+  points
     .slice(1)
     .reduce(
       (total, { x, y }, index) =>
         total + Math.hypot(x - points[index].x, y - points[index].y),
       0
     );
-  const nbMotifs = Math.max(
-    1,
-    Math.round(longueur / (TENDANCE_TIRET + espace))
-  );
-  const espaceAjuste = Math.max(0, longueur / nbMotifs - TENDANCE_TIRET);
-  return `${TENDANCE_TIRET} ${espaceAjuste.toFixed(2)}`;
+
+/**
+ * Les pointillés de chaque segment. Le décalage reprend le motif là où le
+ * segment précédent l'a laissé : pas de raccord visible à l'horizon.
+ */
+const getTendanceTraits = (
+  segments: { debut: number; points: { x: number; y: number }[] }[]
+) => {
+  let decalage = 0;
+  return segments.map(({ debut, points }) => {
+    const { espace, opacite } = getTendanceStyle(debut);
+    const trait = { debut, points, espace, opacite, decalage };
+    decalage = (decalage + getLongueur(points)) % (TENDANCE_TIRET + espace);
+    return trait;
+  });
 };
 
 /**
@@ -409,22 +420,24 @@ export const IndicateurObjectifSparkline = ({
           />
         )}
         {tendance &&
-          splitTendanceParHorizon(dernier, tendance).map((segment, index) => {
-            const points = segment.map(toXY);
-            const { espace, opacite } = TENDANCE_STYLES[index];
-            return (
-              <path
-                key={segment[0].x}
-                d={toPath(points)}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.5}
-                strokeOpacity={opacite}
-                strokeDasharray={getTendancePointilles(points, espace)}
-                data-test="plans.suivi.indicateurs-objectifs.tendance-ligne"
-              />
-            );
-          })}
+          getTendanceTraits(
+            splitTendanceParHorizon(dernier, tendance).map((segment) => ({
+              debut: segment[0].x,
+              points: segment.map(toXY),
+            }))
+          ).map(({ debut, points, espace, opacite, decalage }) => (
+            <path
+              key={debut}
+              d={toPath(points)}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.5}
+              strokeOpacity={opacite}
+              strokeDasharray={`${TENDANCE_TIRET} ${espace}`}
+              strokeDashoffset={decalage.toFixed(2)}
+              data-test="plans.suivi.indicateurs-objectifs.tendance-ligne"
+            />
+          ))}
         {serie.map((point, index) => {
           const { x, y } = toXY(point);
           return (
