@@ -1,4 +1,7 @@
-import { makeCollectiviteIndicateursUrl } from '@/app/app/paths';
+import {
+  makeCollectiviteIndicateursUrl,
+  OPEN_SOUS_INDICATEURS_KEY_SEARCH_PARAMETER,
+} from '@/app/app/paths';
 import type { SousIndicateursTableState } from '@/app/indicateurs/sous-indicateurs/sous-indicateurs-table-state.rules';
 import type {
   SousIndicateurCell,
@@ -14,6 +17,7 @@ import { getIndicateurValeurFieldLabel } from '@/app/indicateurs/valeurs/grid/in
 import type { SousIndicateursCapabilities } from '@/app/indicateurs/sous-indicateurs/sous-indicateurs-capabilities.rules';
 import { appLabels } from '@/app/labels/catalog';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { withNuqsTestingAdapter } from 'nuqs/adapters/testing';
 import {
   IndicateurPeriodes,
   type IndicateurPeriode,
@@ -84,6 +88,7 @@ const toData = ({
   ordureCells?: PeriodCells;
 }): SousIndicateursTableData => ({
   rootId: 1,
+  segmentation: undefined,
   columns: [{ dateValeur: FIRST_DATE }, { dateValeur: SECOND_DATE }],
   rows: [
     toRow({
@@ -152,6 +157,7 @@ type RenderOptions = {
   capabilities?: SousIndicateursCapabilities;
   commentairesOf?: (periode: IndicateurPeriode) => PeriodeCommentaires;
   areCommentairesReady?: boolean;
+  searchParams?: string;
 };
 
 const renderTable = (
@@ -165,14 +171,17 @@ const renderTable = (
     capabilities = { canTotaliser: true, canEditStructure: true },
     commentairesOf = () => NO_COMMENTAIRES,
     areCommentairesReady = true,
+    searchParams = '',
   }: RenderOptions = {}
 ) => {
+  const onUrlUpdate = vi.fn();
   const useSousIndicateursTable = vi.fn(() => state);
   const saveValeur = vi.fn().mockResolvedValue(true);
   const declarePeriodes = vi.fn().mockResolvedValue(undefined);
   const deletePeriode = vi.fn().mockResolvedValue(undefined);
   const saveCommentaires = vi.fn().mockResolvedValue(true);
   const detachSousIndicateur = vi.fn();
+  const deleteSousIndicateur = vi.fn();
   const createSousIndicateur = vi.fn();
   const renameSousIndicateur = vi.fn();
   const onNameEditingEnd = vi.fn();
@@ -186,6 +195,7 @@ const renderTable = (
         useDeclareSousIndicateursPeriodes: () => declarePeriodes,
         useDeleteSousIndicateursPeriode: () => deletePeriode,
         useDetachSousIndicateur: () => detachSousIndicateur,
+        useDeleteSousIndicateur: () => deleteSousIndicateur,
         useCreateSousIndicateur: () => createSousIndicateur,
         useRenameSousIndicateur: () => renameSousIndicateur,
         useSousIndicateursOpenData: () => new Map(),
@@ -211,7 +221,8 @@ const renderTable = (
         capabilities={capabilities}
         privateMode={{ isConfidentiel, onChange: onPrivateModeChange }}
       />
-    </IndicateurSousIndicateursTableProvider>
+    </IndicateurSousIndicateursTableProvider>,
+    { wrapper: withNuqsTestingAdapter({ searchParams, onUrlUpdate }) }
   );
   return {
     useSousIndicateursTable,
@@ -220,12 +231,20 @@ const renderTable = (
     deletePeriode,
     saveCommentaires,
     detachSousIndicateur,
+    deleteSousIndicateur,
     createSousIndicateur,
     renameSousIndicateur,
     onNameEditingEnd,
     onCreated,
     onPrivateModeChange,
+    onUrlUpdate,
   };
+};
+
+const byDocumentOrder = (left: HTMLElement, right: HTMLElement): number => {
+  const isLeftBeforeRight =
+    left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING;
+  return isLeftBeforeRight ? -1 : 1;
 };
 
 const renderReadyTable = (
@@ -266,7 +285,7 @@ const expandAll = () => {
   expand('Verre');
 };
 
-const TOTAL_ROW_NAME = appLabels.indicateurSousIndicateursTotalSomme;
+const TOTAL_ROW_NAME = 'Total (données de la collectivité)';
 const COMPLETE_TOTAL_CELLS = toResultatCells(308, 321);
 const RESULTAT = 'Résultat';
 const OBJECTIF = 'Objectif';
@@ -628,6 +647,79 @@ describe('IndicateurSousIndicateursTable', () => {
     expect(detachSousIndicateur).not.toHaveBeenCalled();
   });
 
+  it('demande confirmation avant de supprimer le sous-indicateur de la ligne, puis le supprime en gardant ses éventuels sous-indicateurs', () => {
+    const { deleteSousIndicateur } = renderReadyTable(
+      toData({ totalCells: COMPLETE_TOTAL_CELLS }),
+      { canMutateIndicateur: true }
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: appLabels.indicateurSousIndicateurSupprimer({ label: 'Papier' }),
+      })
+    );
+
+    expect(deleteSousIndicateur).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: appLabels.supprimer }));
+
+    expect(deleteSousIndicateur).toHaveBeenCalledWith({
+      indicateurId: 6,
+      sousIndicateurs: 'conserver',
+    });
+  });
+
+  it('ne supprime rien quand la confirmation est annulée', () => {
+    const { deleteSousIndicateur } = renderReadyTable(
+      toData({ totalCells: COMPLETE_TOTAL_CELLS }),
+      { canMutateIndicateur: true }
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: appLabels.indicateurSousIndicateurSupprimer({ label: 'Papier' }),
+      })
+    );
+    fireEvent.click(screen.getByRole('button', { name: appLabels.annuler }));
+
+    expect(deleteSousIndicateur).not.toHaveBeenCalled();
+  });
+
+  it('range les actions de la ligne dans l’ordre : ouvrir, dissocier, supprimer', () => {
+    renderReadyTable(toData({ totalCells: COMPLETE_TOTAL_CELLS }), {
+      canMutateIndicateur: true,
+    });
+
+    const actions = [
+      screen.getByRole('button', {
+        name: appLabels.indicateurSousIndicateurSupprimer({ label: 'Papier' }),
+      }),
+      screen.getByRole('button', {
+        name: appLabels.indicateurSousIndicateurDissocier({ label: 'Papier' }),
+      }),
+      screen.getByRole('link', {
+        name: appLabels.indicateurSousIndicateurOuvrir({ label: 'Papier' }),
+      }),
+    ].toSorted(byDocumentOrder);
+
+    expect(actions.map((action) => action.getAttribute('aria-label'))).toEqual([
+      appLabels.indicateurSousIndicateurOuvrir({ label: 'Papier' }),
+      appLabels.indicateurSousIndicateurDissocier({ label: 'Papier' }),
+      appLabels.indicateurSousIndicateurSupprimer({ label: 'Papier' }),
+    ]);
+  });
+
+  it('ne propose pas la suppression quand on ne peut pas modifier le sous-indicateur', () => {
+    renderReadyTable(toData({ totalCells: COMPLETE_TOTAL_CELLS }), {
+      canMutateIndicateur: false,
+    });
+
+    expect(
+      screen.queryByRole('button', {
+        name: appLabels.indicateurSousIndicateurSupprimer({ label: 'Papier' }),
+      })
+    ).toBeNull();
+  });
+
   it('propose la dissociation sur chaque ligne de sous-indicateur visible, pas sur le total', () => {
     renderReadyTable(toData({ totalCells: COMPLETE_TOTAL_CELLS }), {
       canMutateIndicateur: true,
@@ -804,6 +896,7 @@ describe('IndicateurSousIndicateursTable', () => {
     renderReadyTable(
       {
         rootId: 1,
+        segmentation: undefined,
         columns: [],
         rows: [
           {
@@ -1002,8 +1095,13 @@ describe('IndicateurSousIndicateursTable', () => {
 
     const name = screen.getByRole('button', { name: /Renommer Papier/ });
 
-    expect(name.className).toContain('truncate');
-    expect(name.getAttribute('title')).toBe('Papier');
+    expect({
+      textClassName: within(name).getByText('Papier').className,
+      title: name.getAttribute('title'),
+    }).toEqual({
+      textClassName: expect.stringContaining('truncate'),
+      title: 'Papier',
+    });
   });
 
   it("laisse la cellule de titre du total sans fond blanc propre pour qu'elle prenne le gris de sa ligne", () => {
@@ -1014,18 +1112,32 @@ describe('IndicateurSousIndicateursTable', () => {
     ).not.toContain('bg-white');
   });
 
-  it('signale un nom éditable au survol par un curseur de texte et un fond gris clair, sans le souligner', () => {
+  it('signale un nom éditable par un curseur de texte et un fond gris clair au survol du texte', () => {
     renderReadyTable(toData({ totalCells: COMPLETE_TOTAL_CELLS }), {
       canMutateIndicateur: true,
     });
 
-    const { className } = screen.getByRole('button', {
-      name: /Renommer Papier/,
+    const button = screen.getByRole('button', { name: /Renommer Papier/ });
+
+    expect({
+      buttonClassName: button.className,
+      textClassName: within(button).getByText('Papier').className,
+    }).toEqual({
+      buttonClassName: expect.stringContaining('cursor-text'),
+      textClassName: expect.stringContaining('group-hover/name:bg-grey-3'),
+    });
+  });
+
+  it('ne souligne pas un nom éditable au survol', () => {
+    renderReadyTable(toData({ totalCells: COMPLETE_TOTAL_CELLS }), {
+      canMutateIndicateur: true,
     });
 
-    expect(className).toContain('cursor-text');
-    expect(className).toContain('hover:bg-grey-3');
-    expect(className).not.toContain('hover:underline');
+    const button = screen.getByRole('button', { name: /Renommer Papier/ });
+
+    expect(within(button).getByText('Papier').className).not.toContain(
+      'hover:underline'
+    );
   });
 
   it('donne le même fond gris clair au survol aux actions du titre de ligne : dissocier, ouvrir et déplier', () => {
@@ -1196,6 +1308,32 @@ describe('IndicateurSousIndicateursTable', () => {
         .getAttribute('aria-expanded')
     ).toBe('true');
     expect(screen.queryByRole('rowheader', { name: /^Verre/ })).toBeNull();
+  });
+
+  it("garde les lignes dépliées dans l'adresse de la page, pour les retrouver au retour d'un sous-indicateur", async () => {
+    const { onUrlUpdate } = renderReadyTable(
+      toData({ totalCells: COMPLETE_TOTAL_CELLS })
+    );
+
+    expand('Ménagers');
+    expand('Ordures');
+
+    await vi.waitFor(() =>
+      expect(
+        onUrlUpdate.mock.lastCall?.[0].searchParams.get(
+          OPEN_SOUS_INDICATEURS_KEY_SEARCH_PARAMETER
+        )
+      ).toBe('1/2,1/2/3')
+    );
+  });
+
+  it("déplie les lignes gardées dans l'adresse de la page", () => {
+    renderReadyTable(toData({ totalCells: COMPLETE_TOTAL_CELLS }), {
+      searchParams: `?${OPEN_SOUS_INDICATEURS_KEY_SEARCH_PARAMETER}=1/2,1/2/3`,
+    });
+
+    expect(screen.getByRole('rowheader', { name: /^Verre/ })).toBeDefined();
+    expect(screen.queryByRole('rowheader', { name: /^Bouteilles/ })).toBeNull();
   });
 
   it('replie une ligne dépliée et cache aussi ses petits-enfants', () => {
@@ -1382,6 +1520,7 @@ describe('IndicateurSousIndicateursTable', () => {
   it("indique qu'il n'y a aucune donnée quand l'indicateur n'a aucune ligne", () => {
     renderReadyTable({
       rootId: 1,
+      segmentation: undefined,
       columns: [],
       rows: [],
       totalCells: [],

@@ -470,7 +470,6 @@ test("Ne pas signaler de doublon pendant le rafraîchissement après l'ajout d'u
   const input = valeurs.ajouterAnneeInput;
   await expect(input).toBeVisible();
 
-  // Let the new column load while another invalidated query keeps the save pending.
   let releaseRefresh = () => {};
   const pendingRefresh = new Promise<void>((resolve) => {
     releaseRefresh = resolve;
@@ -487,8 +486,8 @@ test("Ne pas signaler de doublon pendant le rafraîchissement après l'ajout d'u
     await expect(
       valeurs.table.getByText('2026', { exact: true })
     ).toBeVisible();
-    await expect(input).toBeDisabled();
-    await expect(input).toHaveValue('2026');
+    await expect(input).toBeEnabled();
+    await expect(input).toHaveValue('');
     await expect(input).toHaveAttribute('aria-invalid', 'false');
     await expect(
       valeurs.table.getByText('Cette année est déjà présente dans le tableau.')
@@ -497,8 +496,6 @@ test("Ne pas signaler de doublon pendant le rafraîchissement après l'ajout d'u
     releaseRefresh();
   }
 
-  await expect(input).toBeEnabled();
-  await expect(input).toHaveValue('');
   await input.fill('2026');
   await expect(input).toHaveAttribute('aria-invalid', 'true');
   await expect(

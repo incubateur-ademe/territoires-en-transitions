@@ -2,6 +2,7 @@ import { makeCollectiviteIndicateursUrl } from '@/app/app/paths';
 import type { RenameSousIndicateur } from '@/app/indicateurs/sous-indicateurs/data/use-rename-sous-indicateur';
 import { SOUS_INDICATEURS_TOTAL_COLOR } from '@/app/indicateurs/sous-indicateurs/sous-indicateurs-colors';
 import {
+  countDescendantRows,
   hasValeur,
   type SousIndicateurCell,
   type SousIndicateurPeriodCells,
@@ -28,6 +29,7 @@ import {
   type IndicateurPeriodicite,
 } from '@tet/domain/indicateurs';
 import { uniqBy } from 'es-toolkit';
+import { SousIndicateurDeleteButton } from './sous-indicateur-delete.button';
 import { SousIndicateurDetachButton } from './sous-indicateur-detach.button';
 import { SousIndicateurOpenLink } from './sous-indicateur-open.link';
 import { SousIndicateurNameEditor } from './sous-indicateur-name.editor';
@@ -40,6 +42,8 @@ import { SousIndicateurRowHeaderCell } from './sous-indicateur-row-header.cell';
 
 export type DetachTarget = Readonly<{ indicateurId: number; label: string }>;
 
+export type DeleteTarget = DetachTarget & Readonly<{ enfantsCount: number }>;
+
 const INDENTATION_REM_PER_DEPTH = 1.5;
 
 const EMPTY_PERIOD_CELLS: SousIndicateurPeriodCells = {
@@ -49,7 +53,7 @@ const EMPTY_PERIOD_CELLS: SousIndicateurPeriodCells = {
 
 const TOTAL_ROW_KEY = 'total';
 
-const SAVE_UNAVAILABLE = (): Promise<boolean> => Promise.resolve(false);
+export const SAVE_UNAVAILABLE = (): Promise<boolean> => Promise.resolve(false);
 
 const toPeriode = ({
   periodicite,
@@ -74,7 +78,7 @@ const toValeurOrUndefined = (
   }
 };
 
-export const toIncompleteLabels = (
+const toIncompleteLabels = (
   cells: SousIndicateurPeriodCells
 ): IndicateurValeurIncompleteLabels =>
   Object.fromEntries(
@@ -117,9 +121,7 @@ const toWarnings = ({
           field,
           toIncoherentDetailWarning({
             detailSum: cell.incoherentDetail.sum,
-            canRevert:
-              detailWarning === 'with-revert' &&
-              cell.incoherentDetail.isComplete,
+            canRevert: detailWarning === 'with-revert',
           }),
         ],
       ];
@@ -128,15 +130,29 @@ const toWarnings = ({
 
 const isFilled = (cell: SousIndicateurCell): boolean => cell.status !== 'empty';
 
+const isEntered = (cell: SousIndicateurCell): boolean =>
+  cell.status === 'entered';
+
+const pickCellOfPeriode = ({
+  cells,
+  fallback,
+}: {
+  cells: readonly SousIndicateurCell[];
+  fallback: SousIndicateurCell;
+}): SousIndicateurCell =>
+  cells.find(isEntered) ?? cells.find(isFilled) ?? fallback;
+
 const mergeCells = (
   cellsOfPeriode: readonly SousIndicateurRowCell[]
 ): SousIndicateurPeriodCells => ({
-  resultat:
-    cellsOfPeriode.map(({ resultat }) => resultat).find(isFilled) ??
-    EMPTY_PERIOD_CELLS.resultat,
-  objectif:
-    cellsOfPeriode.map(({ objectif }) => objectif).find(isFilled) ??
-    EMPTY_PERIOD_CELLS.objectif,
+  resultat: pickCellOfPeriode({
+    cells: cellsOfPeriode.map(({ resultat }) => resultat),
+    fallback: EMPTY_PERIOD_CELLS.resultat,
+  }),
+  objectif: pickCellOfPeriode({
+    cells: cellsOfPeriode.map(({ objectif }) => objectif),
+    fallback: EMPTY_PERIOD_CELLS.objectif,
+  }),
 });
 
 const toCellsOfPeriode = ({
@@ -166,14 +182,18 @@ const findDateOfFilledValeur = ({
   periode: IndicateurPeriode;
   periodicite: IndicateurPeriodicite;
   field: IndicateurValeurField;
-}): string | undefined =>
-  cells.find(
-    (cell) =>
-      hasValeur(cell[field]) &&
-      IndicateurPeriodes.key(
-        toPeriode({ periodicite, dateValeur: cell.dateValeur })
-      ) === IndicateurPeriodes.key(periode)
-  )?.dateValeur;
+}): string | undefined => {
+  const cellsOfPeriode = cells.filter(
+    ({ dateValeur }) =>
+      IndicateurPeriodes.key(toPeriode({ periodicite, dateValeur })) ===
+      IndicateurPeriodes.key(periode)
+  );
+  const enteredCell = cellsOfPeriode.find(
+    (cell) => cell[field].status === 'entered'
+  );
+  const filledCell = cellsOfPeriode.find((cell) => hasValeur(cell[field]));
+  return (enteredCell ?? filledCell)?.dateValeur;
+};
 
 const toLeafCell = ({
   cells,
@@ -217,28 +237,21 @@ const toContentCell = ({
   isBold,
 });
 
-const toTotalRow = ({
-  data,
-  periodicite,
-  isReadonly,
-  detailWarning,
-  saveValeur,
-}: {
+type TotalRowParams = Readonly<{
   data: SousIndicateursTableData;
   periodicite: IndicateurPeriodicite;
   isReadonly: boolean;
   detailWarning: DetailWarning;
   saveValeur: SaveSousIndicateurValeur;
-}): PeriodeTableRow => ({
-  key: TOTAL_ROW_KEY,
-  isHighlighted: true,
-  title: (
-    <SousIndicateurRowHeaderCell color={SOUS_INDICATEURS_TOTAL_COLOR} isBold>
-      <span className="text-primary-9">
-        {appLabels.indicateurSousIndicateursTotalSomme}
-      </span>
-    </SousIndicateurRowHeaderCell>
-  ),
+}>;
+
+export const toTotalRowAccessors = ({
+  data,
+  periodicite,
+  isReadonly,
+  detailWarning,
+  saveValeur,
+}: TotalRowParams): Pick<PeriodeTableRow, 'cellOf' | 'onSave'> => ({
   cellOf: (periode) => {
     const cells = toCellsOfPeriode({
       cells: data.totalCells,
@@ -269,6 +282,19 @@ const toTotalRow = ({
     }),
 });
 
+const toTotalRow = (params: TotalRowParams): PeriodeTableRow => ({
+  key: TOTAL_ROW_KEY,
+  isHighlighted: true,
+  title: (
+    <SousIndicateurRowHeaderCell color={SOUS_INDICATEURS_TOTAL_COLOR} isBold>
+      <span className="text-primary-9">
+        {appLabels.indicateurSousIndicateursTotalDonneesCollectivite}
+      </span>
+    </SousIndicateurRowHeaderCell>
+  ),
+  ...toTotalRowAccessors(params),
+});
+
 const toSousIndicateurRow = ({
   row,
   periodicite,
@@ -277,6 +303,8 @@ const toSousIndicateurRow = ({
   detailWarning,
   saveValeur,
   onRequestDetach,
+  onRequestDelete,
+  enfantsCount,
   renameSousIndicateur,
   isNameFocused,
   onNameEditingEnd,
@@ -291,6 +319,8 @@ const toSousIndicateurRow = ({
   detailWarning: DetailWarning;
   saveValeur: SaveSousIndicateurValeur;
   onRequestDetach: ((target: DetachTarget) => void) | undefined;
+  onRequestDelete: ((target: DeleteTarget) => void) | undefined;
+  enfantsCount: number;
   renameSousIndicateur: RenameSousIndicateur | undefined;
   isNameFocused: boolean;
   onNameEditingEnd: () => void;
@@ -319,6 +349,14 @@ const toSousIndicateurRow = ({
         }
         actions={
           <>
+            <SousIndicateurOpenLink
+              label={row.label}
+              href={makeCollectiviteIndicateursUrl({
+                collectiviteId,
+                indicateurView: 'perso',
+                indicateurId: row.indicateurId,
+              })}
+            />
             {onRequestDetach && (
               <SousIndicateurDetachButton
                 label={row.label}
@@ -330,14 +368,18 @@ const toSousIndicateurRow = ({
                 }
               />
             )}
-            <SousIndicateurOpenLink
-              label={row.label}
-              href={makeCollectiviteIndicateursUrl({
-                collectiviteId,
-                indicateurView: 'perso',
-                indicateurId: row.indicateurId,
-              })}
-            />
+            {onRequestDelete && (
+              <SousIndicateurDeleteButton
+                label={row.label}
+                onDelete={() =>
+                  onRequestDelete({
+                    indicateurId: row.indicateurId,
+                    label: row.label,
+                    enfantsCount,
+                  })
+                }
+              />
+            )}
           </>
         }
       >
@@ -405,6 +447,7 @@ export const toSousIndicateurTable = ({
   isReadonly,
   saveValeur,
   requestDetachSousIndicateur,
+  requestDeleteSousIndicateur,
   renameSousIndicateur,
   focusedNameIndicateurId,
   onNameEditingEnd,
@@ -421,6 +464,7 @@ export const toSousIndicateurTable = ({
   isReadonly: boolean;
   saveValeur: SaveSousIndicateurValeur;
   requestDetachSousIndicateur: ((target: DetachTarget) => void) | undefined;
+  requestDeleteSousIndicateur: ((target: DeleteTarget) => void) | undefined;
   renameSousIndicateur: RenameSousIndicateur | undefined;
   focusedNameIndicateurId: number | null;
   onNameEditingEnd: () => void;
@@ -455,6 +499,11 @@ export const toSousIndicateurTable = ({
         detailWarning,
         saveValeur,
         onRequestDetach: requestDetachSousIndicateur,
+        onRequestDelete: requestDeleteSousIndicateur,
+        enfantsCount: countDescendantRows({
+          rows: data.rows,
+          rowKey: row.rowKey,
+        }),
         renameSousIndicateur,
         isNameFocused: row.indicateurId === focusedNameIndicateurId,
         onNameEditingEnd,

@@ -3,6 +3,7 @@
 import { useRenameSousIndicateur } from '@/app/indicateurs/sous-indicateurs/data/use-rename-sous-indicateur';
 import { useCreateSousIndicateur } from '@/app/indicateurs/sous-indicateurs/data/use-create-sous-indicateur';
 import { useDetachSousIndicateur } from '@/app/indicateurs/sous-indicateurs/data/use-detach-sous-indicateur';
+import { useDeleteSousIndicateur } from '@/app/indicateurs/sous-indicateurs/data/use-delete-sous-indicateur';
 import { useDeleteSousIndicateursPeriode } from '@/app/indicateurs/sous-indicateurs/data/use-delete-sous-indicateurs-periode';
 import { useDeclareSousIndicateursPeriodes } from '@/app/indicateurs/sous-indicateurs/data/use-declare-sous-indicateurs-periodes';
 import { useSaveSousIndicateurValeur } from '@/app/indicateurs/sous-indicateurs/data/use-save-sous-indicateur-valeur';
@@ -21,6 +22,7 @@ const SOUS_INDICATEURS_TABLE_VALUE: IndicateurSousIndicateursTableValue = {
   useDeclareSousIndicateursPeriodes,
   useDeleteSousIndicateursPeriode,
   useDetachSousIndicateur,
+  useDeleteSousIndicateur,
   useCreateSousIndicateur,
   useRenameSousIndicateur,
   useSousIndicateursOpenData,

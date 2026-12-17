@@ -23,8 +23,13 @@ export const indicateursLabels = {
   indicateurSupprimerPeriode: (periode: string) =>
     `Supprimer la période ${periode}`,
   indicateurValeurAbsente: 'Non renseigné',
-  indicateurSousIndicateursTotal: 'Total',
-  indicateurSousIndicateursTotalSomme: 'Total (somme)',
+  indicateurSousIndicateursTotalDonneesCollectivite:
+    'Total (données de la collectivité)',
+  indicateurSegmentationSecteur: 'Par secteurs',
+  indicateurSegmentationVecteur: 'Par énergie',
+  indicateurSegmentationVecteurFiliere: 'Indicateurs vecteur par filière',
+  indicateurSegmentationFiliere: 'Indicateurs par filière',
+  indicateurSegmentationAutre: 'Autres indicateurs',
   indicateurSousIndicateursObjectifDe: ({ label }: { label: string }) =>
     `Objectif – ${label}`,
   indicateurValeurSourceAbsente: '-',
@@ -91,6 +96,11 @@ export const indicateursLabels = {
   indicateurSousIndicateurDissocie: 'Le sous-indicateur a été dissocié',
   indicateurSousIndicateurDissocieErreur:
     "Le sous-indicateur n'a pas pu être dissocié",
+  indicateurSousIndicateurSupprimer: ({ label }: { label: string }) =>
+    `Supprimer ${label}`,
+  indicateurSousIndicateurSupprime: 'Le sous-indicateur a été supprimé',
+  indicateurSousIndicateurSupprimeErreur:
+    "Le sous-indicateur n'a pas pu être supprimé",
   indicateurSousIndicateurNiveau: ({ niveau }: { niveau: number }) =>
     `niveau ${niveau}`,
   indicateurSousIndicateurDeplier: ({ label }: { label: string }) =>

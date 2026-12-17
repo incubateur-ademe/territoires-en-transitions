@@ -3,10 +3,16 @@ import {
   type IndicateurTotal,
   type IndicateurTotalAtDate,
   type IndicateurValeur,
+  type Segmentation,
 } from '@tet/domain/indicateurs';
 import { uniq } from 'es-toolkit';
 import type { IndicateurValeurField } from '../valeurs/grid/types';
-import { toSousIndicateurColorOf } from './sous-indicateurs-colors';
+import { toRootChildColorOf } from './sous-indicateurs-colors';
+import {
+  resolveRootSegmentation,
+  scopeNodesToSegmentation,
+  toNodesById,
+} from './sous-indicateurs-segmentation.rules';
 
 export type SousIndicateurNode = Readonly<{
   id: number;
@@ -17,10 +23,15 @@ export type SousIndicateurNode = Readonly<{
 }>;
 
 export type SousIndicateurDatedValeur = Readonly<
-  Pick<IndicateurValeur, 'dateValeur' | 'resultat' | 'objectif'>
+  Pick<IndicateurValeur, 'dateValeur' | 'resultat' | 'objectif'> & {
+    calculAuto?: boolean;
+  }
 >;
 
-export type IncoherentDetail = Readonly<{ sum: number; isComplete: boolean }>;
+const isManualValeur = ({ calculAuto }: SousIndicateurDatedValeur): boolean =>
+  !calculAuto;
+
+export type IncoherentDetail = Readonly<{ sum: number }>;
 
 export type SousIndicateurCell =
   | Readonly<{ status: 'empty' }>
@@ -55,13 +66,14 @@ export type SousIndicateurTableRow = Readonly<{
   categoryNames?: readonly string[];
   indicateurId: number;
   label: string;
-  color: string;
+  color?: string;
   depth: number;
   cells: readonly SousIndicateurRowCell[];
 }>;
 
 export type SousIndicateursTableData = Readonly<{
   rootId: number;
+  segmentation: Segmentation | undefined;
   columns: readonly SousIndicateurColumn[];
   rows: readonly SousIndicateurTableRow[];
   totalCells: readonly SousIndicateurRowCell[];
@@ -77,6 +89,7 @@ type TableNode = Readonly<{
 type CellsByDate = ReadonlyMap<string, SousIndicateurPeriodCells>;
 
 export type SousIndicateursSource = Readonly<{
+  rootSegmentation?: Segmentation;
   nodesById: ReadonlyMap<number, SousIndicateurNode>;
   valeursByIndicateurId: ReadonlyMap<
     number,
@@ -87,6 +100,12 @@ export type SousIndicateursSource = Readonly<{
 
 const EMPTY_CELL: SousIndicateurCell = { status: 'empty' };
 const SUM_TOLERANCE = 1e-6;
+
+export const toSousIndicateurLabel = ({
+  titre,
+  titreCourt,
+}: Pick<IndicateurDetaille, 'titre' | 'titreCourt'>): string =>
+  titreCourt || titre;
 
 export const toSousIndicateurNode = ({
   id,
@@ -101,7 +120,7 @@ export const toSousIndicateurNode = ({
     enfants: readonly Pick<IndicateurDetaille['enfants'][number], 'id'>[];
   }>): SousIndicateurNode => ({
   id,
-  label: titreCourt || titre,
+  label: toSousIndicateurLabel({ titre, titreCourt }),
   enfantIds: enfants.map((enfant) => enfant.id),
   sansValeurUtilisateur,
   categoryNames: categories?.map(({ nom }) => nom),
@@ -257,13 +276,6 @@ const listRootTableNodes = ({
   });
 };
 
-export const listSousIndicateurIdsInTableOrder = (
-  params: Readonly<{
-    rootId: number;
-    nodesById: ReadonlyMap<number, SousIndicateurNode>;
-  }>
-): number[] => uniq(listRootTableNodes(params).map(({ node }) => node.id));
-
 const toMissingLabelsLister =
   ({
     parent,
@@ -305,8 +317,8 @@ export const toIncoherentDetailSum = ({
   const isDetailComplete = filledValeurs.length === childrenValeurs.length;
   const isIncoherent =
     filledValeurs.length > 0 &&
-    (valeur < detailSum - SUM_TOLERANCE ||
-      (isDetailComplete && Math.abs(valeur - detailSum) > SUM_TOLERANCE));
+    isDetailComplete &&
+    Math.abs(valeur - detailSum) > SUM_TOLERANCE;
   return isIncoherent ? detailSum : null;
 };
 
@@ -324,15 +336,7 @@ const toEnteredCell = ({
   return {
     status: 'entered',
     valeur,
-    incoherentDetail:
-      detailSum === null
-        ? null
-        : {
-            sum: detailSum,
-            isComplete: childrenValeurs.every(
-              (childValeur) => childValeur !== null
-            ),
-          },
+    incoherentDetail: detailSum === null ? null : { sum: detailSum },
   };
 };
 
@@ -355,7 +359,7 @@ const toCellsByDateOfNode = ({
     listMissingLabels: toMissingLabelsLister({ parent: node, context }),
   });
   const enteredCellsByDate = toCellsByDateFromValeurs(
-    context.valeursByIndicateurId.get(node.id) ?? []
+    (context.valeursByIndicateurId.get(node.id) ?? []).filter(isManualValeur)
   );
   const childrenCellsByDate = listChildNodes({
     enfantIds: node.enfantIds,
@@ -416,6 +420,32 @@ const toRowCells = ({
     objectif: cellsByDate.get(dateValeur)?.objectif ?? EMPTY_CELL,
   }));
 
+const toTotalContext = ({
+  rootId,
+  nodes,
+  segmentation,
+  context,
+}: {
+  rootId: number;
+  nodes: readonly SousIndicateurNode[];
+  segmentation: Segmentation | undefined;
+  context: SousIndicateursSource;
+}): SousIndicateursSource => ({
+  ...context,
+  nodesById: toNodesById(
+    scopeNodesToSegmentation({
+      rootId,
+      nodes,
+      rootSegmentation: segmentation,
+    })
+  ),
+});
+
+const ROOT_CHILD_DEPTH = 0;
+
+const isRootChild = ({ depth }: Readonly<{ depth: number }>): boolean =>
+  depth === ROOT_CHILD_DEPTH;
+
 export const buildSousIndicateursTableData = ({
   rootId,
   ...context
@@ -425,21 +455,40 @@ export const buildSousIndicateursTableData = ({
     rootId,
     nodesById: context.nodesById,
   });
-  const colorOf = toSousIndicateurColorOf(
-    tableNodes.map(({ node }) => node.id)
+  const colorOf = toRootChildColorOf(
+    tableNodes.filter(isRootChild).map(({ node }) => node.id)
   );
   const parentRowKeys = new Set(
     tableNodes.map(({ parentRowKey }) => parentRowKey)
   );
+  const nodes = [...context.nodesById.values()];
+  const segmentation = resolveRootSegmentation({
+    rootId,
+    nodes,
+    rootSegmentation: context.rootSegmentation,
+  });
+  const totalContext = toTotalContext({
+    rootId,
+    nodes,
+    segmentation,
+    context,
+  });
+  const toCellsByDateOfTableNode = (node: SousIndicateurNode): CellsByDate => {
+    const scopedNode = totalContext.nodesById.get(node.id);
+    if (scopedNode === undefined) {
+      return toCellsByDateOfNode({ node, context });
+    }
+    return toCellsByDateOfNode({ node: scopedNode, context: totalContext });
+  };
   const rowsWithCellsByDate = tableNodes.map((tableNode) => ({
     tableNode,
-    cellsByDate: toCellsByDateOfNode({ node: tableNode.node, context }),
+    cellsByDate: toCellsByDateOfTableNode(tableNode.node),
   }));
-  const rootNode = context.nodesById.get(rootId);
+  const rootNode = totalContext.nodesById.get(rootId);
   const totalCellsByDate: CellsByDate =
     rootNode === undefined
       ? new Map()
-      : toCellsByDateOfNode({ node: rootNode, context });
+      : toCellsByDateOfNode({ node: rootNode, context: totalContext });
   const columns = listDates([
     totalCellsByDate,
     ...rowsWithCellsByDate.map(({ cellsByDate }) => cellsByDate),
@@ -447,6 +496,7 @@ export const buildSousIndicateursTableData = ({
 
   return {
     rootId,
+    segmentation,
     columns,
     rows: rowsWithCellsByDate.map(
       ({ tableNode: { rowKey, parentRowKey, node, depth }, cellsByDate }) => ({
@@ -457,7 +507,7 @@ export const buildSousIndicateursTableData = ({
         categoryNames: node.categoryNames,
         indicateurId: node.id,
         label: node.label,
-        color: colorOf(node.id),
+        color: isRootChild({ depth }) ? colorOf(node.id) : undefined,
         depth,
         cells: toRowCells({ cellsByDate, columns }),
       })
@@ -483,3 +533,11 @@ export const findLatestResultatDate = ({
         date > latest ? date : latest
       );
 };
+
+export const countDescendantRows = ({
+  rows,
+  rowKey,
+}: {
+  rows: readonly Pick<SousIndicateurTableRow, 'rowKey'>[];
+  rowKey: string;
+}): number => rows.filter((row) => row.rowKey.startsWith(`${rowKey}/`)).length;

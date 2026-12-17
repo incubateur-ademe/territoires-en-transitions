@@ -1,6 +1,7 @@
 import type { SousIndicateursTableState } from '@/app/indicateurs/sous-indicateurs/sous-indicateurs-table-state.rules';
 import { appLabels } from '@/app/labels/catalog';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { withNuqsTestingAdapter } from 'nuqs/adapters/testing';
 import type { IndicateurDetaille } from '@tet/domain/indicateurs';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -62,6 +63,7 @@ const readyState: SousIndicateursTableState = {
   collectiviteId: 1,
   data: {
     rootId: 10,
+    segmentation: undefined,
     columns: [{ dateValeur: '2022-01-01' }],
     rows: [
       {
@@ -135,6 +137,7 @@ const renderDonnees = (
               useDeclareSousIndicateursPeriodes: () => vi.fn(),
               useDeleteSousIndicateursPeriode: () => vi.fn(),
               useDetachSousIndicateur: () => vi.fn(),
+              useDeleteSousIndicateur: () => vi.fn(),
               useCreateSousIndicateur: () => createSousIndicateur,
               useRenameSousIndicateur: () => vi.fn(),
               useSousIndicateursOpenData: () => new Map(),
@@ -157,7 +160,8 @@ const renderDonnees = (
           </IndicateurSousIndicateursTableProvider>
         </IndicateurActionsProvider>
       </IndicateurChartProvider>
-    </IndicateurDataProvider>
+    </IndicateurDataProvider>,
+    { wrapper: withNuqsTestingAdapter() }
   );
   return { useSousIndicateursTable, createSousIndicateur };
 };

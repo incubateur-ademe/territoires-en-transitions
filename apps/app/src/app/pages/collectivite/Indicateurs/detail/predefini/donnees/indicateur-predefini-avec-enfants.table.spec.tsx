@@ -1,15 +1,17 @@
 import type { SousIndicateurOpenData } from '@/app/indicateurs/sous-indicateurs/sous-indicateurs-open-data.rules';
-import type {
-  SousIndicateurCell,
-  SousIndicateursTableData,
-  SousIndicateurTableRow,
+import {
+  buildSousIndicateursTableData,
+  type SousIndicateurNode,
+  type SousIndicateursTableData,
 } from '@/app/indicateurs/sous-indicateurs/sous-indicateurs-table.rules';
 import { appLabels } from '@/app/labels/catalog';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { withNuqsTestingAdapter } from 'nuqs/adapters/testing';
 import {
   IndicateurPeriodes,
   IndicateurPeriodiciteEnum,
   type IndicateurDetaille,
+  type Segmentation,
 } from '@tet/domain/indicateurs';
 import { describe, expect, it, vi } from 'vitest';
 import type { PreparedData } from '../../../data/prepare-data';
@@ -73,7 +75,9 @@ const toPreparedData = (sources: unknown[]): PreparedData =>
     periodes: sources.length ? [PERIODE] : [],
     sources,
     donneesCollectivite: sources[0],
-    valeursExistantes: sources.length ? [{ id: 7, periode: PERIODE }] : [],
+    valeursExistantes: sources.length
+      ? [{ id: 7, periode: PERIODE, resultat: 100, objectif: undefined }]
+      : [],
   } as unknown as PreparedData);
 
 const toChart = (avecDonneesCollectivite: boolean): IndicateurChartValue =>
@@ -91,56 +95,48 @@ const toChart = (avecDonneesCollectivite: boolean): IndicateurChartValue =>
     },
   } as unknown as IndicateurChartValue);
 
-const toValue = (valeur: number): SousIndicateurCell => ({
-  status: 'value',
-  valeur,
-});
-const EMPTY: SousIndicateurCell = { status: 'empty' };
+type ChildCategories = readonly [readonly string[], readonly string[]];
 
-const toChildRow = ({
-  rowKey,
-  indicateurId,
-  label,
-  categoryNames,
-  valeur,
+const SECTEUR_ET_VECTEUR: ChildCategories = [['secteur'], ['vecteur']];
+const SANS_SEGMENTATION: ChildCategories = [[], []];
+
+const toValeurs = (valeur: number) => [
+  { dateValeur: DATE, resultat: valeur, objectif: null },
+];
+
+const toData = ({
+  segmentation,
+  childCategories,
 }: {
-  rowKey: string;
-  indicateurId: number;
-  label: string;
-  categoryNames: string[];
-  valeur: number;
-}): SousIndicateurTableRow => ({
-  rowKey,
-  parentRowKey: null,
-  isExpandable: false,
-  indicateurId,
-  label,
-  color: 'primary-9',
-  depth: 0,
-  categoryNames,
-  cells: [{ dateValeur: DATE, resultat: toValue(valeur), objectif: EMPTY }],
-});
-
-const data: SousIndicateursTableData = {
-  rootId: 1,
-  columns: [{ dateValeur: DATE }],
-  totalCells: [],
-  rows: [
-    toChildRow({
-      rowKey: '1/11',
-      indicateurId: 11,
+  segmentation: Segmentation | undefined;
+  childCategories: ChildCategories;
+}): SousIndicateursTableData => {
+  const nodes: SousIndicateurNode[] = [
+    { id: 1, label: 'Parent', enfantIds: [11, 12] },
+    {
+      id: 11,
       label: 'Résidentiel',
-      categoryNames: ['secteur'],
-      valeur: 40,
-    }),
-    toChildRow({
-      rowKey: '1/12',
-      indicateurId: 12,
+      enfantIds: [],
+      categoryNames: childCategories[0],
+    },
+    {
+      id: 12,
       label: 'Électricité',
-      categoryNames: ['vecteur'],
-      valeur: 60,
-    }),
-  ],
+      enfantIds: [],
+      categoryNames: childCategories[1],
+    },
+  ];
+  return buildSousIndicateursTableData({
+    rootId: 1,
+    rootSegmentation: segmentation,
+    nodesById: new Map(nodes.map((node) => [node.id, node])),
+    valeursByIndicateurId: new Map([
+      [1, toValeurs(100)],
+      [11, toValeurs(40)],
+      [12, toValeurs(60)],
+    ]),
+    totalsByIndicateurId: new Map(),
+  });
 };
 
 const openData = new Map<number, SousIndicateurOpenData>([
@@ -161,15 +157,18 @@ const openData = new Map<number, SousIndicateurOpenData>([
 
 const renderTable = ({
   segmentation,
+  childCategories = SECTEUR_ET_VECTEUR,
   isReadonly = false,
   avecDonneesCollectivite = true,
   openDataOfChildren = openData,
 }: {
-  segmentation: string | undefined;
+  segmentation: Segmentation | undefined;
+  childCategories?: ChildCategories;
   isReadonly?: boolean;
   avecDonneesCollectivite?: boolean;
   openDataOfChildren?: ReadonlyMap<number, SousIndicateurOpenData>;
 }) => {
+  const data = toData({ segmentation, childCategories });
   const saveValeur = vi.fn().mockResolvedValue(true);
   const deletePeriode = vi.fn().mockResolvedValue(undefined);
   const actions = toIndicateurActions();
@@ -200,6 +199,7 @@ const renderTable = ({
               useDeclareSousIndicateursPeriodes: () => vi.fn(),
               useDeleteSousIndicateursPeriode: () => deletePeriode,
               useDetachSousIndicateur: () => vi.fn(),
+              useDeleteSousIndicateur: () => vi.fn(),
               useCreateSousIndicateur: () => vi.fn(),
               useRenameSousIndicateur: () => vi.fn(),
               useSousIndicateursOpenData: () => openDataOfChildren,
@@ -217,7 +217,8 @@ const renderTable = ({
           </IndicateurSousIndicateursTableProvider>
         </IndicateurActionsProvider>
       </IndicateurChartProvider>
-    </IndicateurDataProvider>
+    </IndicateurDataProvider>,
+    { wrapper: withNuqsTestingAdapter() }
   );
   return { saveValeur, actions, deletePeriode };
 };
@@ -253,28 +254,58 @@ describe('IndicateurPredefiniAvecEnfantsTable', () => {
   it('affiche une ligne par source, la collectivité en premier, sans sous-indicateur tant que rien n’est déplié', () => {
     renderTable({ segmentation: undefined });
 
-    expect(toRowHeaders()).toEqual([appLabels.sourceCollectivite, 'Atmo']);
+    expect(toRowHeaders()).toEqual([
+      appLabels.indicateurSousIndicateursTotalDonneesCollectivite,
+      'Atmo',
+    ]);
   });
 
   it('déplie sous une source les seuls sous-indicateurs du type de segmentation choisi', () => {
     renderTable({ segmentation: 'secteur' });
 
-    expandSource(appLabels.sourceCollectivite);
+    expandSource(appLabels.indicateurSousIndicateursTotalDonneesCollectivite);
 
     expect(toRowHeaders()).toEqual([
-      appLabels.sourceCollectivite,
+      appLabels.indicateurSousIndicateursTotalDonneesCollectivite,
       `Résidentiel ${SOUS_NIVEAU}`,
       'Atmo',
     ]);
   });
 
-  it("garde tous les sous-indicateurs quand aucune segmentation n'est choisie", () => {
+  it('déplie les sous-indicateurs de la segmentation par défaut quand aucune n’est choisie', () => {
     renderTable({ segmentation: undefined });
 
-    expandSource(appLabels.sourceCollectivite);
+    expandSource(appLabels.indicateurSousIndicateursTotalDonneesCollectivite);
 
     expect(toRowHeaders()).toEqual([
-      appLabels.sourceCollectivite,
+      appLabels.indicateurSousIndicateursTotalDonneesCollectivite,
+      `Résidentiel ${SOUS_NIVEAU}`,
+      'Atmo',
+    ]);
+  });
+
+  it('déplie les sous-indicateurs de la segmentation vecteur quand elle est choisie', () => {
+    renderTable({ segmentation: 'vecteur' });
+
+    expandSource(appLabels.indicateurSousIndicateursTotalDonneesCollectivite);
+
+    expect(toRowHeaders()).toEqual([
+      appLabels.indicateurSousIndicateursTotalDonneesCollectivite,
+      `Électricité ${SOUS_NIVEAU}`,
+      'Atmo',
+    ]);
+  });
+
+  it('déplie tous les sous-indicateurs quand ils n’ont aucune segmentation', () => {
+    renderTable({
+      segmentation: undefined,
+      childCategories: SANS_SEGMENTATION,
+    });
+
+    expandSource(appLabels.indicateurSousIndicateursTotalDonneesCollectivite);
+
+    expect(toRowHeaders()).toEqual([
+      appLabels.indicateurSousIndicateursTotalDonneesCollectivite,
       `Résidentiel ${SOUS_NIVEAU}`,
       `Électricité ${SOUS_NIVEAU}`,
       'Atmo',
@@ -282,7 +313,10 @@ describe('IndicateurPredefiniAvecEnfantsTable', () => {
   });
 
   it("montre sous une autre source la valeur de chaque sous-indicateur, ou un tiret quand elle n'en a pas", () => {
-    renderTable({ segmentation: undefined });
+    renderTable({
+      segmentation: undefined,
+      childCategories: SANS_SEGMENTATION,
+    });
 
     expandSource('Atmo');
 
@@ -297,7 +331,7 @@ describe('IndicateurPredefiniAvecEnfantsTable', () => {
   it('laisse saisir la valeur d’un sous-indicateur sous la collectivité, pas sous une autre source', () => {
     renderTable({ segmentation: 'secteur' });
 
-    expandSource(appLabels.sourceCollectivite);
+    expandSource(appLabels.indicateurSousIndicateursTotalDonneesCollectivite);
     const collectiviteCell = within(getRowOf(/^Résidentiel/));
     expect(
       collectiviteCell.getByRole('button', {
@@ -319,10 +353,15 @@ describe('IndicateurPredefiniAvecEnfantsTable', () => {
   });
 
   it('affiche sur la ligne de la collectivité la valeur propre du parent', () => {
-    renderTable({ segmentation: undefined });
+    renderTable({
+      segmentation: undefined,
+      childCategories: SANS_SEGMENTATION,
+    });
 
     expect(
-      within(getRowOf(appLabels.sourceCollectivite)).getByText('100')
+      within(
+        getRowOf(appLabels.indicateurSousIndicateursTotalDonneesCollectivite)
+      ).getByText('100')
     ).toBeDefined();
   });
 
@@ -346,6 +385,21 @@ describe('IndicateurPredefiniAvecEnfantsTable', () => {
     fireEvent.click(screen.getByRole('button', { name: appLabels.confirmer }));
 
     expect(deletePeriode.mock.calls[0][0].indicateurIds).toEqual([11, 12]);
+  });
+
+  it('montre dans la confirmation de suppression le résultat propre du parent pour la période, comme le tableau d’un indicateur sans sous-indicateur', () => {
+    renderTable({ segmentation: undefined });
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: appLabels.indicateurSupprimerPeriode(PERIODE_LABEL),
+      })
+    );
+
+    const resultatRow = within(screen.getByRole('dialog'))
+      .getByRole('cell', { name: /^Résultat \(kt\)$/ })
+      .closest('tr');
+    expect(resultatRow?.textContent).toContain('100');
   });
 
   it('supprime aussi le résultat propre du parent quand les données de la collectivité sont affichées', () => {
@@ -440,27 +494,33 @@ describe('IndicateurPredefiniAvecEnfantsTable', () => {
     renderTable({ segmentation: 'secteur' });
 
     expect(
-      within(getRowOf(appLabels.sourceCollectivite)).getByText(
-        'La somme des sous-indicateurs contredit ce total'
-      )
+      within(
+        getRowOf(appLabels.indicateurSousIndicateursTotalDonneesCollectivite)
+      ).getByText('La somme des sous-indicateurs contredit ce total')
     ).toBeDefined();
   });
 
   it('ne signale rien quand les sous-indicateurs affichés totalisent la valeur du parent', () => {
-    renderTable({ segmentation: undefined });
+    renderTable({
+      segmentation: undefined,
+      childCategories: SANS_SEGMENTATION,
+    });
 
     expect(
       screen.queryByText('La somme des sous-indicateurs contredit ce total')
     ).toBeNull();
     expect(
-      within(getRowOf(appLabels.sourceCollectivite)).queryByText(
-        /contredit ce total/
-      )
+      within(
+        getRowOf(appLabels.indicateurSousIndicateursTotalDonneesCollectivite)
+      ).queryByText(/contredit ce total/)
     ).toBeNull();
   });
 
   it("ne signale pas d'écart quand les sous-indicateurs d'une source sont incomplets et inférieurs au parent", () => {
-    renderTable({ segmentation: undefined });
+    renderTable({
+      segmentation: undefined,
+      childCategories: SANS_SEGMENTATION,
+    });
 
     expect(
       within(getRowOf('Atmo')).queryByText(/contredit ce total/)

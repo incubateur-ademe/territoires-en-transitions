@@ -4,6 +4,8 @@ import { PeriodesTable } from '@/app/indicateurs/valeurs/periodes-table/periodes
 import type { SaveSousIndicateurValeur } from '@/app/indicateurs/sous-indicateurs/data/use-save-sous-indicateur-valeur';
 import type { RenameSousIndicateur } from '@/app/indicateurs/sous-indicateurs/data/use-rename-sous-indicateur';
 import type { DetachSousIndicateur } from '@/app/indicateurs/sous-indicateurs/data/use-detach-sous-indicateur';
+import type { DeleteSousIndicateur } from '@/app/indicateurs/sous-indicateurs/data/use-delete-sous-indicateur';
+import { DeleteIndicateurConfirmationModal } from '@/app/indicateurs/indicateurs/delete-indicateur-confirmation.modal';
 import type { DeleteSousIndicateursPeriode } from '@/app/indicateurs/sous-indicateurs/data/use-delete-sous-indicateurs-periode';
 import type { DeclareIndicateursPeriodes } from '@/app/indicateurs/valeurs/use-declare-indicateur-periodes';
 import type { SousIndicateursCapabilities } from '@/app/indicateurs/sous-indicateurs/sous-indicateurs-capabilities.rules';
@@ -33,6 +35,7 @@ import { ConfirmDeleteSousIndicateursPeriode } from './confirm-delete-sous-indic
 import {
   hasValeursOnPeriode,
   toSousIndicateurTable,
+  type DeleteTarget,
   type DetachTarget,
 } from './to-sous-indicateur-table-rows';
 import type { IndicateurNouveauSousIndicateurValue } from '@/app/app/pages/collectivite/Indicateurs/detail/context/indicateur-nouveau-sous-indicateur.context';
@@ -63,6 +66,7 @@ type ReadyTableProps = Props & {
   deletePeriode: DeleteSousIndicateursPeriode;
   commentaires: IndicateurPeriodeCommentaires;
   detachSousIndicateur: DetachSousIndicateur;
+  deleteSousIndicateur: DeleteSousIndicateur;
   renameSousIndicateur: RenameSousIndicateur;
   data: SousIndicateursTableData;
 };
@@ -79,6 +83,7 @@ const ReadyTable = ({
   deletePeriode,
   commentaires,
   detachSousIndicateur,
+  deleteSousIndicateur,
   renameSousIndicateur,
   canMutateIndicateur,
   capabilities,
@@ -93,6 +98,7 @@ const ReadyTable = ({
     data.rows
   );
   const [detachTarget, setDetachTarget] = useState<DetachTarget | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const { periodes, rows } = toSousIndicateurTable({
     data,
     hasTotalRow: capabilities.canTotaliser,
@@ -104,6 +110,9 @@ const ReadyTable = ({
     saveValeur,
     requestDetachSousIndicateur: canMutateStructure
       ? setDetachTarget
+      : undefined,
+    requestDeleteSousIndicateur: canMutateStructure
+      ? setDeleteTarget
       : undefined,
     renameSousIndicateur: canMutateStructure ? renameSousIndicateur : undefined,
     focusedNameIndicateurId: newSousIndicateur.id,
@@ -185,7 +194,9 @@ const ReadyTable = ({
             canMutateStructure ? (
               <CreateSousIndicateurButton
                 parentId={indicateurId}
-                childCount={data.rows.filter((row) => row.depth === 0).length}
+                siblingLabels={data.rows
+                  .filter((row) => row.depth === 0)
+                  .map((row) => row.label)}
                 onCreated={newSousIndicateur.onCreated}
               />
             ) : undefined
@@ -208,6 +219,23 @@ const ReadyTable = ({
               detachSousIndicateur(detachTarget.indicateurId);
             }
             setDetachTarget(null);
+          }}
+        />
+      )}
+      {deleteTarget && (
+        <DeleteIndicateurConfirmationModal
+          titre={deleteTarget.label}
+          enfantsCount={deleteTarget.enfantsCount}
+          openState={{
+            isOpen: true,
+            setIsOpen: () => setDeleteTarget(null),
+          }}
+          onConfirm={(sousIndicateurs) => {
+            deleteSousIndicateur({
+              indicateurId: deleteTarget.indicateurId,
+              sousIndicateurs,
+            });
+            setDeleteTarget(null);
           }}
         />
       )}
@@ -260,6 +288,7 @@ export const IndicateurSousIndicateursTable = ({
     useDeclareSousIndicateursPeriodes,
     useDeleteSousIndicateursPeriode,
     useDetachSousIndicateur,
+    useDeleteSousIndicateur,
     useRenameSousIndicateur,
     useIndicateurPeriodeCommentaires,
   } = useIndicateurSousIndicateursTable();
@@ -270,6 +299,7 @@ export const IndicateurSousIndicateursTable = ({
   const declarePeriodes = useDeclareSousIndicateursPeriodes();
   const deletePeriode = useDeleteSousIndicateursPeriode();
   const detachSousIndicateur = useDetachSousIndicateur();
+  const deleteSousIndicateur = useDeleteSousIndicateur();
   const renameSousIndicateur = useRenameSousIndicateur();
   const commentaires = useIndicateurPeriodeCommentaires();
 
@@ -300,6 +330,7 @@ export const IndicateurSousIndicateursTable = ({
       deletePeriode={deletePeriode}
       commentaires={commentaires}
       detachSousIndicateur={detachSousIndicateur}
+      deleteSousIndicateur={deleteSousIndicateur}
       renameSousIndicateur={renameSousIndicateur}
       canMutateIndicateur={canMutateIndicateur}
       capabilities={capabilities}

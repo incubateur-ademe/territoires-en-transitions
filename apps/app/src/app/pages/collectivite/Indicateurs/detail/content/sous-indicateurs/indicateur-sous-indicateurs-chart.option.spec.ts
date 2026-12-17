@@ -29,7 +29,7 @@ const toStackedData = (
 });
 
 const OBJECTIF_TOTAL_NAME = appLabels.indicateurSousIndicateursObjectifDe({
-  label: appLabels.indicateurSousIndicateursTotal,
+  label: appLabels.indicateurSousIndicateursTotalDonneesCollectivite,
 });
 
 const toNames = (data: SousIndicateursChartData): unknown[] =>
@@ -37,11 +37,11 @@ const toNames = (data: SousIndicateursChartData): unknown[] =>
 
 describe('toSousIndicateursChartSeries', () => {
   describe('séries empilées', () => {
-    it("empile les enfants directs dans l'ordre reçu puis trace la courbe du total", () => {
+    it("empile les enfants directs dans l'ordre reçu puis trace la courbe du total, nommée comme la ligne de total du tableau", () => {
       expect(toNames(toStackedData())).toEqual([
         'Emballages',
         'Verre',
-        appLabels.indicateurSousIndicateursTotal,
+        'Total (données de la collectivité)',
       ]);
     });
 
@@ -59,7 +59,7 @@ describe('toSousIndicateursChartSeries', () => {
       expect(toNames(toStackedData({ objectifTotal: [20, 22] }))).toEqual([
         'Emballages',
         'Verre',
-        appLabels.indicateurSousIndicateursTotal,
+        appLabels.indicateurSousIndicateursTotalDonneesCollectivite,
         OBJECTIF_TOTAL_NAME,
       ]);
     });
@@ -165,7 +165,7 @@ describe('toSousIndicateursChartOption', () => {
     expect(option.legend).toMatchObject({
       data: [
         expect.objectContaining({
-          name: appLabels.indicateurSousIndicateursTotal,
+          name: appLabels.indicateurSousIndicateursTotalDonneesCollectivite,
         }),
         expect.objectContaining({ name: OBJECTIF_TOTAL_NAME }),
         'Emballages',
