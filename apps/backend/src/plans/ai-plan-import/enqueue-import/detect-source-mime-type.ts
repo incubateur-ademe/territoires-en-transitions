@@ -13,10 +13,10 @@ export type SourceMimeType =
   | typeof DOCX_MIME
   | typeof CSV_MIME;
 
-const PDF_SIGNATURE = '%PDF-';
-
 // Certains outils ajoutent des octets avant la signature (un BOM UTF-8, par
-// exemple). Les lecteurs PDF la cherchent dans le premier kilo-octet.
+// exemple). Les lecteurs PDF la cherchent dans le premier kilo-octet. Précédée
+// d'un caractère lisible, elle n'est qu'une citation, dans un CSV par exemple.
+const PDF_SIGNATURE = /(^|[^\x20-\x7e])%PDF-/;
 const PDF_HEADER_BYTES = 1024;
 
 // 'PK\x03\x04' : un .xlsx ou un .docx est une archive ZIP (Office Open XML),
@@ -58,7 +58,7 @@ export const detectSourceMimeType = (
 };
 
 const looksLikePdf = (buffer: Buffer): boolean =>
-  buffer.subarray(0, PDF_HEADER_BYTES).includes(PDF_SIGNATURE);
+  PDF_SIGNATURE.test(buffer.toString('latin1', 0, PDF_HEADER_BYTES));
 
 // Un ZIP quelconque passe ce test : c'est son répertoire qui dit s'il
 // s'agit d'un classeur ou d'un document Word. La taille décompressée est

@@ -79,6 +79,11 @@ describe('detectSourceMimeType', () => {
     expect(detectSourceMimeType(csv, 'text/csv')).toBe('text/csv');
   });
 
+  it('garde son type à un CSV dont le texte cite la signature PDF', () => {
+    const csv = Buffer.from('axe,titre\n1,Expliquer %PDF-1.7', 'utf-8');
+    expect(detectSourceMimeType(csv, 'text/csv')).toBe('text/csv');
+  });
+
   it('reconnait un CSV que Windows déclare comme Excel', () => {
     const csv = Buffer.from('axe,titre\n1,Action', 'utf-8');
     expect(detectSourceMimeType(csv, 'application/vnd.ms-excel')).toBe(
