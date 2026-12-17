@@ -1950,7 +1950,7 @@ describe('runImportPipeline : la question du niveau de l’action', () => {
       { text: `Action ${index + 1} - Étape ${index + 1}`, fontSize: 10 },
       { text: 'Un paragraphe de corps de texte normal.', fontSize: 10 },
     ]).flat();
-    const fiches = 100;
+    const fiches = Math.ceil((MAX_DOCUMENT_UNITS + 1) / 3);
     const long = buildDocument(
       'pdf',
       Array.from({ length: fiches }, (_, index) =>
