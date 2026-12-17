@@ -122,9 +122,17 @@ const PersonneTagDropdown = ({
   // sur le callback `onSuccess` de `mutate(args, { onSuccess })` : ce dernier
   // n'est pas appelé si le composant est démonté avant la fin de la mutation
   // (ex. accordéon de filtres replié pendant la création).
+  // En cas d'échec, on ne sélectionne rien : le toast d'erreur est affiché par
+  // le subscriber global des mutations, et `SelectBase` n'attend pas la
+  // promesse, d'où le `catch` pour éviter un rejet non intercepté.
   const handleTagCreate = useCallback(
     async (inputValue: string) => {
-      const createdTag = await createTag({ nom: inputValue });
+      let createdTag: Awaited<ReturnType<typeof createTag>>;
+      try {
+        createdTag = await createTag({ nom: inputValue });
+      } catch {
+        return;
+      }
       const tag: PersonneTagOrUser = {
         collectiviteId,
         nom: createdTag.nom,
