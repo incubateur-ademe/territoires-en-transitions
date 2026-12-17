@@ -314,7 +314,7 @@ describe('AiImportQuestionsForm, la structure du plan', () => {
     ]);
     expect(
       screen.getByText(
-        'Votre plan aura environ 9 axes, 61 sous-axes, 234 actions.'
+        'Votre plan aura environ 9 axes, 61 sous-axes et 234 actions.'
       )
     ).toBeTruthy();
 

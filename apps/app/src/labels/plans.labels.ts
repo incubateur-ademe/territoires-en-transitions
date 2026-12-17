@@ -638,15 +638,12 @@ export const plansLabels = {
     sousAxes: number;
     actions: number;
   }): string =>
-    `Votre plan aura environ ${[
-      axes > 0 ? `${axes} ${axes > 1 ? 'axes' : 'axe'}` : null,
-      sousAxes > 0
-        ? `${sousAxes} ${sousAxes > 1 ? 'sous-axes' : 'sous-axe'}`
-        : null,
-      `${actions} ${actions > 1 ? 'actions' : 'action'}`,
-    ]
-      .filter(Boolean)
-      .join(', ')}.`,
+    `Votre plan aura environ ${formatImportPlanContent({
+      axes,
+      sousAxes,
+      actions,
+      sousActions: 0,
+    })}.`,
   importPlanIaQuestionActionsSansFicheTitre:
     'Faut-il créer les actions listées sans fiche ?',
   importPlanIaQuestionActionsSansFicheIntro: ({
