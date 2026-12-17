@@ -18,7 +18,11 @@ export const applyReadingChoices = (
       : units;
   const placed =
     read && choices.planStructure?.structure === 'numbering'
-      ? placeByNumbering(read, choices.planStructure.numbering)
+      ? placeByNumbering(
+          read,
+          choices.planStructure.numbering,
+          choices.actionLevel ?? 'fiche'
+        )
       : read;
   return placed && choices.themeGrouping?.grouping === 'grouped'
     ? groupThemes(placed, choices.themeGrouping.groups)

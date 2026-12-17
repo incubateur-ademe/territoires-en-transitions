@@ -153,30 +153,35 @@ describe('la réponse sur la structure', () => {
     ]);
   });
 
-  it('lue à l’étape, emmène la fiche et ses étapes dans l’axe de son numéro', () => {
-    const etape = (title: string, headingPath: string[]) =>
-      buildUnit([{ text: title, pageIndex: 4 }], headingPath, 'fiche', {
-        title,
-      });
-    const porteuse = buildUnit(
-      [{ text: 'Mesure 2.1.1 : Accompagner', pageIndex: 4 }],
-      ['PROGRAMMATION 2027–2032'],
-      'section'
-    );
-    const chemin = ['PROGRAMMATION 2027–2032', '2.1.1 Accompagner'];
+  it.each(['2.1.1', '2.1'])(
+    'lue à l’étape, emmène la fiche %s et ses étapes dans l’axe de son numéro',
+    (numero) => {
+      const libelle = `${numero} Accompagner`;
+      const chemin = ['PROGRAMMATION 2027–2032', libelle];
+      const etape = (title: string) =>
+        buildUnit([{ text: title, pageIndex: 4 }], chemin, 'fiche', { title });
+      const porteuse = buildUnit(
+        [{ text: `Mesure ${numero} : Accompagner`, pageIndex: 4 }],
+        ['PROGRAMMATION 2027–2032'],
+        'section'
+      );
 
-    const read = applyReadingChoices(
-      [porteuse, etape('1 Recenser', chemin), etape('1.2 Former', chemin)],
-      null,
-      proposedReadingChoices(doubt ? [doubt] : [])
-    );
+      const read = applyReadingChoices(
+        [porteuse, etape('1 Recenser'), etape('1.2 Former')],
+        null,
+        {
+          ...proposedReadingChoices(doubt ? [doubt] : []),
+          actionLevel: 'etape',
+        }
+      );
 
-    expect(read?.map(({ headingPath }) => headingPath)).toEqual([
-      ['2 Logements'],
-      ['2 Logements', '2.1.1 Accompagner'],
-      ['2 Logements', '2.1.1 Accompagner'],
-    ]);
-  });
+      expect(read?.map(({ headingPath }) => headingPath)).toEqual([
+        ['2 Logements'],
+        ['2 Logements', libelle],
+        ['2 Logements', libelle],
+      ]);
+    }
+  );
 
   it('suit le numéro de la fiche plutôt qu’un sous-axe numéroté autrement', () => {
     const read = applyReadingChoices(
