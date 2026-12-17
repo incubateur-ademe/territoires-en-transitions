@@ -151,6 +151,11 @@ export class TransmettrePourAvisDemarchePcaetService {
           transmittedAt: transmisLe.toISOString(),
           avisDeadlineAt: computeAvisDeadline(transmisLe).toISOString(),
           ...(isReprise && { transmittedOffPlatform: false }),
+          // Une reprise relit cette date dans le journal : elle doit y être
+          // exactement celle de la transmission.
+          ...(dejaTransmisLe === null && {
+            journalisedAt: transmisLe.toISOString(),
+          }),
         });
       }
     );

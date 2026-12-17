@@ -29,7 +29,7 @@ export class DemarchePcaetTransitionRepository {
     toStatus: DemarchePcaetStatus,
     transition: DemarchePcaetTransition,
     userId: string | null,
-    stamps: DemarchePcaetTransitionStamps,
+    { journalisedAt, ...stamps }: DemarchePcaetTransitionStamps,
     tx: Transaction
   ): Promise<Result<undefined, 'DATABASE_ERROR'>> {
     try {
@@ -54,6 +54,7 @@ export class DemarchePcaetTransitionRepository {
         toStatus,
         transition,
         createdBy: userId,
+        createdAt: journalisedAt,
       });
 
       return success(undefined);

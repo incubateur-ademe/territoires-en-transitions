@@ -39,6 +39,7 @@ export const CorrigerStatutModal = ({
   return (
     <Modal
       size="sm"
+      dataTest="demarches.pcaet.corriger-statut"
       openState={{ isOpen: true, setIsOpen: onClose }}
       render={() => (
         <Alert
@@ -56,8 +57,12 @@ export const CorrigerStatutModal = ({
       )}
       renderFooter={() => (
         <ModalFooterOKCancel
-          btnCancelProps={{ onClick: onClose }}
+          btnCancelProps={{
+            dataTest: 'demarches.pcaet.corriger-statut.annuler-button',
+            onClick: onClose,
+          }}
           btnOKProps={{
+            dataTest: 'demarches.pcaet.corriger-statut.confirmer-button',
             children: appLabels.confirmer,
             disabled: isPending,
             onClick: () =>
