@@ -37,7 +37,6 @@ import { useCycleLabellisation } from '../labellisations/useCycleLabellisation';
 import { useReferentielId } from '../referentiel-context';
 import { AuditColumnsScope, getAuditColumnsScope } from './audit-columns-scope';
 import { ReferentielTableFiltersForm } from './referentiel-table.filters.form';
-import { listTotalRows } from './list-total-rows';
 import { getTextFilterFn } from './referentiel-table.filters.utils';
 import { ReferentielTablePointsCell } from './referentiel-table.points.cell';
 import { removeStalePendingDetailleALaTache } from './remove-stale-pending-detaille-a-la-tache';
@@ -344,13 +343,15 @@ function ReferentielTable({
     );
   }
 
-  return <TableContent table={table} />;
+  return <TableContent table={table} hasActiveFilters={hasActiveFilters} />;
 }
 
 function TableContent({
   table,
+  hasActiveFilters,
 }: {
   table: ReactTable<ReferentielTableFeatures, ActionListItem>;
+  hasActiveFilters: boolean;
 }) {
   const referentielId = table.options.meta?.referentielId;
   const isNewReferentiel =
@@ -389,7 +390,9 @@ function TableContent({
               ))}
             </TableRow>
           ))}
-          <TableTotalRow table={table} rows={rows} isHidden={isHidden} />
+          {/* Les scores des lignes ne suivent pas le filtre : un total filtré
+              ne serait pas la somme des lignes affichées, on le masque. */}
+          {!hasActiveFilters && <TableTotalRow table={table} rows={rows} />}
         </>
       )}
     </TableWrapper>
@@ -411,11 +414,9 @@ type SummableColumnId = (typeof SUMMABLE_COLUMN_IDS)[number];
 function TableTotalRow({
   table,
   rows,
-  isHidden,
 }: {
   table: ReactTable<ReferentielTableFeatures, ActionListItem>;
   rows: Row<ReferentielTableFeatures, ActionListItem>[];
-  isHidden: (row: Row<ReferentielTableFeatures, ActionListItem>) => boolean;
 }) {
   const totals = useMemo(() => {
     const initial = {
@@ -423,16 +424,18 @@ function TableTotalRow({
       pointRestant: 0,
     } as Record<SummableColumnId | 'pointRestant', number>;
 
-    return listTotalRows(rows, isHidden).reduce((acc, row) => {
-      const score = row.original.score;
-      for (const id of SUMMABLE_COLUMN_IDS) {
-        acc[id] += score[id] ?? 0;
-      }
-      // Somme des restes bornés ligne par ligne, comme dans les cellules
-      acc.pointRestant += getPointRestant(score);
-      return acc;
-    }, initial);
-  }, [rows, isHidden]);
+    return rows
+      .filter((row) => row.depth === 0)
+      .reduce((acc, row) => {
+        const score = row.original.score;
+        for (const id of SUMMABLE_COLUMN_IDS) {
+          acc[id] += score[id] ?? 0;
+        }
+        // Somme des restes bornés ligne par ligne, comme dans les cellules
+        acc.pointRestant += getPointRestant(score);
+        return acc;
+      }, initial);
+  }, [rows]);
 
   const valuesById: Record<string, { value: number; percentage?: boolean }> = {
     pointPotentiel: { value: totals.pointPotentiel },
