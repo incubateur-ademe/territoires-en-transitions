@@ -38,4 +38,5 @@ pg_personal_users = [
   "gael_servaud",
   "leny_bernard",
   "marc_rutkowski",
+  "mehdi_louraoui",
 ]
