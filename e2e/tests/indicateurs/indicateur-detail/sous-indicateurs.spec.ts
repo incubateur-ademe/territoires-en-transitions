@@ -260,7 +260,9 @@ test.describe("Sous-indicateurs d'un indicateur personnalisé", () => {
     await indicateurDetailPom.goto(collectiviteId, parentId);
 
     await page.getByRole('button', { name: 'Déplier Ménagers' }).click();
-    const recyclables = page.getByRole('rowheader', { name: /^Recyclables/ });
+    const recyclables = page.getByRole('rowheader', {
+      name: /Recyclables niveau 2/,
+    });
     await expect(recyclables).toBeVisible();
 
     await recyclables.hover();
