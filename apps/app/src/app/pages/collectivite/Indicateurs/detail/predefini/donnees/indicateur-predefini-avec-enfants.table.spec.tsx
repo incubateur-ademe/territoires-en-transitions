@@ -74,7 +74,9 @@ const toPreparedData = (sources: unknown[]): PreparedData =>
     periodes: sources.length ? [PERIODE] : [],
     sources,
     donneesCollectivite: sources[0],
-    valeursExistantes: sources.length ? [{ id: 7, periode: PERIODE }] : [],
+    valeursExistantes: sources.length
+      ? [{ id: 7, periode: PERIODE, resultat: 100, objectif: undefined }]
+      : [],
   } as unknown as PreparedData);
 
 const toChart = (avecDonneesCollectivite: boolean): IndicateurChartValue =>
@@ -381,6 +383,21 @@ describe('IndicateurPredefiniAvecEnfantsTable', () => {
     fireEvent.click(screen.getByRole('button', { name: appLabels.confirmer }));
 
     expect(deletePeriode.mock.calls[0][0].indicateurIds).toEqual([11, 12]);
+  });
+
+  it('montre dans la confirmation de suppression le résultat propre du parent pour la période, comme le tableau d’un indicateur sans sous-indicateur', () => {
+    renderTable({ segmentation: undefined });
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: appLabels.indicateurSupprimerPeriode(PERIODE_LABEL),
+      })
+    );
+
+    const resultatRow = within(screen.getByRole('dialog'))
+      .getByRole('cell', { name: /^Résultat \(kt\)$/ })
+      .closest('tr');
+    expect(resultatRow?.textContent).toContain('100');
   });
 
   it('supprime aussi le résultat propre du parent quand les données de la collectivité sont affichées', () => {

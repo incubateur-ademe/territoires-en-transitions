@@ -16,7 +16,10 @@ import { EditCommentaireModal } from '../../../table/edit-commentaire-modal';
 import { countCommentaires } from '../../../table/indicateur-periode-commentaires.rules';
 import { useIndicateurPeriodeDeclaration } from '../../../table/use-indicateur-periode-declaration';
 import { useRevealIndicateurPeriode } from '../../../table/use-reveal-indicateur-periode';
-import { ConfirmDeleteSousIndicateursPeriode } from '../../content/sous-indicateurs/confirm-delete-sous-indicateurs-periode';
+import {
+  ConfirmDelete,
+  type DeletedValeur,
+} from '../../../table/confirm-delete';
 import {
   LoadingState,
   StatusMessage,
@@ -249,6 +252,22 @@ const ReadyTable = ({
         : indicateurIdsOfRows,
       periode,
     });
+  const toDeletedValeur = (periode: IndicateurPeriode): DeletedValeur => {
+    const periodeKey = IndicateurPeriodes.key(periode);
+    const valeurPropre = canWriteValeursPropres
+      ? resultats.valeursExistantes.find(
+          (valeur) => IndicateurPeriodes.key(valeur.periode) === periodeKey
+        )
+      : undefined;
+    const periodeCommentaires = commentaires.commentairesOf(periode);
+    return {
+      periode,
+      resultat: valeurPropre?.resultat,
+      objectif: valeurPropre?.objectif,
+      resultatCommentaire: periodeCommentaires.resultat,
+      objectifCommentaire: periodeCommentaires.objectif,
+    };
+  };
   const onDelete = (periode: IndicateurPeriode): void => {
     const needsConfirmation =
       hasValeursOnPeriode({ data, periode, periodicite }) ||
@@ -330,8 +349,9 @@ const ReadyTable = ({
         />
       )}
       {periodeToDelete && (
-        <ConfirmDeleteSousIndicateursPeriode
-          periode={periodeToDelete}
+        <ConfirmDelete
+          valeur={toDeletedValeur(periodeToDelete)}
+          unite={indicateur.unite}
           onDismissConfirm={(isConfirmed) => {
             if (isConfirmed) {
               void removePeriode(periodeToDelete);
