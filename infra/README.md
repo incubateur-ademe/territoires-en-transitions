@@ -827,6 +827,23 @@ backend et site au commit de tête (images taguées du SHA complet), puis
 Coolify lit le compose sur `main`, pas sur la branche de la PR : une modification de
 `preview/docker-compose.yml` ne vaut pour les previews qu'une fois mergée.
 
+**Rafraîchir une preview sur base anonymisée**
+
+Un redéploiement conserve le volume existant, même si on retire puis remet le seul
+label `preview-db-prod-anon`. Pour repartir du dernier export anonymisé disponible,
+lancer **Base de preview issue de la prod** sur `main` avec le numéro de la PR dans
+`refresh_pr`. **La réinitialisation supprime la base et les fichiers locaux de cette
+preview.**
+
+```sh
+gh workflow run preview-db-prod.yml --ref main -f refresh_pr="${PR_NUMBER:?Définir le numéro de PR}"
+```
+
+Le workflow reconstruit l'image à partir de `prod-anon.dump`. Il vérifie ensuite
+que la PR est ouverte, hors brouillon, porte le label `preview-db-prod-anon` et que
+les images de son dernier commit sont disponibles avant de recréer la preview.
+Sans `refresh_pr`, y compris la nuit, seule l'image est mise à jour.
+
 **Accès à la base d'une preview** (opérateurs, VPN actif) : `make preview-db-tunnel pr=<n>`
 ouvre un tunnel SSH (`tet-ops`) vers son conteneur `db`, qui ne publie aucun port, sur
 `postgresql://postgres:postgres@localhost:55432/postgres`. Le port évite ceux de la stack
