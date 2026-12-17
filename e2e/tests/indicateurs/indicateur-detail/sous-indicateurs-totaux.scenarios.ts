@@ -16,10 +16,12 @@ export const registerTotauxScenarios = ({
   seed,
   goto,
   totalRowOf,
+  secondChildRowOf,
 }: {
   seed: (valeurs: TotauxSeed) => Promise<void>;
   goto: (pom: SousIndicateursValeursPom) => Promise<void>;
   totalRowOf: (pom: SousIndicateursValeursPom) => Locator;
+  secondChildRowOf: (pom: SousIndicateursValeursPom) => Promise<Locator>;
 }) => {
   const open = async (page: Page) => {
     const pom = new SousIndicateursValeursPom(page);
@@ -93,6 +95,36 @@ export const registerTotauxScenarios = ({
 
     await expect(pom.valueButton(row, YEAR, 'Résultat')).toContainText('90');
     await expect(cell.getByText(SUM_MISMATCH_WARNING)).toHaveCount(0);
+  });
+
+  test('Effacer le résultat d’un sous-indicateur fait repasser le total en incomplet', async ({
+    page,
+  }) => {
+    await seed({ firstChild: 60, secondChild: 30 });
+    const { pom, row, cell } = await open(page);
+    await expect(pom.valueButton(row, YEAR, 'Résultat')).toContainText('90');
+
+    await pom.saveValeur({
+      row: await secondChildRowOf(pom),
+      annee: YEAR,
+      champ: 'Résultat',
+      value: '',
+    });
+
+    await expect(cell.getByText(/Résultat manquant :/)).toHaveCount(1);
+    await expect(pom.valueButton(row, YEAR, 'Résultat')).not.toContainText(
+      '90'
+    );
+  });
+
+  test('Un sous-indicateur à 0 compte comme renseigné dans le total', async ({
+    page,
+  }) => {
+    await seed({ firstChild: 60, secondChild: 0 });
+    const { pom, row, cell } = await open(page);
+
+    await expect(pom.valueButton(row, YEAR, 'Résultat')).toContainText('60');
+    await expect(cell.getByText(/manquant/)).toHaveCount(0);
   });
 
   test("« Appliquer » n'est pas proposé quand un sous-indicateur est manquant", async ({

@@ -7,6 +7,7 @@ import {
 const PARENT = 'cae_2.f';
 const CHILD_FA = 'cae_2.fa';
 const CHILD_FB = 'cae_2.fb';
+const CHILD_FB_TITRE = 'Autres usages';
 
 test.describe("Total d'un indicateur prédéfini avec sous-indicateurs", () => {
   let collectiviteId: number;
@@ -43,5 +44,9 @@ test.describe("Total d'un indicateur prédéfini avec sous-indicateurs", () => {
     },
     goto: (pom) => pom.gotoPredefini(collectiviteId, PARENT),
     totalRowOf: (pom) => pom.collectiviteGroupRow(),
+    secondChildRowOf: async (pom) => {
+      await pom.expandCollectiviteGroup();
+      return pom.row(CHILD_FB_TITRE);
+    },
   });
 });

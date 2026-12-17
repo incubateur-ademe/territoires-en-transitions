@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { test } from 'tests/main.fixture';
 import type { UserFixture } from 'tests/users/users.fixture';
+import { IndicateurValeursPom } from './indicateur-valeurs.pom';
 
 const PARENT_TITRE = 'Déchets collectés';
 
@@ -132,6 +133,64 @@ test.describe("Sous-indicateurs d'un indicateur personnalisé", () => {
     await expect(
       page.getByRole('button', { name: 'Renommer Ménagers' })
     ).toBeVisible();
+  });
+
+  test('Dissocier le dernier sous-indicateur rend au parent le tableau de ses propres valeurs', async ({
+    page,
+    indicateurDetailPom,
+  }) => {
+    await owner.getTrpcClient().indicateurs.valeurs.upsert.mutate({
+      collectiviteId,
+      indicateurId: parentId,
+      periodicite: 'annuelle',
+      dateValeur: '2022-01-01',
+      resultat: 7,
+    });
+    await indicateurDetailPom.goto(collectiviteId, parentId);
+
+    for (const titre of ['Ménagers', 'Verre']) {
+      const renameButton = page.getByRole('button', {
+        name: `Renommer ${titre}`,
+      });
+      await renameButton.hover();
+      await page.getByRole('button', { name: `Dissocier ${titre}` }).click();
+      await page.getByRole('button', { name: 'Confirmer' }).click();
+      await expect(renameButton).toHaveCount(0);
+    }
+
+    await expect(
+      page.getByRole('table', { name: 'Valeurs des sous-indicateurs' })
+    ).toHaveCount(0);
+    await expect(
+      new IndicateurValeursPom(page).valueButton(2022, 'Résultat')
+    ).toContainText('7');
+  });
+
+  test('Renommer un sous-indicateur puis appuyer sur Échap garde son nom, et un nom vide n’est pas enregistré', async ({
+    page,
+    indicateurDetailPom,
+  }) => {
+    await indicateurDetailPom.goto(collectiviteId, parentId);
+    const renameButton = page.getByRole('button', {
+      name: 'Renommer Ménagers',
+    });
+    const nom = page.getByRole('textbox', { name: 'Nom du sous-indicateur' });
+
+    await renameButton.click();
+    await nom.fill('Papier');
+    await nom.press('Escape');
+    await expect(renameButton).toBeFocused();
+
+    await renameButton.click();
+    await nom.fill('   ');
+    await nom.press('Enter');
+    await expect(renameButton).toBeVisible();
+
+    await page.reload();
+    await expect(renameButton).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Renommer Papier' })
+    ).toHaveCount(0);
   });
 
   test('Supprimer un sous-indicateur depuis sa ligne le retire du tableau après confirmation', async ({

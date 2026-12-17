@@ -16,19 +16,59 @@ const user = {
 
 const input = { collectiviteId: 1, indicateurId: 42 };
 
+type ValeurRow = {
+  indicateurValeur: {
+    indicateurId: number;
+    dateValeur: string;
+    resultat: number;
+    objectif: number;
+    calculAuto: boolean | null;
+  };
+};
+
 const toValeurRow = ({
   indicateurId,
   dateValeur,
   resultat,
   objectif,
-}: {
-  indicateurId: number;
-  dateValeur: string;
-  resultat: number;
-  objectif: number;
-}) => ({
-  indicateurValeur: { indicateurId, dateValeur, resultat, objectif },
+  calculAuto = false,
+}: Omit<ValeurRow['indicateurValeur'], 'calculAuto'> &
+  Partial<Pick<ValeurRow['indicateurValeur'], 'calculAuto'>>): ValeurRow => ({
+  indicateurValeur: {
+    indicateurId,
+    dateValeur,
+    resultat,
+    objectif,
+    calculAuto,
+  },
 });
+
+const DEFAULT_VALEUR_ROWS = [
+  toValeurRow({
+    indicateurId: 7,
+    dateValeur: '2022-01-01',
+    resultat: 1.5,
+    objectif: 10,
+  }),
+  toValeurRow({
+    indicateurId: 8,
+    dateValeur: '2022-01-01',
+    resultat: 2.25,
+    objectif: 20,
+  }),
+  toValeurRow({
+    indicateurId: 7,
+    dateValeur: '2023-01-01',
+    resultat: 3,
+    objectif: 11,
+  }),
+  toValeurRow({
+    indicateurId: 8,
+    dateValeur: '2023-01-01',
+    resultat: 4,
+    objectif: 21,
+  }),
+];
 
 const complete = (valeur: number) => ({ status: 'complete', valeur });
 
@@ -47,11 +87,13 @@ const createService = ({
     { id: 8, parentId: 42, confidentiel: true },
   ],
   categoryNamesById = {},
+  valeurRows = DEFAULT_VALEUR_ROWS,
 }: {
   readerResult?: Result<IndicateurTotalReader, IndicateurValeursReadDenial>;
   parent?: ParentForTotals | null;
   sousIndicateurs?: SousIndicateurRattache[];
   categoryNamesById?: Record<number, string[]>;
+  valeurRows?: readonly ValeurRow[];
 } = {}) => {
   const repository = {
     getParentForTotals: vi.fn().mockResolvedValue(parent),
@@ -61,34 +103,7 @@ const createService = ({
       .mockResolvedValue(success(categoryNamesById)),
   };
   const valeursRepository = {
-    listIndicateurValeurs: vi.fn().mockResolvedValue(
-      success([
-        toValeurRow({
-          indicateurId: 7,
-          dateValeur: '2022-01-01',
-          resultat: 1.5,
-          objectif: 10,
-        }),
-        toValeurRow({
-          indicateurId: 8,
-          dateValeur: '2022-01-01',
-          resultat: 2.25,
-          objectif: 20,
-        }),
-        toValeurRow({
-          indicateurId: 7,
-          dateValeur: '2023-01-01',
-          resultat: 3,
-          objectif: 11,
-        }),
-        toValeurRow({
-          indicateurId: 8,
-          dateValeur: '2023-01-01',
-          resultat: 4,
-          objectif: 21,
-        }),
-      ])
-    ),
+    listIndicateurValeurs: vi.fn().mockResolvedValue(success(valeurRows)),
   };
   const readAccessService = {
     resolveReader: vi.fn().mockResolvedValue(readerResult),
@@ -228,6 +243,9 @@ describe('GetIndicateurTotalsService', () => {
         { id: 8, parentId: 7, confidentiel: false },
         { id: 9, parentId: 7, confidentiel: false },
       ],
+      valeurRows: DEFAULT_VALEUR_ROWS.filter(
+        ({ indicateurValeur }) => indicateurValeur.indicateurId === 8
+      ),
     });
 
     const incomplete = {
@@ -258,6 +276,70 @@ describe('GetIndicateurTotalsService', () => {
       },
       undefined
     );
+  });
+
+  describe('valeur propre d’un sous-indicateur intermédiaire', () => {
+    const toServiceWithIntermediateValeur = (calculAuto: boolean | null) =>
+      createService({
+        sousIndicateurs: [
+          { id: 7, parentId: 42, confidentiel: false },
+          { id: 8, parentId: 7, confidentiel: false },
+          { id: 9, parentId: 7, confidentiel: false },
+        ],
+        valeurRows: [
+          toValeurRow({
+            indicateurId: 7,
+            dateValeur: '2022-01-01',
+            resultat: 999,
+            objectif: 999,
+            calculAuto,
+          }),
+          toValeurRow({
+            indicateurId: 8,
+            dateValeur: '2022-01-01',
+            resultat: 1,
+            objectif: 10,
+          }),
+          toValeurRow({
+            indicateurId: 9,
+            dateValeur: '2022-01-01',
+            resultat: 2,
+            objectif: 20,
+          }),
+        ],
+      });
+
+    it('somme les sous-indicateurs quand la valeur de l’intermédiaire est calculée automatiquement', async () => {
+      const { service } = toServiceWithIntermediateValeur(true);
+
+      await expect(
+        service.getIndicateurTotals(input, { user })
+      ).resolves.toEqual(
+        success([
+          {
+            dateValeur: '2022-01-01',
+            resultat: complete(3),
+            objectif: complete(30),
+          },
+        ])
+      );
+    });
+
+    it('retient la valeur de l’intermédiaire quand son calcul automatique n’est pas renseigné', async () => {
+      const { service } = toServiceWithIntermediateValeur(null);
+
+      await expect(
+        service.getIndicateurTotals(input, { user })
+      ).resolves.toEqual(
+        success([
+          {
+            dateValeur: '2022-01-01',
+            resultat: complete(999),
+            objectif: complete(999),
+          },
+        ])
+      );
+    });
   });
 
   it('ne lit que la source collectivité des sous-indicateurs du parent', async () => {
