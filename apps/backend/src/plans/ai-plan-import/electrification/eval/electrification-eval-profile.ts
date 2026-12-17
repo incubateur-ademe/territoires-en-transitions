@@ -21,6 +21,7 @@ import type {
 import { print, writeOutput } from '../../eval/eval-output';
 import { computeLlmCallMetrics } from '../../pipeline/compute-import-metrics';
 import { readDocument } from '../../pipeline/read-document/read-document';
+import { readPdfFormPages } from '../../pipeline/read-document/read-pdf';
 import { readImportSource } from '../../pipeline/read-document/read-import-source';
 import { ElectrificationExtractionErrors } from '../extract-plan/electrification-extraction.errors';
 import { InterpretElectrificationValues } from '../extract-plan/interpret-electrification-values';
@@ -72,12 +73,13 @@ export class ElectrificationEvalProfile implements EvalProfile {
     let stage: 'document' | 'extraction' = 'document';
     let result: Awaited<ReturnType<typeof InterpretElectrificationValues.run>>;
     try {
-      // Le PDF nécessite le modèle pour sa disposition et éventuellement l'OCR.
-      // La lecture Word conserve l'initialisation différée des appels ciblés.
+      // L'OCR dépend des capacités du fournisseur. Un PDF texte peut ensuite
+      // se lire sans appel au modèle si sa grille est exploitable.
       if (input.mimeType === AI_PLAN_IMPORT_DOCUMENT_FORMATS.pdf.mimeTypes[0])
         contextPromise = createLlm();
-      const document = contextPromise
-        ? await readImportSource((await contextPromise).llm, input)
+      const pdfContext = await contextPromise;
+      const document = pdfContext
+        ? await readImportSource(pdfContext.llm, input, readPdfFormPages)
         : await readDocument(input);
       if (!document.success) {
         print(`✗ Lecture impossible : ${JSON.stringify(document.error)}`);

@@ -227,7 +227,7 @@ export class LlmService {
           this.observer?.onCall(event);
           recorder?.calls.push(event);
           return result;
-        }),
+        }, signal),
       signal
     );
   }

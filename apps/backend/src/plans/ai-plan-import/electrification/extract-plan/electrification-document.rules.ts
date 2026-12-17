@@ -39,6 +39,13 @@ export class ElectrificationDocumentRules {
     for (const block of document.blocks) {
       if (block.type === 'paragraph') {
         const nextSection = this.section(block.text);
+        // Une fois les sections utiles terminées, un exemple peut reprendre
+        // leurs propres titres. Ne pas rouvrir A ou B à l'intérieur de l'exemple.
+        if (
+          nextSection?.name === 'excluded' &&
+          (nextSection.explicit || section !== 'excluded')
+        )
+          break;
         if (
           document.kind === 'pdf' &&
           section !== 'excluded' &&
@@ -51,7 +58,7 @@ export class ElectrificationDocumentRules {
               `Page ${block.location.pageIndex + 1}`
             ),
           ]);
-        section = nextSection ?? section;
+        section = nextSection?.name ?? section;
         continue;
       }
       if (section === 'excluded') continue;
@@ -104,12 +111,17 @@ export class ElectrificationDocumentRules {
       : failure([Errors.issue('UNSUPPORTED_ELECTRIFICATION_STRUCTURE')]);
   }
 
-  private static section(text: string): Section | null {
-    const heading = DocumentLabels.normalize(text).replace(/^#{1,6}\s*/, '');
+  static section(text: string): { name: Section; explicit: boolean } | null {
+    const heading = DocumentLabels.normalize(text)
+      .replace(/^#{1,6}\s*/, '')
+      .replace(/^\*\*(.+)\*\*$/, '$1');
     const match = heading.match(
-      /^(?:(?:section|partie|tableau)\s+)?([a-z])(?:\s*[.):–—-]\s*|\s+(?=engagement|fiche|action|exemple)|$)/
+      /^(?:(?:section|partie|tableau)\s+)?([a-z])(?:(?:\s*[.):–—-]\s*|\s+)(engagement|fiche|action|exemple)|\s*[.):–—-]|$)/
     );
     if (!match) return null;
-    return match[1] === 'a' ? 'A' : match[1] === 'b' ? 'B' : 'excluded';
+    return {
+      name: match[1] === 'a' ? 'A' : match[1] === 'b' ? 'B' : 'excluded',
+      explicit: Boolean(match[2]),
+    };
   }
 }

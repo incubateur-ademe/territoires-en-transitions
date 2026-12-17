@@ -1,3 +1,4 @@
+import { documentCorrectionSchema } from '../../models/document-corrections';
 import { tokenUsageSchema } from '@tet/backend/utils/llm/token-usage';
 import { electrificationImportDocumentKindSchema } from '@tet/domain/plans';
 import { z } from 'zod';
@@ -14,6 +15,10 @@ import { electrificationEngagementInterpretationSchema } from './electrification
 import { electrificationExtractionErrors } from './electrification-extraction.errors';
 import { documentFieldInterpretationSchema } from '../../pipeline/document/document-field.schema';
 
+const warningsSchema = z
+  .array(importReportSchema.shape.issues.element)
+  .refine((issues) => issues.every(({ kind }) => kind === 'warning'));
+
 /** Brouillon documentaire seulement. La reprise résout à nouveau les objets TeT. */
 export const electrificationExtractionCheckpointSchema = z
   .strictObject({
@@ -28,12 +33,25 @@ export const electrificationExtractionCheckpointSchema = z
     sources: z.array(electrificationDocumentSourceSchema).min(1),
     interpretations: z.array(documentValueInterpretationSchema),
     fieldInterpretations: z.array(documentFieldInterpretationSchema),
-    warnings: z
-      .array(importReportSchema.shape.issues.element)
-      .refine((issues) => issues.every(({ kind }) => kind === 'warning')),
+    warnings: warningsSchema,
     engagementInterpretations: z.array(
       electrificationEngagementInterpretationSchema
     ),
+    // Les candidats contiennent les cibles calculées côté serveur. Le navigateur
+    // ne soumet qu'un code, jamais des valeurs chiffrées ou une référence TeT.
+    review: z
+      .strictObject({
+        items: z.array(documentCorrectionSchema).min(1),
+        candidates: z.array(
+          electrificationExtractionResponseSchema.shape.engagements.element.extend(
+            {
+              warnings: warningsSchema,
+              interpretation: documentValueInterpretationSchema.optional(),
+            }
+          )
+        ),
+      })
+      .optional(),
     tokens: tokenUsageSchema,
   })
   .refine(
@@ -44,12 +62,22 @@ export const electrificationExtractionCheckpointSchema = z
       fieldInterpretations,
       engagementInterpretations,
       response,
+      review,
     }) => {
       return (
         DocumentValueInterpretationRules.hasValidSources({
           interpretations,
           sources,
         }) &&
+        (review?.candidates.every(
+          ({ interpretation }) =>
+            !interpretation ||
+            DocumentValueInterpretationRules.hasValidSources({
+              interpretations: [interpretation],
+              sources,
+            })
+        ) ??
+          true) &&
         DocumentFieldInterpretationRules.hasValidSources({
           interpretations: fieldInterpretations,
           sources,

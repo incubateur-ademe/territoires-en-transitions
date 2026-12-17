@@ -72,13 +72,16 @@ Ce profil accepte les canevas officiels V1 et V4 au format DOCX ou exportés en 
 les tableaux et leurs libellés, conserve les sources et références
 documentaires, les homonymes et les sous-actions. Nest et le fournisseur de
 modèle sont initialisés uniquement si une interprétation est nécessaire pour un
-DOCX. Pour un PDF, le modèle reconstitue la disposition des tableaux à partir
-des fragments du lecteur commun. Le texte et les destinations des liens restent
+DOCX. Pour un PDF, le lecteur exploite en priorité la grille de l'export ou
+les colonnes transcrites par l'OCR. Seules les pages sans grille fiable sont
+envoyées au modèle pour reconstruire les tableaux. Le texte et les destinations des liens restent
 ceux du document. Les pages scannées passent par l'OCR commun, si le fournisseur
 le permet, avec son plafond de pages. Un PDF partiellement illisible, avec des
 pages vides ou une disposition non reconnue est refusé. Fournis alors un PDF
 lisible sans pages vides ou le fichier Word d'origine.
-Aucun plan ni indicateur n'est créé.
+Aucun plan ni indicateur n'est créé. La CLI ne répond pas aux questions du
+formulaire. Les calendriers inversés, les engagements non résolus et les unités
+manquantes y restent signalés comme erreurs.
 Un autre format ou une structure non reconnue est refusé explicitement ;
 aucun fallback vers l'import générique n'est lancé pour ces erreurs.
 
@@ -151,7 +154,8 @@ et les extraits justificatifs. Les valeurs sont lues dans les occurrences
 désignées, sans reformater la réponse en texte ni la reparcourir par une
 grammaire française. Les rapprochements d'engagements sont conservés dans
 `checkpoint.engagementInterpretations`, avec le statut `review-required`.
-Les libellés non reconnus passent par un rapprochement limité aux candidats
+Les formulations validées dans `libellesAnnexe` sont reconnues directement sur
+leur axe. Les libellés non reconnus passent par un rapprochement limité aux candidats
 du même axe. Dans l'application, chaque rapprochement accepté affiche
 "Rapprochement à vérifier" dans le compte rendu, avec les deux libellés et le
 code retenu. La CLI conserve ces rapprochements dans le checkpoint pour
@@ -162,7 +166,9 @@ Le modèle compare l'action et les objectifs chiffrés dans le contexte du
 programme Électrification : la sortie d'un usage fossile peut désigner sa
 transition vers l'électricité. Une solution explicitement non électrique,
 un maintien de l'usage fossile, une contradiction, une condition ou un choix
-ambigu entre plusieurs candidats restent bloquants. Un périmètre plus large
+ambigu entre plusieurs candidats restent bloquants en CLI. Dans le
+formulaire, une incertitude peut être levée par un choix explicite. Une
+contradiction détectée reste bloquante. Un périmètre plus large
 ou plus restreint ne suffit pas à rejeter le rapprochement. Les valeurs,
 unités et dates restent contrôlées, sans conversion.
 

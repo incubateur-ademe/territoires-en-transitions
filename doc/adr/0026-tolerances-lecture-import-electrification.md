@@ -16,7 +16,7 @@ Les changements incompatibles ont été acceptés pour cette livraison. L'ensemb
 
 - Seuls les cellules vides et les séparateurs conventionnels sont lus comme absents sans IA. Les formulations libres passent par l'interprétation existante, même sans chiffre, avec le contexte du champ. Elle distingue une valeur présente, une absence déclarée et une information incertaine ; une incertitude ne devient pas une absence. Aucun dictionnaire de formulations françaises n'est maintenu. Zéro et Non restent des valeurs. Une ligne entièrement absente est ignorée ; un indicateur renseigné reste importé sans observation, sans warning pour une absence déclarée.
 - Les dates courantes restent déterministes. Une année à deux chiffres désigne 20AA. Un mois, un trimestre, un semestre ou une année désignent le premier jour en début et le dernier jour en fin, y compris pour les sous-actions.
-- Une date illisible ou ambiguë est omise avec un warning contenant le texte original. Une date antérieure de plus de dix ans à l'année de lecture est conservée et signalée à vérifier. Ce seuil est une aide à la recette, pas une règle d'éligibilité. La fin antérieure au début reste bloquante.
+- Une date illisible ou ambiguë est omise avec un warning contenant le texte original. Une date antérieure de plus de dix ans à l'année de lecture est conservée et signalée à vérifier. Ce seuil est une aide à la recette, pas une règle d'éligibilité. Une fin antérieure au début requiert une [correction dans le formulaire](#corrections-dans-le-formulaire).
 - Le mapping des statuts existant est partagé avec l'import générique. "Déjà commencé" donne "En cours" et "Atteint" donne "Réalisé". Un avancement saisi dans le calendrier peut fournir le statut sans inventer de date. Un statut explicite différent est conservé et le conflit signalé. Un objectif atteint dans une cellule d'indicateur ne fournit aucun statut de fiche.
 - Les libellés du canevas sont comparés après normalisation des espaces, accents et casse. Toute autre variante est rapprochée par IA uniquement des champs proposés par le canevas, avec un warning, sans exception locale sur un mot ou un numéro ajouté au libellé. Une absence de correspondance unique reste bloquante. Les valeurs et références des cellules ne sont pas réécrites.
 - L'aide IA peut aussi reconnaître qu'une date n'est pas encore fixée, ou isoler une date dans un texte libre. Le code exige une citation exacte, une date ou période reconnue et aucun autre nombre laissé de côté. Le modèle doit refuser les alternatives, conditions, négations et instructions. Le contrôle technique ne prouve pas à lui seul l'équivalence sémantique.
@@ -24,7 +24,7 @@ Les changements incompatibles ont été acceptés pour cette livraison. L'ensemb
 - Un engagement sélectionné sans valeur chiffrée lisible est conservé sans cible avec un warning. Les valeurs explicites invalides, les unités ou années contradictoires et les contraintes numériques restent contrôlées. La sélection Oui/Non reste obligatoire lorsqu'une ligne est renseignée.
 - Pour un engagement qualitatif, l'interprétation existante distingue une information à conserver, une absence déclarée et une incertitude. Une information comme "Site identifié" est conservée à l'identique dans la description de l'action automatique ; une absence déclarée est omise ; une incertitude conserve le texte avec un warning. Aucun objectif ni statut n'en est déduit. Une réponse explicite Oui/Non ou un texte chiffré est conservé directement, car il ne peut pas constituer une absence déclarée au sens de ce contrat.
 - La reconnaissance d'une fiche exemple par son contenu est reportée. L'import continue de sélectionner les sections A et B ; la section C dédiée aux exemples reste exclue.
-- Pour un indicateur libre quantitatif, une unité déclarée dans le titre ou identifiée dans les valeurs est conservée. L'unité du catalogue s'applique aux références connues ; leur titre n'est pas réinterprété. Si aucune unité n'est disponible après la lecture des valeurs, l'assistance IA existante interprète le titre. Aucun préfixe français ne déclenche une unité de comptage. Le titre source et l'unité retenue sont conservés dans le checkpoint et signalés dans le compte rendu. Une ambiguïté bloque l'import et demande une unité explicite, sans valeur par défaut.
+- Pour un indicateur libre quantitatif, une unité déclarée dans le titre ou identifiée dans les valeurs est conservée. L'unité du catalogue s'applique aux références connues ; leur titre n'est pas réinterprété. Si aucune unité n'est disponible après la lecture des valeurs, l'assistance IA existante interprète le titre. Aucun préfixe français ne déclenche une unité de comptage. Le titre source et l'unité retenue sont conservés dans le checkpoint et signalés dans le compte rendu. Une ambiguïté demande une unité explicite, sans valeur par défaut.
 - Les déclarations de type et d'unité du titre sont lues au même endroit. La notation "(oui/non)" réutilise le lecteur booléen commun et le marqueur "unité" vient de la configuration documentaire. Un mot entre parenthèses, par exemple "(précaires)", ne constitue pas une déclaration d'unité. Pour un indicateur libre sans unité disponible, "(kWh)" passe aussi par l'interprétation du titre. Des déclarations contradictoires sont refusées, y compris face au catalogue.
 - Les erreurs de valeurs citent la saisie ; les diagnostics de lecture distinguent les actions homonymes par leur axe.
 
@@ -37,6 +37,35 @@ Ces précisions s'appliquent au DOCX et au [PDF](0027-import-electrification-pdf
 - Pour les pilotes et partenaires, une liste de mots isolés risque de confondre un sigle avec une absence. Les puces, points-virgules et sauts de ligne délimitent des groupes. Dans un PDF, une ligne commençant par une minuscule prolonge la précédente. Le modèle reçoit les groupes et le libellé du champ par lots pour distinguer les organismes, les noms composés et les absences déclarées.
 - Les citations doivent couvrir chaque groupe dans l'ordre. Une virgule ou une barre oblique espacée peut séparer deux noms hors parenthèses et guillemets. Seul un groupe entier sans séparateur ambigu, nombre, booléen explicite ou sigle en majuscules peut être omis comme absence. Les noms sont dédoublonnés.
 - Ces champs sont facultatifs. Une incertitude conserve le texte et déclenche un avertissement. En cas d'indisponibilité du modèle ou de citations invalides, le lecteur reprend les groupes d'origine et ne coupe sur une virgule ou une barre oblique espacée que devant une majuscule ou un guillemet. La reprise vérifie à nouveau les citations enregistrées sans rappeler le modèle.
+
+## Corrections dans le formulaire
+
+Décision du 17 décembre 2026. Pour éviter de faire modifier puis redéposer une
+annexe signée, l'import interactif regroupe les points à résoudre en une étape
+avant la création du plan. Aucune réponse n'est présélectionnée.
+
+- L'utilisateur corrige les dates inversées ou choisit de laisser les deux dates à compléter. Le compte rendu conserve les valeurs initiales.
+- Si l'unité d'un indicateur libre reste inconnue, l'utilisateur la renseigne. Une déclaration explicite d'unité déjà lue dans le titre est retirée du titre créé. Les autres précisions sont conservées.
+- Si la correspondance d'un engagement est incertaine ou si l'appel de rapprochement échoue, l'utilisateur peut choisir parmi les candidats du même axe compatibles avec les cibles lues. Une incompatibilité avec la cible d'un candidat exclut ce candidat. Si aucun choix compatible ne reste, l'import est bloqué. Les instructions et les contradictions internes à la cellule bloquent l'import quel que soit le candidat.
+
+Une formulation d'annexe publiée sur un autre axe ne bloque pas la recherche
+sur l'axe de la ligne. Un code ou un libellé officiel associé à un autre axe
+reste une incohérence. Les cibles des candidats suivent les mêmes règles de
+lecture que les engagements reconnus. Seuls les avertissements du candidat
+retenu figurent dans le compte rendu.
+
+Chaque option doit permettre d'associer un engagement distinct à chaque ligne.
+Si aucune combinaison ne convient, le compte rendu indique le conflit avant la
+demande de confirmation.
+
+Le serveur conserve les cellules, les candidats et leurs cibles dans le
+checkpoint. Il vérifie la réponse et résout les références avec la version
+initiale du catalogue avant toute création. Une reprise ne relance ni l'OCR
+ni l'interprétation. L'évaluation CLI reste sans interaction et signale les
+erreurs à corriger dans le fichier.
+
+Les sous-actions et les indicateurs peuvent changer d'ordre de colonnes si
+leurs en-têtes identifient chaque colonne sans ambiguïté.
 
 ## Fourchettes et limites
 

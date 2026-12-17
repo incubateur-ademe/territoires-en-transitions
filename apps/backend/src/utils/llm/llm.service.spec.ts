@@ -348,6 +348,17 @@ describe('LlmService', () => {
         expect(repository.complete).toHaveBeenCalledTimes(2)
       );
 
+      // Les deux places sont prises. Le délai de la reconstruction doit
+      // expirer sans attendre que ces appels se terminent.
+      const timeout = new AbortController();
+      const queued = service.generateStructured({
+        prompt: 'p',
+        schema: z.object({}),
+        signal: timeout.signal,
+      });
+      timeout.abort(new Error('délai dépassé'));
+      await expect(queued).rejects.toThrow('délai dépassé');
+      expect(repository.complete).toHaveBeenCalledTimes(2);
       controller.abort();
 
       expect(await Promise.all(aborted)).toEqual([

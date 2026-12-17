@@ -68,6 +68,9 @@ export type DocumentPage = {
   links?: DocumentLink[];
   /** Fragments PDF avant recomposition des lignes, avec leurs coordonnées et liens. */
   fragments?: DocumentTableCell[];
+  cellRectangles?: NonNullable<DocumentLocation['rect']>[];
+  /** Nombre de cellules par ligne OCR, y compris les cellules vides. */
+  columnCounts?: number[];
 };
 
 export type DocumentKind = AiPlanImportDocumentKind;
@@ -102,7 +105,14 @@ export const buildPage = (
   extra: Partial<
     Pick<
       DocumentPage,
-      'source' | 'label' | 'width' | 'height' | 'links' | 'fragments'
+      | 'source'
+      | 'label'
+      | 'width'
+      | 'height'
+      | 'links'
+      | 'fragments'
+      | 'cellRectangles'
+      | 'columnCounts'
     >
   > = {}
 ): DocumentPage => {
@@ -119,6 +129,8 @@ export const buildPage = (
     ...(extra.width !== undefined ? { width: extra.width } : {}),
     ...(extra.height !== undefined ? { height: extra.height } : {}),
     ...(links.length > 0 ? { links } : {}),
+    ...(extra.cellRectangles ? { cellRectangles: extra.cellRectangles } : {}),
+    ...(extra.columnCounts ? { columnCounts: extra.columnCounts } : {}),
     ...(extra.fragments ? { fragments: extra.fragments } : {}),
   };
 };

@@ -341,15 +341,18 @@ describe('Publication des données Électrification', () => {
     expect(await verify()).toMatchObject({ valid: false });
   });
 
-  test.each(['code', 'libellé'] as const)(
+  test.each(['code', 'libellé', 'annexe'] as const)(
     'refuse une identité ambiguë avant publication : %s',
     async (identity) => {
       const payload = catalogue();
       const [first, second] = payload.engagements;
-      second.libelleSource =
-        identity === 'code'
-          ? first.code.toLowerCase()
-          : first.libelleSource.toUpperCase();
+      if (identity === 'annexe')
+        second.libellesAnnexe = [first.libelleSource.toUpperCase()];
+      else
+        second.libelleSource =
+          identity === 'code'
+            ? first.code.toLowerCase()
+            : first.libelleSource.toUpperCase();
       second.axeNumero = first.axeNumero;
       const api = admin.plans.plans.electrificationData;
 
@@ -359,7 +362,10 @@ describe('Publication des données Électrification', () => {
         valid: false,
         issues: expect.arrayContaining([
           expect.objectContaining({
-            location: 'catalogue.engagements[1].libelleSource',
+            location:
+              identity === 'annexe'
+                ? 'catalogue.engagements[1].libellesAnnexe[0]'
+                : 'catalogue.engagements[1].libelleSource',
           }),
         ]),
       });
@@ -1127,6 +1133,9 @@ describe('Publication des données Électrification', () => {
       await publish('catalogue', initial);
       const tables = sourceTables();
       tables.Axes[0].fields.Code_signe = ' E02 + E01 ';
+      Object.assign(tables.Axes[0].fields, {
+        Libelles_annexe: 'E01 | Sortie du fioul des logements privés',
+      });
       tables.Axes[3].fields.Parametre_signe = 'Étudier le réseau (non chiffré)';
       tables.Axes[6].fields.Parametre_signe =
         'Identifier ___ site clés en main';
@@ -1155,6 +1164,7 @@ describe('Publication des données Électrification', () => {
         expect.arrayContaining([
           expect.objectContaining({
             code: 'E01',
+            libellesAnnexe: ['Sortie du fioul des logements privés'],
             libelleSource:
               "Électrifier d'ici 2030 ___ % des logements chauffés au fioul",
             cibles: [

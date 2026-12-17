@@ -27,24 +27,26 @@ export class ElectrificationIndicateursTableAdapter {
         ? [{ cell, index }]
         : []
     );
-    const matches = Object.values(electrificationDocumentFormats).filter(
-      ({ indicateurs }) =>
-        indicateurs.columns.length === cells.length &&
-        cells
-          .map(
-            ({ cell }, index) =>
-              Labels.read(cell, [indicateurs.columns[index].label], context) ===
-              indicateurs.columns[index].label
-          )
-          .every(Boolean)
-    );
-    // Ne pas choisir arbitrairement un format inconnu ou ambigu.
-    if (matches.length !== 1) return null;
-    return new ElectrificationIndicateursTableAdapter(
-      matches[0],
-      cells.map(({ index }) => index),
-      row.length
-    );
+    let match: ElectrificationIndicateursTableAdapter | null = null;
+    for (const format of Object.values(electrificationDocumentFormats)) {
+      const labels = format.indicateurs.columns.map(({ label }) => label);
+      if (labels.length !== cells.length) continue;
+      const detected = cells.map(({ cell }) =>
+        Labels.read(cell, labels, context)
+      );
+      const indices = labels.map(
+        (label) => cells[detected.indexOf(label)]?.index
+      );
+      if (indices.every((index) => index !== undefined)) {
+        if (match) return null;
+        match = new ElectrificationIndicateursTableAdapter(
+          format,
+          indices,
+          row.length
+        );
+      }
+    }
+    return match;
   }
 
   private get format() {

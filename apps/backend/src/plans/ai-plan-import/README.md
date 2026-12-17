@@ -60,6 +60,11 @@ sequenceDiagram
     W-->>U: e-mail « plan importé »
 ```
 
+Pour Électrification, le formulaire regroupe les calendriers inversés, les
+unités manquantes et les engagements à confirmer. La réponse reprend l'extraction
+enregistrée sans redéposer le fichier. Voir les [règles de correction](../../../../../doc/adr/0026-tolerances-lecture-import-electrification.md#corrections-dans-le-formulaire)
+et la [lecture des PDF](../../../../../doc/adr/0027-import-electrification-pdf.md).
+
 Garde-fous à l'entrée (`enqueue-import/`, `ai-plan-import.constants.ts`) :
 
 - tout type de plan s'importe, et un plan peut ne pas en avoir : le profil

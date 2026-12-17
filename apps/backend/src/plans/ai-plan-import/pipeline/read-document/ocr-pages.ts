@@ -180,32 +180,30 @@ const transcribePage = async ({
           links: DocumentLinksRules.textLinks(line, location),
         };
       });
+      const columns = lines.map(({ text }) => {
+        const cells = text.split(/(?<!\\)\|/);
+        // Les deux barres externes d'un tableau Markdown encadrent la grille.
+        return cells.length >= 3 && !cells[0].trim() && !cells.at(-1)?.trim()
+          ? cells.slice(1, -1)
+          : cells;
+      });
       return {
         kind: 'transcribed',
         page: buildPage(page.index, lines, {
           source: 'ocr',
           width: page.width,
           height: page.height,
+          columnCounts: columns.map((row) => row.length),
           // Conserver les cellules transcrites avant le nettoyage des marges
           // et des césures. Le modèle de mise en page ne pourra pas les réécrire.
           fragments: lines.flatMap((line, lineIndex) => {
-            const previous = lines[lineIndex - 1]?.text ?? '';
-            const columns = (text: string) =>
-              text
-                .trim()
-                .replace(/^\||\|$/g, '')
-                .split(/(?<!\\)\|/);
-            const separator = columns(line.text);
-            // Un tiret seul reste une donnée. Ne retirer que la délimitation
-            // Markdown d'un tableau dont l'en-tête a le même nombre de colonnes.
+            const cells = columns[lineIndex];
             if (
-              line.text.split(/(?<!\\)\|/).length > 1 &&
-              previous.split(/(?<!\\)\|/).length > 1 &&
-              separator.length === columns(previous).length &&
-              separator.every((cell) => /^\s*:?-{3,}:?\s*$/.test(cell))
+              cells.length > 1 &&
+              cells.length === columns[lineIndex - 1]?.length &&
+              cells.every((cell) => /^\s*:?-{3,}:?\s*$/.test(cell))
             )
               return [];
-            const cells = line.text.split(/(?<!\\)\|/);
             return cells
               .map((text, col) => {
                 const location = {
