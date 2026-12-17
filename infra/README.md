@@ -1114,6 +1114,29 @@ Le rafraîchissement échoue sans rien changer si l'export manque, s'il perd plu
 tables, ou si une vue dépend de l'ancien miroir : une vue sur `prod_anon.*` se
 recrée après chaque bascule.
 
+## Analyse des fiches
+
+Le passage quotidien d'analyse des fiches (priorisation des actions) est une tâche planifiée
+Coolify du backend de prod ([`coolify/applications.tf`](coolify/applications.tf),
+`analyze-fiches`), à 23:00 UTC, 6 h au plus. Elle s'exécute dans le conteneur du backend,
+avec ses variables : la RDB n'est pas joignable depuis un runner GitHub. Le modèle est
+Mistral (`MISTRAL_API_KEY`, secret `mistral-api-key`).
+
+Passage ponctuel, depuis le **Terminal** du backend de prod dans Coolify :
+
+```sh
+node dist/collectivites/analysis/analyze-fiches/analyze-fiches.script.js --collectivites=12,45
+node dist/collectivites/analysis/analyze-fiches/analyze-fiches.script.js --collectivites=all
+```
+
+Chaque passage appelle une API payante : à lancer par un humain, jamais par un agent. Ne pas
+en lancer deux à la fois, rien ne l'empêche. Un redéploiement du backend interrompt le
+passage en cours. Résultat et erreurs : onglet **Scheduled Tasks** du backend, ou les logs
+du terminal pour un passage ponctuel.
+
+Suspendre la tâche se fait dans le HCL (`enabled = false`) : désactivée dans l'UI, le
+prochain apply la réactive.
+
 ## DNS
 
 Tout reste chez Cloudflare, hors Terraform, en **DNS only** (Traefik émet lui-même ses

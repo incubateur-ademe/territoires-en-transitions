@@ -439,6 +439,8 @@ locals {
         ALBERT_API_KEY              = { secret = "albert-api-key" }
         ALBERT_MODEL                = { value = "openweight-large" }
         ALBERT_MAX_CONCURRENT_CALLS = { value = "5" }
+        # Analyse nocturne des fiches (tâche analyze-fiches, applications.tf).
+        MISTRAL_API_KEY = { secret = "mistral-api-key" }
 
         TRAJECTOIRE_SNBC_SHEET_ID           = { value = "1JsZyIVCa0qn2wGzilUeVUZ3hHm1GiIWA0DRwbtwguGQ" }
         TRAJECTOIRE_SNBC_XLSX_ID            = { value = "1EYPH3_rsJQFn0pZ1ONCQWlUeMUCyp6S3" }
