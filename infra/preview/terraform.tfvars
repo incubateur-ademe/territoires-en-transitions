@@ -15,4 +15,5 @@ server_ssh_authorized_keys = [
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDexs5zbJYkTLcrf3SVlnROQp560aIQKWs3jLQGuioaP marc.rutkowski",
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJPhdQZJQjDqOxLp6P+NIGHBtkOqG4Wr0ip7c7tgFZuK leny.bernard",
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGgB5ATzPPKQbD3vOOAq13mm695wZ0zBkhekokHyGn/t emilien.escalle",
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKaGymTQ6PHPg8TLlYS5nqlHDo4SJg6pUQv94W58Ndiw mehdi.louraoui",
 ]
