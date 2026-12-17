@@ -17,7 +17,7 @@ export type SousIndicateursNotReadyState =
   | Readonly<{ status: 'loading' }>
   | Readonly<{ status: 'error' }>;
 
-export type SousIndicateursSourceState =
+type SousIndicateursSourceState =
   | SousIndicateursNotReadyState
   | Readonly<{
       status: 'ready';

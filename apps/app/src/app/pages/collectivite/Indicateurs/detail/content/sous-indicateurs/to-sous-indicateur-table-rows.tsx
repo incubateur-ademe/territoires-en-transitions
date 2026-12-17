@@ -237,7 +237,7 @@ const toContentCell = ({
   isBold,
 });
 
-export type TotalRowParams = Readonly<{
+type TotalRowParams = Readonly<{
   data: SousIndicateursTableData;
   periodicite: IndicateurPeriodicite;
   isReadonly: boolean;

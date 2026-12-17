@@ -21,7 +21,7 @@ export type SousIndicateurOpenData = Readonly<{
   moyenne: Pick<SousIndicateurMoyenne, 'valeurs'> | null;
 }>;
 
-export type SousIndicateurValeursBySource = Readonly<{
+type SousIndicateurValeursBySource = Readonly<{
   definition: Readonly<{ id: number }>;
   sources: Readonly<
     Record<
