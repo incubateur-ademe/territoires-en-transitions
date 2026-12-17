@@ -30,6 +30,8 @@ type AccordionWithDefaultHeader = AccordionBase & {
   headerClassname?: string;
   /** Permet de styler la flèche d'ouverture */
   arrowClassname?: string;
+  /** Permet de styler le sous-titre */
+  subtitleClassname?: string;
 };
 
 type AccordionWithCustomHeader = AccordionBase & {
@@ -46,6 +48,7 @@ type AccordionWithCustomHeader = AccordionBase & {
   additionalRightHeaderContent?: never;
   headerClassname?: never;
   arrowClassname?: never;
+  subtitleClassname?: never;
 };
 
 export type AccordionType =
@@ -78,6 +81,7 @@ export const AccordionControlled = forwardRef<
       containerClassname,
       headerClassname,
       arrowClassname,
+      subtitleClassname,
       contentClassname,
       expanded,
       setExpanded,
@@ -150,7 +154,12 @@ export const AccordionControlled = forwardRef<
           <div>
             {title}
             {!!subtitle && (
-              <span className="font-normal text-xs mt-2 line-clamp-1">
+              <span
+                className={cn(
+                  'font-normal text-xs mt-2 line-clamp-1',
+                  subtitleClassname
+                )}
+              >
                 {subtitle}
               </span>
             )}
