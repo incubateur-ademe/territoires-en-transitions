@@ -70,6 +70,7 @@ export type DemarchePcaetGuardContext = DemarchePcaetGuardTarget & {
    * présente le parcours n'a pas à se nommer pilote pour transmettre ou publier.
    */
   isDemo?: boolean;
+  isSuperAdmin?: boolean;
   /** Pièces amont requises couvertes, au sens de la règle documentaire. */
   documentsComplets?: boolean;
   /** Diagnostic tel qu'il est en base ; sert aussi aux photos figées. */
@@ -103,6 +104,8 @@ const GUARD_EVALUATORS: Record<DemarchePcaetGuardId, GuardEvaluator> = {
       ? context.isDemo === true ||
         isDemarchePcaetPilote(user.id, context.pilotes)
       : undefined,
+
+  estSuperAdmin: (context) => context.isSuperAdmin,
 
   // Un dossier complet, c'est l'ensemble des pièces requises couvertes, le
   // diagnostic renseigné ET un programme d'actions rattaché, vérifié, dont
@@ -252,6 +255,7 @@ export class DemarchePcaetGuardsService {
     const needsDocumentsAmont = needsDossier && demarche.transmittedAt === null;
     const needsDocumentsAval = requiredGuards.includes('documentsAvalComplets');
     const needsAvisRendus = requiredGuards.includes('avisTousRendus');
+    const needsSuperAdmin = requiredGuards.includes('estSuperAdmin');
     const needsSuivant = requiredGuards.includes('pcaetSuivantAdopte');
 
     const [
@@ -326,6 +330,9 @@ export class DemarchePcaetGuardsService {
         ? await this.isDiagnosticBypassed(user, demarche.collectiviteId)
         : false,
       isDemo: await this.demoService.isDemo(user, demarche.collectiviteId, tx),
+      isSuperAdmin: needsSuperAdmin
+        ? await this.demoService.isSuperAdmin(user, tx)
+        : undefined,
       diagnostic,
       documentsComplets:
         needsDocumentsAmont && documentsSnapshot

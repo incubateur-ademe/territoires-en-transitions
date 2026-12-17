@@ -400,6 +400,7 @@ export const demarchesLabels = {
    */
   demarcheTransitionBlocage: {
     estPilote: 'Seul un pilote de la démarche peut réaliser cette action.',
+    estSuperAdmin: 'Seul un super admin peut réaliser cette action.',
     dossierComplet:
       'Complétez les documents, le diagnostic et le programme d’actions pour valider le dépôt.',
     avisTousRendus:
@@ -767,6 +768,24 @@ export const demarchesLabels = {
     'Un PCAET précédent archivé par cette publication le reste.',
     'Cette action est irréversible.',
   ],
+  /** Correction de statut par un super admin, dans un sens puis dans l'autre. */
+  demarcheDeclarerInstruitHorsPlateforme: 'Passer en « Instruit hors plateforme »',
+  demarcheDeclarerInstruitHorsPlateformeEffets: [
+    'Le circuit d’avis se ferme : plus aucun avis n’est attendu des services.',
+    'La collectivité peut de nouveau modifier tout son dossier, pièces transmises comprises.',
+    'La date de transmission et l’échéance d’avis ne sont plus affichées.',
+    'Les avis déjà déposés sont conservés.',
+  ],
+  demarcheDeclarerInstruitHorsPlateformeSucces:
+    'La démarche est passée en « Instruit hors plateforme »',
+  demarcheRemettreEnInstruction: 'Passer en « Transmis pour avis »',
+  demarcheRemettreEnInstructionEffets: [
+    'Le dossier doit être complet : il se referme à la modification pendant les avis.',
+    'S’il avait déjà été transmis, sa date de transmission et son échéance d’origine sont rétablies, sans nouvelle notification. Si le délai est échu, il passera ensuite à « Instruit ».',
+    'Sinon, il est transmis aujourd’hui : les services instructeurs sont notifiés et le délai d’avis démarre.',
+  ],
+  demarcheRemettreEnInstructionSucces:
+    'La démarche est passée en « Transmis pour avis »',
   demarcheDemoSimulerAvis: 'Simuler les avis (démo)',
   demarcheDemoSimulerAvisSucces:
     'Avis simulés : le dossier passe en finalisation',

@@ -55,7 +55,8 @@ export const demarcheTable = pgTable(
     adoptedAt: date('adopted_at', { mode: 'string' }),
     transmittedAt: timestamp('transmitted_at', TIMESTAMP_OPTIONS),
     // Provenance, non pas état : le statut dit où en est le dossier et oublie
-    // tout une fois publié, ce drapeau dit d'où il vient et ne bouge jamais.
+    // tout une fois publié, ce drapeau dit d'où il vient. Seul un super admin le
+    // corrige après la création.
     transmittedOffPlatform: boolean('transmitted_off_platform')
       .notNull()
       .default(false),

@@ -31,8 +31,8 @@ export const DEMARCHE_PCAET_INITIAL_STATUS =
  *
  * Une collectivité dont le PCAET a déjà été transmis pour avis hors plateforme
  * n'a ni élaboration ni transmission à rejouer : son dossier démarre à l'étape
- * de finalisation. Le choix est fait à la création et ne se défait pas — d'où
- * une fonction du seul contexte de création, et non une transition.
+ * de finalisation. Le choix est fait à la création, d'où une fonction du seul
+ * contexte de création ; seul un super admin le corrige ensuite.
  */
 export const getDemarchePcaetInitialStatus = ({
   transmittedOffPlatform,

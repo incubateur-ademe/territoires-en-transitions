@@ -3,6 +3,7 @@ import { ServiceSecondArg } from '@tet/backend/utils/nest/service-second-arg.uti
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import {
   computeAvisDeadline,
+  DemarchePcaetStatusEnum,
   DemarchePcaetTransitionEnum,
   type DemarchePcaet,
 } from '@tet/domain/demarches';
@@ -10,6 +11,7 @@ import { GenerateDemarchePcaetExportsService } from '../exports/generate-exports
 import { NotifyDossierTransmisService } from '../notifications/notify-dossier-transmis/notify-dossier-transmis.service';
 import type { ServiceSansCompte } from '../notifications/notify-dossier-transmis/notify-support-services-sans-compte.props';
 import { DemarchePcaetTransitionInput } from '../shared/demarche-pcaet-transition.input';
+import { DemarchePcaetTransitionRepository } from '../shared/demarche-pcaet-transition.repository';
 import { DemarchePcaetTransitionService } from '../shared/demarche-pcaet-transition.service';
 import { PcaetInstructeursRepository } from '../shared/pcaet-instructeurs.repository';
 import { TransmettrePourAvisDemarchePcaetError } from './transmettre-pour-avis.errors';
@@ -23,6 +25,7 @@ import { DemarchePcaetTrackingService } from '../shared/tracking/demarche-pcaet-
 export class TransmettrePourAvisDemarchePcaetService {
   constructor(
     private readonly transitionService: DemarchePcaetTransitionService,
+    private readonly transitionRepository: DemarchePcaetTransitionRepository,
     private readonly instructeursRepository: PcaetInstructeursRepository,
     private readonly notifyDossierTransmisService: NotifyDossierTransmisService,
     private readonly generateExportsService: GenerateDemarchePcaetExportsService,
@@ -39,8 +42,42 @@ export class TransmettrePourAvisDemarchePcaetService {
    */
   async transmettre(
     input: DemarchePcaetTransitionInput,
+    context: ServiceSecondArg
+  ): Promise<Result<DemarchePcaet, TransmettrePourAvisDemarchePcaetError>> {
+    return this.transmettreParTransition(
+      input,
+      DemarchePcaetTransitionEnum.TRANSMETTRE_POUR_AVIS,
+      context
+    );
+  }
+
+  /**
+   * Un super admin remet dans le circuit d'avis un dossier déclaré instruit hors
+   * plateforme. Mêmes effets qu'une transmission, à ceci près : un dossier déjà
+   * transmis par le passé reprend sa date et son échéance d'origine, et ses
+   * services ne sont pas notifiés une seconde fois.
+   */
+  async remettreEnInstruction(
+    input: DemarchePcaetTransitionInput,
+    context: ServiceSecondArg
+  ): Promise<Result<DemarchePcaet, TransmettrePourAvisDemarchePcaetError>> {
+    return this.transmettreParTransition(
+      input,
+      DemarchePcaetTransitionEnum.REMETTRE_EN_INSTRUCTION,
+      context
+    );
+  }
+
+  private async transmettreParTransition(
+    input: DemarchePcaetTransitionInput,
+    transition:
+      | typeof DemarchePcaetTransitionEnum.TRANSMETTRE_POUR_AVIS
+      | typeof DemarchePcaetTransitionEnum.REMETTRE_EN_INSTRUCTION,
     { user, tx }: ServiceSecondArg
   ): Promise<Result<DemarchePcaet, TransmettrePourAvisDemarchePcaetError>> {
+    const isReprise =
+      transition === DemarchePcaetTransitionEnum.REMETTRE_EN_INSTRUCTION;
+    let dejaTransmisLe: string | null = null;
     // Recueilli dans la transaction, exploité après : le mail au support ne se
     // rejoue pas à l'envers, il attend que la transmission soit acquise.
     let servicesSansCompte: ServiceSansCompte[] = [];
@@ -50,7 +87,7 @@ export class TransmettrePourAvisDemarchePcaetService {
 
     const result = await this.transitionService.apply(
       input,
-      DemarchePcaetTransitionEnum.TRANSMETTRE_POUR_AVIS,
+      transition,
       { user, tx },
       async ({ demarche, transaction }) => {
         // Transmettre, c'est saisir : sans cette ligne le dossier n'atteindrait
@@ -68,11 +105,26 @@ export class TransmettrePourAvisDemarchePcaetService {
         );
         saisines = demandes;
 
-        servicesSansCompte =
-          await this.notifyDossierTransmisService.creerNotifications(
-            { demarcheId: demarche.id, demandes, createdBy: user.id },
+        if (isReprise) {
+          await this.instructeursRepository.setSaisinesSource(
+            { demarcheId: demarche.id, source: 'transmission' },
             transaction
           );
+          dejaTransmisLe =
+            await this.transitionRepository.findStatusFirstEnteredAt(
+              demarche.id,
+              DemarchePcaetStatusEnum.TRANSMIS_POUR_AVIS,
+              transaction
+            );
+        }
+
+        if (dejaTransmisLe === null) {
+          servicesSansCompte =
+            await this.notifyDossierTransmisService.creerNotifications(
+              { demarcheId: demarche.id, demandes, createdBy: user.id },
+              transaction
+            );
+        }
 
         // Les exports figés du dossier tel qu'il est transmis, dans la même
         // transaction : sans export figé, pas de transmission — la saisine et
@@ -93,10 +145,12 @@ export class TransmettrePourAvisDemarchePcaetService {
 
         // L'échéance est figée maintenant : si le délai légal change, les
         // dossiers déjà transmis gardent celle qui s'appliquait à eux.
-        const now = new Date();
+        const transmisLe =
+          dejaTransmisLe === null ? new Date() : new Date(dejaTransmisLe);
         return success({
-          transmittedAt: now.toISOString(),
-          avisDeadlineAt: computeAvisDeadline(now).toISOString(),
+          transmittedAt: transmisLe.toISOString(),
+          avisDeadlineAt: computeAvisDeadline(transmisLe).toISOString(),
+          ...(isReprise && { transmittedOffPlatform: false }),
         });
       }
     );
@@ -107,7 +161,7 @@ export class TransmettrePourAvisDemarchePcaetService {
     // surviendrait après coup.
     if (!result.success) {
       await this.generateExportsService.discard(storedPaths);
-    } else {
+    } else if (dejaTransmisLe === null) {
       await this.notifyDossierTransmisService.alerterSupport({
         demarche: result.data,
         services: servicesSansCompte,
@@ -117,7 +171,9 @@ export class TransmettrePourAvisDemarchePcaetService {
         result.data,
         {
           userId: user.id,
-          acteur: DemarchePcaetActeurEnum.COLLECTIVITE,
+          acteur: isReprise
+            ? DemarchePcaetActeurEnum.SUPER_ADMIN
+            : DemarchePcaetActeurEnum.COLLECTIVITE,
           properties: {
             nbSaisines: saisines.length,
             nbSaisinesSecondaires: saisines.filter(

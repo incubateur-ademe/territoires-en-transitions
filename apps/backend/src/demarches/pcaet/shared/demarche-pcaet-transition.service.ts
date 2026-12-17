@@ -7,6 +7,7 @@ import { failure, Result } from '@tet/backend/utils/result.type';
 import { TransactionManager } from '@tet/backend/utils/transaction/transaction-manager.service';
 import {
   applyTransition,
+  isDemarchePcaetTransitionSuperAdmin,
   type DemarchePcaet,
   type DemarchePcaetGuardId,
   type DemarchePcaetTransition,
@@ -50,8 +51,9 @@ type TransitionOutcome =
 
 /** Ce qu'une transition écrit sur la démarche en plus de son statut. */
 export type DemarchePcaetTransitionStamps = {
-  transmittedAt?: string;
-  avisDeadlineAt?: string;
+  transmittedAt?: string | null;
+  avisDeadlineAt?: string | null;
+  transmittedOffPlatform?: boolean;
   publishedAt?: string;
   adoptedAt?: string;
 };
@@ -93,7 +95,7 @@ export type DemarchePcaetTransitionResult<EffectError = never> = Result<
 >;
 
 /**
- * Socle des cinq opérations de transition : verrou de ligne, permission,
+ * Socle des opérations de transition : verrou de ligne, permission,
  * évaluation des guards, application du workflow, persistance et journal.
  *
  * Ce qu'il ne fait pas : décider **quelle** transition appliquer, ni ce qu'elle
@@ -278,9 +280,11 @@ export class DemarchePcaetTransitionService {
   ) {
     const context = {
       userId: user?.id,
-      acteur: user
-        ? DemarchePcaetActeurEnum.COLLECTIVITE
-        : DemarchePcaetActeurEnum.SYSTEME,
+      acteur: !user
+        ? DemarchePcaetActeurEnum.SYSTEME
+        : isDemarchePcaetTransitionSuperAdmin(transition)
+        ? DemarchePcaetActeurEnum.SUPER_ADMIN
+        : DemarchePcaetActeurEnum.COLLECTIVITE,
     };
     if (outcome?.applied && result.success) {
       const demarche = result.data;

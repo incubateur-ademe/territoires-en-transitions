@@ -1,5 +1,7 @@
 import {
+  demarchePcaetTransitionValues,
   evaluateTransitions,
+  isDemarchePcaetTransitionSuperAdmin,
   type DemandeAvisAchevement,
   type DemarchePcaetGuardResults,
   type DemarchePcaetStatus,
@@ -8,20 +10,24 @@ import {
 /**
  * Ce qui retient chaque transition encore atteignable depuis le statut. Sans
  * acteur, « être pilote » n'a pas de sens : ce guard est écarté, il ne dit
- * rien de l'état du dossier.
+ * rien de l'état du dossier. Les corrections de super admin le sont aussi :
+ * elles ne font pas avancer le dossier.
  */
 export const listBlocagesDossier = (
   status: DemarchePcaetStatus,
   guardResults: DemarchePcaetGuardResults
 ): { transitionsAtteignables: string[]; bloquePar: string[] } => {
-  const evaluations = Object.entries(evaluateTransitions(status, guardResults));
-  const atteignables = evaluations.filter(([, { reachable }]) => reachable);
+  const evaluations = evaluateTransitions(status, guardResults);
+  const atteignables = demarchePcaetTransitionValues.filter(
+    (name) =>
+      evaluations[name].reachable && !isDemarchePcaetTransitionSuperAdmin(name)
+  );
   return {
-    transitionsAtteignables: atteignables.map(([name]) => name).sort(),
+    transitionsAtteignables: [...atteignables].sort(),
     bloquePar: [
       ...new Set(
-        atteignables.flatMap(([, { blockedBy }]) =>
-          blockedBy.filter((guard) => guard !== 'estPilote')
+        atteignables.flatMap((name) =>
+          evaluations[name].blockedBy.filter((guard) => guard !== 'estPilote')
         )
       ),
     ].sort(),

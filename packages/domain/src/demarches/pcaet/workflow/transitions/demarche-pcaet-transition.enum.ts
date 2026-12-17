@@ -8,6 +8,9 @@
  * - **participe passé** — un événement constaté par le système, sans acteur ni
  *   entrée de menu (`avis_tous_rendus`, `delai_avis_echu`,
  *   `pcaet_suivant_adopte`).
+ *
+ * Les deux dernières sont des corrections de super admin, gardées par
+ * `estSuperAdmin` : elles ne sont jamais proposées à la collectivité.
  */
 export const DemarchePcaetTransitionEnum = {
   TRANSMETTRE_POUR_AVIS: 'transmettre_pour_avis',
@@ -15,6 +18,8 @@ export const DemarchePcaetTransitionEnum = {
   DELAI_AVIS_ECHU: 'delai_avis_echu',
   PUBLIER: 'publier',
   PCAET_SUIVANT_ADOPTE: 'pcaet_suivant_adopte',
+  DECLARER_INSTRUIT_HORS_PLATEFORME: 'declarer_instruit_hors_plateforme',
+  REMETTRE_EN_INSTRUCTION: 'remettre_en_instruction',
 } as const;
 
 export type DemarchePcaetTransition =
