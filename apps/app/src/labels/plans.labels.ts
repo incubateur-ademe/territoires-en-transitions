@@ -310,6 +310,7 @@ export const plansLabels = {
   filtreFinanceurIds: 'Financeur',
   filtrePartenaireIds: 'Partenaire',
   filtreCibles: 'Cible',
+  filtreSecteursReglementaires: 'Secteur réglementaire',
   filtreLibreTagsIds: 'Tags personnalisés',
   filtreInstanceGouvernanceIds: 'Instance de gouvernance',
   filtreStructurePiloteIds: 'Structure pilote',

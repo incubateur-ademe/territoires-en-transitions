@@ -44,6 +44,7 @@ export const FichesActionCountByModal = ({
   countByProperties = countByPropertyEnumSchema.options,
   readonlyFilters,
   hiddenFilters,
+  showSecteursReglementaires,
   onSave,
 }: {
   openState: ModalProps['openState'];
@@ -51,6 +52,7 @@ export const FichesActionCountByModal = ({
   countByProperties?: readonly CountByPropertyEnumType[];
   readonlyFilters?: Partial<FormFilters>;
   hiddenFilters?: ReadonlyArray<keyof FormFilters>;
+  showSecteursReglementaires?: boolean;
   onSave: (values: FichesActionCountByValues) => void;
 }) => {
   const [step, setStep] = useState(PARAMETRES);
@@ -111,6 +113,7 @@ export const FichesActionCountByModal = ({
             }}
             readonlyFilters={readonlyFilters}
             hiddenFilters={hiddenFilters}
+            showSecteursReglementaires={showSecteursReglementaires}
             setFilters={(formFilters) =>
               setFiltre(fromFormFiltersToFilters(formFilters))
             }
