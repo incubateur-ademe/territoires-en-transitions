@@ -1,7 +1,7 @@
 import { buildSousIndicateurSeries } from './sous-indicateur-series.rules';
 
 const valeursAt2022 = (resultat: number) => [
-  { dateValeur: '2022-01-01', resultat, objectif: null },
+  { dateValeur: '2022-01-01', resultat, objectif: null, calculAuto: false },
 ];
 
 describe('buildSousIndicateurSeries', () => {
