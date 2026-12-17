@@ -32,8 +32,12 @@ const pcaetPropre: ResumePcaetApplicable = {
 
 const adopte = (pcaet: ResumePcaetApplicable): ResumePcaetCollectivite => ({
   statut: PcaetStatutPublicEnum.ADOPTE,
+  etapeDemarche: null,
+  dateTransmission: null,
+  dateAdoption: pcaet.adopteLe,
   obligation: CollectivitePcaetObligationEnum.OBLIGATOIRE,
   pcaet,
+  precedent: null,
 });
 
 const pcaetSupra: ResumePcaetApplicable = {
@@ -166,8 +170,12 @@ describe('aucun PCAET adopté', () => {
     obligation: ResumePcaetCollectivite['obligation']
   ): ResumePcaetCollectivite => ({
     statut: PcaetStatutPublicEnum.AUCUN_PCAET_ADOPTE,
+    etapeDemarche: null,
+    dateTransmission: null,
+    dateAdoption: null,
     obligation,
     pcaet: null,
+    precedent: null,
   });
 
   it('collectivité obligée', () => {

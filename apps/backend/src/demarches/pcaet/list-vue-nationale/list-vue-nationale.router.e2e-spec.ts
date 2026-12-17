@@ -22,6 +22,7 @@ import { VUE_NATIONALE_RATE_LIMIT } from './list-vue-nationale.router';
 const CHAMPS_AUTORISES = [
   'code',
   'dateAdoption',
+  'dateTransmission',
   'departement',
   'epciCouvertes',
   'etapeDemarche',
@@ -32,6 +33,7 @@ const CHAMPS_AUTORISES = [
   'pcaetId',
   'population',
   'porteur',
+  'precedent',
   'region',
   'statut',
 ].sort();
@@ -172,9 +174,11 @@ describe('demarches.pcaet.listVueNationale', () => {
       etapeDemarche: null,
       obligation: 'obligatoire',
       dateAdoption: '2025-12-03',
+      dateTransmission: null,
       porteur: null,
       epciCouvertes: null,
       pcaetId: demarche.id,
+      precedent: null,
       labels: [],
     });
   });
@@ -239,7 +243,7 @@ describe('demarches.pcaet.listVueNationale', () => {
     });
   });
 
-  test('un renouvellement en cours ne change rien au PCAET affiché', async () => {
+  test('un renouvellement en cours passe en Démarche en cours, avec le PCAET précédent', async () => {
     const collectivite = await addCollectivite();
     const adopte = await addDemarche(collectivite.id, {
       status: DemarchePcaetStatusEnum.PUBLIE,
@@ -251,11 +255,12 @@ describe('demarches.pcaet.listVueNationale', () => {
     });
 
     expect(await findLigne(collectivite)).toMatchObject({
-      statut: PcaetStatutPublicEnum.ADOPTE,
-      etapeDemarche: null,
-      dateAdoption: '2019-06-01',
-      pcaetId: adopte.id,
+      statut: PcaetStatutPublicEnum.DEMARCHE_EN_COURS,
+      etapeDemarche: DemarchePcaetStatusEnum.TRANSMIS_POUR_AVIS,
+      dateAdoption: null,
+      pcaetId: null,
       obligation: 'obligatoire',
+      precedent: { dateAdoption: '2019-06-01', pcaetId: adopte.id },
     });
   });
 
@@ -322,12 +327,14 @@ describe('demarches.pcaet.listVueNationale', () => {
       etapeDemarche: null,
       obligation: null,
       dateAdoption: '2024-05-10',
+      dateTransmission: null,
       porteur: null,
       epciCouvertes: [epcis[1], epcis[2], epcis[0]].map(({ siren, nom }) => ({
         code: siren,
         nom,
       })),
       pcaetId: demarche.id,
+      precedent: null,
       labels: [],
     });
   });

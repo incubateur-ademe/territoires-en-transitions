@@ -14,21 +14,40 @@ export const getNatureLabel = (nature: CollectiviteNatureType): string =>
 export const getFicheUrl = ({ code, nom }: { code: string; nom: string }) =>
   `/collectivites/${code}/${convertNameToSlug(nom)}`;
 
+export type LienPcaet = {
+  href: string;
+  libelle: string;
+  estPrecedent: boolean;
+};
+
 export const getLienPcaet = ({
   code,
   nom,
   statut,
   porteur,
-}: VueNationalePcaetLigne): { href: string; libelle: string } | null => {
-  if (statut !== PcaetStatutPublicEnum.ADOPTE) return null;
-  if (porteur?.code) {
+  pcaetId,
+  precedent,
+}: VueNationalePcaetLigne): LienPcaet | null => {
+  if (statut === PcaetStatutPublicEnum.ADOPTE && pcaetId !== null) {
+    if (porteur?.code) {
+      return {
+        href: `${getFicheUrl({ code: porteur.code, nom: porteur.nom })}/pcaet`,
+        libelle: getLibelleLienPcaet(porteur),
+        estPrecedent: false,
+      };
+    }
     return {
-      href: `${getFicheUrl({ code: porteur.code, nom: porteur.nom })}/pcaet`,
-      libelle: getLibelleLienPcaet(porteur),
+      href: `${getFicheUrl({ code, nom })}/pcaet`,
+      libelle: 'Voir le PCAET',
+      estPrecedent: false,
     };
   }
-  return {
-    href: `${getFicheUrl({ code, nom })}/pcaet`,
-    libelle: 'Voir le PCAET',
-  };
+  if (precedent?.pcaetId) {
+    return {
+      href: `${getFicheUrl({ code, nom })}/pcaet/${precedent.pcaetId}`,
+      libelle: 'Voir le PCAET précédent',
+      estPrecedent: true,
+    };
+  }
+  return null;
 };

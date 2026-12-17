@@ -1,6 +1,7 @@
 import {
   CollectivitePcaetObligationEnum,
   getMentionCouverture,
+  getMentionPrecedent,
   getPhrasePcaet,
   pcaetObligationPublicLabels,
   PcaetStatutPublicEnum,
@@ -40,6 +41,7 @@ export const VueNationalePcaetCard = ({
   const ficheUrl = getFicheUrl(ligne);
   const lienPcaet = getLienPcaet(ligne);
   const mentionCouverture = getMentionCouverture(ligne.epciCouvertes);
+  const mentionPrecedent = getMentionPrecedent(ligne.precedent);
   const estModePcaet = mode === VueNationaleModeEnum.PCAET;
   const nonObligeeSansPcaet =
     estModePcaet &&
@@ -112,6 +114,9 @@ export const VueNationalePcaetCard = ({
             )}
           </div>
           <p className="text-sm text-grey-9 mb-0">{getPhrasePcaet(ligne)}</p>
+          {mentionPrecedent && (
+            <p className="text-sm text-grey-8 mb-0">{mentionPrecedent}</p>
+          )}
           {mentionCouverture && (
             <p className="text-sm font-semibold text-grey-9 mb-0">
               {mentionCouverture}
@@ -122,7 +127,7 @@ export const VueNationalePcaetCard = ({
       <div className="relative z-[1] flex flex-wrap gap-2">
         {estModePcaet && lienPcaet && (
           <Button size="xs" icon="eye-line" href={lienPcaet.href}>
-            Consulter le PCAET
+            {lienPcaet.estPrecedent ? lienPcaet.libelle : 'Consulter le PCAET'}
           </Button>
         )}
         <Button

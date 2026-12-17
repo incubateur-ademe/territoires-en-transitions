@@ -8,6 +8,7 @@ import {
   type EtapeDemarcheEnCours,
   type PcaetStatutPublic,
 } from './pcaet-statut-public.rules';
+import type { PcaetPrecedent } from './pcaet-affichage-public.rules';
 import {
   correspondFiltresLabels,
   getNiveauLabel,
@@ -35,9 +36,11 @@ export type VueNationalePcaetLigne = {
   etapeDemarche: EtapeDemarcheEnCours | null;
   obligation: CollectivitePcaetObligation | null;
   dateAdoption: string | null;
+  dateTransmission: string | null;
   porteur: VueNationalePorteur | null;
   epciCouvertes: VueNationaleEpciCouverte[] | null;
   pcaetId: number | null;
+  precedent: PcaetPrecedent | null;
   labels: VueNationaleLabel[];
 };
 

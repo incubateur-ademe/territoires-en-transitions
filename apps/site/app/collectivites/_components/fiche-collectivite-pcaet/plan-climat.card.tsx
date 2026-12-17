@@ -1,8 +1,10 @@
 import { VueNationaleStatutBadge } from '@/site/app/collectivites/_components/vue-nationale/vue-nationale-statut.badge';
 import {
   getFaitsResumePcaet,
+  getMentionPrecedent,
   getPhraseResumePcaet,
   getTitreResumePcaet,
+  PcaetStatutPublicEnum,
   type ResumePcaetCollectivite,
 } from '@tet/domain/demarches';
 import { Button, Card } from '@tet/ui';
@@ -10,6 +12,7 @@ import classNames from 'classnames';
 import {
   getResumePcaetAccentClassName,
   getResumePcaetHref,
+  getResumePcaetPrecedentHref,
 } from './resume-pcaet.utils';
 
 export const PlanClimatCard = ({
@@ -19,6 +22,10 @@ export const PlanClimatCard = ({
 }) => {
   const faits = getFaitsResumePcaet(resume);
   const href = getResumePcaetHref(resume);
+  const precedentHref = getResumePcaetPrecedentHref(resume);
+  const mentionPrecedent = getMentionPrecedent(resume.precedent);
+  const adopteSansPage =
+    !href && resume.statut === PcaetStatutPublicEnum.ADOPTE;
 
   return (
     <Card
@@ -40,11 +47,14 @@ export const PlanClimatCard = ({
             ligne={{
               statut: resume.statut,
               obligation: resume.obligation,
-              etapeDemarche: null,
+              etapeDemarche: resume.etapeDemarche,
             }}
           />
         </div>
         <p className="mb-0 text-grey-9">{getPhraseResumePcaet(resume)}</p>
+        {mentionPrecedent && (
+          <p className="mb-0 text-sm text-grey-8">{mentionPrecedent}</p>
+        )}
         {faits.length > 0 && (
           <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 m-0">
             {faits.map(({ libelle, valeur }) => (
@@ -62,17 +72,40 @@ export const PlanClimatCard = ({
             ))}
           </dl>
         )}
-        {href && (
-          <div>
-            <Button
-              href={href}
-              size="sm"
-              icon="arrow-right-line"
-              iconPosition="right"
-              dataTest="fiche-collectivite.plan-climat.consulter"
-            >
-              Consulter le PCAET
-            </Button>
+        {(href || adopteSansPage || precedentHref) && (
+          <div className="flex flex-wrap gap-3">
+            {href && (
+              <Button
+                href={href}
+                size="sm"
+                icon="arrow-right-line"
+                iconPosition="right"
+                dataTest="fiche-collectivite.plan-climat.consulter"
+              >
+                Consulter le PCAET
+              </Button>
+            )}
+            {adopteSansPage && (
+              <Button
+                disabled
+                size="sm"
+                icon="arrow-right-line"
+                iconPosition="right"
+                dataTest="fiche-collectivite.plan-climat.consulter"
+              >
+                Consulter le PCAET
+              </Button>
+            )}
+            {precedentHref && (
+              <Button
+                href={precedentHref}
+                variant="outlined"
+                size="sm"
+                dataTest="fiche-collectivite.plan-climat.precedent"
+              >
+                Voir le PCAET précédent
+              </Button>
+            )}
           </div>
         )}
       </div>

@@ -272,6 +272,30 @@ export const demarchesLabels = {
     nom: string;
     organisme: string;
   }) => `Retirer ${nom} des référents PCAET de ${organisme} ?`,
+  cartographiePcaetTitre: 'Cartographie PCAET',
+  cartographiePcaetDescription:
+    'Renseignez l’avancement des PCAET de votre périmètre. Le statut le plus avancé, entre la plateforme et votre saisie, s’affiche sur la carte publique.',
+  cartographiePcaetRecherche: 'Rechercher une collectivité',
+  cartographiePcaetToutesRegions: 'Toutes les régions',
+  cartographiePcaetColonneCollectivite: 'Collectivité',
+  cartographiePcaetColonneRegion: 'Région',
+  cartographiePcaetColonnePlateforme: 'Sur la plateforme',
+  cartographiePcaetColonneStatutDeclare: 'Statut déclaré',
+  cartographiePcaetColonneDate: 'Date',
+  cartographiePcaetColonnePublie: 'Affiché au public',
+  cartographiePcaetColonneModification: 'Dernière modification',
+  cartographiePcaetChoisirStatut: 'Choisir un statut',
+  cartographiePcaetChoisirDate: 'Choisir une date',
+  cartographiePcaetDateRequise: 'Date requise',
+  cartographiePcaetAucuneCollectivite: 'Aucune collectivité ne correspond',
+  cartographiePcaetEffacer: 'Effacer le statut déclaré',
+  cartographiePcaetEffacerSucces: 'Statut déclaré effacé',
+  cartographiePcaetEnregistrementSucces: 'Statut déclaré enregistré',
+  cartographiePcaetModifiePar: ({ nom, date }: { nom: string; date: string }) =>
+    `${nom}, le ${date}`,
+  cartographiePcaetHistoriqueTitre: 'Historique',
+  cartographiePcaetHistoriqueVide: 'Aucune modification',
+  cartographiePcaetHistoriqueEfface: 'Statut effacé',
   demarcheAvanceTitre: 'Les étapes de votre démarche',
   demarcheAvancePanneauBouton: 'Étapes',
   demarcheAvanceSectionDocumentsDescription: ({

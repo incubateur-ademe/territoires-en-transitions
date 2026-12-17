@@ -6,14 +6,12 @@ import {
 } from '@tet/backend/utils/trpc/common-errors';
 import {
   comparePcaetPlusRecent,
-  DemarchePcaetStatusEnum,
   estNatureSupraPcaet,
-  getEtapeDemarcheEnCours,
+  getAffichagePublicPcaet,
   getLabelsEnVigueur,
   getObligationPublique,
   getPcaetApplicable,
-  getStatutPublicPcaet,
-  PcaetStatutPublicEnum,
+  type PcaetAvancementPublic,
   type PcaetCandidat,
   type VueNationaleEpciCouverte,
   type VueNationaleLabel,
@@ -22,6 +20,7 @@ import {
 import { getErrorMessage } from '@tet/domain/utils';
 import {
   ListVueNationaleRepository,
+  type VueNationaleAvancementRow,
   type VueNationaleCollectiviteRow,
   type VueNationaleDemarcheRow,
 } from './list-vue-nationale.repository';
@@ -32,6 +31,16 @@ const toCandidat = (demarche: VueNationaleDemarcheRow): PcaetCandidat => ({
   adoptedAt: demarche.adoptedAt,
   publishedAt: demarche.publishedAt,
   porteur: { id: demarche.collectiviteId, nom: demarche.porteurNom },
+});
+
+const toAvancement = ({
+  status,
+  transmittedAt,
+  adoptedAt,
+}: VueNationaleAvancementRow): PcaetAvancementPublic => ({
+  status,
+  transmittedAt,
+  adoptedAt,
 });
 
 const groupBy = <T>(items: T[], key: (item: T) => number) => {
@@ -52,13 +61,26 @@ export class ListVueNationaleService {
 
   async list(): Promise<Result<VueNationalePcaetLigne[], CommonError>> {
     try {
-      const [collectivites, demarches, couvertures, labellisations] =
-        await Promise.all([
-          this.repository.listCollectivites(),
-          this.repository.listDemarchesPcaet(),
-          this.repository.listCouverturesEnVigueur(),
-          this.repository.listLabellisations(),
-        ]);
+      const [
+        collectivites,
+        demarches,
+        couvertures,
+        labellisations,
+        avancements,
+      ] = await Promise.all([
+        this.repository.listCollectivites(),
+        this.repository.listDemarchesPcaet(),
+        this.repository.listCouverturesEnVigueur(),
+        this.repository.listLabellisations(),
+        this.repository.listAvancementsPublics(),
+      ]);
+
+      const avancementParCollectivite = new Map(
+        avancements.map((avancement) => [
+          avancement.collectiviteId,
+          toAvancement(avancement),
+        ])
+      );
 
       const labelsParCollectivite = new Map(
         [...groupBy(labellisations, (l) => l.collectiviteId)].map(
@@ -109,7 +131,8 @@ export class ListVueNationaleService {
             ),
             demarchesParId,
             epciCouvertesParDemarche,
-            labelsParCollectivite.get(collectivite.id) ?? []
+            labelsParCollectivite.get(collectivite.id) ?? [],
+            avancementParCollectivite.get(collectivite.id) ?? null
           );
           return ligne ? [ligne] : [];
         })
@@ -130,7 +153,8 @@ export class ListVueNationaleService {
     couvrantes: VueNationaleDemarcheRow[],
     demarchesParId: Map<number, VueNationaleDemarcheRow>,
     epciCouvertesParDemarche: Map<number, VueNationaleEpciCouverte[]>,
-    labels: VueNationaleLabel[]
+    labels: VueNationaleLabel[],
+    avancement: PcaetAvancementPublic | null
   ): VueNationalePcaetLigne | null {
     const estSupra = estNatureSupraPcaet(collectivite.natureInsee);
     const applicable = getPcaetApplicable({
@@ -140,14 +164,15 @@ export class ListVueNationaleService {
     if (estSupra && !applicable) return null;
 
     const derniereDemarchePropre = [...propres].sort(comparePcaetPlusRecent)[0];
-    const porteur = applicable?.couvrant
-      ? demarchesParId.get(applicable.id)
+    const affichage = getAffichagePublicPcaet({
+      demarches: propres,
+      applicable,
+      avancement: estSupra ? null : avancement,
+    });
+    const affiche = affichage.applicable;
+    const porteur = affiche?.couvrant
+      ? demarchesParId.get(affiche.id)
       : undefined;
-    const statutsPropres = propres.map((demarche) => demarche.status);
-    const statut = getStatutPublicPcaet({ applicable, statutsPropres });
-    const dernierArchive = propres
-      .filter((demarche) => demarche.status === DemarchePcaetStatusEnum.ARCHIVE)
-      .sort(comparePcaetPlusRecent)[0];
 
     return {
       code: collectivite.code,
@@ -156,21 +181,15 @@ export class ListVueNationaleService {
       region: collectivite.region,
       departement: collectivite.departement,
       population: collectivite.population,
-      statut,
-      etapeDemarche:
-        statut === PcaetStatutPublicEnum.DEMARCHE_EN_COURS
-          ? getEtapeDemarcheEnCours(statutsPropres)
-          : null,
+      statut: affichage.statut,
+      etapeDemarche: affichage.etapeDemarche,
       obligation: getObligationPublique({
         obligationDemarche: derniereDemarchePropre?.obligation ?? null,
         natureInsee: collectivite.natureInsee,
         population: collectivite.population,
       }),
-      dateAdoption:
-        applicable?.adoptedAt ??
-        (statut === PcaetStatutPublicEnum.ARCHIVE
-          ? dernierArchive?.adoptedAt ?? null
-          : null),
+      dateAdoption: affichage.dateAdoption,
+      dateTransmission: affichage.dateTransmission,
       porteur: porteur
         ? {
             code: porteur.porteurCode,
@@ -182,7 +201,8 @@ export class ListVueNationaleService {
         estSupra && applicable
           ? epciCouvertesParDemarche.get(applicable.id) ?? []
           : null,
-      pcaetId: applicable?.id ?? null,
+      pcaetId: affiche?.id ?? null,
+      precedent: affichage.precedent,
       labels,
     };
   }

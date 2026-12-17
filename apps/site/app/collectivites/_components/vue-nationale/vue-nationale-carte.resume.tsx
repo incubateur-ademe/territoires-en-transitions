@@ -1,5 +1,6 @@
 import {
   getMentionCouverture,
+  getMentionPrecedent,
   getPhraseLabels,
   getPhrasePcaet,
   VueNationaleModeEnum,
@@ -28,6 +29,9 @@ export const VueNationaleCarteResume = ({ ligne, mode, onClose }: Props) => {
   const ficheUrl = getFicheUrl(ligne);
   const lienPcaet = estModePcaet ? getLienPcaet(ligne) : null;
   const mentionCouverture = getMentionCouverture(ligne.epciCouvertes);
+  const mentionPrecedent = estModePcaet
+    ? getMentionPrecedent(ligne.precedent)
+    : null;
   const details = [
     ligne.nature ? getNatureLabel(ligne.nature) : null,
     ligne.population !== null
@@ -62,6 +66,9 @@ export const VueNationaleCarteResume = ({ ligne, mode, onClose }: Props) => {
       <p className="text-sm text-grey-9 mb-0">
         {estModePcaet ? getPhrasePcaet(ligne) : getPhraseLabels(ligne.labels)}
       </p>
+      {mentionPrecedent && (
+        <p className="text-sm text-grey-8 mb-0">{mentionPrecedent}</p>
+      )}
       {estModePcaet && mentionCouverture && ligne.epciCouvertes && (
         <p className="text-sm text-grey-9 mb-0">
           <span className="font-semibold">{mentionCouverture}</span>

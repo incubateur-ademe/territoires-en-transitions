@@ -9,6 +9,7 @@ export type MakeMainNavArgs = {
   isPriorisationEnabled: boolean;
   /** Membre de la DGEC : ouvre la configuration des référents PCAET. */
   canReadReferentsPcaet?: boolean;
+  canReadCartographiePcaet?: boolean;
 };
 
 export type MakeMainNav = (args: MakeMainNavArgs) => HeaderProps['mainNav'];

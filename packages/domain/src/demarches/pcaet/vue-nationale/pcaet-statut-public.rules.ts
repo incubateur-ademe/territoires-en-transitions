@@ -126,6 +126,7 @@ export type PhrasePcaetEntree = {
   etapeDemarche: EtapeDemarcheEnCours | null;
   obligation: CollectivitePcaetObligation | null;
   dateAdoption: string | null;
+  dateTransmission?: string | null;
   porteur: { nom: string } | null;
 };
 
@@ -141,9 +142,18 @@ export const getPhrasePcaet = ({
   etapeDemarche,
   obligation,
   dateAdoption,
+  dateTransmission,
   porteur,
 }: PhrasePcaetEntree): string => {
   if (statut === PcaetStatutPublicEnum.DEMARCHE_EN_COURS) {
+    if (
+      etapeDemarche === DemarchePcaetStatusEnum.TRANSMIS_POUR_AVIS &&
+      dateTransmission
+    ) {
+      return `PCAET transmis pour avis en ${formatMoisAnnee(
+        dateTransmission
+      )}.`;
+    }
     return etapeDemarche
       ? phrasesEtapeEnCours[etapeDemarche]
       : 'Démarche PCAET en cours.';

@@ -6,7 +6,7 @@ import { unstable_cache } from 'next/cache';
 
 export const VUE_NATIONALE_CACHE_TAG = 'vue-nationale';
 
-const VUE_NATIONALE_CACHE_KEY = [VUE_NATIONALE_CACHE_TAG, 'v3'];
+const VUE_NATIONALE_CACHE_KEY = [VUE_NATIONALE_CACHE_TAG, 'v4'];
 
 const VUE_NATIONALE_CACHE_TTL_SECONDS = 3600;
 

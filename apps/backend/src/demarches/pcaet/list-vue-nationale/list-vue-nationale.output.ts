@@ -24,6 +24,7 @@ export const vueNationalePcaetLigneSchema = z.object({
   etapeDemarche: z.enum(etapeDemarcheEnCoursValues).nullable(),
   obligation: z.enum(collectivitePcaetObligationValues).nullable(),
   dateAdoption: z.string().nullable(),
+  dateTransmission: z.string().nullable(),
   porteur: z
     .object({
       code: z.string().nullable(),
@@ -36,6 +37,12 @@ export const vueNationalePcaetLigneSchema = z.object({
     .array()
     .nullable(),
   pcaetId: z.number().nullable(),
+  precedent: z
+    .object({
+      dateAdoption: z.string().nullable(),
+      pcaetId: z.number().nullable(),
+    })
+    .nullable(),
   labels: vueNationaleLabelSchema.array(),
 }) satisfies z.ZodType<VueNationalePcaetLigne>;
 

@@ -20,9 +20,11 @@ const ligne = (
   etapeDemarche: null,
   obligation: 'non_oblige',
   dateAdoption: null,
+  dateTransmission: null,
   porteur: null,
   epciCouvertes: null,
   pcaetId: null,
+  precedent: null,
   labels: [],
   ...ligneArgs,
 });

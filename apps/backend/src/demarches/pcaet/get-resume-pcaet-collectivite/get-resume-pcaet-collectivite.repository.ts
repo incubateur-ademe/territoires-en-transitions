@@ -4,6 +4,7 @@ import { collectiviteTable } from '@tet/backend/collectivites/shared/models/coll
 import { demarchePcaetCollectiviteCouverteTable } from '@tet/backend/demarches/shared/models/demarche-pcaet-collectivite-couverte.table';
 import { demarchePlanActionTable } from '@tet/backend/demarches/shared/models/demarche-plan-action.table';
 import { demarcheTable } from '@tet/backend/demarches/shared/models/demarche.table';
+import { pcaetAvancementPublicTable } from '@tet/backend/demarches/pcaet/shared/models/pcaet-avancement-public.table';
 import { axeTable } from '@tet/backend/plans/fiches/shared/models/axe.table';
 import { ficheActionAxeTable } from '@tet/backend/plans/fiches/shared/models/fiche-action-axe.table';
 import { ficheActionTable } from '@tet/backend/plans/fiches/shared/models/fiche-action.table';
@@ -11,11 +12,14 @@ import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import {
   collectiviteTypeEnum,
   type CollectiviteNatureType,
+  type CollectiviteType,
 } from '@tet/domain/collectivites';
 import {
   DEMARCHE_PCAET_PUBLIC_STATUSES,
   DemarcheTypeEnum,
   type DemarchePcaetObligation,
+  type PcaetAvancementPublic,
+  type PcaetDemarcheDeposee,
 } from '@tet/domain/demarches';
 import { PlanStatusEnum, type Statut } from '@tet/domain/plans';
 import {
@@ -34,6 +38,7 @@ import { estVisibleDuPublic } from '../list-vue-nationale/list-vue-nationale.rep
 
 export type ResumePcaetCollectiviteRow = {
   id: number;
+  type: CollectiviteType;
   natureInsee: CollectiviteNatureType | null;
   population: number | null;
 };
@@ -51,6 +56,7 @@ export class GetResumePcaetCollectiviteRepository {
     const [row] = await this.databaseService.db
       .select({
         id: collectiviteTable.id,
+        type: collectiviteTable.type,
         natureInsee: collectiviteTable.natureInsee,
         population: collectiviteTable.population,
       })
@@ -89,6 +95,46 @@ export class GetResumePcaetCollectiviteRepository {
       )
       .limit(1);
     return row?.obligation ?? null;
+  }
+
+  async listDemarchesDeposees(
+    collectiviteIds: number[]
+  ): Promise<(PcaetDemarcheDeposee & { collectiviteId: number })[]> {
+    if (collectiviteIds.length === 0) return [];
+    return this.databaseService.db
+      .select({
+        id: demarcheTable.id,
+        collectiviteId: demarcheTable.collectiviteId,
+        status: demarcheTable.status,
+        createdAt: demarcheTable.createdAt,
+        transmittedAt: demarcheTable.transmittedAt,
+        adoptedAt: demarcheTable.adoptedAt,
+        publishedAt: demarcheTable.publishedAt,
+      })
+      .from(demarcheTable)
+      .where(
+        and(
+          inArray(demarcheTable.collectiviteId, collectiviteIds),
+          eq(demarcheTable.type, DemarcheTypeEnum.PCAET)
+        )
+      );
+  }
+
+  async listAvancementsPublics(
+    collectiviteIds: number[]
+  ): Promise<(PcaetAvancementPublic & { collectiviteId: number })[]> {
+    if (collectiviteIds.length === 0) return [];
+    return this.databaseService.db
+      .select({
+        collectiviteId: pcaetAvancementPublicTable.collectiviteId,
+        status: pcaetAvancementPublicTable.status,
+        transmittedAt: pcaetAvancementPublicTable.transmittedAt,
+        adoptedAt: pcaetAvancementPublicTable.adoptedAt,
+      })
+      .from(pcaetAvancementPublicTable)
+      .where(
+        inArray(pcaetAvancementPublicTable.collectiviteId, collectiviteIds)
+      );
   }
 
   async countCommunes(porteurId: number): Promise<number> {

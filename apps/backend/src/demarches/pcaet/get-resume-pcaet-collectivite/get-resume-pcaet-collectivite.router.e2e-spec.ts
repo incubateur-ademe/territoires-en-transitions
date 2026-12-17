@@ -216,7 +216,17 @@ describe('résumé du PCAET sur la fiche collectivité', () => {
     const resume = await getResume(epci.siren ?? '');
 
     expect(resume).not.toBeNull();
-    expect(sortedKeys(resume ?? {})).toEqual(['obligation', 'pcaet', 'statut']);
+    expect(sortedKeys(resume ?? {})).toEqual(
+      [
+        'dateAdoption',
+        'dateTransmission',
+        'etapeDemarche',
+        'obligation',
+        'pcaet',
+        'precedent',
+        'statut',
+      ].sort()
+    );
     const pcaet = resume?.pcaet;
     expect(sortedKeys(pcaet ?? {})).toEqual(
       [
@@ -241,7 +251,11 @@ describe('résumé du PCAET sur la fiche collectivité', () => {
     expect(pcaet?.pilotes.map(sortedKeys)).toEqual([['nom']]);
     expect(resume).toEqual({
       statut: PcaetStatutPublicEnum.ADOPTE,
+      etapeDemarche: null,
+      dateTransmission: null,
+      dateAdoption: '2022-03-24',
       obligation: CollectivitePcaetObligationEnum.OBLIGATOIRE,
+      precedent: null,
       pcaet: {
         id: demarche.id,
         titre: 'Plan Climat 2022-2028',
@@ -311,15 +325,18 @@ describe('résumé du PCAET sur la fiche collectivité', () => {
   });
 
   test.each(DEMARCHE_PCAET_EN_COURS_STATUSES)(
-    'une collectivité obligée dont le seul dépôt n’est pas adopté (%s) n’a aucun PCAET',
+    'une collectivité obligée dont le seul dépôt n’est pas adopté (%s) a un PCAET en cours',
     async (status) => {
       const epci = await addCollectivite({ population: 50_000 });
       await addDemarche(epci.id, { status });
 
-      expect(await getResume(epci.siren ?? '')).toEqual({
-        statut: PcaetStatutPublicEnum.AUCUN_PCAET_ADOPTE,
+      expect(await getResume(epci.siren ?? '')).toMatchObject({
+        statut: PcaetStatutPublicEnum.DEMARCHE_EN_COURS,
+        etapeDemarche: status,
+        dateAdoption: null,
         obligation: CollectivitePcaetObligationEnum.OBLIGATOIRE,
         pcaet: null,
+        precedent: null,
       });
     }
   );
@@ -329,8 +346,12 @@ describe('résumé du PCAET sur la fiche collectivité', () => {
 
     expect(await getResume(epci.siren ?? '')).toEqual({
       statut: PcaetStatutPublicEnum.AUCUN_PCAET_ADOPTE,
+      etapeDemarche: null,
+      dateTransmission: null,
+      dateAdoption: null,
       obligation: CollectivitePcaetObligationEnum.NON_OBLIGE,
       pcaet: null,
+      precedent: null,
     });
   });
 

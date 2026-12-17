@@ -103,6 +103,18 @@ import { ReferentsPcaetRouter } from './referents/referents-pcaet.router';
 import { ReferentsPcaetRepository } from './referents/referents-pcaet.repository';
 import { RemoveReferentRouter } from './referents/remove-referent/remove-referent.router';
 import { RemoveReferentService } from './referents/remove-referent/remove-referent.service';
+import { CartographiePermissionsService } from './cartographie/cartographie-permissions.service';
+import { CartographieRepository } from './cartographie/cartographie.repository';
+import { CartographieRouter } from './cartographie/cartographie.router';
+import { DeleteAvancementPublicRouter } from './cartographie/delete-avancement-public/delete-avancement-public.router';
+import { DeleteAvancementPublicService } from './cartographie/delete-avancement-public/delete-avancement-public.service';
+import { GetCartographieAccessRouter } from './cartographie/get-cartographie-access/get-cartographie-access.router';
+import { ListCartographieLignesRouter } from './cartographie/list-cartographie-lignes/list-cartographie-lignes.router';
+import { ListCartographieLignesService } from './cartographie/list-cartographie-lignes/list-cartographie-lignes.service';
+import { ListHistoriqueAvancementPublicRouter } from './cartographie/list-historique-avancement-public/list-historique-avancement-public.router';
+import { ListHistoriqueAvancementPublicService } from './cartographie/list-historique-avancement-public/list-historique-avancement-public.service';
+import { UpsertAvancementPublicRouter } from './cartographie/upsert-avancement-public/upsert-avancement-public.router';
+import { UpsertAvancementPublicService } from './cartographie/upsert-avancement-public/upsert-avancement-public.service';
 import { ListAvisRecusService } from './list-avis-recus/list-avis-recus.service';
 import { ListCollectivitesSuiviesRouter } from './list-collectivites-suivies/list-collectivites-suivies.router';
 import { ListCollectivitesSuiviesService } from './list-collectivites-suivies/list-collectivites-suivies.service';
@@ -402,6 +414,18 @@ import { TrackSnapshotService } from './track-snapshot/track-snapshot.service';
     RemoveReferentService,
     RemoveReferentRouter,
     ReferentsPcaetRouter,
+    CartographieRepository,
+    CartographiePermissionsService,
+    GetCartographieAccessRouter,
+    ListCartographieLignesService,
+    ListCartographieLignesRouter,
+    UpsertAvancementPublicService,
+    UpsertAvancementPublicRouter,
+    DeleteAvancementPublicService,
+    DeleteAvancementPublicRouter,
+    ListHistoriqueAvancementPublicService,
+    ListHistoriqueAvancementPublicRouter,
+    CartographieRouter,
     PcaetRouter,
   ],
   exports: [

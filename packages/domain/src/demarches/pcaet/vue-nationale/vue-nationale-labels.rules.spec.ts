@@ -133,9 +133,11 @@ const ligne = (
   etapeDemarche: null,
   obligation: null,
   dateAdoption: null,
+  dateTransmission: null,
   porteur: null,
   epciCouvertes: null,
   pcaetId: null,
+  precedent: null,
   labels,
 });
 

@@ -34,6 +34,7 @@ import { ListContactsRouter } from './list-contacts/list-contacts.router';
 import { ListPlansRouter } from './list-plans/list-plans.router';
 import { PublierDemarchePcaetRouter } from './publier-demarche/publier-demarche.router';
 import { ReferentsPcaetRouter } from './referents/referents-pcaet.router';
+import { CartographieRouter } from './cartographie/cartographie.router';
 import { DemarchePcaetDemoRouter } from './demo/demo.router';
 import { TransmettrePourAvisDemarchePcaetRouter } from './transmettre-pour-avis/transmettre-pour-avis.router';
 import { UpdateDemarchePcaetRouter } from './update-demarche-pcaet/update-demarche-pcaet.router';
@@ -83,6 +84,7 @@ export class PcaetRouter {
     private readonly demarchePcaetExportsRouter: DemarchePcaetExportsRouter,
     private readonly listContactsRouter: ListContactsRouter,
     private readonly referentsPcaetRouter: ReferentsPcaetRouter,
+    private readonly cartographieRouter: CartographieRouter,
     private readonly trackSnapshotRouter: TrackSnapshotRouter,
     private readonly demoRouter: DemarchePcaetDemoRouter
   ) {}
@@ -129,6 +131,7 @@ export class PcaetRouter {
       documents: this.pcaetDocumentsRouter.router,
       exports: this.demarchePcaetExportsRouter.router,
       referents: this.referentsPcaetRouter.router,
+      cartographie: this.cartographieRouter.router,
       demo: this.demoRouter.router,
     })
   );

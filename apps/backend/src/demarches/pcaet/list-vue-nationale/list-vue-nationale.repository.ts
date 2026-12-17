@@ -4,6 +4,7 @@ import { departementTable } from '@tet/backend/collectivites/shared/models/impor
 import { regionTable } from '@tet/backend/collectivites/shared/models/imports-region.table';
 import { demarchePcaetCollectiviteCouverteTable } from '@tet/backend/demarches/shared/models/demarche-pcaet-collectivite-couverte.table';
 import { demarcheTable } from '@tet/backend/demarches/shared/models/demarche.table';
+import { pcaetAvancementPublicTable } from '@tet/backend/demarches/pcaet/shared/models/pcaet-avancement-public.table';
 import { labellisationTable } from '@tet/backend/referentiels/labellisations/labellisation.table';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import {
@@ -17,6 +18,7 @@ import {
   referentielLabelValues,
   type DemarchePcaetObligation,
   type DemarchePcaetStatus,
+  type PcaetAvancementPublic,
 } from '@tet/domain/demarches';
 import {
   and,
@@ -66,8 +68,14 @@ export type VueNationaleDemarcheRow = {
   porteurNature: CollectiviteNatureType | null;
   status: DemarchePcaetStatus;
   obligation: DemarchePcaetObligation;
+  createdAt: string;
+  transmittedAt: string | null;
   adoptedAt: string | null;
   publishedAt: string | null;
+};
+
+export type VueNationaleAvancementRow = PcaetAvancementPublic & {
+  collectiviteId: number;
 };
 
 export type VueNationaleCouvertureRow = {
@@ -141,6 +149,8 @@ export class ListVueNationaleRepository {
         porteurNature: collectiviteTable.natureInsee,
         status: demarcheTable.status,
         obligation: demarcheTable.obligation,
+        createdAt: demarcheTable.createdAt,
+        transmittedAt: demarcheTable.transmittedAt,
         adoptedAt: demarcheTable.adoptedAt,
         publishedAt: demarcheTable.publishedAt,
       })
@@ -166,6 +176,17 @@ export class ListVueNationaleRepository {
         eq(demarcheTable.id, demarchePcaetCollectiviteCouverteTable.demarcheId)
       )
       .where(eq(demarcheTable.status, DemarchePcaetStatusEnum.PUBLIE));
+  }
+
+  async listAvancementsPublics(): Promise<VueNationaleAvancementRow[]> {
+    return this.databaseService.db
+      .select({
+        collectiviteId: pcaetAvancementPublicTable.collectiviteId,
+        status: pcaetAvancementPublicTable.status,
+        transmittedAt: pcaetAvancementPublicTable.transmittedAt,
+        adoptedAt: pcaetAvancementPublicTable.adoptedAt,
+      })
+      .from(pcaetAvancementPublicTable);
   }
 
   async listLabellisations(): Promise<VueNationaleLabellisationRow[]> {
