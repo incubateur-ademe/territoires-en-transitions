@@ -181,6 +181,8 @@ describe.skipIf(!CORPUS)('Banc du découpage sur le corpus', () => {
           // Les tableaux gardés ou non se décident au tri : le découpage
           // n'en dépend pas.
           return { kind: 'actions-without-fiche', actions: doubt.proposed };
+        case 'plan-structure':
+          return { kind: 'plan-structure', structure: doubt.proposed };
       }
     });
     const units =

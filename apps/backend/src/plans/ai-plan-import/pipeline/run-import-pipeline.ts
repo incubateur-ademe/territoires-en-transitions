@@ -401,6 +401,7 @@ export const runImportPipeline = async (
         const result = await scoutUnits(llm, {
           units: state.units as DocumentUnit[],
           themeGrouping: readingChoices?.themeGrouping,
+          planStructureAnswered: readingChoices?.planStructure !== undefined,
           actionsWithoutFiche: readingChoices?.actionsWithoutFiche,
           readingStats: state.readingStats,
           actionsReadByCode: actions.length,

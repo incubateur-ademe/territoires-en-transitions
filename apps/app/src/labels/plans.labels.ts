@@ -621,6 +621,32 @@ export const plansLabels = {
     themes: number;
   }): string =>
     `Les ${themes} thèmes concernés restent ${themes} axes distincts, sous les libellés des fiches.`,
+  importPlanIaQuestionStructureTitre:
+    'Dans votre document, quels sont les axes ?',
+  importPlanIaQuestionStructureIntro:
+    'Un axe réunit plusieurs actions, parfois rangées en sous-axes. Dans votre document, les numéros des actions ne correspondent pas aux titres placés au-dessus d’elles : dites-nous lesquels suivre.',
+  importPlanIaQuestionStructureNumeros: 'Suivre les numéros des actions',
+  importPlanIaQuestionStructureTitres: 'Suivre les titres du document',
+  importPlanIaQuestionStructureRaisonNumeros:
+    'les numéros rangent les actions de façon plus cohérente que les titres.',
+  importPlanIaQuestionStructureConsequence: ({
+    axes,
+    sousAxes,
+    actions,
+  }: {
+    axes: number;
+    sousAxes: number;
+    actions: number;
+  }): string =>
+    `Votre plan aura environ ${[
+      axes > 0 ? `${axes} ${axes > 1 ? 'axes' : 'axe'}` : null,
+      sousAxes > 0
+        ? `${sousAxes} ${sousAxes > 1 ? 'sous-axes' : 'sous-axe'}`
+        : null,
+      `${actions} ${actions > 1 ? 'actions' : 'action'}`,
+    ]
+      .filter(Boolean)
+      .join(', ')}.`,
   importPlanIaQuestionActionsSansFicheTitre:
     'Faut-il créer les actions listées sans fiche ?',
   importPlanIaQuestionActionsSansFicheIntro: ({

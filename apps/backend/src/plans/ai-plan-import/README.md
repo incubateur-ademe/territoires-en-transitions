@@ -394,6 +394,15 @@ Ce que la mise en page trompe, et comment la segmentation s'en garde :
   puis « Axe stratégique 4 : … ») la rattachent sans la refermer, quand la
   moitié au moins des fiches du document font de même ; ailleurs, un axe qui
   suit une fiche courte ouvre la suite ;
+- un document qui appelle ses axes « Priorité 1 » ou « Orientation 2 » : sans
+  aucun « Axe » nommé, ce premier niveau numéroté devient l'axe quand les
+  titres « 1.1 », « 1.1.1 » commencent par ses numéros
+  (`settle-hierarchy.ts`) ;
+- une rubrique de gabarit (« PROGRAMMATION 2027–2032 », « MESURES
+  OPÉRATIONNELLES ») : une ligne en majuscules qui revient sous au moins trois
+  axes ou sous-axes numérotés différents n'est ni un axe ni un sous-axe ;
+- un sous-axe annoncé au sommaire comme une fiche (« Fiche 1.1 – … », puis
+  « 1.1 … » au-dessus des mesures 1.1.1, 1.1.2) reste un sous-axe ;
 - un titre de partie en corps de texte juste après une fiche (« Suivi et
   évaluation ») est un intertitre de la fiche ;
 - un document qui nomme ses axes (« AXE STRATEGIQUE 4 ») ne prend pas une
@@ -714,11 +723,12 @@ attendue.
 
 | Sorte (`kind`) | Ce qui est demandé | Proposé | Détecteur |
 |---|---|---|---|
+| `plan-structure` | les axes et sous-axes suivent-ils les numéros des actions, ou les titres du document ? | `numbering` | `segment-document/detect-plan-structure.ts` |
 | `action-level` | la fiche (ou la mesure) est-elle l'action, ou chacune de ses étapes (ou de ses éléments) ? | selon le document | `segment-document/detect-headings.ts` |
 | `theme-grouping` | un axe par thème de la synthèse, ou un par thème écrit sur les fiches ? | `grouped` | `segment-document/detect-theme-grouping.ts` |
 | `actions-without-fiche` | créer aussi les actions qu'un récapitulatif liste sans fiche ? | `all` | `segment-document/list-actions-without-fiche.ts` |
 
-Le fonctionnement est commun aux trois :
+Le fonctionnement est commun à toutes :
 
 - **Pause** : après la lecture, avant le premier appel au modèle. Tous les
   doutes du document (`detectReadingDoubts`, `segment-document.ts`) partent
@@ -802,6 +812,24 @@ chacun de ses éléments, la mesure devenant un sous-axe.
 - Une lecture qui dépasserait la limite d'unités (`MAX_DOCUMENT_UNITS`)
   n'est pas proposée : l'import lit l'autre sans poser cette question. Les
   autres questions restent posées.
+
+### La structure du plan
+
+Quand les numéros des fiches contredisent les titres au-dessus d'elles (un
+« axe » qui réunit les fiches 1.1.1, 2.3.2 et 5.1.4, ou l'axe 4 qui contient la
+fiche 2.1), les titres lus comme des axes n'en sont sans doute pas.
+
+- **Détection** (`segment-document/detect-plan-structure.ts`) : au moins six
+  fiches numérotées « n.m », soit la moitié des fiches, sur deux premiers
+  numéros ou plus, dont un quart est mal rangé, à l'axe ou au sous-axe. Le
+  doute porte un exemple de chaque niveau pour les deux lectures.
+- **Proposé : `numbering`**. Appliqué sans modèle (`apply-reading-choices.ts`) :
+  2.1.3 va dans le sous-axe 2.1 de l'axe 2, sous les titres que le document
+  leur donne, et les titres écartés ne passent plus pour des axes au squelette.
+- **`headings`** : les unités ne changent pas.
+- Une réponse à cette question écarte l'abandon pour grilles concurrentes.
+- **Limite** : sans numéros sur les fiches, rien ne prouve une autre lecture ;
+  aucune question n'est posée.
 
 ### Les thèmes que la synthèse réunit
 
@@ -897,7 +925,7 @@ configuration : l'abandon est actif, et se calibre par un lot d'évals réel
     reçoit aucune question.
   - `plusieurs-plans` : les citations suffisent.
   - `grilles-concurrentes` : les citations suffisent, sauf quand
-    l'utilisateur a répondu à la question des thèmes.
+    l'utilisateur a répondu à la question des thèmes ou de la structure.
 - **Sortie** : à la fin du tri et du squelette, seuls appels payés, la
   pipeline échoue en `analysis_abandoned` à l'étape `scouting`. Le service
   enregistre un message composé par le code (le problème, les passages

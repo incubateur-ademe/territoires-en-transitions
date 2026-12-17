@@ -46,6 +46,9 @@ make ai-import-eval f=plpdma.pdf args='--action-level etape'
 make ai-import-eval f=capg.pdf ref=apps/backend/src/plans/ai-plan-import/eval/references/plpdma-capg.json args='--theme-grouping separate'
 ```
 
+La question de la structure du plan n'a pas d'option : l'éval suit le choix
+proposé, les numéros des actions.
+
 La référence manuelle se juge avec les choix appliqués : au niveau de
 l'action retenu ; avec `grouped`, les axes de `axesReunis` remplacent les
 thèmes qu'ils réunissent ; avec `with-fiche`, les actions de

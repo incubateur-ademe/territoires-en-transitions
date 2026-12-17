@@ -12,6 +12,7 @@ import {
   detectHeadings,
   DetectHeadingsOptions,
 } from './detect-headings';
+import { detectPlanStructureDoubt } from './detect-plan-structure';
 import { detectThemeGroupingDoubt } from './detect-theme-grouping';
 import { DocumentUnit, numberUnits } from './document-unit';
 import { detectActionsWithoutFicheDoubt } from './list-actions-without-fiche';
@@ -65,6 +66,7 @@ export const detectReadingDoubts = (
       actionLevel: 'fiche',
     });
   return [
+    detectPlanStructureDoubt(units, pages),
     detectActionLevelDoubt(pages),
     detectThemeGroupingDoubt(units),
     detectActionsWithoutFicheDoubt(units),

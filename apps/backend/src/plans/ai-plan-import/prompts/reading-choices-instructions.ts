@@ -36,6 +36,8 @@ const READING_CHOICE_INSTRUCTIONS = {
   // Sans elles, les récapitulatifs ne vont plus à l'extraction : le code suffit.
   'actions-without-fiche': ({ actionsWithoutFiche }) =>
     actionsWithoutFiche === 'all' ? ALL_ACTIONS_INSTRUCTION : null,
+  // Les axes se règlent dans les unités, avant le squelette.
+  'plan-structure': () => null,
 } satisfies Record<ImportDoubtKind, (choices: ReadingChoices) => string | null>;
 
 /**

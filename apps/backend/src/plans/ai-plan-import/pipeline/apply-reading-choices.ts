@@ -1,5 +1,6 @@
 import type { ReadingChoices, ThemeGroup } from '../models/import-question';
 import type { PendingQuestion } from './pipeline-checkpoint';
+import { placeByNumbering } from './segment-document/detect-plan-structure';
 import type { DocumentUnit } from './segment-document/document-unit';
 
 /**
@@ -15,9 +16,13 @@ export const applyReadingChoices = (
     pending?.unitsByLevel && choices.actionLevel
       ? pending.unitsByLevel[choices.actionLevel]
       : units;
-  return read && choices.themeGrouping?.grouping === 'grouped'
-    ? groupThemes(read, choices.themeGrouping.groups)
-    : read;
+  const placed =
+    read && choices.planStructure?.structure === 'numbering'
+      ? placeByNumbering(read, choices.planStructure.numbering)
+      : read;
+  return placed && choices.themeGrouping?.grouping === 'grouped'
+    ? groupThemes(placed, choices.themeGrouping.groups)
+    : placed;
 };
 
 /**
