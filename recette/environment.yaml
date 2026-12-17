@@ -1,0 +1,15 @@
+# Comment Ronde obtient un environnement de recette : il lance ce workflow du
+# dépôt pour la PR choisie, puis attend le statut de commit nommé ci-dessous.
+version: 1
+workflow:
+  file: preview-ronde.yml
+  ref: main
+  inputs:
+    pr: "${RONDE_PULL_REQUEST}"
+    sha: "${RONDE_COMMIT_SHA}"
+    db: "${RONDE_SEED_PROFILE}"
+status:
+  context: Preview
+seed:
+  profiles: [seed, prod-anon]
+  default: seed
