@@ -13,8 +13,11 @@ export type SourceMimeType =
   | typeof DOCX_MIME
   | typeof CSV_MIME;
 
-// '%PDF'
-const PDF_MAGIC_BYTES = [0x25, 0x50, 0x44, 0x46];
+const PDF_SIGNATURE = '%PDF-';
+
+// Certains outils ajoutent des octets avant la signature (un BOM UTF-8, par
+// exemple). Les lecteurs PDF la cherchent dans le premier kilo-octet.
+const PDF_HEADER_BYTES = 1024;
 
 // 'PK\x03\x04' : un .xlsx ou un .docx est une archive ZIP (Office Open XML),
 // il n'existe pas de magic number propre à Excel ni à Word.
@@ -40,12 +43,13 @@ export const detectSourceMimeType = (
   buffer: Buffer,
   declaredMimeType: string
 ): SourceMimeType | null => {
-  if (looksLikePdf(buffer)) {
-    return PDF_MIME;
-  }
   if (looksLikeZip(buffer)) {
     const kind = inspectOoxmlKind(buffer);
     return kind === 'xlsx' ? XLSX_MIME : kind === 'docx' ? DOCX_MIME : null;
+  }
+  // Après le ZIP : une archive peut contenir un PDF dès ses premiers octets.
+  if (looksLikePdf(buffer)) {
+    return PDF_MIME;
   }
   if (looksLikeCsv(buffer, declaredMimeType)) {
     return CSV_MIME;
@@ -54,7 +58,7 @@ export const detectSourceMimeType = (
 };
 
 const looksLikePdf = (buffer: Buffer): boolean =>
-  startsWithBytes(buffer, PDF_MAGIC_BYTES);
+  buffer.subarray(0, PDF_HEADER_BYTES).includes(PDF_SIGNATURE);
 
 // Un ZIP quelconque passe ce test : c'est son répertoire qui dit s'il
 // s'agit d'un classeur ou d'un document Word. La taille décompressée est
