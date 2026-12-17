@@ -167,6 +167,7 @@ export class FicheActionPdfExportService {
       collectiviteId: input.collectiviteId,
       filters: input.filters,
       sort: input.sort,
+      user: input.user,
     });
   }
 
@@ -205,16 +206,19 @@ export class FicheActionPdfExportService {
     collectiviteId,
     filters,
     sort,
+    user,
   }: {
     collectiviteId: number;
     filters?: ListFichesRequestFilters;
     sort?: QueryOptionsSchema['sort'];
+    user: AuthenticatedUser;
   }): Promise<number[]> {
-    const result = await this.listFichesService.listFichesQuery({
-      collectiviteId,
-      filters,
-      queryOptions: { limit: 'all', sort },
-    });
+    // filtres évalués avec ce que l'utilisateur peut lire (documents liés…),
+    // comme dans la liste ; le droit de lire chaque fiche est contrôlé ensuite
+    const result = await this.listFichesService.listFicheIdsWithUserReadScope(
+      { collectiviteId, filters, queryOptions: { limit: 'all', sort } },
+      { user }
+    );
     if (!result.success) {
       this.logger.error(
         `Impossible de résoudre les IDs des fiches pour la collectivité ${collectiviteId} : ${
@@ -223,6 +227,6 @@ export class FicheActionPdfExportService {
       );
       return [];
     }
-    return result.data.data.map((fiche) => fiche.id);
+    return result.data;
   }
 }

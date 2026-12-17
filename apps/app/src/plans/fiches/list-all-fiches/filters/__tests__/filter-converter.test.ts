@@ -19,5 +19,24 @@ describe('filtres « avec / sans »', () => {
         expect(fromFormFiltersToFilters(formFilters)[key]).toBe(apiValue);
       }
     );
+
+    it('ne filtre pas quand le choix est effacé', () => {
+      expect(
+        fromFormFiltersToFilters({ [key]: '' } as never)[key]
+      ).toBeUndefined();
+    });
+  });
+});
+
+describe('fromFormFiltersToFilters', () => {
+  it('ignore les champs effacés', () => {
+    const filters = fromFormFiltersToFilters({
+      typePeriode: '',
+      debutPeriode: '',
+      notes: '',
+    } as never);
+    expect(filters).not.toHaveProperty('typePeriode');
+    expect(filters).not.toHaveProperty('debutPeriode');
+    expect(filters).not.toHaveProperty('notes');
   });
 });

@@ -249,6 +249,16 @@ export class ListFichesRepository {
     return ficheIdsQuery;
   }
 
+  /** Identifiants seuls, sans charger les fiches ni leurs relations */
+  async listFicheIdsWithReadScope(
+    args: ListFichesWithReadScopeArgs
+  ): Promise<Result<number[], ListFichesQueryError>> {
+    return catchDatabaseFailure(async () => {
+      const rows = await this.getFicheIdsQuery(args);
+      return success(rows.map((row) => row.id));
+    });
+  }
+
   async listFichesWithReadScope(
     args: ListFichesWithReadScopeArgs
   ): Promise<
