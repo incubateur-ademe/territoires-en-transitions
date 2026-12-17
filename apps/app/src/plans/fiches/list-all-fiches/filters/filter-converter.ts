@@ -27,9 +27,19 @@ import {
   PrioriteOrNot,
   StatutOrNot,
   WITH,
+  WITH_OR_WITHOUT_FILTERS_KEYS,
+  WithOrWithoutFilterKeys,
   WithOrWithoutOptions,
   WITHOUT,
 } from './types';
+
+/** Construit une valeur pour chacun des filtres « avec / sans » */
+const mapWithOrWithoutFilters = <T>(
+  toValue: (key: WithOrWithoutFilterKeys) => T
+) =>
+  Object.fromEntries(
+    WITH_OR_WITHOUT_FILTERS_KEYS.map((key) => [key, toValue(key)])
+  ) as Record<WithOrWithoutFilterKeys, T>;
 
 const fromWithOrWithoutToBoolean = (
   value: WithOrWithoutOptions | undefined
@@ -104,10 +114,6 @@ export const fromFormPrioritesToApiPriorites = (
 
 export const fromFiltersToFormFilters = (filters: Filters): FormFilters => {
   const {
-    hasIndicateurLies,
-    hasMesuresLiees,
-    hasDateDeFinPrevisionnelle,
-    hasBudget,
     noStatut,
     statuts: apiStatuts,
     noPriorite,
@@ -117,12 +123,9 @@ export const fromFiltersToFormFilters = (filters: Filters): FormFilters => {
 
   return {
     ...rest,
-    hasIndicateurLies: fromBooleanToWithOrWithout(hasIndicateurLies),
-    hasMesuresLiees: fromBooleanToWithOrWithout(hasMesuresLiees),
-    hasDateDeFinPrevisionnelle: fromBooleanToWithOrWithout(
-      hasDateDeFinPrevisionnelle
+    ...mapWithOrWithoutFilters((key) =>
+      fromBooleanToWithOrWithout(filters[key])
     ),
-    hasBudget: fromBooleanToWithOrWithout(hasBudget),
     statuts: fromApiStatutsToFormStatuts(apiStatuts, noStatut),
     priorites: fromApiPrioritesToFormPriorites(apiPriorites, noPriorite),
     sort: 'titre',
@@ -138,12 +141,9 @@ export const fromFormFiltersToFilters = (
   return {
     ...rest,
     withSousAxes: filters.axesId?.length ? true : undefined,
-    hasIndicateurLies: fromWithOrWithoutToBoolean(filters.hasIndicateurLies),
-    hasMesuresLiees: fromWithOrWithoutToBoolean(filters.hasMesuresLiees),
-    hasDateDeFinPrevisionnelle: fromWithOrWithoutToBoolean(
-      filters.hasDateDeFinPrevisionnelle
+    ...mapWithOrWithoutFilters((key) =>
+      fromWithOrWithoutToBoolean(filters[key])
     ),
-    hasBudget: fromWithOrWithoutToBoolean(filters.hasBudget),
     ...fromFormStatutsToApiStatuts(formStatuts),
     ...fromFormPrioritesToApiPriorites(formPriorites),
   };
@@ -199,10 +199,7 @@ export const searchParametersParser: Record<FilterKeys, Parser<any>> = {
   withSousActionsMatches: parseAsBoolean,
 
   notes: parseAsStringEnum([...notesOptionValues]),
-  hasIndicateurLies: withOrWithoutArrayParserWithFlag(),
-  hasMesuresLiees: withOrWithoutArrayParserWithFlag(),
-  hasDateDeFinPrevisionnelle: withOrWithoutArrayParserWithFlag(),
-  hasBudget: withOrWithoutArrayParserWithFlag(),
+  ...mapWithOrWithoutFilters(() => withOrWithoutArrayParserWithFlag()),
 
   planActionIds: parseAsArrayOfWithFlag(parseAsInteger),
   axesId: parseAsArrayOfWithFlag(parseAsInteger),

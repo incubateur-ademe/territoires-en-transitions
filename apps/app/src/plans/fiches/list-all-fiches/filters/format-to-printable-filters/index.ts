@@ -5,12 +5,7 @@ import {
 import { FilterCategory, FilterValueWithLabel } from '@tet/ui';
 import { uniqBy } from 'es-toolkit/array';
 import { getFilterLabel } from '../labels';
-import {
-  BUDGET_OPTIONS,
-  FILTRE_DATE_DE_FIN_PREVISIONNELLE_OPTIONS,
-  INDICATEURS_OPTIONS,
-  MESURES_LIEES_OPTIONS,
-} from '../options';
+import { WITH_OR_WITHOUT_FILTERS_OPTIONS } from '../options';
 import {
   FilterKeys,
   FormFilters,
@@ -106,16 +101,6 @@ const createDateFilterContent = (
     remainingFilters,
   };
 };
-
-const WITH_OR_WITHOUT_FILTERS_OPTIONS: Record<
-  WithOrWithoutFilterKeys,
-  Array<{ label: string; value: string }>
-> = {
-  hasIndicateurLies: INDICATEURS_OPTIONS,
-  hasMesuresLiees: MESURES_LIEES_OPTIONS,
-  hasDateDeFinPrevisionnelle: FILTRE_DATE_DE_FIN_PREVISIONNELLE_OPTIONS,
-  hasBudget: BUDGET_OPTIONS,
-} as const;
 
 const PILOTE_KEYS: FilterKeys[] = ['utilisateurPiloteIds', 'personnePiloteIds'];
 const REFERENT_KEYS: FilterKeys[] = [

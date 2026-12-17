@@ -34,6 +34,7 @@ describe('formatToPrintableFilters', () => {
       hasIndicateurLies: 'WITH',
       notes: 'WITH_RECENT',
       hasMesuresLiees: 'WITH',
+      hasDocumentsLies: 'WITHOUT',
       hasAtLeastBeginningOrEndDate: false,
       hasDateDeFinPrevisionnelle: 'WITHOUT',
       planActionIds: [1],
@@ -127,6 +128,12 @@ describe('formatToPrintableFilters', () => {
         key: 'hasMesuresLiees',
         title: filterLabels['hasMesuresLiees'],
         selectedFilters: ['Avec mesures liées'],
+        onlyShowCategory: false,
+      },
+      {
+        key: 'hasDocumentsLies',
+        title: filterLabels['hasDocumentsLies'],
+        selectedFilters: ['Sans documents liés'],
         onlyShowCategory: false,
       },
       {

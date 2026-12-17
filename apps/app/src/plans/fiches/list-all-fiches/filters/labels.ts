@@ -21,6 +21,7 @@ export const filterLabels: Record<FilterKeys, string> = {
   restreint: appLabels.filtreRestreint,
   hasIndicateurLies: appLabels.filtreHasIndicateurLies,
   hasMesuresLiees: appLabels.filtreHasMesuresLiees,
+  hasDocumentsLies: appLabels.filtreHasDocumentsLies,
   hasBudget: appLabels.filtreHasBudget,
   ameliorationContinue: appLabels.actionRepeteTousLesAns,
   financeurIds: appLabels.filtreFinanceurIds,
