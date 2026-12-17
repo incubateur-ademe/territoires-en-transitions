@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import {
   SelectMultiple,
   SelectMultipleOnChangeArgs,
   SelectMultipleProps,
 } from './SelectMultiple';
-import { getFlatOptions } from './utils';
+import { getFlatOptions, Option, OptionValue } from './utils';
 
 /** constante pour gérer la sélection de tous les filtres */
 export const ITEM_ALL = 'tous';
@@ -18,18 +18,61 @@ export const itemAllOption = {
 };
 
 /**
- * Sélecteur multiple pour filtrer une liste avec option "Tous"
+ * Option « Sans X » d'un filtre (« Sans pilote », « Sans thématique »…),
+ * affichée en tête de liste. Elle est portée par un booléen à part
+ * (`noPilote`, `noThematique`…), pas par les valeurs de la liste.
+ */
+export type SelectFilterNoneOption = {
+  label: string;
+  selected: boolean;
+  onChange: (selected: boolean) => void;
+  disabled?: boolean;
+};
+
+const NONE_OPTION_VALUE = '__none__';
+
+export type SelectFilterProps = SelectMultipleProps & {
+  noneOption?: SelectFilterNoneOption;
+};
+
+/**
+ * Sélecteur multiple pour filtrer une liste avec option "Tous", et
+ * éventuellement une option « Sans X »
  */
 export const SelectFilter = ({
-  values,
-  options,
+  values: valuesProp,
+  options: optionsProp,
   onChange,
+  noneOption,
   ...props
-}: SelectMultipleProps) => {
+}: SelectFilterProps) => {
+  const { label: noneLabel, disabled: noneDisabled } = noneOption ?? {};
+  const options = useMemo(
+    () =>
+      noneLabel === undefined
+        ? optionsProp
+        : [
+            {
+              value: NONE_OPTION_VALUE,
+              label: noneLabel,
+              disabled: noneDisabled,
+              pinned: true,
+            } satisfies Option,
+            ...optionsProp,
+          ],
+    [optionsProp, noneLabel, noneDisabled]
+  );
+  const isNoneSelected = !!noneOption?.selected;
+  const values = useMemo(
+    (): OptionValue[] | undefined =>
+      isNoneSelected ? [NONE_OPTION_VALUE, ...(valuesProp ?? [])] : valuesProp,
+    [valuesProp, isNoneSelected]
+  );
+
   const [filterOptions, setFilterOptions] = useState(options);
 
   /** Valeurs permanentes, associées à des options `disabled` */
-  const permanentValues = values?.filter((v) =>
+  const permanentValues = valuesProp?.filter((v) =>
     getFlatOptions(options).some((o) => o.value === v && o.disabled)
   );
 
@@ -52,14 +95,32 @@ export const SelectFilter = ({
 
   // gère la sélection/déselection d'item dans la liste
   const handleChange = (args: SelectMultipleOnChangeArgs) => {
-    if (args.selectedValue === ITEM_ALL) {
-      if (permanentValues && permanentValues.length > 0) {
-        onChange({ selectedValue: ITEM_ALL, values: permanentValues });
-      } else {
-        onChange({ selectedValue: ITEM_ALL });
-      }
+    // `NONE_OPTION_VALUE` n'est une sentinelle qu'avec une option « Sans X » :
+    // sans elle, une option portant cette valeur est une option ordinaire
+    if (noneOption && args.selectedValue === NONE_OPTION_VALUE) {
+      noneOption.onChange(!noneOption.selected);
+      return;
+    }
+    if (args.selectedValue !== ITEM_ALL) {
+      onChange(
+        noneOption
+          ? {
+              ...args,
+              values: args.values?.filter(
+                (value) => value !== NONE_OPTION_VALUE
+              ),
+            }
+          : args
+      );
+      return;
+    }
+    if (noneOption?.selected && !noneOption.disabled) {
+      noneOption.onChange(false);
+    }
+    if (permanentValues && permanentValues.length > 0) {
+      onChange({ selectedValue: ITEM_ALL, values: permanentValues });
     } else {
-      onChange(args);
+      onChange({ selectedValue: ITEM_ALL });
     }
   };
 
