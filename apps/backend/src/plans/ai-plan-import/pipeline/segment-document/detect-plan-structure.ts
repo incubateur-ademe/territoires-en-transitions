@@ -1,5 +1,6 @@
 import { groupBy, maxBy, orderBy } from 'es-toolkit';
 import type {
+  ActionLevel,
   DocumentLevel,
   PlanStructureDoubt,
   StructureNumbering,
@@ -116,7 +117,8 @@ export const detectPlanStructureDoubt = (
  */
 export const placeByNumbering = (
   units: DocumentUnit[],
-  { axes, sousAxes }: StructureNumbering
+  { axes, sousAxes }: StructureNumbering,
+  actionLevel: ActionLevel
 ): DocumentUnit[] => {
   const axeLabels = new Map(axes.map(({ number, label }) => [number, label]));
   const sousAxeLabels = new Map(
@@ -124,7 +126,8 @@ export const placeByNumbering = (
   );
   const known = new Set(axeLabels.values());
   const ficheAbove = (unit: DocumentUnit | undefined): string | undefined => {
-    const label = unit?.headingPath.at(-1);
+    const label =
+      actionLevel === 'etape' ? unit?.headingPath.at(-1) : undefined;
     const number = leadingNumber(label);
     return number?.includes('.') && !sousAxeLabels.has(number)
       ? label
@@ -165,18 +168,16 @@ export const placeByNumbering = (
 };
 
 /**
- * Le titre d'une fiche dit mieux sa place que le titre numéroté au-dessus
- * d'elle, sauf s'il le prolonge (« 1.1.2 » sous « 1.1 ») ou compte moins de
- * rangs : c'est alors une étape.
+ * Une action sans étapes peut suivre un sous-axe mal lu (« 2.1.3 » sous
+ * « 4.1 ») : son numéro, plus long sans prolonger le titre, dit mieux sa place.
+ * Une étape, elle, suit sa fiche quel que soit son propre numéro.
  */
 const outranks = (title: string | undefined, above: string): boolean => {
-  const number = leadingNumber(title);
+  const number = leadingNumber(title) ?? '';
   const aboveNumber = leadingNumber(above) ?? '';
   return (
-    number !== undefined &&
-    number.includes('.') &&
-    !number.startsWith(`${aboveNumber}.`) &&
-    number.split('.').length >= aboveNumber.split('.').length
+    number.split('.').length > aboveNumber.split('.').length &&
+    !number.startsWith(`${aboveNumber}.`)
   );
 };
 
