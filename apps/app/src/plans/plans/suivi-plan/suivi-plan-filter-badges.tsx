@@ -7,11 +7,16 @@ import {
   planFilterLabels,
 } from '@/app/plans/plans/show-plan/filters/plan-filters.fields';
 import { useGetThematiqueOptions } from '@/app/shared/thematiques/use-get-thematique-and-sous-thematique-options';
-import { PlanNode } from '@tet/domain/plans';
+import { PlanNode, SecteurReglementaire } from '@tet/domain/plans';
 import { BadgeFilters, FilterValueWithLabel } from '@tet/ui';
 import { useSuiviPlanBlocFilters } from './use-suivi-plan-bloc-filters';
 
-type BadgeKey = PlanFilterKey | 'thematiqueIds' | 'axeIds' | 'servicePiloteIds';
+type BadgeKey =
+  | PlanFilterKey
+  | 'thematiqueIds'
+  | 'secteursReglementaires'
+  | 'axeIds'
+  | 'servicePiloteIds';
 
 /** Une catégorie propre à un bloc, hors des filtres partagés (recherche…) */
 export type SuiviPlanExtraBadgeCategory = {
@@ -53,6 +58,10 @@ export const SuiviPlanFilterBadges = ({
         thematiqueListe.find((thematique) => thematique.id === id)?.nom ??
         String(id),
     })),
+    secteursReglementaires: filters.secteursReglementaires.map((secteur) => ({
+      value: secteur,
+      label: appLabels.ficheSecteurReglementaireLabels[secteur],
+    })),
     ...Object.fromEntries(
       (Object.keys(planFilterLabels) as PlanFilterKey[]).map((key) => [
         key,
@@ -84,6 +93,8 @@ export const SuiviPlanFilterBadges = ({
         title:
           key === 'thematiqueIds'
             ? appLabels.suiviPlanThematiques
+            : key === 'secteursReglementaires'
+            ? appLabels.filtreSecteursReglementaires
             : key === 'axeIds'
             ? appLabels.suiviPlanAxe
             : key === 'servicePiloteIds'
@@ -103,6 +114,8 @@ export const SuiviPlanFilterBadges = ({
       extra.onChange(values);
     } else if (key === 'thematiqueIds') {
       filters.setThematiqueIds(values.map(Number));
+    } else if (key === 'secteursReglementaires') {
+      filters.setSecteursReglementaires(values as SecteurReglementaire[]);
     } else if (key === 'axeIds') {
       filters.setAxeIds(values.map(Number));
     } else if (key === 'servicePiloteIds') {

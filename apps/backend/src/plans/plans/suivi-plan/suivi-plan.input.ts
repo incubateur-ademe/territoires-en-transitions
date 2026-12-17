@@ -16,6 +16,7 @@ export const suiviPlanFiltersSchema = listFichesRequestFiltersObjectSchema.pick(
     enCoursSansAvancement: true,
     notModifiedForOverAYear: true,
     servicePiloteIds: true,
+    secteursReglementaires: true,
   }
 );
 
