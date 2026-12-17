@@ -106,7 +106,10 @@ export const SousIndicateurNameEditor = ({
 
   if (onRename === undefined) {
     return (
-      <span className="block truncate font-bold text-grey-8" title={label}>
+      <span
+        className="block truncate font-bold leading-6 text-grey-8"
+        title={label}
+      >
         {label}
       </span>
     );
