@@ -25,7 +25,7 @@ const rows = (worksheet: Worksheet): unknown[][] => {
 const DATE = new Date('2026-12-07T09:30:00Z');
 
 describe('exportDossiersXLSX', () => {
-  it('un onglet par onglet de l’écran, encadré par Périmètre, Données et Vulnérabilité', async () => {
+  it('un onglet par onglet de l’écran, encadré par Périmètre, Comparaison de données et Vulnérabilité', async () => {
     const workbook = await load(
       await exportDossiersXLSX({
         date: DATE,
@@ -42,7 +42,7 @@ describe('exportDossiersXLSX', () => {
       'Séquestration carbone',
       'Consommation énergétique finale',
       'Énergies renouvelables',
-      'Données',
+      'Comparaison de données',
       'Vulnérabilité',
     ]);
   });
@@ -125,7 +125,7 @@ describe('exportDossiersXLSX', () => {
       ],
     ]);
 
-    const donnees = rows(workbook.getWorksheet('Données') as Worksheet);
+    const donnees = rows(workbook.getWorksheet('Comparaison de données') as Worksheet);
     expect(donnees.slice(1).map((row) => [row[0], ...row.slice(12)])).toEqual([
       ['CA Alpha', undefined, 2021, 'Résultat', 0],
       ['CA Alpha', undefined, 2030, 'Objectif', 80],
