@@ -81,6 +81,7 @@ test.describe("Total d'un indicateur personnalisé avec sous-indicateurs", () =>
       await expect(pom.totalRow()).toBeVisible();
     },
     totalRowOf: (pom) => pom.totalRow(),
+    secondChildRowOf: async (pom) => pom.row('Verre'),
   });
 
   test('Une ligne de sous-indicateur qui porte des valeurs reste compacte', async ({
