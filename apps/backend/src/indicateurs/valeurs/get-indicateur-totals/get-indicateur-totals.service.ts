@@ -176,6 +176,7 @@ export class GetIndicateurTotalsService {
           dateValeur: indicateurValeur.dateValeur,
           resultat: indicateurValeur.resultat,
           objectif: indicateurValeur.objectif,
+          calculAuto: indicateurValeur.calculAuto ?? false,
         }))
     );
 

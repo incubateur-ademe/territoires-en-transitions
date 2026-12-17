@@ -65,6 +65,7 @@ export type SousIndicateurSerie = Readonly<{
     dateValeur: string;
     resultat: number | null;
     objectif: number | null;
+    calculAuto: boolean;
   }>[];
   sousIndicateurs: readonly SousIndicateurSerie[];
 }>;
@@ -80,6 +81,7 @@ type ValeurKind = 'resultat' | 'objectif';
 type FilledSousIndicateur = Readonly<{
   confidentiel: boolean;
   latestDate: string | null;
+  latestOwnResultatDate: string | null;
   ownValeurByDate: ReadonlyMap<string, number>;
   sousIndicateurs: readonly FilledSousIndicateur[];
 }>;
@@ -121,14 +123,16 @@ const listOwnValeurByDate = ({
   serie: SousIndicateurSerie;
   kind: ValeurKind;
 }): Map<string, number> => {
-  if (serie.sousIndicateurs.length > 0) {
-    return new Map();
-  }
+  const hasSousIndicateurs = serie.sousIndicateurs.length > 0;
+  const isOwnValeurRetained = ({ calculAuto }: { calculAuto: boolean }) =>
+    !hasSousIndicateurs || !calculAuto;
   return new Map(
-    serie.valeurs.flatMap(({ dateValeur, ...valeurs }) => {
-      const valeur = valeurs[kind];
-      return valeur === null ? [] : [[dateValeur, valeur] as const];
-    })
+    serie.valeurs
+      .filter(isOwnValeurRetained)
+      .flatMap(({ dateValeur, ...valeurs }) => {
+        const valeur = valeurs[kind];
+        return valeur === null ? [] : [[dateValeur, valeur] as const];
+      })
   );
 };
 
@@ -157,6 +161,11 @@ const toFilledSousIndicateur = ({
       ...ownValeurByDate.keys(),
       ...listDates(sousIndicateurs),
     ]),
+    latestOwnResultatDate: findLatestDate(
+      serie.valeurs
+        .filter(({ resultat }) => resultat !== null)
+        .map(({ dateValeur }) => dateValeur)
+    ),
     ownValeurByDate,
     sousIndicateurs,
   };
@@ -170,10 +179,12 @@ const isLatestConfidentialValeur = ({
   sousIndicateur: FilledSousIndicateur;
   dateValeur: string;
   hasValeur: boolean;
-}): boolean =>
-  sousIndicateur.confidentiel &&
-  hasValeur &&
-  dateValeur === sousIndicateur.latestDate;
+}): boolean => {
+  const isLatestDate =
+    dateValeur === sousIndicateur.latestDate ||
+    dateValeur === sousIndicateur.latestOwnResultatDate;
+  return sousIndicateur.confidentiel && hasValeur && isLatestDate;
+};
 
 const calculateOwnContribution = ({
   sousIndicateur,
@@ -214,7 +225,9 @@ const calculateContribution = ({
   dateValeur: string;
 }): SousIndicateurContribution => {
   const hasSousIndicateurs = sousIndicateur.sousIndicateurs.length > 0;
-  if (!hasSousIndicateurs) {
+  const hasOwnValeur = sousIndicateur.ownValeurByDate.has(dateValeur);
+  const isOwnValeurUsed = !hasSousIndicateurs || hasOwnValeur;
+  if (isOwnValeurUsed) {
     return calculateOwnContribution({ sousIndicateur, dateValeur });
   }
 
