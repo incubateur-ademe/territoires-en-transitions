@@ -387,12 +387,15 @@ describe('IndicateurObjectifSparkline : référence issue d’une source', () =>
 });
 
 describe('IndicateurObjectifSparkline : tendance', () => {
-  const renderAvecTendance = (tendance: TendanceProjetee | null) =>
+  const renderAvecTendance = (
+    tendance: TendanceProjetee | null,
+    dernierResultat = '2024-01-01'
+  ) =>
     render(
       <IndicateurObjectifSparkline
         resultats={[
           { dateValeur: '2021-01-01', valeur: 133, source: COLLECTIVITE },
-          { dateValeur: '2024-01-01', valeur: 124, source: COLLECTIVITE },
+          { dateValeur: dernierResultat, valeur: 124, source: COLLECTIVITE },
         ]}
         objectifs={[{ annee: 2030, valeur: 90 }]}
         cible={{ annee: 2030, valeur: 90 }}
@@ -426,6 +429,7 @@ describe('IndicateurObjectifSparkline : tendance', () => {
           .split(' ')
           .map(Number),
         opacite: Number(ligne.getAttribute('stroke-opacity')),
+        decalage: Number(ligne.getAttribute('stroke-dashoffset')),
         points: [
           ...(ligne.getAttribute('d') ?? '').matchAll(/([\d.]+),([\d.]+)/g),
         ].map(([, x, y]) => ({ x: Number(x), y: Number(y) })),
@@ -447,19 +451,44 @@ describe('IndicateurObjectifSparkline : tendance', () => {
     expect(lignes[2].points[0]).toEqual(lignes[1].points.at(-1));
   });
 
-  it('termine chaque segment sur un motif entier, sans raccord visible', () => {
+  it('garde des espaces croissants même quand le premier segment est court', () => {
+    const lignes = getLignes(
+      renderAvecTendance(
+        { annee: 2050, valeur: 124, rythmeAnnuel: 0 },
+        '2028-12-01'
+      )
+    );
+
+    expect(lignes.map(({ pointilles }) => pointilles[1])).toEqual([4, 5.5, 7]);
+  });
+
+  it('suit l’horizon du segment quand le dernier résultat en a déjà franchi un', () => {
+    const lignes = getLignes(
+      renderAvecTendance(
+        { annee: 2050, valeur: 70, rythmeAnnuel: -3 },
+        '2032-01-01'
+      )
+    );
+
+    expect(lignes.map(({ opacite }) => opacite)).toEqual([0.7, 0.45]);
+    expect(lignes.map(({ pointilles }) => pointilles[1])).toEqual([5.5, 7]);
+  });
+
+  it('reprend le motif là où le segment précédent l’a laissé', () => {
     const lignes = getLignes(
       renderAvecTendance({ annee: 2050, valeur: 46, rythmeAnnuel: -3 })
     );
 
-    for (const { points, pointilles } of lignes) {
+    expect(lignes[0].decalage).toBe(0);
+    lignes.slice(1).forEach(({ decalage }, index) => {
+      const { points, pointilles, decalage: depart } = lignes[index];
       const longueur = Math.hypot(
         points[1].x - points[0].x,
         points[1].y - points[0].y
       );
-      const nbMotifs = longueur / (pointilles[0] + pointilles[1]);
-      expect(nbMotifs).toBeCloseTo(Math.round(nbMotifs), 1);
-    }
+      const motif = pointilles[0] + pointilles[1];
+      expect(decalage).toBeCloseTo((depart + longueur) % motif, 1);
+    });
   });
 
   it('garde la pente du rythme récent jusqu’à zéro, puis reste à plat', () => {
