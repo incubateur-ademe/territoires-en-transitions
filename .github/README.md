@@ -24,6 +24,8 @@ Par exemple les images docker construites par les actions ne sont pas tirées ou
 | [\_ci-test-e2e.yml](./workflows/_ci-test-e2e.yml)                 | Shards Playwright et fusion des rapports E2E.                                            |
 | [\_ci-infra.yml](./workflows/_ci-infra.yml)                       | Validations statiques de `infra/` : Terraform, scripts, règles d'alerte et config Alloy. |
 | [\_prepare-test-db.yml](./workflows/_prepare-test-db.yml)         | Préparation de la base de test, partagée entre `_ci.yml` et `dev.yml`.                   |
+| [preview-build.yml](./workflows/preview-build.yml)                | Images de la preview d'une PR labellisée, puis `preview-deploy.yml` la déploie.          |
+| [\_preview-build.yml](./workflows/_preview-build.yml)             | Build des images de preview, appelé par `preview-build.yml`.                             |
 
 Les workflows internes portent le préfixe `_` et exposent seulement `workflow_call`. Les points d'entrée appellent `_ci.yml`, qui délègue chaque famille de validations à un sous-workflow `_ci-*.yml`. Ces sous-workflows séparent les responsabilités même lorsqu'ils n'ont qu'un seul appelant.
 
@@ -43,6 +45,7 @@ Les actions sont classées par responsabilité sous `.github/actions/` :
 | `database/`  | Commandes PostgreSQL, seed et migrations Sqitch ; services locaux dans `supabase/` et `redis/`. |
 | `docker/`    | Login au registre, chemins, disponibilité, pull et build/push des images.                       |
 | `node/`      | Préparation de pnpm et des dépendances natives Node.js.                                         |
+| `preview/`   | Déploiement de la preview d'une PR sur Coolify.                                                 |
 | `providers/` | Intégrations externes, séparées dans `aws/` et `streamlit/`.                                    |
 | `runner/`    | Configuration du système du runner.                                                             |
 | `utils/`     | Helpers partagés de troncature et d'attente HTTP.                                               |

@@ -1,0 +1,75 @@
+# Construit et pousse les images d'une preview (app, backend, site) à un commit
+# donné. Appelé par preview-build.yml (label de preview). Il exécute le code de
+# la PR : aucun token de déploiement ici.
+name: Build des images de preview
+
+on:
+  workflow_call:
+    inputs:
+      sha:
+        description: Commit à construire (SHA complet), qui devient le tag des images
+        required: true
+        type: string
+    secrets:
+      BRYNTUM_ACCESS_TOKEN:
+        required: true
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      # Signature de l'attestation de provenance (cf. docker-build-push).
+      id-token: write
+      attestations: write
+
+    strategy:
+      matrix:
+        app: [app, backend, site]
+
+    steps:
+      # Le commit de tête, celui que Coolify déploie (pull/<n>/head), pas le
+      # commit de merge que teste la CI.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - id: meta
+        uses: ./.github/actions/app/build-metadata
+
+      - uses: ./.github/actions/docker/login
+        with:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Tag = SHA complet du commit : c'est ce que Coolify rend dans
+      # SOURCE_COMMIT (infra/preview/docker-compose.yml). Distinct des tags
+      # courts de main.
+      - id: image
+        uses: ./.github/actions/docker/image-path
+        with:
+          username: incubateur-ademe
+          image: tet-${{ matrix.app }}
+          tag: ${{ inputs.sha }}
+
+      - name: Build et push de l'image ${{ matrix.app }}
+        uses: ./.github/actions/docker/build-push
+        env:
+          BRYNTUM_ACCESS_TOKEN: ${{ secrets.BRYNTUM_ACCESS_TOKEN }}
+        with:
+          dockerfile: apps/${{ matrix.app }}/Dockerfile
+          image: ${{ steps.image.outputs.path }}
+          cache-scope: tet-${{ matrix.app }}
+          secrets: |
+            bryntum_token=BRYNTUM_ACCESS_TOKEN
+          build-args: |
+            GIT_SHORT_HASH=${{ steps.meta.outputs.git-short-hash }}
+            GIT_COMMIT_TIMESTAMP=${{ steps.meta.outputs.git-commit-timestamp }}
+            APPLICATION_VERSION=${{ steps.meta.outputs.application-version }}
