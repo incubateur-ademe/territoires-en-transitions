@@ -11,7 +11,8 @@
 --     FOR ROLE _rdb_superadmin, qui ne couvre pas les tables que les
 --     migrations créent en tet_admin.
 -- Le privilège RDB des utilisateurs (readonly) ne sert donc qu'à CONNECT et à
--- USAGE sur public, que seule l'API peut accorder.
+-- USAGE sur public, que seule l'API peut accorder. Il en donne bien plus, que
+-- l'étape 4 retire.
 --
 --   1. tet_team, rôle de groupe sans login ;
 --   2. lecture et écriture sur les objets existants de tet_admin, mais rien
@@ -142,9 +143,8 @@ WHERE c.relkind IN ('r', 'p') AND c.relrowsecurity
 
 -- 4. Membres. Un nom inconnu arrête le script : utilisateur pas encore créé
 --    par Terraform.
---    Le privilège RDB d'un membre peut lui donner des droits en propre, hors
---    tet_team : on lui retire aussi auth, storage et les tables fermées, et
---    le contrôle porte sur lui comme sur tet_team.
+--    Ses droits en propre lui sont retirés (cf. ci-dessous), et le contrôle
+--    porte sur lui comme sur tet_team.
 CREATE TEMP TABLE roles_controles (r name PRIMARY KEY) ON COMMIT DROP;
 INSERT INTO roles_controles VALUES ('tet_team');
 \if :{?membres}
@@ -154,23 +154,26 @@ SELECT m FROM unnest(string_to_array(:'membres', ',')) AS m WHERE m <> '';
 SELECT format('GRANT tet_team TO %I', r) FROM roles_controles WHERE r <> 'tet_team'
 \gexec
 
-SELECT format(
-  'REVOKE ALL ON SCHEMA %2$I FROM %1$I; '
-  'REVOKE ALL ON ALL TABLES IN SCHEMA %2$I FROM %1$I; '
-  'REVOKE ALL ON ALL SEQUENCES IN SCHEMA %2$I FROM %1$I',
-  g.r, n.nspname
-)
+-- Le privilège readonly accorde au membre, en propre, SELECT sur toutes les
+-- tables, EXECUTE sur toutes les fonctions et USAGE sur tous les schémas, auth
+-- et storage compris (relevé en preprod). On retire tout droit en propre que
+-- tet_admin peut retirer : le membre n'a plus que ceux de tet_team. Restent
+-- ceux de _rdb_superadmin (fonctions d'extensions, USAGE sur public), que le
+-- contrôle ci-dessous juge comme le reste.
+SELECT DISTINCT format('REVOKE ALL ON %s %s FROM %I', o.genre, o.nom, g.r)
 FROM roles_controles g
-CROSS JOIN pg_namespace n
-WHERE g.r <> 'tet_team' AND n.nspname IN ('auth', 'storage')
-\gexec
-
-SELECT format('REVOKE ALL ON %s FROM %I', c.oid::regclass, g.r)
-FROM roles_controles g
-CROSS JOIN pg_class c
-JOIN pg_namespace n ON n.oid = c.relnamespace
+JOIN (
+  SELECT CASE c.relkind WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END, c.oid::regclass::text, c.relacl
+  FROM pg_class c
+  UNION ALL
+  SELECT 'ROUTINE', p.oid::regprocedure::text, p.proacl FROM pg_proc p
+  UNION ALL
+  SELECT 'SCHEMA', quote_ident(n.nspname), n.nspacl FROM pg_namespace n
+) AS o (genre, nom, acl) ON true
+CROSS JOIN LATERAL aclexplode(o.acl) a
 WHERE g.r <> 'tet_team'
-  AND format('%I.%I', n.nspname, c.relname) IN (SELECT nom FROM tables_fermees)
+  AND a.grantee = g.r::regrole
+  AND pg_has_role(current_user, a.grantor, 'USAGE')
 \gexec
 \endif
 
