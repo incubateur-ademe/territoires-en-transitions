@@ -137,17 +137,52 @@ conséquence. Ils faussent aussi le contrôle final : `rclone size` doit compter
 autant d'objets que `select count(*) from storage.objects`. Sinon, relancer la boucle de
 la passe 2 (`copyto` saute les objets déjà identiques).
 
+## Montée de version de Storage API
+
+`DB_INSTALL_ROLES=false` : une nouvelle table du schéma `storage` reçoit les droits des
+rôles de requête (privilèges par défaut), mais pas la politique RLS « service_role voit
+tout ». La clé service_role n'y verrait aucune ligne. Après le redéploiement de supabase-api,
+rejouer `003-bootstrap-storage.sql`, idempotent, d'abord en preprod :
+
+```sh
+make -C infra/nonprod bootstrap-storage-sql   # VPN monté
+```
+
+puis en prod, par un tunnel SSH vers la RDB (clé du serveur comme dans « Rencontres : après
+le premier apply ») :
+
+```sh
+wg-quick up tet
+KEY="$(mktemp)"
+scw secret version access-by-path project-id=<projet tet-prod> \
+  secret-name="$(terraform -chdir=infra/prod output -raw server_ssh_key_secret_name)" \
+  secret-path=/ revision=latest -o json | jq -r '.data' | base64 -d > "$KEY"
+PG="$(terraform -chdir=infra/prod output -raw pg_private_endpoint_ip):$(terraform -chdir=infra/prod output -raw pg_private_endpoint_port)"
+ssh -fN -o ExitOnForwardFailure=yes -L 15432:"$PG" -i "$KEY" \
+  root@$(terraform -chdir=infra/prod output -raw server_ssh_host)
+
+PGPASSWORD="$(terraform -chdir=infra/prod output -raw pg_admin_password)" PGSSLMODE=require \
+  psql -h localhost -p 15432 -U "$(terraform -chdir=infra/prod output -raw pg_admin_user)" \
+  -d "$(terraform -chdir=infra/prod output -raw pg_database_name)" \
+  -f infra/nonprod/supabase-api/sql/003-bootstrap-storage.sql
+pkill -f '15432:'; rm -f "$KEY"
+```
+
 ## Rencontres : après le premier apply
 
 L'isolation du rôle `rencontres` repose sur le privilège `none` de RDB
 ([`prod/rencontres.tf`](prod/rencontres.tf)). Contrôlé le 2026-11-16, après le premier
-`terraform apply` de `infra/prod` : les deux points passent. À refaire si l'instance ou le
+`terraform apply` de `infra/prod`, puis le 2026-12-14 après la restauration de la bascule :
+les deux points passent. À refaire si l'instance ou le
 rôle est recréé, **avant** de basculer `DATABASE_URL` :
 
 ```sh
-# 1. Le plan doit être vide. Un diff permanent ou une erreur « couldn't retrieve
-#    privileges » sur scaleway_rdb_privilege.rencontres_tet : retirer la ressource
-#    (terraform state rm si le refresh échoue), puis juger sur le point 2.
+# 1. Le plan doit être vide (permission ignorée : Scaleway la relit « custom »
+#    après une restauration). Une erreur « couldn't retrieve privileges » sur
+#    scaleway_rdb_privilege.rencontres_tet : terraform state rm, puis apply, qui la
+#    recrée en reposant « none ». Si l'erreur revient, refaire le state rm et
+#    retirer aussi le bloc de prod/rencontres.tf. Juger ensuite sur le point 2,
+#    seul témoin de l'isolation.
 terraform -chdir=infra/prod plan
 
 # 2. Le rôle rencontres ne doit pas pouvoir ouvrir la base de TET. L'instance n'a

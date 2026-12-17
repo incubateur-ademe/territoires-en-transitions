@@ -9,9 +9,12 @@ import { ListPlanTypesService } from '@tet/backend/plans/plans/list-plan-types/l
 import { CheckElectrificationCreationService } from '@tet/backend/plans/plans/electrification/check-electrification-creation.service';
 import { ServiceSecondArg } from '@tet/backend/utils/nest/service-second-arg.utils';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
-import { AiPlanImportProfileEnum, PlanType } from '@tet/domain/plans';
+import {
+  AiPlanImportProfileEnum,
+  ElectrificationImportFormatRules,
+  PlanType,
+} from '@tet/domain/plans';
 import { AiPlanImportError } from '../../ai-plan-import.errors';
-import { DOCX_MIME } from '../../enqueue-import/detect-source-mime-type';
 import {
   ImportAdmission,
   ImportAdmissionInput,
@@ -109,9 +112,9 @@ export class ElectrificationImportProfileAdapter extends BaseImportProfileAdapte
   }
 
   validateSource(mimeType: string): Result<void, AiPlanImportError> {
-    return mimeType === DOCX_MIME
+    return ElectrificationImportFormatRules.isMimeTypeSupported(mimeType)
       ? success(undefined)
-      : failure('ELECTRIFICATION_REQUIRES_DOCX');
+      : failure('UNSUPPORTED_ELECTRIFICATION_FILE_TYPE');
   }
 
   /** Une fermeture du flag ne révoque pas les jobs déjà admis. */

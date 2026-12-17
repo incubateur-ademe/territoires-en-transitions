@@ -86,6 +86,13 @@ export const buildLookupConfig = ({
     key: 'id',
     valueKey: 'nom',
   },
+  secteursReglementaires: {
+    items: Object.entries(appLabels.ficheSecteurReglementaireLabels).map(
+      ([value, label]) => ({ value, label })
+    ),
+    key: 'value',
+    valueKey: 'label',
+  },
   notes: {
     items: NOTES_OPTIONS,
     key: 'value',

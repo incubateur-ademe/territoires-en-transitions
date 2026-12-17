@@ -20,5 +20,24 @@ alert_emails = ["alerting@territoiresentransitions.fr"]
 # Commentaire de clé : prenom.nom, pas d'e-mail (fichier public).
 server_ssh_authorized_keys = [
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINFY3vI0e/1bszOi6Qfe1nE1vZe22UrXpGH4COH8hYCM fred.arnoux",
+]
+
+# Clés limitées au tunnel vers la base (sans shell, donc sans sudo), même format.
+server_ssh_db_tunnel_keys = [
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEUfD0AzsuXkZzaFh6nGI06ki9yo/nLP14JktLJdn1gm gael.servaud",
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDexs5zbJYkTLcrf3SVlnROQp560aIQKWs3jLQGuioaP marc.rutkowski",
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJPhdQZJQjDqOxLp6P+NIGHBtkOqG4Wr0ip7c7tgFZuK leny.bernard",
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGgB5ATzPPKQbD3vOOAq13mm695wZ0zBkhekokHyGn/t emilien.escalle",
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKaGymTQ6PHPg8TLlYS5nqlHDo4SJg6pUQv94W58Ndiw mehdi.louraoui",
+]
+
+# Utilisateurs Postgres personnels, pour se connecter à la base depuis un client
+# SQL (cf. infra/README.md). Après l'apply : make team-access.
+pg_personal_users = [
+  "emilien_escalle",
+  "fred_arnoux",
+  "gael_servaud",
+  "leny_bernard",
+  "marc_rutkowski",
+  "mehdi_louraoui",
 ]

@@ -67,6 +67,22 @@ variable "server_ssh_authorized_keys" {
   type        = list(string)
 }
 
+variable "server_ssh_db_tunnel_keys" {
+  description = "Clés publiques SSH limitées au transfert de port vers la base de prod, sans shell : tet-ops est sudoer, une clé de server_ssh_authorized_keys vaut un accès root. Versionnée dans terraform.tfvars."
+  type        = list(string)
+  default     = []
+
+  # Une clé présente aussi dans server_ssh_authorized_keys garderait son accès
+  # root : sshd prend la première ligne qui accepte la clé.
+  validation {
+    condition = length(setintersection(
+      [for key in var.server_ssh_db_tunnel_keys : join(" ", slice(regexall("[^[:space:]]+", key), 0, 2))],
+      [for key in var.server_ssh_authorized_keys : join(" ", slice(regexall("[^[:space:]]+", key), 0, 2))],
+    )) == 0
+    error_message = "Une clé de server_ssh_db_tunnel_keys figure aussi dans server_ssh_authorized_keys : elle garderait un accès root."
+  }
+}
+
 # --- Postgres managé (prod) ---
 
 variable "pg_node_type" {
@@ -79,6 +95,12 @@ variable "pg_is_ha_cluster" {
   description = "Active la haute disponibilité (réplica synchrone). À passer à true avant la mise en service réelle de la production."
   type        = bool
   default     = false
+}
+
+variable "pg_personal_users" {
+  description = "Utilisateurs Postgres personnels (prenom_nom), un par membre de l'équipe qui se connecte à la base depuis un client SQL. Versionnée dans terraform.tfvars."
+  type        = set(string)
+  default     = []
 }
 
 variable "pg_volume_size_in_gb" {

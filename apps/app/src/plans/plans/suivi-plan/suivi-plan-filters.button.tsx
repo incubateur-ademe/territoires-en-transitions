@@ -11,9 +11,21 @@ import {
 } from '@/app/plans/plans/show-plan/filters/plan-filters.fields';
 import ThematiquesDropdown from '@/app/shared/thematiques/thematiques.dropdown';
 import { FiltersGenericButtonMenu } from '@/app/ui/lists/filters.generic-button-menu';
-import { PlanNode } from '@tet/domain/plans';
+import { useIsFeatureFlagEnabled } from '@/app/utils/posthog/use-is-feature-flag-enabled';
+import {
+  PlanNode,
+  SecteurReglementaire,
+  secteurReglementaireEnumValues,
+} from '@tet/domain/plans';
 import { Alert, Button, Field, SelectFilter } from '@tet/ui';
 import { useSuiviPlanBlocFilters } from './use-suivi-plan-bloc-filters';
+
+const SECTEURS_REGLEMENTAIRES_OPTIONS = secteurReglementaireEnumValues.map(
+  (secteur) => ({
+    value: secteur,
+    label: appLabels.ficheSecteurReglementaireLabels[secteur],
+  })
+);
 
 export const SuiviPlanFiltersButton = ({
   filters,
@@ -36,6 +48,9 @@ export const SuiviPlanFiltersButton = ({
       label: personne.nom,
     })) ?? [];
   const { data: services } = useListServices();
+  const isSecteursEnabled = useIsFeatureFlagEnabled(
+    'is-fiche-secteurs-enabled'
+  );
 
   const axesField = axes && (
     <Field title={appLabels.suiviPlanAxe}>
@@ -110,6 +125,22 @@ export const SuiviPlanFiltersButton = ({
         ) : (
           <>
             {thematiquesField}
+            {isSecteursEnabled && (
+              <Field title={appLabels.filtreSecteursReglementaires}>
+                <SelectFilter
+                  values={filters.secteursReglementaires}
+                  options={SECTEURS_REGLEMENTAIRES_OPTIONS}
+                  onChange={({ values }) =>
+                    filters.setSecteursReglementaires(
+                      Array.isArray(values)
+                        ? (values as SecteurReglementaire[])
+                        : []
+                    )
+                  }
+                  dataTest={dataTest && `${dataTest}.secteurs-reglementaires`}
+                />
+              </Field>
+            )}
             <PlanFiltersFields
               filters={filters.formFilters}
               setFilters={filters.setFormFilters}

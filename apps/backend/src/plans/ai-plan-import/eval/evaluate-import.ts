@@ -4,11 +4,7 @@ import ConfigurationService from '@tet/backend/utils/config/configuration.servic
 import { initGoogleCloudCredentials } from '@tet/backend/utils/google-sheets/gcloud.helper';
 import { LlmCallEvent, LlmObserver } from '@tet/backend/utils/llm/llm-observer';
 import { LlmService } from '@tet/backend/utils/llm/llm.service';
-import { basename } from 'node:path';
-import { InterpretElectrificationValues } from '../electrification/extract-plan/interpret-electrification-values';
-import { AiPlanImportProfileEnum } from '../models/import-profile';
 import { analyzeWorkbook } from '../pipeline/analyze-workbook/analyze-workbook';
-import { computeLlmCallMetrics } from '../pipeline/compute-import-metrics';
 import { ReadDocument } from '../pipeline/document/document-page';
 import { buildLlmOcrPage } from '../pipeline/read-document/llm-ocr-page';
 import { readDocument } from '../pipeline/read-document/read-document';
@@ -22,6 +18,7 @@ import {
 import { detectReadingDoubts } from '../pipeline/segment-document/segment-document';
 import { describeWorkbookAnalysis } from './describe-workbook-analysis';
 import {
+  buildEvalDocumentReadFailureOutput,
   buildEvalOutput,
   buildEvalTrace,
   type EvalTrace,
@@ -31,15 +28,7 @@ import {
 } from './eval-output';
 import { EvalModule } from './eval.module';
 import type { EvalInput, GenericEvalInput } from './read-eval-input';
-
-type ReportStep = (step: string) => void;
-type EvalLlmContext = {
-  llm: LlmService;
-  events: LlmCallEvent[];
-  provider: string;
-  model: string | undefined;
-  close: () => Promise<void>;
-};
+import type { EvalLlmContext, ReportStep } from './eval-profile.interface';
 
 class CollectingLlmObserver extends LlmObserver {
   readonly events: LlmCallEvent[] = [];
@@ -51,23 +40,25 @@ class CollectingLlmObserver extends LlmObserver {
 
 export const evaluateImport = async (
   input: EvalInput,
-  reportStep: ReportStep
+  reportStep: ReportStep,
+  createLlm: () => Promise<EvalLlmContext> = createEvalLlm
 ): Promise<number> => {
   switch (input.mode) {
-    case 'electrification':
-      return evaluateElectrification(input, reportStep);
+    case 'profile':
+      return input.evaluate({ createLlm, reportStep, printDocumentStats });
     case 'workbook':
       return printWorkbookAnalysis(input);
     case 'generic':
-      return evaluateGenericImport(input, reportStep);
+      return evaluateGenericImport(input, reportStep, createLlm);
   }
 };
 
 /** Le parcours générique a besoin du fournisseur dès la lecture (OCR). */
 const withEvalLlm = async <T>(
-  evaluate: (context: EvalLlmContext) => Promise<T>
+  evaluate: (context: EvalLlmContext) => Promise<T>,
+  createLlm: () => Promise<EvalLlmContext>
 ): Promise<T> => {
-  const context = await createEvalLlm();
+  const context = await createLlm();
   try {
     return await evaluate(context);
   } finally {
@@ -111,9 +102,11 @@ const createEvalLlm = async (): Promise<EvalLlmContext> => {
 
 const evaluateGenericImport = async (
   input: GenericEvalInput,
-  reportStep: ReportStep
+  reportStep: ReportStep,
+  createLlm: () => Promise<EvalLlmContext>
 ): Promise<number> => {
   const output = await withEvalLlm(async ({ llm, events, provider, model }) => {
+    const startedAt = Date.now();
     const ocrPage = buildLlmOcrPage(llm);
     reportStep('lecture du document');
     const document = await readDocument(input, {
@@ -121,7 +114,15 @@ const evaluateGenericImport = async (
     });
     if (!document.success) {
       print(`✗ Lecture impossible : ${JSON.stringify(document.error)}`);
-      return null;
+      reportStep('écriture du résultat');
+      return buildEvalDocumentReadFailureOutput({
+        input,
+        error: document.error,
+        events,
+        durationMs: Date.now() - startedAt,
+        provider,
+        model,
+      });
     }
     printDocumentStats(document.data);
     const doubts =
@@ -192,7 +193,6 @@ const evaluateGenericImport = async (
       );
     }
 
-    const startedAt = Date.now();
     let trace: EvalTrace | null = null;
     let allUnits: Parameters<typeof buildEvalTrace>[0]['allUnits'] = null;
     const titlesByStep: Parameters<typeof buildEvalTrace>[0]['titlesByStep'] =
@@ -241,9 +241,7 @@ const evaluateGenericImport = async (
       provider,
       model,
     });
-  });
-  if (!output) return 1;
-
+  }, createLlm);
   const outPath = await writeOutput(output, {
     file: input.file,
     out: input.out,
@@ -267,96 +265,6 @@ const printDocumentStats = ({ stats, ocrFailures }: ReadDocument): void => {
         .join(', ')}`
     );
   }
-};
-
-/** Sans base ni worker : ce résultat ne qualifie pas la création du plan. */
-const evaluateElectrification = async (
-  input: Extract<EvalInput, { mode: 'electrification' }>,
-  reportStep: ReportStep
-): Promise<number> => {
-  reportStep('lecture du document');
-  const document = await readDocument(input);
-  if (!document.success) {
-    print(`✗ Lecture impossible : ${JSON.stringify(document.error)}`);
-    return 1;
-  }
-  print(
-    'Électrification : lecture déterministe et aide IA ciblée si nécessaire, sans résolution des références ni écriture.'
-  );
-  reportStep('extraction Électrification');
-  const startedAt = Date.now();
-  let contextPromise: Promise<EvalLlmContext> | undefined;
-  const interpretations: { request: unknown; response: unknown }[] = [];
-  let result: Awaited<ReturnType<typeof InterpretElectrificationValues.run>>;
-  try {
-    result = await InterpretElectrificationValues.run({
-      document: document.data,
-      catalogue: input.catalogue,
-      llm: {
-        generateStructured: async (args) => {
-          contextPromise ??= createEvalLlm();
-          const { llm } = await contextPromise;
-          const completion = await llm.generateStructured(args);
-          interpretations.push({
-            request: JSON.parse(args.prompt),
-            response: completion.success
-              ? completion.data.data
-              : { error: completion.error },
-          });
-          return completion;
-        },
-      },
-    });
-  } finally {
-    if (contextPromise) await (await contextPromise).close();
-  }
-  const context = await contextPromise;
-  const provider = context?.provider ?? 'deterministic';
-  const issues = result.success ? [] : result.error;
-  const output = {
-    file: basename(input.file),
-    provider,
-    model: context?.model,
-    generatedAt: new Date().toISOString(),
-    profile: AiPlanImportProfileEnum.ELECTRIFICATION,
-    stage: 'extraction',
-    referencesResolved: false,
-    status: result.success ? 'done' : 'failed',
-    checkpoint: result.success ? result.data : null,
-    trace: { interpretations },
-    report: { issues, qualitativeReview: null },
-    metrics: {
-      ...computeLlmCallMetrics(context?.events ?? []),
-      durationMs: Date.now() - startedAt,
-    },
-  };
-  reportStep('écriture du résultat');
-  const outPath = await writeOutput(output, {
-    file: input.file,
-    out: input.out,
-    provider,
-  });
-  print(
-    result.success
-      ? 'Extraction terminée. Les références, le catalogue et les permissions restent à valider par le résolveur.'
-      : '✗ Extraction Électrification en échec.'
-  );
-  for (const issue of issues) {
-    print(
-      `  ${issue.code} : ${issue.message}${
-        issue.location ? ` (${issue.location})` : ''
-      }`
-    );
-  }
-  print(
-    `Appels ${output.metrics.calls} · tokens ${
-      output.metrics.tokens.totalTokens
-    } · interprétations ${
-      result.success ? result.data.interpretations.length : 0
-    }`
-  );
-  print(`→ ${outPath}`);
-  return result.success ? 0 : 1;
 };
 
 /** Avant tout module Nest ; sans option d'OCR, aucun modèle n'est appelé. */

@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/incubateur-ademe/waf-base/main/policy/waf.schema.json
+version: 1
+rate_limits:
+  # Toutes les requêtes d'une même IP, hors zone ci-dessous, sur tous les hosts protégés (site,
+  # app, rencontres). Un chargement de page à froid de l'app fait plusieurs dizaines de
+  # requêtes (chunks, appels tRPC groupés). La fenêtre de 10 s laisse passer ces rafales, y
+  # compris derrière l'IP partagée d'une collectivité. 1000 sur 10 s : le plafond par défaut
+  # de l'inventaire de waf-base (100 événements/s), qu'une valeur plus haute empêcherait de
+  # démarrer.
+  default: { events: 1000, window: 10s }
+  zones:
+    # Chunks JS, CSS et polices de Next.js, servis en immutable : chargés une fois par
+    # navigateur, en rafale à froid. Compte séparé, pour qu'ils ne consomment pas le budget
+    # des pages et de l'API.
+    - name: statiques
+      paths: ["/_next/static/"]
+      events: 1000
+      window: 10s
+      reason: "Chunks, CSS et polices de Next.js, chargés en rafale à froid"

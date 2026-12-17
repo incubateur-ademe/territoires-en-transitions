@@ -28,6 +28,16 @@ Les changements incompatibles ont été acceptés pour cette livraison. L'ensemb
 - Les déclarations de type et d'unité du titre sont lues au même endroit. La notation "(oui/non)" réutilise le lecteur booléen commun et le marqueur "unité" vient de la configuration documentaire. Un mot entre parenthèses, par exemple "(précaires)", ne constitue pas une déclaration d'unité. Pour un indicateur libre sans unité disponible, "(kWh)" passe aussi par l'interprétation du titre. Des déclarations contradictoires sont refusées, y compris face au catalogue.
 - Les erreurs de valeurs citent la saisie ; les diagnostics de lecture distinguent les actions homonymes par leur axe.
 
+## Précisions du 17 décembre 2026 pour les fiches de l'annexe 3
+
+Ces précisions s'appliquent au DOCX et au [PDF](0027-import-electrification-pdf.md).
+
+- Le lecteur reconnaît les variantes typographiques et un deux-points final si le libellé est unique. Une précision entre parenthèses peut changer le sens du champ. Le lecteur soumet donc les autres formulations au modèle avec les seuls libellés possibles à cet endroit du canevas. Le compte rendu signale le rapprochement. Une ambiguïté de structure reste bloquante.
+- Dans le champ d'avancement, un pourcentage explicite de 0 à 100 utilise les règles du tableur. Un statut non reconnu est omis avec un avertissement qui conserve le texte saisi et le champ concerné. Sans autre indication exploitable, une nouvelle fiche peut donc recevoir le statut par défaut. Les incohérences de dates restent bloquantes.
+- Pour les pilotes et partenaires, une liste de mots isolés risque de confondre un sigle avec une absence. Les puces, points-virgules et sauts de ligne délimitent des groupes. Dans un PDF, une ligne commençant par une minuscule prolonge la précédente. Le modèle reçoit les groupes et le libellé du champ par lots pour distinguer les organismes, les noms composés et les absences déclarées.
+- Les citations doivent couvrir chaque groupe dans l'ordre. Une virgule ou une barre oblique espacée peut séparer deux noms hors parenthèses et guillemets. Seul un groupe entier sans séparateur ambigu, nombre, booléen explicite ou sigle en majuscules peut être omis comme absence. Les noms sont dédoublonnés.
+- Ces champs sont facultatifs. Une incertitude conserve le texte et déclenche un avertissement. En cas d'indisponibilité du modèle ou de citations invalides, le lecteur reprend les groupes d'origine et ne coupe sur une virgule ou une barre oblique espacée que devant une majuscule ou un guillemet. La reprise vérifie à nouveau les citations enregistrées sans rappeler le modèle.
+
 ## Fourchettes et limites
 
 Le maximum d'une fourchette n'est pas choisi automatiquement : sa signification dépend du sens de variation de l'indicateur. Un engagement ambigu est conservé sans objectif et signalé. Une observation d'indicateur comme "8 ou 10" reste bloquante. Les codes ou URL inconnus, les champs dupliqués et les structures toujours ambiguës restent bloquants.
@@ -42,7 +52,7 @@ La lecture d'un indicateur assemble son identité, ses observations et son unit�
 
 Les libellés du compte rendu sont définis dans la configuration Électrification. Les localisations utilisent des clés d'entités typées ; les champs du canevas et l'année d'objectif réutilisent leur définition documentaire. Les messages contextualisés restent dans les fichiers `*.errors.ts`, sans texte destiné à l'utilisateur construit dans les services de résolution ou de persistance.
 
-Une absence déclarée conserve la citation complète de sa cellule. Le code refuse une citation différente, un nombre ou un booléen explicite que cette décision ferait disparaître. La lecture Oui/Non est partagée avec les sélections et observations du formulaire ; la qualification sémantique reste celle du modèle. Les avertissements et les interprétations sont inclus dans le checkpoint documentaire puis ajoutés au compte rendu. La reprise utilise ces décisions sans nouvel appel au modèle et revérifie les références TeT. Le contrat de checkpoint passe à la version 2 : un ancien checkpoint doit être relancé avec le document. Aucun schéma de base ni plan existant n'est migré.
+Pour un indicateur ou un engagement, une absence déclarée conserve la citation complète de sa cellule. Le code refuse une citation différente, un nombre ou un booléen explicite que cette décision ferait disparaître. La lecture Oui/Non est partagée avec les sélections et observations du formulaire ; la qualification sémantique reste celle du modèle. Les avertissements et les interprétations sont inclus dans le checkpoint documentaire puis ajoutés au compte rendu. La reprise utilise ces décisions sans nouvel appel au modèle et revérifie les références TeT. Le contrat de checkpoint passe à la version 2 : un ancien checkpoint doit être relancé avec le document. Aucun schéma de base ni plan existant n'est migré.
 
 ## Qualification
 

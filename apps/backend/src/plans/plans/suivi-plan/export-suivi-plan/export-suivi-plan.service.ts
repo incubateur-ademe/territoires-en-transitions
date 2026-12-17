@@ -23,6 +23,7 @@ import {
   SANS_PRIORITE_LABEL,
   SANS_REFERENT_LABEL,
   SANS_STATUT_LABEL,
+  SECTEUR_REGLEMENTAIRE_LABELS,
 } from '@tet/domain/plans';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { GetPlanError } from '../../get-plan/get-plan.errors';
@@ -272,6 +273,12 @@ export class ExportSuiviPlanService {
         ],
       ],
       ['Direction ou service pilote', servicesPilotes],
+      [
+        'Secteur réglementaire',
+        (filters.secteursReglementaires ?? []).map(
+          (secteur) => SECTEUR_REGLEMENTAIRE_LABELS[secteur]
+        ),
+      ],
       [
         'Statut',
         [

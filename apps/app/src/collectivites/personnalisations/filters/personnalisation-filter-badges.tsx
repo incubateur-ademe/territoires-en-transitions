@@ -28,55 +28,26 @@ export const PersonnalisationFilterBadges = () => {
     enabled: Boolean(filters.actionIds?.length),
   });
 
-  const getFilterValuesLabels = useCallback(
-    (key: PersonnalisationFilterKeys, values: string[]) => {
+  const getValueLabel = useCallback(
+    (key: PersonnalisationFilterKeys, value: string): string => {
       if (key === 'referentielIds') {
-        return values.map((value) => referentielToName[value as ReferentielId]);
+        return referentielToName[value as ReferentielId];
       }
       if (key === 'thematiqueIds') {
-        return values.map(
-          (id) => thematiques?.find((t) => t.id === id)?.nom ?? id
-        );
+        return thematiques?.find((t) => t.id === value)?.nom ?? value;
       }
       if (key === 'actionIds') {
-        return values.map((id) => {
-          const action = actionsFiltrees?.find((a) => a.actionId === id);
-          return action ? actionLabel(action) : id;
-        });
+        const action = actionsFiltrees?.find((a) => a.actionId === value);
+        return action ? actionLabel(action) : value;
       }
-      return values;
-    },
-    [actionsFiltrees, thematiques]
-  );
-
-  const getLabelToId = useCallback(
-    (key: PersonnalisationFilterKeys, label: string): string => {
-      if (key === 'referentielIds') {
-        return (
-          Object.entries(referentielToName).find(
-            ([_, name]) => name === label
-          )?.[0] ?? label
-        );
-      }
-      if (key === 'thematiqueIds') {
-        return thematiques?.find((t) => t.nom === label)?.id ?? label;
-      }
-      if (key === 'actionIds') {
-        const byId = actionsFiltrees?.find((a) => a.actionId === label);
-        if (byId) {
-          return byId.actionId;
-        }
-        const byLabel = actionsFiltrees?.find((a) => actionLabel(a) === label);
-        return byLabel?.actionId ?? label;
-      }
-      return label;
+      return value;
     },
     [actionsFiltrees, thematiques]
   );
 
   const formattedFilterCategories = useMemo(
-    () => formatToPrintableFilters(filters, {}, getFilterValuesLabels),
-    [filters, getFilterValuesLabels]
+    () => formatToPrintableFilters(filters, {}, getValueLabel),
+    [filters, getValueLabel]
   );
 
   if (formattedFilterCategories.length === 0) {
@@ -88,10 +59,7 @@ export const PersonnalisationFilterBadges = () => {
       filterCategories={formattedFilterCategories}
       onDeleteFilterValue={({ categoryKey, valueToDelete }) => {
         const key = Array.isArray(categoryKey) ? categoryKey[0] : categoryKey;
-        onDeleteFilterValue({
-          categoryKey: key,
-          valueToDelete: getLabelToId(key, valueToDelete),
-        });
+        onDeleteFilterValue({ categoryKey: key, valueToDelete });
       }}
       onDeleteFilterCategory={(categoryKey) => {
         const key = Array.isArray(categoryKey) ? categoryKey[0] : categoryKey;

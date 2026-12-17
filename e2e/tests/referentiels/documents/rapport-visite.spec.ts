@@ -1,14 +1,26 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { ReferentielId } from '@tet/domain/referentiels';
+import type { ReferentielId } from '@tet/domain/referentiels';
+import type { Collectivites } from 'tests/collectivite/collectivites.fixture';
 import { test } from 'tests/main.fixture';
 
-const referentiel: ReferentielId = 'cae';
 const dateVisite = '2026-03-12';
 
-const rapportsSection = (page: Page) =>
-  page.locator('section').filter({
+const openRapportsSection = async (
+  page: Page,
+  collectivites: Collectivites,
+  referentiel: ReferentielId
+) => {
+  const { collectivite } = await collectivites.addCollectiviteAndUser({
+    collectiviteArgs: { isCOT: false },
+    userArgs: { autoLogin: true },
+  });
+  await page.goto(
+    `/collectivite/${collectivite.data.id}/referentiel/${referentiel}/documents`
+  );
+  return page.locator('section').filter({
     has: page.getByRole('heading', { name: 'Rapports de visite annuelle' }),
   });
+};
 
 /** D'autres modales peuvent être ouvertes en même temps — celle-ci se reconnaît à son titre. */
 const modaleDepot = (page: Page) =>
@@ -23,23 +35,15 @@ const saisirLaDate = async (modale: Locator) => {
   await modale.getByRole('button', { name: 'Ajouter le rapport' }).click();
 };
 
-test.describe('Dépôt d’un rapport de visite annuelle', () => {
-  test.beforeEach(async ({ page, collectivites }) => {
-    const { collectivite } = await collectivites.addCollectiviteAndUser({
-      userArgs: { autoLogin: true },
-    });
-    await page.goto(
-      `/collectivite/${collectivite.data.id}/referentiel/${referentiel}/documents`
-    );
-  });
-
-  test('un éditeur dépose un rapport de visite porté par un fichier', async ({
+test.describe("Dépôt d'un rapport de visite annuelle hors COT", () => {
+  test('un éditeur dépose un fichier sur CAE', async ({
     page,
+    collectivites,
     documentsPom,
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     referentiels,
   }) => {
-    const rapports = rapportsSection(page);
+    const rapports = await openRapportsSection(page, collectivites, 'cae');
     await rapports.getByRole('button', { name: /Ajouter/ }).click();
 
     await saisirLaDate(modaleDepot(page));
@@ -48,12 +52,13 @@ test.describe('Dépôt d’un rapport de visite annuelle', () => {
     await expect(rapports.getByText('document_test.pdf')).toBeVisible();
   });
 
-  test('un éditeur dépose un rapport de visite porté par un lien', async ({
+  test('un éditeur dépose un lien sur ECi', async ({
     page,
+    collectivites,
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     referentiels,
   }) => {
-    const rapports = rapportsSection(page);
+    const rapports = await openRapportsSection(page, collectivites, 'eci');
     await rapports.getByRole('button', { name: /Ajouter/ }).click();
 
     const modale = modaleDepot(page);

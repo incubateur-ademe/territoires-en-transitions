@@ -3,9 +3,9 @@
 #
 #   prod ── prod-anon.dump, chaque nuit ──► ce bucket ◄── lecture ── tet-data-apps (schéma prod_anon)
 #                                                         ◄── lecture ── GitHub (base des previews, preview-db-prod.yml)
-#                                                         ◄── lecture ── tet-nonprod (preprod, infra/coolify/db-backup.tf)
+#                                                         ◄── lecture ── tet-nonprod (preprod, infra/coolify/db-tasks.tf)
 #
-# La tâche de la prod de infra/coolify (db-backup.tf) y dépose prod-anon.dump :
+# La tâche de la prod de infra/coolify (db-tasks.tf) y dépose prod-anon.dump :
 # le backup du soir passé par restore.sh et clean_data.sql, comme la preprod
 # (data_layer/backup/anon-export.sh). Côté prod et non côté preprod : le tier
 # data et GitHub restaurent ce fichier, et une archive pg_dump exécute son SQL. Ni le tier data ni GitHub ne lisent le
@@ -17,7 +17,7 @@
 # deux clés API : une pour le serveur data, une pour GitHub.
 
 variable "prod_anon" {
-  description = "Applications IAM du bucket de l'export anonymisé : writer_application_id dépose (tâche de la prod de infra/coolify), reader_application_id télécharge (serveur data, GitHub pour les previews). Null (défaut) : pas de bucket."
+  description = "Applications IAM du bucket de l'export anonymisé : writer_application_id dépose (tâche de la prod de infra/coolify), reader_application_id télécharge (serveur data, GitHub pour les previews). Déposer d'abord la clé de la lectrice dans le secret tet-data-prod-anon-reader (db-restore.tf). Null (défaut) : pas de bucket."
   type = object({
     writer_application_id = string
     reader_application_id = string

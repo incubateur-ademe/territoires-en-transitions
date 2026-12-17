@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ficheActionBudgetTable } from '@tet/backend/plans/fiches/fiche-action-budget/fiche-action-budget.table';
 import { ficheActionNoteTable } from '@tet/backend/plans/fiches/fiche-action-note/fiche-action-note.table';
+import { ficheActionSecteurAttributionTable } from '@tet/backend/plans/fiches/fiche-secteurs/fiche-action-secteur-attribution.table';
 import { ficheActionSharingTable } from '@tet/backend/plans/fiches/share-fiches/fiche-action-sharing.table';
 import { axeTable } from '@tet/backend/plans/fiches/shared/models/axe.table';
 import { ficheActionFinanceurTagTable } from '@tet/backend/plans/fiches/shared/models/fiche-action-financeur-tag.table';
@@ -748,6 +749,27 @@ export class ListFichesFiltersRepository {
 
     if (filters.cibles?.length) {
       conditions.push(arrayOverlaps(ficheActionTable.cibles, filters.cibles));
+    }
+    if (filters.secteursReglementaires?.length) {
+      conditions.push(
+        exists(
+          this.databaseService.db
+            .select({ ficheId: ficheActionSecteurAttributionTable.ficheId })
+            .from(ficheActionSecteurAttributionTable)
+            .where(
+              and(
+                eq(
+                  ficheActionSecteurAttributionTable.ficheId,
+                  ficheActionTable.id
+                ),
+                arrayOverlaps(
+                  ficheActionSecteurAttributionTable.secteurs,
+                  filters.secteursReglementaires
+                )
+              )
+            )
+        )
+      );
     }
     if (filters.enCoursSansAvancement) {
       const historiqueJauge = aliasedTable(

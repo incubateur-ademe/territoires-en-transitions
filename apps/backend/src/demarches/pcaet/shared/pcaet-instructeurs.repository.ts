@@ -13,12 +13,13 @@ import {
   typesInstructeurDuPerimetre,
   type PcaetPerimetreSaisine,
 } from '@tet/domain/demarches';
-import { and, eq, inArray, ne, or, sql, SQL } from 'drizzle-orm';
+import { and, eq, inArray, ne, notExists, or, sql, SQL } from 'drizzle-orm';
 import {
   couvreLesCodesSql,
   perimetreCodesSql,
   perimetreDepotCodesSql,
 } from './perimetre-instructeur.columns';
+import { pcaetAvisTable } from './models/pcaet-avis.table';
 import {
   pcaetDemandeAvisTable,
   type DemandeAvisSource,
@@ -249,6 +250,34 @@ export class PcaetInstructeursRepository {
   }
 
   /**
+   * Change la provenance des saisines d'un dossier, quand un super admin corrige
+   * la voie par laquelle il a été instruit.
+   *
+   * Celles qui portent un avis gardent la leur : une saisine
+   * `depot_hors_plateforme` part avec le dossier quand la collectivité le
+   * supprime, et emporterait l'avis du service.
+   */
+  async setSaisinesSource(
+    { demarcheId, source }: { demarcheId: number; source: DemandeAvisSource },
+    tx: Transaction
+  ): Promise<void> {
+    await tx
+      .update(pcaetDemandeAvisTable)
+      .set({ source })
+      .where(
+        and(
+          eq(pcaetDemandeAvisTable.demarcheId, demarcheId),
+          notExists(
+            tx
+              .select({ id: pcaetAvisTable.id })
+              .from(pcaetAvisTable)
+              .where(eq(pcaetAvisTable.demandeAvisId, pcaetDemandeAvisTable.id))
+          )
+        )
+      );
+  }
+
+  /**
    * Les saisines inscrites sur un dossier, avec de quoi écrire à chacune.
    *
    * Relire plutôt que se fier au `returning()` de l'insert : avec
@@ -301,7 +330,10 @@ export class PcaetInstructeursRepository {
   }
 
   /** Le dossier est-il celui d'une collectivité de test ? */
-  async isDossierDeTest(demarcheId: number, tx?: Transaction): Promise<boolean> {
+  async isDossierDeTest(
+    demarcheId: number,
+    tx?: Transaction
+  ): Promise<boolean> {
     const [deposante] = await (tx ?? this.databaseService.db)
       .select({ type: collectiviteTable.type })
       .from(demarcheTable)

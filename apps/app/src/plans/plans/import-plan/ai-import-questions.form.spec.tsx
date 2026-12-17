@@ -5,6 +5,7 @@ import { AiImportQuestionsForm } from './ai-import-questions.form';
 import {
   actionLevelDoubt,
   actionsWithoutFicheDoubt,
+  planStructureDoubt,
   themeGroupingDoubt,
 } from './ai-import-questions.fixture';
 import type { ImportDoubt } from './ai-import-questions.model';
@@ -294,5 +295,34 @@ describe('AiImportQuestionsForm, plusieurs questions', () => {
         ({ disabled }) => disabled
       )
     ).toBe(true);
+  });
+});
+
+describe('AiImportQuestionsForm, la structure du plan', () => {
+  it('montre un exemple de chaque niveau et envoie la lecture choisie', () => {
+    const onSubmit = renderForm([planStructureDoubt]);
+    const { numbering, headings } = planStructureDoubt.readings;
+
+    expect(screen.getByText(numbering.axes?.exampleTitle ?? '')).toBeTruthy();
+    expect(
+      screen.getByText(numbering.sousAxes?.exampleTitle ?? '')
+    ).toBeTruthy();
+    expect(screen.getByText(headings.axes?.exampleTitle ?? '')).toBeTruthy();
+    expect(checkedOf(appLabels.importPlanIaQuestionStructureTitre)).toEqual([
+      true,
+      false,
+    ]);
+    expect(
+      screen.getByText(
+        'Votre plan aura environ 9 axes, 61 sous-axes et 234 actions.'
+      )
+    ).toBeTruthy();
+
+    fireEvent.click(radiosOf(appLabels.importPlanIaQuestionStructureTitre)[1]);
+    submit();
+
+    expect(onSubmit).toHaveBeenCalledWith([
+      { kind: 'plan-structure', structure: 'headings' },
+    ]);
   });
 });

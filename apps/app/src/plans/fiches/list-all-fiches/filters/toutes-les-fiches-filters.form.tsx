@@ -11,6 +11,7 @@ import {
 } from '@/app/collectivites/tags/personnes.utils';
 import ServiceTagDropdown from '@/app/collectivites/tags/service-tag.dropdown';
 import { StructureTagDropdown } from '@/app/collectivites/tags/structure-tag.dropdown';
+import { appLabels } from '@/app/labels/catalog';
 import { useShareFicheEnabled } from '@/app/plans/fiches/share-fiche/use-share-fiche-enabled';
 import ThematiquesDropdown from '@/app/shared/thematiques/thematiques.dropdown';
 import CiblesDropdown from '@/app/ui/dropdownLists/ficheAction/CiblesDropdown/CiblesDropdown';
@@ -19,7 +20,11 @@ import PrioritesFilterDropdown from '@/app/ui/dropdownLists/ficheAction/priorite
 import StatutsFilterDropdown from '@/app/ui/dropdownLists/ficheAction/statuts/StatutsFilterDropdown';
 import PlansActionDropdown from '@/app/ui/dropdownLists/PlansActionDropdown';
 import { getIsoFormattedDate } from '@/app/utils/formatUtils';
-import { ListFichesRequestFilters as Filtres } from '@tet/domain/plans';
+import {
+  ListFichesRequestFilters as Filtres,
+  SecteurReglementaire,
+  secteurReglementaireEnumValues,
+} from '@tet/domain/plans';
 import {
   Checkbox,
   Field,
@@ -27,6 +32,7 @@ import {
   FormSectionGrid,
   Input,
   Select,
+  SelectFilter,
   Spacer,
 } from '@tet/ui';
 import { isNil } from 'es-toolkit';
@@ -49,6 +55,12 @@ import { FormFilters } from './types';
  * "onChange" must not be called with undefined values otherwise the form will use default values
  */
 const EMPTY_VALUE = '';
+const SECTEURS_REGLEMENTAIRES_OPTIONS = secteurReglementaireEnumValues.map(
+  (secteur) => ({
+    value: secteur,
+    label: appLabels.ficheSecteurReglementaireLabels[secteur],
+  })
+);
 const EMPTY_ARRAY_VALUE: number[] | string[] = [];
 
 export const ToutesLesFichesFiltersForm = ({
@@ -56,6 +68,7 @@ export const ToutesLesFichesFiltersForm = ({
   filters,
   readonlyFilters = {},
   hiddenFilters = [],
+  showSecteursReglementaires = false,
   setFilters,
   showsSousActionsScope = false,
 }: {
@@ -63,6 +76,7 @@ export const ToutesLesFichesFiltersForm = ({
   filters: FormFilters;
   readonlyFilters?: Partial<FormFilters>;
   hiddenFilters?: ReadonlyArray<keyof FormFilters>;
+  showSecteursReglementaires?: boolean;
   setFilters: (filters: Partial<FormFilters>) => void;
   /** Affiche l'interrupteur « Inclure les sous-actions » */
   showsSousActionsScope?: boolean;
@@ -432,6 +446,27 @@ export const ToutesLesFichesFiltersForm = ({
                 )}
               />
             </Field>
+            {showSecteursReglementaires && (
+              <Field title={getFilterLabel('secteursReglementaires')}>
+                <Controller
+                  name="secteursReglementaires"
+                  control={control}
+                  render={({ field }) => (
+                    <SelectFilter
+                      options={SECTEURS_REGLEMENTAIRES_OPTIONS}
+                      values={field.value}
+                      onChange={({ values }) =>
+                        field.onChange(
+                          values?.length
+                            ? (values as SecteurReglementaire[])
+                            : EMPTY_ARRAY_VALUE
+                        )
+                      }
+                    />
+                  )}
+                />
+              </Field>
+            )}
             {isFilterVisible('hasDateDeFinPrevisionnelle') && (
               <Field title={getFilterLabel('hasDateDeFinPrevisionnelle')}>
                 <Controller

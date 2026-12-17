@@ -81,9 +81,9 @@ const MOBILISATION_PROMPT_MARKER = 'Levier évalué';
 const ACTION_BLOCK_PATTERN =
   /<action index="(\d+)" nonce="[^"]*">([\s\S]*?)<\/action>/g;
 
-const WORKFLOW_PATH = path.join(
+const SCHEDULED_TASK_PATH = path.join(
   __dirname,
-  '../../../../../../.github/workflows/analyze-fiches.yml'
+  '../../../../../../infra/coolify/applications.tf'
 );
 
 const TOKENS = {
@@ -795,33 +795,23 @@ describe('wiring', () => {
     }).toEqual({ hasAnalyzeFichesService: true, bullModuleNames: [] });
   });
 
-  it("le workflow analyze-fiches.yml lance le passage quotidien sans argument à 23h UTC, minuit à Paris l'hiver, et à la demande avec une liste de CT ou all obligatoire", async () => {
-    const workflow = await readFile(WORKFLOW_PATH, 'utf8');
+  it("la tâche planifiée Coolify analyze-fiches lance le passage quotidien sans argument à 23h UTC, minuit à Paris l'hiver, sur le backend de prod", async () => {
+    const terraform = await readFile(SCHEDULED_TASK_PATH, 'utf8');
+    const task = terraform.match(
+      /resource "coolify_scheduled_task" "analyze_fiches" \{([\s\S]*?)\n\}/
+    )?.[1];
 
     expect({
-      scheduleCron: workflow.match(/schedule:\s+- cron: '([^']+)'/)?.[1],
-      hasManualDispatch: /workflow_dispatch:\s+inputs:\s+collectivites:/.test(
-        workflow
-      ),
-      isCollectivitesRequired: /collectivites:[\s\S]*?required: true/.test(
-        workflow
-      ),
-      hasDefaultCollectivites: /^\s+default:/m.test(workflow),
-      dailyScriptCommand: workflow.match(
-        /"\$GITHUB_EVENT_NAME" = "schedule" \]; then\s+node (\S+analyze-fiches\.script\.js)\n/
-      )?.[1],
-      manualScriptCommand: workflow.match(
-        /else\s+node (\S+analyze-fiches\.script\.js) "--collectivites=\$COLLECTIVITES"/
-      )?.[1],
+      targetsProdBackend: /k == "prod\/backend"/.test(task ?? ''),
+      name: task?.match(/name\s+=\s+"([^"]+)"/)?.[1],
+      command: task?.match(/command\s+=\s+"([^"]+)"/)?.[1],
+      frequency: task?.match(/frequency\s+=\s+"([^"]+)"/)?.[1],
     }).toEqual({
-      scheduleCron: '0 23 * * *',
-      hasManualDispatch: true,
-      isCollectivitesRequired: true,
-      hasDefaultCollectivites: false,
-      dailyScriptCommand:
-        'apps/backend/dist/collectivites/analysis/analyze-fiches/analyze-fiches.script.js',
-      manualScriptCommand:
-        'apps/backend/dist/collectivites/analysis/analyze-fiches/analyze-fiches.script.js',
+      targetsProdBackend: true,
+      name: 'analyze-fiches',
+      command:
+        'node dist/collectivites/analysis/analyze-fiches/analyze-fiches.script.js',
+      frequency: '0 23 * * *',
     });
   });
 });

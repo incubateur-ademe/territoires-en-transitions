@@ -30,12 +30,13 @@ export class ExtractElectrificationPlan {
   }): Result<ElectrificationExtractionCheckpoint, ImportIssue[]> {
     signal?.throwIfAborted();
     const warnings: ImportIssue[] = [];
-    valueContext = {
-      ...valueContext,
-      onWarning: (issue) => warnings.push(issue),
-    };
     const selected = ElectrificationDocumentRules.read(document);
     if (!selected.success) return selected;
+    valueContext = {
+      ...valueContext,
+      documentKind: selected.data.documentKind,
+      onWarning: (issue) => warnings.push(issue),
+    };
     const response: ElectrificationExtractionResponse = {
       engagements: [],
       axes: [],
@@ -77,7 +78,7 @@ export class ExtractElectrificationPlan {
       engagementInterpretations: valueContext?.engagementInterpretations ?? [],
 
       catalogueVersion: catalogue.version,
-      documentKind: 'docx',
+      documentKind: selected.data.documentKind,
       response,
       sources: selected.data.sources,
       interpretations: valueContext?.interpretations ?? [],

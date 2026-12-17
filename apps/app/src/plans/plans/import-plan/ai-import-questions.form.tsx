@@ -4,6 +4,7 @@ import { cn } from '@tet/ui/utils/cn';
 import { ReactElement, useState } from 'react';
 import { ActionLevelFieldset } from './ai-import-action-level.fieldset';
 import { ActionsWithoutFicheFieldset } from './ai-import-actions-without-fiche.fieldset';
+import { PlanStructureFieldset } from './ai-import-plan-structure.fieldset';
 import {
   choicesToSend,
   proposedChoicesOf,
@@ -65,6 +66,20 @@ const renderFieldset = ({
           doubt={doubt}
           value={
             choices[doubt.kind] ?? { kind: doubt.kind, actions: doubt.proposed }
+          }
+          onChange={onChange}
+          disabled={disabled}
+        />
+      );
+    case 'plan-structure':
+      return (
+        <PlanStructureFieldset
+          doubt={doubt}
+          value={
+            choices[doubt.kind] ?? {
+              kind: doubt.kind,
+              structure: doubt.proposed,
+            }
           }
           onChange={onChange}
           disabled={disabled}

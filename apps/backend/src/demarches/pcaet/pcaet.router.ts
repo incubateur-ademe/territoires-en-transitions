@@ -5,6 +5,7 @@ import { CreateAndLinkPlanRouter } from './create-and-link-plan/create-and-link-
 import { CreateDemarchePcaetRouter } from './create-demarche-pcaet/create-demarche-pcaet.router';
 import { AddDateSaisineRouter } from './add-date-saisine/add-date-saisine.router';
 import { ListDatesSaisineRouter } from './list-dates-saisine/list-dates-saisine.router';
+import { DeclarerInstruitHorsPlateformeRouter } from './declarer-instruit-hors-plateforme/declarer-instruit-hors-plateforme.router';
 import { DeleteAvisRouter } from './delete-avis/delete-avis.router';
 import { DeleteDemarchePcaetRouter } from './delete-demarche-pcaet/delete-demarche-pcaet.router';
 import { PcaetDiagnosticRouter } from './diagnostic/pcaet-diagnostic.router';
@@ -77,6 +78,7 @@ export class PcaetRouter {
     private readonly deleteDemarchePcaetRouter: DeleteDemarchePcaetRouter,
     private readonly updateDemarchePcaetRouter: UpdateDemarchePcaetRouter,
     private readonly transmettrePourAvisRouter: TransmettrePourAvisDemarchePcaetRouter,
+    private readonly declarerInstruitHorsPlateformeRouter: DeclarerInstruitHorsPlateformeRouter,
     private readonly cloreInstructionRouter: CloreInstructionRouter,
     private readonly publierDemarchePcaetRouter: PublierDemarchePcaetRouter,
     private readonly pcaetDiagnosticRouter: PcaetDiagnosticRouter,
@@ -121,6 +123,7 @@ export class PcaetRouter {
     this.deleteDemarchePcaetRouter.router,
     this.updateDemarchePcaetRouter.router,
     this.transmettrePourAvisRouter.router,
+    this.declarerInstruitHorsPlateformeRouter.router,
     this.cloreInstructionRouter.router,
     this.publierDemarchePcaetRouter.router,
     this.listContactsRouter.router,

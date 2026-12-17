@@ -1,5 +1,6 @@
 import { FormFilters } from '@/app/plans/fiches/list-all-fiches/filters/types';
 import { FichesActionCountByModal } from '@/app/tableaux-de-bord/plans-action/fiches-action-count-by/fiches-action-count-by.modal';
+import { useIsFeatureFlagEnabled } from '@/app/utils/posthog/use-is-feature-flag-enabled';
 import {
   SuiviPlanModule,
   suiviPlanCountByPropertyEnumSchema,
@@ -32,6 +33,12 @@ export const SuiviPlanModuleModal = ({
   openState: ModalProps['openState'];
 }) => {
   const { mutate: upsertModule } = useUpsertSuiviPlanModule();
+  const isSecteursEnabled = useIsFeatureFlagEnabled('is-fiche-secteurs-enabled');
+  const countByProperties = isSecteursEnabled
+    ? suiviPlanCountByPropertyEnumSchema.options
+    : suiviPlanCountByPropertyEnumSchema.options.filter(
+        (property) => property !== 'secteursReglementaires'
+      );
 
   return (
     <FichesActionCountByModal
@@ -45,9 +52,10 @@ export const SuiviPlanModuleModal = ({
             }
           : undefined
       }
-      countByProperties={suiviPlanCountByPropertyEnumSchema.options}
+      countByProperties={countByProperties}
       readonlyFilters={{ planActionIds: [planId] }}
       hiddenFilters={HIDDEN_FILTERS}
+      showSecteursReglementaires={isSecteursEnabled}
       onSave={({ titre, countByProperty, filtre }) =>
         upsertModule({
           planId,

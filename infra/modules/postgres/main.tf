@@ -116,3 +116,45 @@ resource "scaleway_rdb_acl" "public" {
     }
   }
 }
+
+# Utilisateurs personnels : un par membre de l'équipe, pour le révoquer sans
+# toucher aux autres et le reconnaître dans les logs (user=%u). Le privilège
+# ne sert qu'à CONNECT et à USAGE sur public, que seule l'API accorde : les
+# droits sur les données viennent du rôle tet_team, posé en SQL
+# (team-access.sql, `make team-access` après l'apply).
+resource "random_password" "personal" {
+  for_each = var.personal_users
+
+  length           = 32
+  special          = true
+  override_special = "-_.!*~"
+  min_lower        = 1
+  min_upper        = 1
+  min_numeric      = 1
+  min_special      = 1
+}
+
+resource "scaleway_rdb_user" "personal" {
+  for_each = var.personal_users
+
+  instance_id = scaleway_rdb_instance.main.id
+  name        = each.key
+  password    = random_password.personal[each.key].result
+  is_admin    = false
+}
+
+resource "scaleway_rdb_privilege" "personal" {
+  for_each = var.personal_users
+
+  instance_id   = scaleway_rdb_instance.main.id
+  database_name = scaleway_rdb_database.main.name
+  user_name     = scaleway_rdb_user.personal[each.key].name
+  permission    = "readonly"
+
+  # Scaleway relit « custom » dès que les droits changent (tables créées
+  # ensuite, GRANT de team-access.sql) : sans quoi chaque plan reposerait
+  # « readonly ».
+  lifecycle {
+    ignore_changes = [permission]
+  }
+}

@@ -205,7 +205,7 @@ credentials Terraform n'ont pas. Un admin crée donc, une fois :
    - `tet-database-backups` : `ObjectStorageFullAccess` limité à ce projet. Le verrou COMPLIANCE empêche quand même toute suppression de version avant
      l'échéance.
 3. **L'application IAM `tet-database-backups`**, pour les dumps de la BDD de prod faits par
-   la tâche `backup-database` de Coolify :
+   la tâche `backup-and-export-prod-anon` de Coolify :
    - une politique limitée à `tet-database-backups`, avec `ObjectStorageBucketsRead`,
      `ObjectStorageObjectsRead` et `ObjectStorageObjectsWrite`. Pas de `ObjectsDelete` :
      le cycle de vie du bucket fait la rétention. Surtout pas `BucketsWrite` : la clé ne
@@ -364,11 +364,17 @@ aux serveurs en `tet-ops`, avec sa propre clé SSH. C'est le cas pour
 (ex. [`preview/terraform.tfvars`](preview/terraform.tfvars)). L'admin applique ensuite ces
 stacks, VPN monté : Terraform se connecte au serveur pour réécrire la liste.
 
+`tet-ops` est sudoer sans mot de passe : une clé de `server_ssh_authorized_keys` vaut un
+accès root au serveur. En prod, un membre qui n'a besoin que de la base met sa clé dans
+`server_ssh_db_tunnel_keys`, et seulement là : elle n'ouvre que le tunnel vers la base,
+sans shell. Le plan refuse une clé présente dans les deux listes.
+
 Retirer un opérateur : supprimer son entrée de `vpn_peers` et, s'il administrait la
 passerelle, sa clé de `vpn_ssh_authorized_keys` et toute IP de secours qui lui est propre
 dans `vpn_ssh_allowed_ips`. Appliquer `platform`. Retirer aussi sa clé de
-`server_ssh_authorized_keys` dans chaque tier, puis appliquer ces stacks, VPN monté : la
-clé est révoquée sur le serveur.
+`server_ssh_authorized_keys` (et `server_ssh_db_tunnel_keys` en prod) et son nom de
+`pg_personal_users` dans chaque tier, puis appliquer ces stacks, VPN monté : la clé est
+révoquée sur le serveur, son utilisateur Postgres supprimé.
 
 ### Se connecter
 
@@ -417,6 +423,102 @@ IP donnée, sinon console Scaleway.
 Contrôle d'isolation, depuis le serveur nonprod : `nc -zv -w3 10.0.3.10 22` et
 `nc -zv -w3 <ip-publique-prod> 22` doivent tous deux finir en timeout.
 
+### Bases prod et preprod depuis un client SQL
+
+Les deux bases n'ont qu'une IP privée. Le VPN relaie celle de preprod (VPC `tet`), pas
+celle de prod : pour la prod, le client passe par un tunnel SSH via le serveur de prod, en
+`tet-ops` avec sa propre clé (cf. [Ajouter un opérateur](#ajouter-un-opérateur)), sans
+accès Scaleway.
+
+Prérequis : VPN monté sans restriction de `tiers`, clé SSH publique dans
+`server_ssh_db_tunnel_keys` (ou `server_ssh_authorized_keys` pour un opérateur) de
+`prod/terraform.tfvars`, stack appliqué pour qu'elle arrive sur le serveur, utilisateur
+Postgres personnel (ci-dessous).
+
+| Paramètre              | Prod                              | Preprod                 |
+| ---------------------- | --------------------------------- | ----------------------- |
+| Type                   | PostgreSQL 17                     | PostgreSQL 17           |
+| Hôte                   | `10.0.3.2`                        | `10.0.1.2`              |
+| Port                   | `5432`                            | `5432`                  |
+| Base                   | `tet`                             | `tet`                   |
+| Utilisateur            | le sien, `prenom_nom`             | le sien, `prenom_nom`   |
+| Mot de passe           | le sien (ci-dessous)              | le sien (ci-dessous)    |
+| SSL                    | activé, mode `require`            | activé, mode `require`  |
+| Tunnel SSH             | **oui**                           | non                     |
+| Hôte SSH / port        | `78.232.33.4` / `22`              | —                       |
+| Utilisateur SSH        | `tet-ops`                         | —                       |
+| Authentification SSH   | clé publique : sa clé privée (ed25519) | —                  |
+
+Valeurs à jour : `terraform -chdir=infra/<prod|nonprod> output` (`pg_private_endpoint_ip`,
+`pg_private_endpoint_port`, `pg_database_name`, `pg_personal_users`, `server_ssh_host`).
+
+- **Hôte** : avec le tunnel, c'est le serveur de prod qui le joint, et seule `10.0.3.2`
+  répond. L'ancienne IP publique `51.15.251.25` (encore dans le certificat) ou une IP de
+  preprod finissent en timeout, `localhost` en refus. Sans tunnel, `10.0.3.2` n'est pas
+  joignable : le VPN ne la relaie pas.
+- **SSL** : `require` et non `verify-full`. À travers le tunnel, le client parle à
+  `localhost`, absent du certificat. Pour vérifier le certificat malgré tout :
+  `verify-ca`, avec l'output `pg_tls_ca` comme certificat racine.
+- **Clé SSH** : un client SSH intégré qui refuse la clé ne lit souvent pas le format
+  ed25519 ; choisir une autre implémentation SSH du client s'il en propose une, ou ouvrir
+  le tunnel à la main.
+
+Tunnel à la main (client sans tunnel SSH intégré, ou `psql`) : `ssh -N` garde le terminal
+tant que le tunnel est ouvert (Ctrl-C le ferme). Le client vise `localhost:15432`, depuis
+un second terminal ; `psql` demande le mot de passe.
+
+```sh
+# Terminal 1
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:15432:10.0.3.2:5432 tet-ops@78.232.33.4
+# Terminal 2
+psql "postgres://<prenom_nom>@localhost:15432/tet?sslmode=require"
+```
+
+**Utilisateur personnel** : chacun a le sien, `prenom_nom`, listé dans `pg_personal_users`
+du `terraform.tfvars` de chaque tier. Il lit et écrit les données de l'application, sans
+DDL (`CREATE`, `ALTER`, `DROP`, `TRUNCATE`) ni droits d'admin, et son nom figure dans les
+logs Postgres (`user=`). Les schémas `auth` (GoTrue : hachés de mots de passe, jetons,
+secrets MFA) et `storage` lui restent fermés, lecture comprise : y écrire permettrait de
+prendre n'importe quel compte. Même règle pour les tables à secrets hors `auth` (clés
+d'API, identités OIDC et leurs invitations, invitations, jetons de service, secrets de
+webhook) : liste `tables_fermees` du script. Une table qui ajoute une colonne au nom de
+secret (`secret`, `token`, `password`, `hash`…) fait échouer `make team-access` jusqu'à
+ce qu'on la ferme ou qu'on la juge sans danger (`colonnes_sans_secret`). Nom, prénom et
+e-mail des utilisateurs sont dans `public.dcp`.
+
+Limite : ce contrôle attrape les erreurs (table, vue ou fonction qui ouvrirait un secret),
+pas un membre décidé à le contourner. Il ne suit ni une vue posée sur une autre vue, ni une
+fonction appelée par une vue, et il juge les fonctions `SECURITY DEFINER` sur leur texte.
+L'utilisateur personnel sert à tracer et à révoquer chacun, pas à cloisonner l'équipe :
+il lit et écrit les données de l'application, droits des collectivités compris. Ouvrir la connexion en lecture seule dans le client, sauf besoin
+d'écrire : la preprod porte une copie des données de prod. `tet_admin` reste le compte des
+opérateurs. Pourquoi un rôle de groupe `tet_team` et une politique RLS par table plutôt
+que `pg_read_all_data` ou `BYPASSRLS` : en-tête de
+[`modules/postgres/team-access.sql`](modules/postgres/team-access.sql).
+
+1. Le membre ouvre une PR qui ajoute `prenom_nom` à `pg_personal_users` dans
+   `nonprod/terraform.tfvars` et `prod/terraform.tfvars`, selon ses besoins.
+2. L'admin la merge, applique chaque tier concerné, puis lui donne ses droits sur les
+   données : `make -C infra/nonprod team-access` (VPN monté) ;
+   `PGHOST=localhost PGPORT=15432 make -C infra/prod team-access` (tunnel ouvert,
+   ci-dessus).
+3. L'admin lit son mot de passe, qu'il transmet par un canal chiffré, jamais dans Slack ou
+   un ticket :
+   `terraform -chdir=infra/<prod|nonprod> output -json pg_personal_user_passwords | jq -r .<prenom_nom>`.
+
+`make team-access` est à rejouer après chaque migration qui crée une table : d'ici là,
+elle reste fermée à l'équipe (`permission denied`). La passe vérifie qu'elle ne porte pas
+de secret avant de l'ouvrir. Même chose après une migration qui active la RLS sur une
+table existante : sans la politique de `tet_team`, l'équipe n'y voit aucune ligne et ses
+`UPDATE` n'en modifient aucune, sans erreur. Et après une migration qui ajoute une colonne
+à une table déjà ouverte : le droit porte sur la table, donc l'équipe lit la colonne dès
+la migration. Si son nom évoque un secret, la passe échoue sans retirer les droits déjà
+posés : fermer la table ou ajouter la colonne à `colonnes_sans_secret`, puis rejouer.
+`restore-db.sh` le rejoue de lui-même, membres compris.
+
+Retirer un membre : supprimer son nom de `pg_personal_users`, appliquer le tier. Son
+utilisateur est supprimé, les autres gardent leur mot de passe.
+
 ## Coolify
 
 ### Instance Coolify de l'incubateur
@@ -454,6 +556,7 @@ serveurs : à réserver aux opérateurs Terraform.
 | `tet-platform-vpn-private-key`        | sortie de `wg genkey`        | Clé privée WireGuard de la passerelle (cf. [VPN](#mise-en-place-une-fois))                        |
 | `tet-platform-ghcr-pull`              | `<github-username>\|<pat>`   | PAT GitHub **classic**, scope `read:packages` seul, idéalement sur un machine user                |
 | `tet-data-metabase-smtp`              | `<login>\|<clé>`             | Login et clé SMTP Brevo de Metabase (cf. [Tier data](#tier-data-team--tet---data-))               |
+| `tet-data-prod-anon-reader`           | `<access key>\|<secret key>` | Clé de l'application IAM qui lit `tet-prod-anon`, pour `db-restore` (TeT - Data) (cf. [Export anonymisé](#export-anonymisé-de-la-prod-prod_anon)) |
 
 ```sh
 # Créer le secret s'il n'existe pas (api-token, ghcr-pull)…
@@ -890,17 +993,28 @@ applications Git et les flags de métriques Traefik de chaque serveur.
 Pas de S3 storage de backups dans notre Team : preprod et prod sont sur des RDB managées,
 et les bases des previews sont jetables.
 
+## Synchronisation Grist Électrification
+
+La [commande de vérification et de publication](../doc/development/publish-electrification-data.md#lancer-une-synchronisation)
+se lance à la demande dans le terminal Coolify du backend de préprod ou de prod.
+Chaque environnement utilise son propre secret `grist-api-key`.
+
 ## Backups de la BDD de prod
 
 Les RDB n'ont pas d'endpoint public : le backup et la restauration tournent dans Coolify, sur
-le serveur de leur environnement (`coolify/db-backup.tf`). Les dumps ne passent plus par GitHub. Une application `db-backup` par
-environnement, construite sur le serveur depuis `db-backup/Dockerfile.tftpl`, porte une tâche
-planifiée. `tet-db-backup` récupère `data_layer/backup` de main à chaque exécution.
+le serveur de leur environnement (`coolify/db-tasks.tf`). Les dumps ne passent plus par GitHub. Une application par
+environnement, construite sur le serveur depuis `db-tasks/Dockerfile.tftpl`, porte une tâche
+planifiée. `tet-db` récupère `data_layer/backup` de main à chaque exécution.
 
-| Environnement | Tâche              | Heure (UTC) | Ce qu'elle fait                                                                                |
-| ------------- | ------------------ | ----------- | ---------------------------------------------------------------------------------------------- |
-| prod          | `backup-database`  | 22:00       | `backup.sh` vers `tet-database-backups`, puis `anon-export.sh` de ce dump                      |
-| preprod       | `restore-database` | 02:00       | `restore.sh` de l'export anonymisé de la nuit (`tet-prod-anon`), comme les autres copies         |
+Noms : l'application dit ce qu'elle fait à la base de son environnement, la tâche
+l'opération, et la commande est toujours `tet-db <tâche>`. Le tier data restaure le même
+export sous les mêmes noms.
+
+| Où (Team / environnement) | Application  | Tâche                         | Heure (UTC) | Ce qu'elle fait                                                           |
+| ------------------------- | ------------ | ----------------------------- | ----------- | ------------------------------------------------------------------------- |
+| TeT / production          | `db-backup`  | `backup-and-export-prod-anon` | 22:00       | `backup.sh` vers `tet-database-backups`, puis `anon-export.sh` de ce dump |
+| TeT / preprod             | `db-restore` | `restore-prod-anon`           | 02:00       | `restore.sh` de l'export anonymisé de la nuit (`tet-prod-anon`)            |
+| TeT - Data / production   | `db-restore` | `restore-prod-anon`           | 02:00       | même export dans le schéma `prod_anon` de `tet-stats-pg`                  |
 
 Rétention par le cycle de vie du bucket, par préfixe : tous les dumps sous `daily/`
 (14 jours), celui du lundi aussi sous `weekly/` (28 jours), celui du 1er du mois aussi sous
@@ -909,7 +1023,7 @@ COMPLIANCE (14 jours). GitHub n'accède plus au backup complet :
 les secrets `STAGING_DB_URL`, `BACKUP_AWS_SECRET_ACCESS_KEY` et les variables `BACKUP_*`
 de l'environnement GitHub `prod` peuvent être supprimés.
 
-Variables : manifeste (`coolify/env-manifest.tf`, entrée `db-backup`). Secrets à déposer
+Variables : manifeste (`coolify/env-manifest.tf`, entrées `db-task`, `db-backup` et `db-restore`). Secrets à déposer
 (`scripts/coolify-env-secret-set.sh <env> <nom>`) :
 
 | Secret                        | Environnements | Valeur                                                        |
@@ -925,19 +1039,19 @@ Variables : manifeste (`coolify/env-manifest.tf`, entrée `db-backup`). Secrets 
 La source du dump est `supabase-cloud-database-url` jusqu'à la phase 2 de la bascule, qui la
 rebranche sur `supabase-database-url` avec le backend.
 
-Mise en service, ou après un changement de `db-backup/` :
+Mise en service, ou après un changement de `db-tasks/` :
 
 ```sh
 terraform -chdir=infra/coolify apply
 APP_ID=prod/db-backup infra/scripts/coolify-deploy.sh
-APP_ID=preprod/db-backup infra/scripts/coolify-deploy.sh
+APP_ID=preprod/db-restore infra/scripts/coolify-deploy.sh
 ```
 
 Lancer une tâche à la main, depuis le serveur :
 
 ```sh
-docker exec <conteneur db-backup> tet-db-backup backup
-docker exec <conteneur db-backup> tet-db-backup restore
+docker exec <conteneur db-backup> tet-db backup-and-export-prod-anon
+docker exec <conteneur db-restore> tet-db restore-prod-anon
 ```
 
 La preprod ne restaure que le dernier export. Une autre date se restaure depuis un poste
@@ -957,8 +1071,8 @@ emails et noms ([`clean_data_preview.sql`](../data_layer/backup/clean_data_previ
 Seul le serveur de la prod lit le bucket des backups complets.
 
 ```
-prod (22:00) : backup.sh ── backup-<J>.dump ── restore.sh + ───► tet-prod-anon ─┬─ restore-database (02:00) ────► preprod
-                                               clean_data.sql    (prod-anon.dump) ├─ refresh-prod-mirror (02:00) ─► stats.prod_anon
+prod (22:00) : backup.sh ── backup-<J>.dump ── restore.sh + ───► tet-prod-anon ─┬─ restore-prod-anon (02:00) ──► preprod
+                                               clean_data.sql    (prod-anon.dump) ├─ restore-prod-anon (02:00) ──► stats.prod_anon
                                                (base jetable)                     └─ preview-db-prod.yml (02:00) ─► tet-preview-db/db:prod
 ```
 
@@ -972,9 +1086,9 @@ prod (22:00) : backup.sh ── backup-<J>.dump ── restore.sh + ───►
    exécute son SQL ; ils n'ont qu'une clé de lecture de l'export.
    Coût : de la place disque (~3 fois le dump) et de la mémoire sur le serveur de la prod,
    la nuit.
-2. [`prod-mirror/refresh-prod-mirror.sh`](data/prod-mirror/refresh-prod-mirror.sh), tâche
-   planifiée de l'application `prod-mirror` du tier data
-   ([`data/prod-mirror.tf`](data/prod-mirror.tf)) : restaure l'export dans une base de
+2. [`db-restore/tet-db.sh`](data/db-restore/tet-db.sh), tâche `restore-prod-anon`
+   de l'application `db-restore` du tier data
+   ([`data/db-restore.tf`](data/db-restore.tf)) : restaure l'export dans une base de
    travail, sous un rôle `prod_mirror_build` sans droit, recréé à chaque exécution (une archive
    pg_dump exécute son SQL : défense en profondeur ; l'admin de la RDB stats recrée les tables
    depuis leur seule liste de colonnes et y copie les données), y construit les tables `<schéma>_<table>` (types de la prod ramenés à des types
@@ -988,15 +1102,40 @@ Mise en place, une fois :
 1. Faire créer par un admin de l'organisation deux applications IAM, avec le droit objets
    sur le projet `tet` : l'une dépose (tâche de la prod), l'autre télécharge, avec une clé API
    pour le serveur data et une pour GitHub (previews).
-   Renseigner `prod_anon` dans `data/terraform.tfvars` et appliquer `infra/data` : la
-   bucket policy cantonne chacune à ce bucket et à son sens.
+   Renseigner `prod_anon` dans `data/terraform.tfvars` : la bucket policy cantonne chacune
+   à ce bucket et à son sens.
 2. Déposer la clé de la première dans `prod-anon-s3-*` (prod, ci-dessus).
-3. Dans l'UI de la Team « TeT - Data », application `prod-mirror` : variables
-   `PROD_ANON_AWS_ACCESS_KEY_ID` et `PROD_ANON_AWS_SECRET_ACCESS_KEY` (clé de la seconde), puis Deploy.
+3. Déposer la clé de la seconde dans `tet-data-prod-anon-reader` (format
+   `<access key>|<secret key>`, cf. [Secrets à déposer à la main](#secrets-à-déposer-à-la-main))
+   puis appliquer `infra/data` (bucket, `db-restore` et ses variables), et Deploy depuis
+   l'UI de la Team « TeT - Data ».
 
 Le rafraîchissement échoue sans rien changer si l'export manque, s'il perd plus de 10 % des
 tables, ou si une vue dépend de l'ancien miroir : une vue sur `prod_anon.*` se
 recrée après chaque bascule.
+
+## Analyse des fiches
+
+Le passage quotidien d'analyse des fiches (priorisation des actions) est une tâche planifiée
+Coolify du backend de prod ([`coolify/applications.tf`](coolify/applications.tf),
+`analyze-fiches`), à 23:00 UTC, 6 h au plus. Elle s'exécute dans le conteneur du backend,
+avec ses variables : la RDB n'est pas joignable depuis un runner GitHub. Le modèle est
+Mistral (`MISTRAL_API_KEY`, secret `mistral-api-key`).
+
+Passage ponctuel, depuis le **Terminal** du backend de prod dans Coolify :
+
+```sh
+node dist/collectivites/analysis/analyze-fiches/analyze-fiches.script.js --collectivites=12,45
+node dist/collectivites/analysis/analyze-fiches/analyze-fiches.script.js --collectivites=all
+```
+
+Chaque passage appelle une API payante : à lancer par un humain, jamais par un agent. Ne pas
+en lancer deux à la fois, rien ne l'empêche. Un redéploiement du backend interrompt le
+passage en cours. Résultat et erreurs : onglet **Scheduled Tasks** du backend, ou les logs
+du terminal pour un passage ponctuel.
+
+Suspendre la tâche se fait dans le HCL (`enabled = false`) : désactivée dans l'UI, le
+prochain apply la réactive.
 
 ## DNS
 

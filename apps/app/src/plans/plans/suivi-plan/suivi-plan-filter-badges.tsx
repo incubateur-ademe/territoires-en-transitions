@@ -7,19 +7,22 @@ import {
   planFilterLabels,
 } from '@/app/plans/plans/show-plan/filters/plan-filters.fields';
 import { useGetThematiqueOptions } from '@/app/shared/thematiques/use-get-thematique-and-sous-thematique-options';
-import { PlanNode } from '@tet/domain/plans';
-import { BadgeFilters } from '@tet/ui';
+import { PlanNode, SecteurReglementaire } from '@tet/domain/plans';
+import { BadgeFilters, FilterValueWithLabel } from '@tet/ui';
 import { useSuiviPlanBlocFilters } from './use-suivi-plan-bloc-filters';
 
-type BadgeKey = PlanFilterKey | 'thematiqueIds' | 'axeIds' | 'servicePiloteIds';
-
-type Option = { value: string; label: string };
+type BadgeKey =
+  | PlanFilterKey
+  | 'thematiqueIds'
+  | 'secteursReglementaires'
+  | 'axeIds'
+  | 'servicePiloteIds';
 
 /** Une catégorie propre à un bloc, hors des filtres partagés (recherche…) */
 export type SuiviPlanExtraBadgeCategory = {
   key: string;
   title: string;
-  options: Option[];
+  options: FilterValueWithLabel[];
   onChange: (values: string[]) => void;
 };
 
@@ -40,7 +43,7 @@ export const SuiviPlanFilterBadges = ({
     personnes?.find((personne) => getPersonneStringId(personne) === value)
       ?.nom ?? value;
 
-  const optionsByKey: Partial<Record<BadgeKey, Option[]>> = {
+  const optionsByKey: Partial<Record<BadgeKey, FilterValueWithLabel[]>> = {
     axeIds: filters.axeIds.map((id) => ({
       value: String(id),
       label: axes.find((axe) => axe.id === id)?.nom || appLabels.sansTitre,
@@ -54,6 +57,10 @@ export const SuiviPlanFilterBadges = ({
       label:
         thematiqueListe.find((thematique) => thematique.id === id)?.nom ??
         String(id),
+    })),
+    secteursReglementaires: filters.secteursReglementaires.map((secteur) => ({
+      value: secteur,
+      label: appLabels.ficheSecteurReglementaireLabels[secteur],
     })),
     ...Object.fromEntries(
       (Object.keys(planFilterLabels) as PlanFilterKey[]).map((key) => [
@@ -77,7 +84,7 @@ export const SuiviPlanFilterBadges = ({
     ...extras.map(({ key, title, options }) => ({
       key,
       title,
-      selectedFilters: options.map((option) => option.label),
+      selectedFilters: options,
     })),
     ...(Object.keys(optionsByKey) as BadgeKey[])
       .filter((key) => (optionsByKey[key]?.length ?? 0) > 0)
@@ -86,12 +93,14 @@ export const SuiviPlanFilterBadges = ({
         title:
           key === 'thematiqueIds'
             ? appLabels.suiviPlanThematiques
+            : key === 'secteursReglementaires'
+            ? appLabels.filtreSecteursReglementaires
             : key === 'axeIds'
             ? appLabels.suiviPlanAxe
             : key === 'servicePiloteIds'
             ? appLabels.directionOuServicePilote()
             : planFilterLabels[key],
-        selectedFilters: optionsByKey[key]?.map((option) => option.label) ?? [],
+        selectedFilters: optionsByKey[key] ?? [],
       })),
   ];
 
@@ -105,6 +114,8 @@ export const SuiviPlanFilterBadges = ({
       extra.onChange(values);
     } else if (key === 'thematiqueIds') {
       filters.setThematiqueIds(values.map(Number));
+    } else if (key === 'secteursReglementaires') {
+      filters.setSecteursReglementaires(values as SecteurReglementaire[]);
     } else if (key === 'axeIds') {
       filters.setAxeIds(values.map(Number));
     } else if (key === 'servicePiloteIds') {
@@ -127,15 +138,11 @@ export const SuiviPlanFilterBadges = ({
       filterCategories={filterCategories}
       onDeleteFilterValue={({ categoryKey, valueToDelete }) =>
         toKeys(categoryKey).forEach((key) => {
-          // le badge ne transmet que son libellé : deux options de même
-          // libellé (indicateurs homonymes) ne doivent pas partir ensemble
-          const options = optionsOf(key);
-          const index = options.findIndex(
-            (option) => option.label === valueToDelete
-          );
           setValues(
             key,
-            options.filter((_, i) => i !== index).map((option) => option.value)
+            optionsOf(key)
+              .map(({ value }) => value)
+              .filter((value) => value !== valueToDelete)
           );
         })
       }

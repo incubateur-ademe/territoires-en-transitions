@@ -19,6 +19,7 @@ import { ficheNoteSchema } from './fiche-note.schema';
 import { participationCitoyenneEnumValues } from './participation-citoyenne.enum.schema';
 import { piliersEciEnumSchema } from './pilier-eci.enum.schema';
 import { prioriteEnumValues } from './priorite.enum.schema';
+import { secteurReglementaireEnumValues } from './secteur-reglementaire.enum.schema';
 import { statutEnumValues } from './statut.enum.schema';
 
 export const fichePlanSchema = z.object({
@@ -179,6 +180,10 @@ export const ficheWithRelationsSchema = ficheSchema.extend({
     .nullable()
     .describe('Sous-thématiques'),
   thematiques: z.array(thematiqueSchema).nullable().describe('Thématiques'),
+  secteurs: z
+    .array(z.enum(secteurReglementaireEnumValues))
+    .nullish()
+    .describe('Secteurs réglementaires'),
   structures: z.array(tagSchema).nullable().describe('Structure pilote'),
   sharedWithCollectivites: idNameSchema
     .array()

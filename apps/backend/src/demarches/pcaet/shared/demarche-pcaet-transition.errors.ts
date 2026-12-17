@@ -15,6 +15,7 @@ export const demarchePcaetTransitionErrors = [
   'DEMARCHE_PCAET_NOT_FOUND',
   'TRANSITION_NOT_ALLOWED',
   'NON_PILOTE',
+  'NON_SUPER_ADMIN',
   'DOSSIER_INCOMPLET',
   'AVIS_NON_TOUS_RENDUS',
   'DELAI_AVIS_NON_ECOULE',
@@ -43,6 +44,7 @@ export const demarchePcaetTransitionErrorConfig: NonNullable<
     // condition non remplie.
     TRANSITION_NOT_ALLOWED: { code: 'CONFLICT' },
     NON_PILOTE: { code: 'FORBIDDEN' },
+    NON_SUPER_ADMIN: { code: 'FORBIDDEN' },
     DOSSIER_INCOMPLET: { code: 'PRECONDITION_FAILED' },
     AVIS_NON_TOUS_RENDUS: { code: 'PRECONDITION_FAILED' },
     DELAI_AVIS_NON_ECOULE: { code: 'PRECONDITION_FAILED' },
@@ -57,6 +59,7 @@ export const DemarchePcaetTransitionErrorEnum = createErrorsEnum(
 /** Un refus, une cause : chaque guard porte le message qui l'explique. */
 const GUARD_ERRORS = {
   estPilote: 'NON_PILOTE',
+  estSuperAdmin: 'NON_SUPER_ADMIN',
   dossierComplet: 'DOSSIER_INCOMPLET',
   avisTousRendus: 'AVIS_NON_TOUS_RENDUS',
   delaiAvisEcoule: 'DELAI_AVIS_NON_ECOULE',

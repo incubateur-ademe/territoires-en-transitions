@@ -188,6 +188,8 @@ import { DepotPermissionsService } from './shared/depot-permissions.service';
 import { PcaetAvisRepository } from './shared/pcaet-avis.repository';
 import { PcaetInstructeursRepository } from './shared/pcaet-instructeurs.repository';
 import { PerimetreInstructeurRepository } from './shared/perimetre-instructeur.repository';
+import { DeclarerInstruitHorsPlateformeRouter } from './declarer-instruit-hors-plateforme/declarer-instruit-hors-plateforme.router';
+import { DeclarerInstruitHorsPlateformeService } from './declarer-instruit-hors-plateforme/declarer-instruit-hors-plateforme.service';
 import { TransmettrePourAvisDemarchePcaetRouter } from './transmettre-pour-avis/transmettre-pour-avis.router';
 import { TransmettrePourAvisDemarchePcaetService } from './transmettre-pour-avis/transmettre-pour-avis.service';
 import { UpdateDemarchePcaetRepository } from './update-demarche-pcaet/update-demarche-pcaet.repository';
@@ -255,6 +257,8 @@ import { TrackSnapshotService } from './track-snapshot/track-snapshot.service';
     DemarchePcaetTransitionRepository,
     TransmettrePourAvisDemarchePcaetService,
     TransmettrePourAvisDemarchePcaetRouter,
+    DeclarerInstruitHorsPlateformeService,
+    DeclarerInstruitHorsPlateformeRouter,
     CloreInstructionService,
     CloreInstructionRepository,
     CloreInstructionRouter,

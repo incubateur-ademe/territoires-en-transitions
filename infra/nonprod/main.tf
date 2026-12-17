@@ -32,6 +32,8 @@ module "postgres" {
   database_name      = "tet"
   private_network_id = local.private_network_id
 
+  personal_users = var.pg_personal_users
+
   backup_schedule_frequency = 24
   backup_schedule_retention = 7
 
@@ -76,6 +78,12 @@ resource "scaleway_rdb_privilege" "supabase_auth_admin" {
   database_name = module.postgres.database_name
   user_name     = scaleway_rdb_user.supabase_auth_admin.name
   permission    = "all"
+
+  # Cf. infra/prod/main.tf : « custom » après restauration, réappliquer « all »
+  # ouvrirait toutes les tables de TET à ce rôle.
+  lifecycle {
+    ignore_changes = [permission]
+  }
 }
 
 # Rôle de connexion de Storage API self-hostée (supabase/storage-api), créé via
@@ -105,6 +113,12 @@ resource "scaleway_rdb_privilege" "supabase_storage_admin" {
   database_name = module.postgres.database_name
   user_name     = scaleway_rdb_user.supabase_storage_admin.name
   permission    = "all"
+
+  # Cf. infra/prod/main.tf : « custom » après restauration, réappliquer « all »
+  # ouvrirait toutes les tables de TET à ce rôle.
+  lifecycle {
+    ignore_changes = [permission]
+  }
 }
 
 module "redis" {

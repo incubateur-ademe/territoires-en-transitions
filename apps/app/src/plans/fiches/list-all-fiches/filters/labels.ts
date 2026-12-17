@@ -26,6 +26,7 @@ export const filterLabels: Record<FilterKeys, string> = {
   financeurIds: appLabels.filtreFinanceurIds,
   partenaireIds: appLabels.filtrePartenaireIds,
   cibles: appLabels.filtreCibles,
+  secteursReglementaires: appLabels.filtreSecteursReglementaires,
   libreTagsIds: appLabels.filtreLibreTagsIds,
   instanceGouvernanceIds: appLabels.filtreInstanceGouvernanceIds,
   thematiqueIds: appLabels.thematique(),
