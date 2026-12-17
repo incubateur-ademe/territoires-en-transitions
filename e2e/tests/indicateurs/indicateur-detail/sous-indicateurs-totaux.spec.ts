@@ -133,6 +133,57 @@ test.describe("Total d'un indicateur personnalisé avec sous-indicateurs", () =>
     await expect(cell.getByText(SUM_MISMATCH_WARNING)).toHaveCount(1);
   });
 
+  test("« Appliquer » remet la somme d'un détail complet à la place de l'objectif saisi sur le total", async ({
+    page,
+  }) => {
+    await upsertValeur({ indicateurId: parentId, objectif: 100 });
+    await upsertValeur({ indicateurId: menagersId, objectif: 20 });
+    await upsertValeur({ indicateurId: verreId, objectif: 30 });
+    const pom = new SousIndicateursValeursPom(page);
+    await page.goto(
+      `/collectivite/${collectiviteId}/indicateurs/perso/${parentId}`
+    );
+    const cell = pom.cell(pom.totalRow(), YEAR);
+
+    await pom.openField(pom.totalRow(), YEAR, 'Objectif');
+    await cell
+      .getByRole('button', { name: 'Revenir à la somme du détail (50)' })
+      .click();
+
+    await expect(
+      pom.valueButton(pom.totalRow(), YEAR, 'Objectif')
+    ).toContainText('50');
+    await expect(cell.getByText(SUM_MISMATCH_WARNING)).toHaveCount(0);
+  });
+
+  test("« Appliquer » sur le résultat du total conserve l'objectif saisi dans la même colonne", async ({
+    page,
+  }) => {
+    await upsertValeur({ indicateurId: parentId, resultat: 100, objectif: 70 });
+    await upsertValeur({ indicateurId: menagersId, resultat: 60 });
+    await upsertValeur({ indicateurId: verreId, resultat: 30 });
+    const pom = new SousIndicateursValeursPom(page);
+    const url = `/collectivite/${collectiviteId}/indicateurs/perso/${parentId}`;
+    await page.goto(url);
+    const cell = pom.cell(pom.totalRow(), YEAR);
+
+    await pom.openField(pom.totalRow(), YEAR, 'Résultat');
+    await cell
+      .getByRole('button', { name: 'Revenir à la somme du détail (90)' })
+      .click();
+    await expect(
+      pom.valueButton(pom.totalRow(), YEAR, 'Résultat')
+    ).toContainText('90');
+    await page.goto(url);
+
+    await expect(
+      pom.valueButton(pom.totalRow(), YEAR, 'Résultat')
+    ).toContainText('90');
+    await expect(
+      pom.valueButton(pom.totalRow(), YEAR, 'Objectif')
+    ).toContainText('70');
+  });
+
   test("Une date qui n'a que des objectifs laisse le résultat du total vide, sans le signaler incomplet", async ({
     page,
   }) => {

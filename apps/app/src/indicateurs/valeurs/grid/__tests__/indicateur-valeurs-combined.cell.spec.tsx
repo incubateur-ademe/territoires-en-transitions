@@ -207,16 +207,20 @@ const WARNING = {
 const renderCell = ({
   warnings,
   readonly = false,
+  resultat = 100,
+  objectif = 80,
 }: {
   warnings?: Parameters<typeof IndicateurValeursCombinedCell>[0]['warnings'];
   readonly?: boolean;
+  resultat?: number | null;
+  objectif?: number | null;
 }) => {
   const onSave = vi.fn().mockResolvedValue(true);
   render(
     <IndicateurValeursCombinedCell
       periodeLabel="2024"
-      resultat={100}
-      objectif={80}
+      resultat={resultat}
+      objectif={objectif}
       readonly={readonly}
       isFuture={false}
       warnings={warnings}
@@ -262,6 +266,71 @@ describe('IndicateurValeursCombinedCell : valeur saisie incohérente', () => {
     expect(
       screen.queryByRole('button', { name: /Utiliser|Revenir/ })
     ).toBeNull();
+  });
+
+  it.each([
+    {
+      field: 'resultat',
+      fieldLabel: RESULTAT,
+      otherLabel: OBJECTIF,
+      other: '80',
+    },
+    {
+      field: 'objectif',
+      fieldLabel: OBJECTIF,
+      otherLabel: RESULTAT,
+      other: '100',
+    },
+  ] as const)(
+    'applique la somme sur le champ $field sans enregistrer ni masquer l’autre valeur de la colonne',
+    ({ field, fieldLabel, otherLabel, other }) => {
+      const { onSave } = renderCell({ warnings: { [field]: WARNING } });
+      fireEvent.click(screen.getByRole('button', { name: fieldLabel }));
+
+      fireEvent.click(
+        screen.getByRole('button', { name: WARNING.revertLabel })
+      );
+
+      expect(onSave.mock.calls).toEqual([[field, null]]);
+      expect(
+        screen.getByRole('button', { name: otherLabel }).textContent
+      ).toContain(other);
+    }
+  );
+
+  it.each([
+    { field: 'resultat', fieldLabel: RESULTAT, resultat: 100, objectif: null },
+    { field: 'objectif', fieldLabel: OBJECTIF, resultat: null, objectif: 80 },
+  ] as const)(
+    'applique la somme sur le champ $field d’une colonne qui n’a que cette valeur',
+    ({ field, fieldLabel, resultat, objectif }) => {
+      const { onSave } = renderCell({
+        warnings: { [field]: WARNING },
+        resultat,
+        objectif,
+      });
+      fireEvent.click(screen.getByRole('button', { name: fieldLabel }));
+
+      fireEvent.click(
+        screen.getByRole('button', { name: WARNING.revertLabel })
+      );
+
+      expect(onSave.mock.calls).toEqual([[field, null]]);
+    }
+  );
+
+  it('n’applique la somme que sur le champ en cours de saisie quand les deux champs contredisent leur somme', () => {
+    const { onSave } = renderCell({
+      warnings: { resultat: WARNING, objectif: WARNING },
+    });
+    startEditing();
+
+    fireEvent.click(screen.getByRole('button', { name: WARNING.revertLabel }));
+
+    expect(onSave.mock.calls).toEqual([['objectif', null]]);
+    expect(
+      screen.getByRole('button', { name: RESULTAT }).textContent
+    ).toContain('100');
   });
 
   it('propose d’appliquer la somme avec le libellé « Appliquer »', () => {
