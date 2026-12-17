@@ -26,9 +26,13 @@ describe('listBlocagesDossier', () => {
 
 describe('listBlocagesDossier, corrections de super admin', () => {
   it('ne les compte ni comme étapes atteignables ni comme blocages', () => {
-    expect(listBlocagesDossier('transmis_pour_avis', {})).toEqual({
-      transitionsAtteignables: ['avis_tous_rendus', 'delai_avis_echu'],
-      bloquePar: ['avisTousRendus', 'delaiAvisEcoule'],
+    expect(listBlocagesDossier('en_elaboration', {})).toEqual({
+      transitionsAtteignables: ['transmettre_pour_avis'],
+      bloquePar: ['dossierComplet'],
+    });
+    expect(listBlocagesDossier('instruit_hors_plateforme', {})).toEqual({
+      transitionsAtteignables: ['publier'],
+      bloquePar: ['documentsAvalComplets', 'dossierComplet'],
     });
   });
 });

@@ -47,7 +47,7 @@ describe('définition du cycle de vie', () => {
     ];
     const SUPER_ADMIN = [
       'declarer_instruit_hors_plateforme',
-      'remettre_en_instruction',
+      'remettre_en_elaboration',
     ];
 
     for (const [nom, def] of Object.entries(DEMARCHE_PCAET_TRANSITIONS)) {
@@ -74,23 +74,24 @@ describe('définition du cycle de vie', () => {
         )
         .sort();
 
-    // L'élaboration n'a qu'une sortie, et rien n'y ramène.
+    // L'élaboration n'a qu'une sortie dans le cycle ; seul un super admin la
+    // bascule hors plateforme.
     expect(chemin('en_elaboration')).toEqual([
+      'declarer_instruit_hors_plateforme → instruit_hors_plateforme',
       'transmettre_pour_avis → transmis_pour_avis',
     ]);
     // Deux chemins vers `instruit` : les avis rendus, ou le délai échu.
     expect(chemin('transmis_pour_avis')).toEqual([
       'avis_tous_rendus → instruit',
-      'declarer_instruit_hors_plateforme → instruit_hors_plateforme',
       'delai_avis_echu → instruit',
     ]);
     // L'instruction close ne se défait pas : pas de retour à l'élaboration.
     expect(chemin('instruit')).toEqual(['publier → publie']);
     // L'autre entrée de la finalisation rejoint la même suite ; seul un super
-    // admin ramène un dépôt hors plateforme dans le circuit d'avis.
+    // admin ramène un dépôt hors plateforme à l'élaboration.
     expect(chemin('instruit_hors_plateforme')).toEqual([
       'publier → publie',
-      'remettre_en_instruction → transmis_pour_avis',
+      'remettre_en_elaboration → en_elaboration',
     ]);
     // Un dossier publié vaut adopté : il ne se reprend pas, seul le suivant
     // l'archive.

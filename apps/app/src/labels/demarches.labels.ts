@@ -769,23 +769,22 @@ export const demarchesLabels = {
     'Cette action est irréversible.',
   ],
   /** Correction de statut par un super admin, dans un sens puis dans l'autre. */
-  demarcheDeclarerInstruitHorsPlateforme: 'Passer en « Instruit hors plateforme »',
+  demarcheDeclarerInstruitHorsPlateforme:
+    'Passer en « Instruit hors plateforme »',
   demarcheDeclarerInstruitHorsPlateformeEffets: [
-    'Le circuit d’avis se ferme : plus aucun avis n’est attendu des services.',
-    'La collectivité peut de nouveau modifier tout son dossier, pièces transmises comprises.',
-    'La date de transmission et l’échéance d’avis ne sont plus affichées.',
-    'Les avis déjà déposés sont conservés.',
+    'Le dossier passe directement à la finalisation, sans transmission pour avis par la plateforme.',
+    'Les services instructeurs qui couvrent la collectivité voient le dossier, sans avis attendu ni notification.',
+    'La collectivité garde la main sur tout son dossier jusqu’à la publication.',
   ],
   demarcheDeclarerInstruitHorsPlateformeSucces:
     'La démarche est passée en « Instruit hors plateforme »',
-  demarcheRemettreEnInstruction: 'Passer en « Transmis pour avis »',
-  demarcheRemettreEnInstructionEffets: [
-    'Le dossier doit être complet : il se referme à la modification pendant les avis.',
-    'S’il avait déjà été transmis, sa date de transmission et son échéance d’origine sont rétablies, sans nouvelle notification. Si le délai est échu, il passera ensuite à « Instruit ».',
-    'Sinon, il est transmis aujourd’hui : les services instructeurs sont notifiés et le délai d’avis démarre.',
+  demarcheRemettreEnElaboration: 'Passer en « En élaboration »',
+  demarcheRemettreEnElaborationEffets: [
+    'Le dossier revient en élaboration : la collectivité pourra le transmettre pour avis par la plateforme.',
+    'Les services instructeurs ne le voient plus jusqu’à cette transmission, qui les notifiera.',
   ],
-  demarcheRemettreEnInstructionSucces:
-    'La démarche est passée en « Transmis pour avis »',
+  demarcheRemettreEnElaborationSucces:
+    'La démarche est passée en « En élaboration »',
   demarcheDemoSimulerAvis: 'Simuler les avis (démo)',
   demarcheDemoSimulerAvisSucces:
     'Avis simulés : le dossier passe en finalisation',

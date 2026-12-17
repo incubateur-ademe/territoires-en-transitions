@@ -250,20 +250,15 @@ export class PcaetInstructeursRepository {
   }
 
   /**
-   * Change la provenance des saisines d'un dossier, quand un super admin corrige
-   * la voie par laquelle il a été instruit.
-   *
-   * Celles qui portent un avis gardent la leur : une saisine
-   * `depot_hors_plateforme` part avec le dossier quand la collectivité le
-   * supprime, et emporterait l'avis du service.
+   * Retire les saisines d'un dossier qu'un super admin remet en élaboration.
+   * Celles qui portent un avis restent, avec leur avis.
    */
-  async setSaisinesSource(
-    { demarcheId, source }: { demarcheId: number; source: DemandeAvisSource },
+  async deleteSaisinesSansAvis(
+    demarcheId: number,
     tx: Transaction
   ): Promise<void> {
     await tx
-      .update(pcaetDemandeAvisTable)
-      .set({ source })
+      .delete(pcaetDemandeAvisTable)
       .where(
         and(
           eq(pcaetDemandeAvisTable.demarcheId, demarcheId),

@@ -21,8 +21,10 @@ type DemarchePcaetTransitionDef = WorkflowTransitionDef<
  * de la plateforme, et `instruit_hors_plateforme`, où la démarche démarre quand
  * l'instruction a eu lieu ailleurs. Une seule suite, `publier`, qui les rejoint.
  *
- * Une exception, réservée au super admin : corriger l'entrée empruntée, entre
- * `transmis_pour_avis` et `instruit_hors_plateforme`, dans les deux sens.
+ * Une exception, réservée au super admin : corriger un dossier créé dans le
+ * circuit de la plateforme alors qu'il est instruit ailleurs, ou l'inverse,
+ * entre `en_elaboration` et `instruit_hors_plateforme`. Un dossier transmis
+ * n'est jamais concerné : ses services ont été saisis par la plateforme.
  *
  * Hors cette correction, aucune étape ne se reprend. Un dossier transmis est
  * entre les mains des instances consultatives : le rouvrir déferait sous leurs yeux le dossier même
@@ -87,16 +89,14 @@ export const DEMARCHE_PCAET_TRANSITIONS = {
     guards: ['pcaetSuivantAdopte'],
   },
   [DemarchePcaetTransitionEnum.DECLARER_INSTRUIT_HORS_PLATEFORME]: {
-    from: [DemarchePcaetStatusEnum.TRANSMIS_POUR_AVIS],
+    from: [DemarchePcaetStatusEnum.EN_ELABORATION],
     to: DemarchePcaetStatusEnum.INSTRUIT_HORS_PLATEFORME,
     guards: ['estSuperAdmin'],
   },
-  // `dossierComplet` comme pour une transmission : l'amont se referme, et un
-  // dossier incomplet n'aurait plus d'issue.
-  [DemarchePcaetTransitionEnum.REMETTRE_EN_INSTRUCTION]: {
+  [DemarchePcaetTransitionEnum.REMETTRE_EN_ELABORATION]: {
     from: [DemarchePcaetStatusEnum.INSTRUIT_HORS_PLATEFORME],
-    to: DemarchePcaetStatusEnum.TRANSMIS_POUR_AVIS,
-    guards: ['estSuperAdmin', 'dossierComplet'],
+    to: DemarchePcaetStatusEnum.EN_ELABORATION,
+    guards: ['estSuperAdmin'],
   },
 } as const satisfies Record<string, DemarchePcaetTransitionDef>;
 

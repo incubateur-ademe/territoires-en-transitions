@@ -9,9 +9,9 @@ export const CORRECTIONS_STATUT = {
     label: appLabels.demarcheDeclarerInstruitHorsPlateforme,
     effets: appLabels.demarcheDeclarerInstruitHorsPlateformeEffets,
   },
-  remettre_en_instruction: {
-    label: appLabels.demarcheRemettreEnInstruction,
-    effets: appLabels.demarcheRemettreEnInstructionEffets,
+  remettre_en_elaboration: {
+    label: appLabels.demarcheRemettreEnElaboration,
+    effets: appLabels.demarcheRemettreEnElaborationEffets,
   },
 } as const;
 
@@ -19,7 +19,7 @@ export type CorrectionStatut = keyof typeof CORRECTIONS_STATUT;
 
 export const CORRECTIONS_STATUT_TRANSITIONS = [
   'declarer_instruit_hors_plateforme',
-  'remettre_en_instruction',
+  'remettre_en_elaboration',
 ] as const satisfies readonly CorrectionStatut[];
 
 type Props = {

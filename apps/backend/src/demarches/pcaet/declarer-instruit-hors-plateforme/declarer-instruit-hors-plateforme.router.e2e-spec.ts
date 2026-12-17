@@ -13,17 +13,14 @@ import { addAndEnableUserSuperAdminMode } from '@tet/backend/users/users/users.t
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { notificationTable } from '@tet/backend/utils/notifications/models/notification.table';
 import { TrpcRouter } from '@tet/backend/utils/trpc/trpc.router';
-import { computeAvisDeadline } from '@tet/domain/demarches';
 import { CollectiviteRole } from '@tet/domain/users';
 import { NotifiedOnEnum } from '@tet/domain/utils';
 import { and, eq, inArray } from 'drizzle-orm';
 import { onTestFinished } from 'vitest';
 import {
   completeTestDossierPcaet,
-  listTestDemarchePcaetExports,
   pickFreeRegionCode,
 } from '../demarches-pcaet.test-fixture';
-import { pcaetAvisTable } from '../shared/models/pcaet-avis.table';
 import { pcaetDemandeAvisTable } from '../shared/models/pcaet-demande-avis.table';
 
 describe('Bascule « instruit hors plateforme » par un super admin', () => {
@@ -115,31 +112,13 @@ describe('Bascule « instruit hors plateforme » par un super admin', () => {
     return rows.length;
   };
 
-  const transmettre = async ({
-    caller,
-    collectiviteId,
-  }: Pick<Awaited<ReturnType<typeof setup>>, 'caller' | 'collectiviteId'>) => {
+  test('aller puis retour : les services saisis sans notification, puis une vraie transmission', async () => {
+    const { caller, collectiviteId, drealId, enableSuperAdmin } = await setup();
     const { id: demarcheId } = await caller.demarches.pcaet.create({
       collectiviteId,
     });
-    await completeTestDossierPcaet(db, { collectiviteId, demarcheId });
-    const transmise = await caller.demarches.pcaet.transmettrePourAvis({
-      collectiviteId,
-      demarcheId,
-    });
-    return { ref: { collectiviteId, demarcheId }, transmise };
-  };
-
-  test('aller puis retour : la date d’origine revient, sans nouvelle notification', async () => {
-    const context = await setup();
-    const { caller, drealId } = context;
-    const { ref, transmise } = await transmettre(context);
-    const nbNotifications = await countNotificationsDreal(
-      ref.demarcheId,
-      drealId
-    );
-    expect(nbNotifications).toBeGreaterThan(0);
-    await context.enableSuperAdmin();
+    const ref = { collectiviteId, demarcheId };
+    await enableSuperAdmin();
 
     const horsPlateforme =
       await caller.demarches.pcaet.declarerInstruitHorsPlateforme(ref);
@@ -148,130 +127,72 @@ describe('Bascule « instruit hors plateforme » par un super admin', () => {
       transmittedOffPlatform: true,
       transmittedAt: null,
       avisDeadlineAt: null,
-      amontModifiable: true,
-      avalModifiable: true,
     });
-    const saisines = await listSaisines(ref.demarcheId);
-    expect(saisines.length).toBeGreaterThan(0);
+    const saisines = await listSaisines(demarcheId);
+    expect(saisines.map(({ instructeurId }) => instructeurId)).toContain(
+      drealId
+    );
     expect(
       saisines.every(({ source }) => source === 'depot_hors_plateforme')
     ).toBe(true);
-    expect(await listTestDemarchePcaetExports(db, ref.demarcheId)).toEqual([]);
+    expect(await countNotificationsDreal(demarcheId, drealId)).toBe(0);
 
-    const reprise = await caller.demarches.pcaet.remettreEnInstruction(ref);
-    expect(reprise).toMatchObject({
-      status: 'transmis_pour_avis',
+    const retour = await caller.demarches.pcaet.remettreEnElaboration(ref);
+    expect(retour).toMatchObject({
+      status: 'en_elaboration',
       transmittedOffPlatform: false,
-      amontModifiable: false,
+      transmittedAt: null,
     });
-    expect(new Date(reprise.transmittedAt as string)).toEqual(
-      new Date(transmise.transmittedAt as string)
-    );
-    expect(new Date(reprise.avisDeadlineAt as string)).toEqual(
-      computeAvisDeadline(new Date(reprise.transmittedAt as string))
-    );
-    expect(
-      (await listSaisines(ref.demarcheId)).every(
-        ({ source }) => source === 'transmission'
-      )
-    ).toBe(true);
-    expect(
-      (await listTestDemarchePcaetExports(db, ref.demarcheId)).length
-    ).toBeGreaterThan(0);
-    expect(await countNotificationsDreal(ref.demarcheId, drealId)).toBe(
-      nbNotifications
-    );
-  });
-
-  test('un dépôt créé hors plateforme : complétude exigée, puis vraie transmission', async () => {
-    const { caller, collectiviteId, drealId, enableSuperAdmin } = await setup();
-    const { id: demarcheId } = await caller.demarches.pcaet.create({
-      collectiviteId,
-      transmittedOffPlatform: true,
-    });
-    const ref = { collectiviteId, demarcheId };
-    await enableSuperAdmin();
-
-    await expect(
-      caller.demarches.pcaet.remettreEnInstruction(ref)
-    ).rejects.toThrow('DOSSIER_INCOMPLET');
+    expect(await listSaisines(demarcheId)).toEqual([]);
 
     await completeTestDossierPcaet(db, ref);
-    const avant = Date.now();
-    const reprise = await caller.demarches.pcaet.remettreEnInstruction(ref);
-    expect(reprise.status).toBe('transmis_pour_avis');
-    expect(
-      new Date(reprise.transmittedAt as string).getTime()
-    ).toBeGreaterThanOrEqual(avant);
+    const transmise = await caller.demarches.pcaet.transmettrePourAvis(ref);
+    expect(transmise.status).toBe('transmis_pour_avis');
     expect(await countNotificationsDreal(demarcheId, drealId)).toBeGreaterThan(
       0
     );
   });
 
   test('refusée sans le mode super admin, dans les deux sens', async () => {
-    const context = await setup();
-    const { caller } = context;
-    const { ref } = await transmettre(context);
+    const { caller, collectiviteId } = await setup();
+    const { id: enElaboration } = await caller.demarches.pcaet.create({
+      collectiviteId,
+    });
     await expect(
-      caller.demarches.pcaet.declarerInstruitHorsPlateforme(ref)
+      caller.demarches.pcaet.declarerInstruitHorsPlateforme({
+        collectiviteId,
+        demarcheId: enElaboration,
+      })
     ).rejects.toThrow('NON_SUPER_ADMIN');
 
     const autre = await setup();
-    const { id: demarcheId } = await autre.caller.demarches.pcaet.create({
+    const { id: horsPlateforme } = await autre.caller.demarches.pcaet.create({
       collectiviteId: autre.collectiviteId,
       transmittedOffPlatform: true,
     });
     await expect(
-      autre.caller.demarches.pcaet.remettreEnInstruction({
+      autre.caller.demarches.pcaet.remettreEnElaboration({
         collectiviteId: autre.collectiviteId,
-        demarcheId,
+        demarcheId: horsPlateforme,
       })
     ).rejects.toThrow('NON_SUPER_ADMIN');
   });
 
-  test('refusée depuis tout autre statut, même en super admin', async () => {
+  test('refusée sur un dossier transmis, même en super admin', async () => {
     const { caller, collectiviteId, enableSuperAdmin } = await setup();
     const { id: demarcheId } = await caller.demarches.pcaet.create({
       collectiviteId,
     });
-    await enableSuperAdmin();
     const ref = { collectiviteId, demarcheId };
+    await completeTestDossierPcaet(db, ref);
+    await caller.demarches.pcaet.transmettrePourAvis(ref);
+    await enableSuperAdmin();
 
     await expect(
       caller.demarches.pcaet.declarerInstruitHorsPlateforme(ref)
     ).rejects.toThrow('TRANSITION_NOT_ALLOWED');
     await expect(
-      caller.demarches.pcaet.remettreEnInstruction(ref)
+      caller.demarches.pcaet.remettreEnElaboration(ref)
     ).rejects.toThrow('TRANSITION_NOT_ALLOWED');
-  });
-
-  test('une saisine qui porte un avis garde sa provenance, et son avis', async () => {
-    const context = await setup();
-    const { ref } = await transmettre(context);
-    const saisineDreal = (await listSaisines(ref.demarcheId)).find(
-      ({ instructeurId }) => instructeurId === context.drealId
-    );
-    if (!saisineDreal) {
-      throw new Error('La DREAL du test doit être saisie');
-    }
-    await db.db.insert(pcaetAvisTable).values({
-      demandeAvisId: saisineDreal.id,
-      emetteurCollectiviteId: context.drealId,
-      auTitreDe: 'prefet_region',
-    });
-    await context.enableSuperAdmin();
-
-    await context.caller.demarches.pcaet.declarerInstruitHorsPlateforme(ref);
-
-    const apres = await listSaisines(ref.demarcheId);
-    expect(apres.find(({ id }) => id === saisineDreal.id)?.source).toBe(
-      'transmission'
-    );
-    expect(
-      await db.db
-        .select({ id: pcaetAvisTable.id })
-        .from(pcaetAvisTable)
-        .where(eq(pcaetAvisTable.demandeAvisId, saisineDreal.id))
-    ).toHaveLength(1);
   });
 });

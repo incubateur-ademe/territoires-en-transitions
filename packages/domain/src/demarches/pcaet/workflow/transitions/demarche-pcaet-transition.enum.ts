@@ -19,7 +19,7 @@ export const DemarchePcaetTransitionEnum = {
   PUBLIER: 'publier',
   PCAET_SUIVANT_ADOPTE: 'pcaet_suivant_adopte',
   DECLARER_INSTRUIT_HORS_PLATEFORME: 'declarer_instruit_hors_plateforme',
-  REMETTRE_EN_INSTRUCTION: 'remettre_en_instruction',
+  REMETTRE_EN_ELABORATION: 'remettre_en_elaboration',
 } as const;
 
 export type DemarchePcaetTransition =

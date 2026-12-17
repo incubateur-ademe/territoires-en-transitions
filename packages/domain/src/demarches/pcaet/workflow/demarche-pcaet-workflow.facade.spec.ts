@@ -65,13 +65,13 @@ describe('getRequiredGuards', () => {
     expect(getRequiredGuards('en_elaboration')).toEqual([
       'estPilote',
       'dossierComplet',
+      'estSuperAdmin',
     ]);
     // La collectivité n'agit plus ici : les sorties d'un dossier transmis sont
-    // constatées par le système, ou corrigées par un super admin.
+    // constatées par le système.
     expect(getRequiredGuards('transmis_pour_avis')).toEqual([
       'avisTousRendus',
       'delaiAvisEcoule',
-      'estSuperAdmin',
     ]);
     expect(getRequiredGuards('instruit')).toEqual([
       'estPilote',
@@ -172,34 +172,30 @@ describe('applyTransition', () => {
 
   it('réserve au super admin la bascule hors plateforme, dans les deux sens', () => {
     expect(
-      applyTransition(
-        'transmis_pour_avis',
-        'declarer_instruit_hors_plateforme',
-        { guardResults: { estSuperAdmin: true } }
-      )
+      applyTransition('en_elaboration', 'declarer_instruit_hors_plateforme', {
+        guardResults: { estSuperAdmin: true },
+      })
     ).toEqual({
       success: true,
       data: { toStatus: 'instruit_hors_plateforme' },
     });
     expect(
-      applyTransition('instruit_hors_plateforme', 'remettre_en_instruction', {
-        guardResults: { estSuperAdmin: true, dossierComplet: true },
+      applyTransition('instruit_hors_plateforme', 'remettre_en_elaboration', {
+        guardResults: { estSuperAdmin: true },
       })
-    ).toEqual({ success: true, data: { toStatus: 'transmis_pour_avis' } });
+    ).toEqual({ success: true, data: { toStatus: 'en_elaboration' } });
     expect(
-      applyTransition(
-        'transmis_pour_avis',
-        'declarer_instruit_hors_plateforme',
-        { guardResults: { estPilote: true, estSuperAdmin: false } }
-      )
+      applyTransition('en_elaboration', 'declarer_instruit_hors_plateforme', {
+        guardResults: { estPilote: true, estSuperAdmin: false },
+      })
     ).toEqual({
       success: false,
       error: 'GUARD_NOT_SATISFIED',
       blockedBy: ['estSuperAdmin'],
     });
-    // Aucun autre statut ne s'y prête.
+    // Un dossier transmis ne s'y prête pas : ses services ont été saisis.
     for (const status of [
-      'en_elaboration',
+      'transmis_pour_avis',
       'instruit',
       'publie',
       'archive',
@@ -208,7 +204,7 @@ describe('applyTransition', () => {
       expect(evaluation.declarer_instruit_hors_plateforme.reachable).toBe(
         false
       );
-      expect(evaluation.remettre_en_instruction.reachable).toBe(false);
+      expect(evaluation.remettre_en_elaboration.reachable).toBe(false);
     }
   });
 

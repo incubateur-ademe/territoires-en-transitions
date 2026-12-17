@@ -70,7 +70,7 @@ test.describe('Démarche PCAET - dépôt hors plateforme', () => {
     expect(rangDeliberation).toBeGreaterThan(rangDiagnostic);
   });
 
-  test('un super admin déclare hors plateforme un dossier transmis', async ({
+  test('un super admin déclare hors plateforme un dossier en élaboration', async ({
     collectivites,
     page,
   }) => {
@@ -82,11 +82,16 @@ test.describe('Démarche PCAET - dépôt hors plateforme', () => {
       },
     });
     const collectiviteId = collectivite.data.id;
-    await createDemarcheTransmise({ collectiviteId });
+    await createDemarcheTransmise({
+      collectiviteId,
+      status: 'en_elaboration',
+      titre: 'PCAET en élaboration e2e',
+      transmittedAt: null,
+    });
 
     await new DemarchePcaetPom(page).goto(collectiviteId);
-    const ligne = page.getByRole('row', { name: /PCAET transmis e2e/ });
-    await expect(ligne).toContainText('Transmis pour avis');
+    const ligne = page.getByRole('row', { name: /PCAET en élaboration e2e/ });
+    await expect(ligne).toContainText('En élaboration');
 
     await ligne.getByRole('button').last().click();
     await page
@@ -99,7 +104,7 @@ test.describe('Démarche PCAET - dépôt hors plateforme', () => {
     // La correction inverse est proposée à son tour, et elle seule.
     await ligne.getByRole('button').last().click();
     await expect(
-      page.getByRole('button', { name: 'Passer en « Transmis pour avis »' })
+      page.getByRole('button', { name: 'Passer en « En élaboration »' })
     ).toBeVisible();
     await expect(
       page.getByRole('button', {
