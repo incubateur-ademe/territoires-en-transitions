@@ -89,6 +89,12 @@ resource "scaleway_rdb_privilege" "mcp_reader" {
   database_name = module.postgres.database_name
   user_name     = scaleway_rdb_user.mcp_reader.name
   permission    = "readonly"
+
+  # Scaleway relit « custom » dès qu'une table est créée : sans quoi chaque
+  # plan reposerait « readonly » par-dessus les droits posés depuis.
+  lifecycle {
+    ignore_changes = [permission]
+  }
 }
 
 # Rôle des backends applicatifs (ANALYTICS_DATABASE_URL, par l'endpoint
@@ -117,6 +123,12 @@ resource "scaleway_rdb_privilege" "backend_reader" {
   database_name = module.postgres.database_name
   user_name     = scaleway_rdb_user.backend_reader.name
   permission    = "readonly"
+
+  # Scaleway relit « custom » dès qu'une table est créée : sans quoi chaque
+  # plan reposerait « readonly » par-dessus les droits posés depuis.
+  lifecycle {
+    ignore_changes = [permission]
+  }
 }
 
 # Rôle des scripts de calcul et de Streamlit : lecture, écriture et création
