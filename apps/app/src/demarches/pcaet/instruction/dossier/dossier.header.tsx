@@ -115,7 +115,7 @@ export const DossierInstructionHeader = ({
             <MetadataItem
               icon="check-line"
               label={appLabels.instructionDossierMetaInstruitLe}
-              hideSeparator
+              hideSeparator={!dossier.adoptedAt}
               value={getTextFormattedDate({ date: dossier.instruitLe })}
             />
           ) : (
@@ -123,7 +123,7 @@ export const DossierInstructionHeader = ({
               <MetadataItem
                 icon="time-line"
                 label={appLabels.instructionDossierMetaEcheance}
-                hideSeparator
+                hideSeparator={!dossier.adoptedAt}
                 tooltip={<EcheanceAvisInfo echeance={echeance} />}
                 value={
                   <span>
@@ -145,6 +145,14 @@ export const DossierInstructionHeader = ({
                 }
               />
             )
+          )}
+          {dossier.adoptedAt && (
+            <MetadataItem
+              icon="award-line"
+              label={appLabels.demarcheConsultationAdopteLe}
+              hideSeparator
+              value={getTextFormattedDate({ date: dossier.adoptedAt })}
+            />
           )}
           {dossier.isScotAec ? (
             <>

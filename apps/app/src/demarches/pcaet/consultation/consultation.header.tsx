@@ -50,7 +50,7 @@ export const ConsultationHeader = ({
         <DateModificationItem dateModification={demarche.modifiedAt} />
         {demarche.adoptedAt && (
           <MetadataItem
-            icon="check-line"
+            icon="award-line"
             label={appLabels.demarcheConsultationAdopteLe}
             value={getTextFormattedDate({ date: demarche.adoptedAt })}
           />

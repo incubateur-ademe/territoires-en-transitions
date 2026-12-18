@@ -115,7 +115,27 @@ describe('getDossierInstruction', () => {
     expect(dossier.createdAt).not.toBeNull();
     expect(dossier.modifiedAt).not.toBeNull();
     expect(dossier.launchedAt).toBeNull();
+    expect(dossier.adoptedAt).toBeNull();
     expect(dossier.pilotes).toEqual([]);
+  });
+
+  it("expose la date d'adoption du PCAET", async () => {
+    await db.db
+      .update(demarcheTable)
+      .set({ adoptedAt: '2026-11-11' })
+      .where(eq(demarcheTable.id, demarcheId));
+    onTestFinished(async () => {
+      await db.db
+        .update(demarcheTable)
+        .set({ adoptedAt: null })
+        .where(eq(demarcheTable.id, demarcheId));
+    });
+
+    const dossier = await router
+      .createCaller({ user: camille })
+      .demarches.pcaet.getDossierInstruction({ demandeAvisId });
+
+    expect(dossier.adoptedAt).toBe('2026-11-11');
   });
 
   it("expose l'état de l'instruction, pas seulement le statut du dossier", async () => {
