@@ -70,7 +70,9 @@ BUILD_DB_URL="$(printf '%s' "$STATS_DB_URL" \
 }
 
 PSQL=(psql -X -q -v ON_ERROR_STOP=1)
-export PGOPTIONS="-c client_min_messages=warning -c statement_timeout=0" PGCONNECT_TIMEOUT=10
+# search_path sans public : stats_writer peut y créer des objets
+# (stats-writer-access.sql), l'admin ne doit en résoudre aucun par mégarde.
+export PGOPTIONS="-c client_min_messages=warning -c statement_timeout=0 -c search_path=pg_catalog" PGCONNECT_TIMEOUT=10
 # Base de travail : search_path imposé par le client, plus fort qu'un
 # ALTER DATABASE … SET search_path posé par le SQL de l'export pour masquer une
 # fonction de pg_catalog.
