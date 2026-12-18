@@ -822,14 +822,30 @@ GRANT SELECT ON ALL TABLES IN SCHEMA public TO mcp_reader, backend_reader;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO stats_writer;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO stats_writer;
 
--- En stats_writer (stats_writer_private_connection_uri) : les tables qu'il créera
--- seront lisibles par le MCP et les backends.
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO mcp_reader, backend_reader;
 ```
 
+Ces `GRANT` rendent aux rôles leurs droits sur toutes les tables restaurées, qui reviennent
+à `tet_admin`. Puis, dans cet ordre, `make -C infra/data stats-writer-access` (VPN monté),
+à rejouer après chaque restauration : les deux étapes sont nécessaires.
+
+Les scripts de calcul recréent leurs tables à chaque passage (DROP puis CREATE), ce que
+seul le propriétaire peut faire :
+[`data/stats-writer-access.sql`](data/stats-writer-access.sql) donne à `stats_writer` la
+propriété des seules tables de sa liste, et rend `SELECT` au MCP et aux backends sur celles
+qu'il recréera. Une table de plus à recalculer s'ajoute à cette liste. Les autres restent à
+`tet_admin`. `CREATE` sur `public` vient de son privilège RDB `all` : le schéma appartient
+à `_rdb_superadmin`, `tet_admin` ne peut pas l'accorder.
+
+Contrepartie : `stats_writer` peut créer des objets dans `public`, et des schémas. Le script
+réduit donc à `pg_catalog` le `search_path` de `tet_admin` sur la base `stats`, pour
+qu'aucun nom non qualifié ne se résolve vers un objet posé par `stats_writer`. En admin sur
+cette base, préfixer chaque nom (`public.collectivite`, `\dt public.*`), et ne ni lire ni
+écrire dans une table de `stats_writer` : son propriétaire peut y poser un trigger ou une
+politique RLS, ou la remplacer par une vue, dont le code s'exécuterait avec les droits de
+l'admin. Pour consulter ces tables, se connecter en `mcp_reader`.
+
 Le rôle `metabase` n'a accès qu'à la base `metabase` : comme source de données, Metabase
-lit `stats` en `mcp_reader`. Vérifier avec `\dp`. Si les scripts doivent créer des tables et que `stats_writer` ne le
-peut pas, le dire avant de lui donner plus : c'est un choix de droits, pas un oubli.
+lit `stats` en `mcp_reader`. Vérifier avec `\dp`.
 
 ### Previews
 

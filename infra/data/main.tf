@@ -119,8 +119,8 @@ resource "scaleway_rdb_privilege" "backend_reader" {
   permission    = "readonly"
 }
 
-# Rôle des scripts de calcul et de Streamlit : lecture/écriture sur la base
-# de stats, sans les droits admin de l'instance. L'admin reste réservé aux
+# Rôle des scripts de calcul et de Streamlit : lecture, écriture et création
+# de tables sur la base de stats, sans les droits admin de l'instance. L'admin reste réservé aux
 # opérateurs et à la migration depuis Koyeb.
 resource "random_password" "stats_writer" {
   length           = 32
@@ -143,7 +143,17 @@ resource "scaleway_rdb_privilege" "stats_writer" {
   instance_id   = module.postgres.instance_id
   database_name = module.postgres.database_name
   user_name     = scaleway_rdb_user.stats_writer.name
-  permission    = "readwrite"
+  # « all » et non « readwrite » : les scripts recréent leurs tables, il leur
+  # faut CREATE sur public, que seule l'API peut accorder (le schéma est à
+  # _rdb_superadmin). Il donne aussi le droit de créer des schémas.
+  permission = "all"
+
+  # Scaleway relit « custom » dès que les droits changent (tables créées
+  # ensuite, stats-writer-access.sql) : sans quoi chaque plan reposerait
+  # « all ». Pour le reposer exprès : apply -replace de cette ressource.
+  lifecycle {
+    ignore_changes = [permission]
+  }
 }
 
 # Base applicative de Metabase (ses dashboards, utilisateurs, requêtes

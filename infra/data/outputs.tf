@@ -42,6 +42,16 @@ output "pg_private_endpoint_ip" {
   value       = module.postgres.private_endpoint_ip
 }
 
+output "pg_private_endpoint_port" {
+  description = "Port du Postgres stats sur l'endpoint privé."
+  value       = module.postgres.private_endpoint_port
+}
+
+output "pg_database_name" {
+  description = "Nom de la base de stats."
+  value       = module.postgres.database_name
+}
+
 output "pg_admin_user" {
   description = "Nom de l'utilisateur admin Postgres stats."
   value       = module.postgres.admin_user_name
