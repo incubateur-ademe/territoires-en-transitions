@@ -9,7 +9,9 @@ export const FiltersButtonMenu = () => {
   return (
     <FiltersGenericButtonMenu
       activeFiltersCount={activeFiltersCount}
-      menuClassName="max-w-3xl"
+      // largeur fixe : sinon le menu suit son contenu et change de taille
+      // quand un groupe se déplie
+      menuClassName="md:w-[44rem] max-w-[calc(100vw-2rem)]"
     >
       <ToutesLesFichesFiltersForm
         filters={filters}

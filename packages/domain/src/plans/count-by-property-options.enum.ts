@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { cibleEnumSchema } from './fiches/cible.enum.schema';
 import { prioriteEnumSchema } from './fiches/priorite.enum.schema';
+import { secteurReglementaireEnumValues } from './fiches/secteur-reglementaire.enum.schema';
 import { statutEnumSchema } from './fiches/statut.enum.schema';
 
 // Budget schemas - simplified versions for count-by
@@ -36,6 +37,10 @@ export const ficheActionForCountBySchema = z.object({
     .nullable()
     .describe('Action se répète tous les ans'),
   cibles: z.array(cibleEnumSchema).nullable().describe('Cibles'),
+  secteursReglementaires: z
+    .array(z.enum(secteurReglementaireEnumValues))
+    .nullable()
+    .describe('Secteurs réglementaires'),
   statut: z.nullable(statutEnumSchema).describe('Statut'),
   priorite: z.nullable(prioriteEnumSchema).describe('Priorité'),
   partenaires: z

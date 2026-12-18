@@ -19,7 +19,7 @@ import {
 import { groupBy } from 'es-toolkit';
 import { GetPlanError } from '../../get-plan/get-plan.errors';
 import { ListSuiviPlanFichesService } from '../list-suivi-plan-fiches.service';
-import { withSousAxes } from '../with-sous-axes';
+import { expandSousAxeIds } from '../expand-sous-axe-ids';
 import { GetIndicateursObjectifsInput } from './get-indicateurs-objectifs.input';
 import {
   DepotDuPlan,
@@ -61,7 +61,7 @@ export class GetIndicateursObjectifsService {
     // seuls les axes de ce plan comptent : un identifiant d'un autre plan est ignoré
     const axeIdsDuPlan = new Set([plan.id, ...plan.axes.map((axe) => axe.id)]);
     const axeIdsScope = input.axeIds?.length
-      ? withSousAxes(
+      ? expandSousAxeIds(
           plan,
           input.axeIds.filter((id) => axeIdsDuPlan.has(id))
         )

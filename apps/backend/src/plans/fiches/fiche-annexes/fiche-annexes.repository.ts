@@ -1,14 +1,16 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { excludeConfidentielRow } from '@tet/backend/collectivites/documents/confidentiel.utils';
 import { buildFilesizeSql } from '@tet/backend/collectivites/documents/file-info.utils';
 import { annexeTable } from '@tet/backend/collectivites/documents/models/annexe.table';
 import { bibliothequeFichierTable } from '@tet/backend/collectivites/documents/models/bibliotheque-fichier.table';
 import { storageObjectTable } from '@tet/backend/collectivites/documents/models/storage-object.table';
 import { collectiviteBucketTable } from '@tet/backend/collectivites/shared/models/collectivite-bucket.table';
+import { ficheActionTable } from '@tet/backend/plans/fiches/shared/models/fiche-action.table';
 import { createdByNom, dcpTable } from '@tet/backend/users/models/dcp.table';
 import { sqlToDateTimeISO } from '@tet/backend/utils/column.utils';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import type { StoredDocumentHash } from '@tet/domain/collectivites';
-import { and, asc, eq, inArray, isNull, or, SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, SQL, sql } from 'drizzle-orm';
 
 export type AnnexeListRow = {
   fichierId: number | null;
@@ -26,6 +28,47 @@ export type AnnexeListRow = {
   filesize: number | null;
 };
 
+/**
+ * Annexes visibles depuis la collectivité consultée, dans l'onglet Documents
+ * comme dans le filtre « documents liés » des fiches : celles de la
+ * collectivité, sur une fiche dont elle est propriétaire (une fiche partagée
+ * ne montre aucun document aux autres collectivités), sans les fichiers
+ * confidentiels si l'utilisateur ne peut pas les lire.
+ *
+ * La requête doit joindre `bibliothequeFichierTable` sur `annexe.fichier_id`.
+ * Le droit de lire les documents de la collectivité reste à vérifier par
+ * l'appelant.
+ */
+export function getVisibleAnnexesCondition({
+  collectiviteId,
+  canReadConfidentiel,
+}: {
+  /** `null` : lectures internes, sans collectivité consultée */
+  collectiviteId: number | null;
+  canReadConfidentiel: boolean;
+}): SQL | undefined {
+  return and(
+    collectiviteId === null
+      ? undefined
+      : and(
+          eq(annexeTable.collectiviteId, collectiviteId),
+          // sous-requête non corrélée : `fiche_action` y désigne la table
+          // interne, même dans une requête externe sur `fiche_action`
+          sql`${annexeTable.ficheId} in (select ${
+            ficheActionTable.id
+          } from ${ficheActionTable} where ${eq(
+            ficheActionTable.collectiviteId,
+            collectiviteId
+          )})`
+        ),
+    excludeConfidentielRow({
+      fichierIdColumn: annexeTable.fichierId,
+      confidentielColumn: bibliothequeFichierTable.confidentiel,
+      canReadConfidentiel,
+    })
+  );
+}
+
 @Injectable()
 export class FicheAnnexesRepository {
   private readonly logger = new Logger(FicheAnnexesRepository.name);
@@ -38,19 +81,9 @@ export class FicheAnnexesRepository {
     canReadConfidentiel: boolean
   ): Promise<AnnexeListRow[]> {
     const conditions: (SQL | undefined)[] = [
-      eq(annexeTable.collectiviteId, collectiviteId),
       inArray(annexeTable.ficheId, ficheIds),
+      getVisibleAnnexesCondition({ collectiviteId, canReadConfidentiel }),
     ];
-
-    // exclut les fichiers confidentiels si l'utilisateur n'a pas le droit
-    if (!canReadConfidentiel) {
-      conditions.push(
-        or(
-          isNull(bibliothequeFichierTable.confidentiel),
-          eq(bibliothequeFichierTable.confidentiel, false)
-        )
-      );
-    }
 
     return this.databaseService.db
       .select({

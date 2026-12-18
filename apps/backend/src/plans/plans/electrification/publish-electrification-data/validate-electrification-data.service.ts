@@ -24,7 +24,7 @@ type ValidatedData =
   | { kind: 'catalogue'; data: ElectrificationConfig }
   | { kind: 'laureats'; data: ElectrificationLaureatsConfig };
 
-/** Contrôles communs aux publications administratives et au workflow Grist. */
+/** Contrôles communs aux publications administratives et à la synchronisation Grist. */
 @Injectable()
 export class ValidateElectrificationDataService {
   constructor(private readonly database: DatabaseService) {}

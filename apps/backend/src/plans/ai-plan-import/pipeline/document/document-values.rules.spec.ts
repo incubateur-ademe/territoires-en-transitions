@@ -19,6 +19,48 @@ const extracted = (
 });
 
 describe('DocumentValues', () => {
+  it('distingue les listes des noms composés sans déduire une absence du texte', () => {
+    const names = (text: string) =>
+      DocumentValues.names(DocumentValues.nameGroups(text));
+    expect(
+      names(
+        '"Agence, antenne Nord", DDT (eau, forêt) ; -\n• /\n• ADEME / Région / Communes\n- Ademe'
+      )
+    ).toEqual([
+      '"Agence, antenne Nord"',
+      'DDT (eau, forêt)',
+      'ADEME',
+      'Région',
+      'Communes',
+    ]);
+    const direction =
+      "Direction régionale de l'environnement, de l'aménagement et du logement";
+    expect(names(direction)).toEqual([direction]);
+    expect(names('NC')).toEqual(['NC']);
+    expect(
+      DocumentValues.names(
+        DocumentValues.nameGroups('ADEME,\nRégion / \nCommunes', 'pdf')
+      )
+    ).toEqual(['ADEME', 'Région', 'Communes']);
+  });
+
+  it('refuse de masquer un sigle, une valeur ou un nom composé', () => {
+    for (const quote of ['NC', 'Réseau 31', 'Non', 'Agence, Région']) {
+      expect(
+        DocumentValues.hasNameEvidence([quote], [{ quote, status: 'absent' }])
+      ).toBe(false);
+    }
+    expect(
+      DocumentValues.hasNameEvidence(
+        ['DDT (Eau, Forêt)'],
+        [
+          { quote: 'DDT (Eau', status: 'name' },
+          { quote: 'Forêt)', status: 'name' },
+        ]
+      )
+    ).toBe(false);
+  });
+
   it('conserve les occurrences distinctes et permet une année commune', () => {
     const text = 'En 2030, 2030 bâtiments et 2 écoles';
     expect(DocumentValues.numbers(text)).toEqual([

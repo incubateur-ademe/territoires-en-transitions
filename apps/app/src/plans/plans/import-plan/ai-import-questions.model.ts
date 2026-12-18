@@ -23,12 +23,16 @@ export type ImportChoices = { [K in ImportDoubtKind]?: ChoiceOf<K> };
 /** Ce qu'obtient l'utilisateur qui continue sans rien changer. */
 export const proposedChoiceOf = (doubt: ImportDoubt): ImportChoice => {
   switch (doubt.kind) {
+    case 'document-corrections':
+      return { kind: doubt.kind, answers: [] };
     case 'action-level':
       return { kind: 'action-level', actionLevel: doubt.proposed };
     case 'theme-grouping':
       return { kind: 'theme-grouping', grouping: doubt.proposed };
     case 'actions-without-fiche':
       return { kind: 'actions-without-fiche', actions: doubt.proposed };
+    case 'plan-structure':
+      return { kind: 'plan-structure', structure: doubt.proposed };
   }
 };
 
@@ -79,3 +83,20 @@ export const answerTrackingProperties = (
     }),
   };
 };
+
+export const correctionsComplete = (
+  doubt: DoubtOf<'document-corrections'>,
+  choice?: ChoiceOf<'document-corrections'>
+) =>
+  doubt.items.every((item) => {
+    const answer = choice?.answers.find((a) => a.id === item.id);
+    if (!answer || answer.kind !== item.kind) return false;
+    if (answer.kind === 'dates') {
+      const dates = answer.dates;
+      return (
+        dates === null ||
+        Boolean(dates.start && dates.end && dates.start <= dates.end)
+      );
+    }
+    return Boolean(answer.value.trim());
+  });

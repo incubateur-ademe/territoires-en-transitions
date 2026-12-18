@@ -7,6 +7,7 @@ import type { WorkflowGuardResults } from '../../../../utils/workflow/workflow.t
  *
  * - `estPilote` : l'utilisateur est pilote de la démarche (fallback : si la
  *   démarche n'a aucun pilote à compte utilisateur, tout éditeur est autorisé).
+ * - `estSuperAdmin` : l'utilisateur a activé son mode super admin.
  * - `dossierComplet` : pièces amont requises couvertes, lignes requises du
  *   diagnostic renseignées et programme d'actions rattaché, vérifié, avec les
  *   secteurs réglementaires de chaque action renseignés. Sur un dossier
@@ -27,6 +28,7 @@ import type { WorkflowGuardResults } from '../../../../utils/workflow/workflow.t
  */
 export type DemarchePcaetGuardId =
   | 'estPilote'
+  | 'estSuperAdmin'
   | 'dossierComplet'
   | 'avisTousRendus'
   | 'delaiAvisEcoule'

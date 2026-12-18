@@ -36,6 +36,12 @@ import {
   SplitButton,
 } from '@tet/ui';
 import { useState } from 'react';
+import {
+  CORRECTIONS_STATUT,
+  CORRECTIONS_STATUT_TRANSITIONS,
+  CorrigerStatutModal,
+  type CorrectionStatut,
+} from './corriger-statut.modal';
 
 type Demarche = RouterOutput['demarches']['pcaet']['list'][number];
 
@@ -53,6 +59,8 @@ export const DemarchePcaetActionsButton = ({
   // Publier depuis la liste engage autant que depuis le dossier : même
   // confirmation, et même saisie de la date d'adoption.
   const [isPublicationOuverte, setIsPublicationOuverte] = useState(false);
+  const [correctionStatut, setCorrectionStatut] =
+    useState<CorrectionStatut | null>(null);
   const { mutate: deleteDemarche } = useDeleteDemarchePcaet();
   const { isSuperAdminRoleEnabled } = useSuperAdminMode();
   const simulerAvis = useSimulerAvisDemo();
@@ -106,6 +114,18 @@ export const DemarchePcaetActionsButton = ({
         ]
       : [];
 
+  // `reachable` et non `enabled` : sur un dossier incomplet, l'entrée reste
+  // visible et le serveur dit ce qui manque.
+  const correctionStatutActions: MenuAction[] = isSuperAdminRoleEnabled
+    ? CORRECTIONS_STATUT_TRANSITIONS.filter(
+        (correction) => demarche.transitions[correction].reachable
+      ).map((correction) => ({
+        label: CORRECTIONS_STATUT[correction].label,
+        icon: 'arrow-left-right-line',
+        onClick: () => setCorrectionStatut(correction),
+      }))
+    : [];
+
   const menuActions: MenuAction[] = [
     // Les guards sont évalués côté serveur : le menu ne fait que suivre.
     ...transitionAction('publier', () => {
@@ -113,6 +133,7 @@ export const DemarchePcaetActionsButton = ({
       setIsPublicationOuverte(true);
     }),
     ...demoInstructionActions,
+    ...correctionStatutActions,
     ...(canDeleteDemarchePcaet(demarche, {
       isSuperAdmin: isSuperAdminRoleEnabled,
     })
@@ -159,6 +180,13 @@ export const DemarchePcaetActionsButton = ({
             publierModale.onClose();
             setIsPublicationOuverte(false);
           }}
+        />
+      )}
+      {correctionStatut && (
+        <CorrigerStatutModal
+          correction={correctionStatut}
+          demarche={demarche}
+          onClose={() => setCorrectionStatut(null)}
         />
       )}
       {isDeleteModalOpen && (

@@ -14,6 +14,7 @@ export const electrificationGristFields = {
     Titre: text,
     Code_signe: text,
     Parametre_signe: text,
+    Libelles_annexe: z.string().nullish(),
   }),
   Sous_axes: z.object({ Numero: text, Titre: text, Axe: id }),
   Actions: z.object({

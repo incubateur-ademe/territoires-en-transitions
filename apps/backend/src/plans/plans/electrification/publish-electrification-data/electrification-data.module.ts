@@ -1,5 +1,6 @@
 import { IndicateurReferenceExterneRepository } from '@tet/backend/indicateurs/indicateur/indicateur-reference-externe.repository';
 import { Module } from '@nestjs/common';
+import { ProgrammeDataRepository } from '../../publish-programme-data/programme-data.repository';
 import { ElectrificationDataService } from './electrification-data.service';
 import { PublishElectrificationDataRouter } from './publish-electrification-data.router';
 import { PublishElectrificationDataService } from './publish-electrification-data.service';
@@ -12,6 +13,7 @@ import { ReadElectrificationLaureatsService } from './sources/read-electrificati
 @Module({
   providers: [
     IndicateurReferenceExterneRepository,
+    ProgrammeDataRepository,
     ElectrificationDataService,
     ReadGristService,
     PrepareElectrificationDataService,

@@ -52,8 +52,8 @@ export const utilisateursAndEntityLabels = {
     one: 'Personne élue',
     other: 'Personnes élues',
   }),
-  personneElueSelectOrCreatePlaceholder:
-    'Sélectionner ou créer une personne élue',
+  personneElueSelectOrCreatePlaceholder: (isEditionAllowed: boolean) =>
+    `Sélectionner ${isEditionAllowed ? 'ou créer ' : ''}une personne élue`,
   personneElueSelectPlaceholder: 'Sélectionner une personne élue',
   personneElueEditer: 'Éditer la personne élue',
   personneElueAjouter: 'Ajouter une personne élue',
@@ -111,9 +111,11 @@ export const utilisateursAndEntityLabels = {
   // Page de consentement OAuth (connecteurs MCP : Claude.ai, Claude Desktop…)
   oauthConsentTitre: "Autoriser l'accès à Territoires en Transitions",
   oauthConsentDescription: (clientName: string) =>
-    `${clientName} demande à interroger les données analytiques de Territoires en Transitions en votre nom.`,
+    `${clientName} demande à agir en votre nom sur Territoires en Transitions, avec tous les droits de votre compte.`,
   oauthConsentReserveEquipe:
-    "Cet accès est réservé à l'équipe : il ne fonctionnera qu'avec un compte support.",
+    "Réservé à l'équipe. N'autorisez que si vous venez de connecter vous-même cet outil, et vérifiez l'adresse de redirection ci-dessous.",
+  oauthConsentInterdit:
+    "Cet accès est réservé à l'équipe Territoires en Transitions : votre compte ne peut rien autoriser ici. Si quelqu'un vous a envoyé ce lien, ignorez-le.",
   oauthConsentRedirection: (redirectUri: string) =>
     `Après votre choix, vous serez redirigé vers ${redirectUri}.`,
   oauthConsentCompte: (email: string) => `Connecté en tant que ${email}.`,

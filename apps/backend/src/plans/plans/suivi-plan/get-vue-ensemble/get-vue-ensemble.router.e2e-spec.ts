@@ -3,6 +3,7 @@ import {
   addTestCollectivite,
   addTestCollectiviteAndUser,
 } from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
+import { ficheActionSecteurAttributionTable } from '@tet/backend/plans/fiches/fiche-secteurs/fiche-action-secteur-attribution.table';
 import {
   getAuthUserFromUserCredentials,
   getTestApp,
@@ -12,7 +13,12 @@ import {
 import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
 import { addTestUser } from '@tet/backend/users/users/users.test-fixture';
 import { TrpcRouter } from '@tet/backend/utils/trpc/trpc.router';
-import { Statut, StatutEnum } from '@tet/domain/plans';
+import {
+  OrigineSecteursEnum,
+  SecteurReglementaire,
+  Statut,
+  StatutEnum,
+} from '@tet/domain/plans';
 import { CollectiviteRole } from '@tet/domain/users';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -133,16 +139,27 @@ describe('Suivi du plan : vue d’ensemble', () => {
       jauge: 80,
       restreint: true,
     });
+    await db.db.insert(ficheActionSecteurAttributionTable).values({
+      ficheId: ficheEnCours,
+      secteurs: ['agriculture'],
+      origine: OrigineSecteursEnum.MANUELLE,
+    });
 
     return async () => {
       await app.close();
     };
   });
 
-  const getVueEnsemble = (user: AuthenticatedUser, thematiqueIds?: number[]) =>
-    router
-      .createCaller({ user })
-      .plans.suivi.getVueEnsemble({ planId, thematiqueIds });
+  const getVueEnsemble = (
+    user: AuthenticatedUser,
+    thematiqueIds?: number[],
+    secteursReglementaires?: SecteurReglementaire[]
+  ) =>
+    router.createCaller({ user }).plans.suivi.getVueEnsemble({
+      planId,
+      thematiqueIds,
+      filters: { secteursReglementaires },
+    });
 
   const countOf = (
     repartition: { statut: Statut | null; count: number }[],
@@ -178,6 +195,17 @@ describe('Suivi du plan : vue d’ensemble', () => {
     expect(vue.avancement).toBe(40);
     expect(vue.enCoursSansAvancement).toBe(1);
     expect(countOf(vue.repartitionParStatut, StatutEnum.EN_COURS)).toBe(3);
+  });
+
+  it('ne retient que les fiches portant un des secteurs réglementaires choisis', async () => {
+    const vue = await getVueEnsemble(admin, undefined, [
+      'agriculture',
+      'tertiaire',
+    ]);
+
+    expect(vue.total).toBe(1);
+    expect(vue.avancement).toBe(40);
+    expect(countOf(vue.repartitionParStatut, StatutEnum.EN_COURS)).toBe(1);
   });
 
   it('exclut la fiche restreinte pour qui ne peut pas la voir', async () => {

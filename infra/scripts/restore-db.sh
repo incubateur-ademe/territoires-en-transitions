@@ -20,7 +20,7 @@
 # Ordre (les FK de public pointent vers la clé primaire d'auth.users, les
 # triggers d'auth.users appellent des fonctions des schémas applicatifs) :
 #   1. préparation : la base repart de zéro (schémas du dump supprimés, public
-#      vidé), 001 / 002 ;
+#      vidé), 001 / 002, rôle tet_team sans droits ;
 #   2. auth, définitions et données, en supabase_auth_admin, puis anonymisé
 #      (preprod) ;
 #   3. le reste, définitions et données, en tet_admin, puis clean_data.sql
@@ -28,7 +28,7 @@
 #   4. auth, index, contraintes et triggers, en supabase_auth_admin ;
 #   5. le reste, index, contraintes et triggers, puis rafraîchissement des
 #      vues matérialisées ;
-#   6. 003 (schéma storage), contrôles.
+#   6. 003 (schéma storage), team-access.sql, contrôles.
 #
 # Le dump est pris en --no-acl : aucun GRANT n'est restauré. Le backend se
 # connecte en tet_admin, propriétaire de tout ; Storage a les siens par 003 ;
@@ -60,7 +60,7 @@ case "$-" in *x*)
   ;;
 esac
 
-for bin in psql pg_restore terraform awk; do
+for bin in psql pg_restore terraform awk jq; do
   command -v "$bin" >/dev/null 2>&1 || {
     echo "✗ '$bin' requis mais introuvable." >&2
     exit 1
@@ -119,6 +119,9 @@ PGPORT="${PGPORT:-$(terraform -chdir="$_tf" output -raw pg_private_endpoint_port
 PGDATABASE="$(terraform -chdir="$_tf" output -raw pg_database_name)"
 PGUSER="$(terraform -chdir="$_tf" output -raw pg_admin_user)"
 PGPASSWORD="$(terraform -chdir="$_tf" output -raw pg_admin_password)"
+# Utilisateurs personnels, rattachés à tet_team à la fin (étape 6). Lus ici
+# pour échouer avant la restauration plutôt qu'après.
+_membres="$(terraform -chdir="$_tf" output -json pg_personal_users | jq -r 'join(",")')"
 # TLS vérifié par la CA de la RDB avant d'envoyer le mot de passe admin.
 # verify-ca et pas verify-full : l'hôte est une IP privée (ou le tunnel local),
 # absente du certificat. Même choix que supabase-api (GOTRUE_DB_DATABASE_URL).
@@ -368,6 +371,20 @@ GRANT USAGE ON SCHEMA extensions TO PUBLIC;
 SQL
 "${PSQL[@]}" -f "$_sql/001-bootstrap-auth-roles.sql" >>"$_log"
 "${PSQL[@]}" -f "$_sql/002-bootstrap-supabase-roles.sql" >>"$_log"
+# Avant le dump : ses politiques RLS nomment tet_team, absent d'une instance
+# neuve. Ses droits ne viennent qu'à l'étape 6, contrôle compris : une
+# restauration interrompue ne lui ouvre rien, même si une ancienne passe avait
+# laissé des privilèges par défaut.
+"${PSQL[@]}" >>"$_log" <<'SQL'
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tet_team') THEN
+    CREATE ROLE tet_team NOLOGIN;
+  END IF;
+END $$;
+ALTER DEFAULT PRIVILEGES REVOKE ALL ON SCHEMAS FROM tet_team;
+ALTER DEFAULT PRIVILEGES REVOKE ALL ON TABLES FROM tet_team;
+ALTER DEFAULT PRIVILEGES REVOKE ALL ON SEQUENCES FROM tet_team;
+SQL
 
 # Sur Supabase, extensions est dans le search_path : les corps de fonctions y
 # appellent unaccent() ou similarity() sans préfixe. Pas d'ALTER DATABASE
@@ -458,6 +475,10 @@ done < <(awk '/^[0-9]/ { print $7, $8 }' "$_work/mvdata.toc")
 # --- 6. Storage, contrôles ---
 echo "→ Schéma storage (003)…"
 "${PSQL[@]}" -f "$_sql/003-bootstrap-storage.sql" >>"$_log"
+# Droits et politiques de tet_team sur les tables du dump, contrôle des
+# secrets, et appartenance des utilisateurs personnels : sur une instance
+# neuve, Terraform les a recréés sans les rattacher à tet_team.
+"${PSQL[@]}" -v membres="$_membres" -f "$_root/infra/modules/postgres/team-access.sql" >>"$_log"
 
 echo "→ Contrôles…"
 _fail=0

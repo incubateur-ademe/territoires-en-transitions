@@ -110,3 +110,13 @@ variable "public_endpoint_enabled" {
     error_message = "public_endpoint_enabled exige public_allowed_cidrs : sans ACL, l'endpoint serait ouvert à tous."
   }
 }
+
+variable "personal_users" {
+  description = "Utilisateurs Postgres personnels, un par membre de l'équipe (prenom_nom) : lecture et écriture sur les données de l'application, sans auth ni storage ni droits d'admin. Ces droits viennent de team-access.sql, à lancer après l'apply (make team-access)."
+  type        = set(string)
+  default     = []
+  validation {
+    condition     = alltrue([for u in var.personal_users : can(regex("^[a-z]+(_[a-z]+)+$", u))])
+    error_message = "personal_users : prenom_nom en minuscules sans accents (ex. gael_servaud)."
+  }
+}

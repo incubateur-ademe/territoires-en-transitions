@@ -129,7 +129,7 @@ const CHUNK_OVERLAP_TOKENS = 1_500;
  */
 export const MAX_DOCUMENT_CHUNKS = 10;
 /** Même garde-fou pour la stratégie segmentée, à la maille de la fiche. */
-export const MAX_DOCUMENT_UNITS = 300;
+export const MAX_DOCUMENT_UNITS = 400;
 /**
  * Les vérifications relisent des fenêtres d'unités adjacentes : elles n'ont
  * pas besoin de la finesse d'une fiche, et un appel par fiche coûterait cher.
@@ -401,6 +401,7 @@ export const runImportPipeline = async (
         const result = await scoutUnits(llm, {
           units: state.units as DocumentUnit[],
           themeGrouping: readingChoices?.themeGrouping,
+          planStructureAnswered: readingChoices?.planStructure !== undefined,
           actionsWithoutFiche: readingChoices?.actionsWithoutFiche,
           readingStats: state.readingStats,
           actionsReadByCode: actions.length,

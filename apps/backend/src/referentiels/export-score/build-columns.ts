@@ -133,8 +133,8 @@ const POTENTIEL_MAX_COLUMN: Column = {
 const ADAPTATION_NIVEAU_TO_LABEL: Partial<
   Record<ActionAdaptationNiveau, string>
 > = {
-  [ActionAdaptationNiveauEnum.EXPOSITION_FORTE]: 'Exposition forte',
-  [ActionAdaptationNiveauEnum.EXPOSITION_PARTIELLE]: 'Exposition partielle',
+  [ActionAdaptationNiveauEnum.EXPOSITION_FORTE]: 'Enjeu fort',
+  [ActionAdaptationNiveauEnum.EXPOSITION_PARTIELLE]: 'Enjeu partiel',
 };
 
 const LABEL_TO_NOM: Record<ReferentielLabel, string> = {

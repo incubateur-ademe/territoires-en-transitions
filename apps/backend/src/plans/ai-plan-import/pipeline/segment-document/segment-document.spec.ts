@@ -1983,3 +1983,96 @@ describe('titre explicite : ce qui ne passe pas à la ligne', () => {
     }
   );
 });
+
+describe('plan dont les axes se nomment autrement', () => {
+  const RUBRIQUES = ['PROGRAMMATION 2027–2032', 'BUDGET DE LA PRIORITÉ'];
+  const priorites = ['Mobilités durables', 'Logements économes', 'Énergie'];
+
+  const pagesDe = (nom: string) => {
+    let y = 0;
+    let previousSize = 0;
+    const line = (text: string, fontSize: number) => {
+      y += Math.max(fontSize, previousSize) * 1.2;
+      previousSize = fontSize;
+      return { text, fontSize, y };
+    };
+    const corps = (n: number) =>
+      Array.from({ length: n }, (_, index) =>
+        line(`Un paragraphe de corps de texte ordinaire, ligne ${index}.`, 8)
+      );
+    const sommaire = [
+      line('SOMMAIRE', 20),
+      ...priorites.map((titre, axe) =>
+        line(`${nom} ${axe + 1} – ${titre}`, 12)
+      ),
+      line(`Fiche 1.1 – Sous-axe 1.1 . . . . . . . . . . . . . 5`, 12),
+    ];
+    const contenu = priorites.flatMap((_, axe) => [
+      [
+        line(`${nom.toUpperCase()} ${axe + 1}`, 11),
+        ...corps(2),
+        ...RUBRIQUES.map((rubrique) => line(rubrique, 12)),
+        ...corps(2),
+      ],
+      ...[1, 2].map((sousAxe) => [
+        line(`${axe + 1}.${sousAxe} Réduire la dépendance à la`, 22),
+        line(`voiture ${axe + 1}.${sousAxe}`, 22),
+        ...corps(3),
+        line('MESURES OPÉRATIONNELLES', 8),
+        ...[1, 2].flatMap((mesure) => [
+          line(
+            `MESURE ${axe + 1}.${sousAxe}.${mesure} | Accompagner ${
+              mesure === 2 ? 'les acteurs du territoire '.repeat(5) : ''
+            }la mesure`,
+            8
+          ),
+          ...corps(3),
+        ]),
+        line('PARAMÈTRES DE MISE EN ŒUVRE', 8),
+        ...corps(2),
+      ]),
+    ]);
+    return [sommaire, ...contenu].map((lines, index) =>
+      buildPage(index, lines)
+    );
+  };
+
+  it.each(['Priorité', 'Orientation', 'Défi', 'Ambition'])(
+    'range chaque mesure sous sa « %s » et son sous-axe numéroté, jamais sous une rubrique',
+    (nom) => {
+      const fiches = segmentDocument(buildDocument('pdf', pagesDe(nom))).filter(
+        ({ kind }) => kind === 'fiche'
+      );
+
+      expect(fiches.map(({ headingPath }) => headingPath)).toEqual(
+        priorites.flatMap((titre, axe) =>
+          [1, 1, 2, 2].map((sousAxe) => [
+            `${axe + 1} ${titre}`,
+            `${axe + 1}.${sousAxe} Réduire la dépendance à la voiture ${
+              axe + 1
+            }.${sousAxe}`,
+          ])
+        )
+      );
+      expect(fiches[0].title).toBe('1.1.1 Accompagner la mesure');
+    }
+  );
+
+  it('laisse une orientation numérotée sous les axes que le document nomme', () => {
+    const headings = detectHeadings([
+      buildPage(0, [
+        { text: 'Axe 1 : Bâtiments' },
+        { text: 'Orientation 1 : Rénover' },
+        { text: 'Action 1.1 : Isoler' },
+        { text: 'Orientation 2 : Construire' },
+        { text: 'Action 2.1 : Bâtir' },
+      ]),
+    ]);
+
+    expect(
+      headings
+        .filter(({ match }) => match.kind === 'orientation')
+        .map(({ match }) => match.level)
+    ).toEqual([2, 2]);
+  });
+});

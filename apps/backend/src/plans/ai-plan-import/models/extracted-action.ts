@@ -32,7 +32,7 @@ export const extractedActionSchema = z.object({
    * `axe` et `sousAxe` en reprennent les deux premiers segments.
    */
   cheminAxes: z.array(z.string()).optional(),
-  /** Action construite depuis un tableur : épinglée, le modèle n'y touche pas. */
+  /** Action du tableur épinglée à sa source et à sa position dans le plan. */
   sourceTableur: sourceTableurSchema.optional(),
   titre: z.string(),
   description: z.string().nullable(),

@@ -3,7 +3,11 @@ import { useState } from 'react';
 import { action } from 'storybook/actions';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { StoryWrapper } from '../../storybook/story.wrapper';
-import { BadgeFilters, FilterCategory } from './index';
+import { BadgeFilters, FilterCategory, FilterValueWithLabel } from './index';
+
+/** Filtres dont la valeur est aussi le libellé */
+const toFilters = (...labels: string[]): FilterValueWithLabel[] =>
+  labels.map((label) => ({ value: label, label }));
 
 // Define typed category keys for better type safety
 type TaskFilterKeys = 'status' | 'priority' | 'category' | 'assignee';
@@ -31,17 +35,17 @@ const sampleFilterCategories: FilterCategory<TaskFilterKeys>[] = [
   {
     key: 'status',
     title: 'Statut',
-    selectedFilters: ['En cours', 'Terminé', 'En attente'],
+    selectedFilters: toFilters('En cours', 'Terminé', 'En attente'),
   },
   {
     key: 'priority',
     title: 'Priorité',
-    selectedFilters: ['Haute', 'Moyenne'],
+    selectedFilters: toFilters('Haute', 'Moyenne'),
   },
   {
     key: 'category',
     title: 'Catégorie',
-    selectedFilters: ['Développement', 'Design', 'Marketing'],
+    selectedFilters: toFilters('Développement', 'Design', 'Marketing'),
   },
   {
     key: 'assignee',
@@ -69,7 +73,7 @@ const InteractiveBadgeFilters = () => {
             ? {
                 ...category,
                 selectedFilters: category.selectedFilters.filter(
-                  (f) => f !== valueToDelete
+                  (f) => f.value !== valueToDelete
                 ),
               }
             : category
@@ -167,19 +171,23 @@ export const ReadonlyCollapsed: Story = {
       {
         key: 'pilotes',
         title: 'Personne pilote',
-        selectedFilters: ['Camille Martin'],
+        selectedFilters: toFilters('Camille Martin'),
         readonly: true,
       },
       {
         key: 'plans',
         title: 'Plans',
-        selectedFilters: ['Plan climat', 'Plan mobilité', 'Plan biodiversité'],
+        selectedFilters: toFilters(
+          'Plan climat',
+          'Plan mobilité',
+          'Plan biodiversité'
+        ),
         readonly: true,
       },
       {
         key: 'statuts',
         title: 'Statut',
-        selectedFilters: ['Bloqué', 'En pause', 'En retard'],
+        selectedFilters: toFilters('Bloqué', 'En pause', 'En retard'),
         readonly: true,
       },
     ],
@@ -237,7 +245,7 @@ export const NonInteractiveExamples: Story = {
             {
               key: 'priority',
               title: 'Priority',
-              selectedFilters: ['High'],
+              selectedFilters: toFilters('High'),
             },
           ]}
           onDeleteFilterValue={action('onDeleteFilterValue')}
@@ -255,12 +263,12 @@ export const NonInteractiveExamples: Story = {
             {
               key: 'priority',
               title: 'Priority',
-              selectedFilters: ['High', 'Low'],
+              selectedFilters: toFilters('High', 'Low'),
             },
             {
               key: 'status',
               title: 'Status',
-              selectedFilters: ['En cours', 'En attente'],
+              selectedFilters: toFilters('En cours', 'En attente'),
             },
           ]}
           onDeleteFilterValue={action('onDeleteFilterValue')}
@@ -303,12 +311,12 @@ export const NonInteractiveExamples: Story = {
             {
               key: 'priority',
               title: 'Priority',
-              selectedFilters: ['High', 'Low'],
+              selectedFilters: toFilters('High', 'Low'),
             },
             {
               key: 'status',
               title: 'Status',
-              selectedFilters: ['En cours', 'En attente'],
+              selectedFilters: toFilters('En cours', 'En attente'),
             },
           ]}
           onDeleteFilterValue={action('onDeleteFilterValue')}
@@ -325,12 +333,12 @@ export const NonInteractiveExamples: Story = {
             {
               key: 'priority',
               title: 'Priority',
-              selectedFilters: ['High'],
+              selectedFilters: toFilters('High'),
             },
             {
               key: 'status',
               title: 'Status',
-              selectedFilters: ['En cours', 'En attente'],
+              selectedFilters: toFilters('En cours', 'En attente'),
             },
           ]}
           onDeleteFilterValue={action('onDeleteFilterValue')}
@@ -353,7 +361,7 @@ export const NonInteractiveExamples: Story = {
             {
               key: 'status',
               title: 'Statut',
-              selectedFilters: ['En cours'],
+              selectedFilters: toFilters('En cours'),
             },
           ]}
           onDeleteFilterValue={action('onDeleteFilterValue')}
@@ -375,17 +383,21 @@ export const NonInteractiveExamples: Story = {
             {
               key: 'status',
               title: 'Statut',
-              selectedFilters: ['En cours'],
+              selectedFilters: toFilters('En cours'),
             },
             {
               key: 'category',
               title: 'Catégorie',
-              selectedFilters: ['Développement', 'Design', 'Marketing'],
+              selectedFilters: toFilters(
+                'Développement',
+                'Design',
+                'Marketing'
+              ),
             },
             {
               key: 'assignee',
               title: 'Pilote',
-              selectedFilters: ['John Doe', 'Jane Doe'],
+              selectedFilters: toFilters('John Doe', 'Jane Doe'),
             },
           ]}
           onDeleteFilterValue={action('onDeleteFilterValue')}
@@ -403,13 +415,13 @@ export const NonInteractiveExamples: Story = {
             {
               key: 'priority',
               title: 'Priority',
-              selectedFilters: ['High', 'Low'],
+              selectedFilters: toFilters('High', 'Low'),
               readonly: true,
             },
             {
               key: 'status',
               title: 'Status',
-              selectedFilters: ['En cours'],
+              selectedFilters: toFilters('En cours'),
             },
           ]}
           onDeleteFilterValue={action('onDeleteFilterValue')}
@@ -427,13 +439,13 @@ export const NonInteractiveExamples: Story = {
             {
               key: 'priority',
               title: 'Priority',
-              selectedFilters: ['High', 'Low'],
+              selectedFilters: toFilters('High', 'Low'),
               readonly: true,
             },
             {
               key: 'status',
               title: 'Status',
-              selectedFilters: ['En cours', 'En attente'],
+              selectedFilters: toFilters('En cours', 'En attente'),
               readonly: true,
             },
             {

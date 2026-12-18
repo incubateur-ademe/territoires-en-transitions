@@ -601,6 +601,7 @@ export class AiPlanImportJobRepository {
     id: string;
     attempt: number;
     doubts: ImportDoubt[];
+    stats?: ImportJobStats;
     stepStates: StepStates;
   }): Promise<Result<AiPlanImportJob, AiPlanImportError>> {
     return this.updateAndReturn({
@@ -608,6 +609,7 @@ export class AiPlanImportJobRepository {
       attempt: input.attempt,
       patch: {
         status: AiPlanImportJobStatusEnum.AWAITING_ANSWER,
+        ...(input.stats ? { stats: input.stats } : {}),
         question: {
           doubts: input.doubts,
           answer: null,

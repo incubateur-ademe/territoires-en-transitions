@@ -1,9 +1,9 @@
 # Import IA d'un plan d'actions
 
-Une collectivité dépose son PCAET en PDF, Word, Excel ou CSV, ou son document
-Électrification en DOCX. L'import en tire les axes, sous-axes, actions et
-sous-actions, puis crée le plan dans Territoires en Transitions. Le plan créé
-est marqué "importé par l'IA" et reste à relire.
+Une collectivité dépose son PCAET en PDF, Word, Excel ou CSV, ou l'annexe 3
+de sa convention Électrification en DOCX ou PDF. L'import en tire les axes,
+sous-axes, actions et sous-actions, puis crée le plan dans Territoires en
+Transitions. Le plan créé est marqué "importé par l'IA" et reste à relire.
 
 Deux fournisseurs de modèles sont branchés derrière `LlmService`, au choix par
 `LLM_PROVIDER` :
@@ -60,12 +60,18 @@ sequenceDiagram
     W-->>U: e-mail « plan importé »
 ```
 
+Pour Électrification, le formulaire regroupe les calendriers inversés, les
+unités manquantes et les engagements à confirmer. La réponse reprend l'extraction
+enregistrée sans redéposer le fichier. Voir les [règles de correction](../../../../../doc/adr/0026-tolerances-lecture-import-electrification.md#corrections-dans-le-formulaire)
+et la [lecture des PDF](../../../../../doc/adr/0027-import-electrification-pdf.md).
+
 Garde-fous à l'entrée (`enqueue-import/`, `ai-plan-import.constants.ts`) :
 
 - tout type de plan s'importe, et un plan peut ne pas en avoir : le profil
   `generic` sert de repli au moteur documentaire. Le type PCAET y ajoute les
   secteurs réglementaires ; le type Électrification impose son parcours dédié
-  (annexe 3 en DOCX) et reste refusé par le profil `generic` ;
+  (annexe 3 en DOCX ou PDF, y compris les scans avec OCR) et reste refusé
+  par le profil `generic` ;
 - le serveur applique la liste `AI_PLAN_IMPORT_ALLOWED_PROFILES`, pour les
   capacités et le lancement. Électrification exige aussi le flag
   `is-electrification-plan-creation-enabled`, que le mode super-admin actif
@@ -288,17 +294,45 @@ Leur lecture conserve aussi l'approximation des textes libres, avec le texte
 source et un avertissement. Électrification conserve ses contrôles de citation
 et ses diagnostics propres.
 
+Dans l'annexe 3, le lecteur reconnaît les différences typographiques et un
+deux-points final. Pour les autres variantes, l'IA ne peut choisir que parmi
+les libellés du canevas proposés pour la section.
+
+Pour les pilotes et partenaires, les puces et les points-virgules séparent les
+entrées. Dans un PDF, une ligne qui commence par une minuscule prolonge le nom
+précédent. L'IA lit ces groupes par lots pour distinguer les noms composés,
+les listes et les absences déclarées. Ses citations doivent couvrir toute la
+saisie dans l'ordre. Seul un groupe entier peut être déclaré absent.
+
+En cas de doute, l'import conserve la saisie et signale le champ à vérifier.
+Sans réponse exploitable, il sépare aussi les noms sur une virgule ou une
+barre oblique espacée devant une majuscule ou un guillemet, hors parenthèses
+et guillemets. Les doublons sont ignorés sans tenir compte de la casse.
+Dans un tableur, la lecture seule conserve les libellés des pilotes et
+partenaires sans les interpréter. La relecture finale utilise son appel
+habituel pour repérer les absences explicites. Elle peut écarter un champ
+uniquement si son identifiant et sa citation intégrale concordent. Les
+sigles ambigus, les listes mixtes et les champs hors de l'échantillon
+relu sont conservés.
+
+Le compte rendu signale les libellés rapprochés, les pourcentages convertis en
+statut et les statuts non reconnus. Dans ce dernier cas, il reprend la saisie
+d'origine. Une nouvelle fiche sans statut peut recevoir celui par défaut.
+Une date de fin antérieure à la date de début bloque toujours la création.
+
 Les [valeurs et leurs preuves](pipeline/document/document-values.rules.ts)
 partagent aussi un [contrat de réponse](pipeline/document/document-value.schema.ts).
 Chaque quantité doit citer son occurrence exacte, son unité et son année si
-elles sont renseignées, sans omettre d'autre nombre de la cellule. Une absence
-doit citer toute la cellule et ne peut pas effacer un nombre ou Oui/Non. Les
+elles sont renseignées, sans omettre d'autre nombre de la cellule. Pour les
+indicateurs et engagements, une absence doit citer toute la cellule et ne peut
+pas effacer un nombre ou Oui/Non. Les
 [références](resolve-import-reference/import-reference-evidence.rules.ts)
 utilisent la destination réelle des liens et refusent les destinations
 contradictoires, illisibles ou les codes partiels. Électrification applique ces
 règles à l'extraction et revérifie les preuves lors de la reprise. Ses règles
 de catalogue, le rattachement aux sections du formulaire et ses diagnostics
-restent propres au profil. Le format des checkpoints reste inchangé.
+restent propres au profil. Les décisions sur les organismes sont enregistrées
+avec les autres interprétations de champs dans les checkpoints de version 2.
 
 Dans le pipeline :
 
@@ -394,6 +428,15 @@ Ce que la mise en page trompe, et comment la segmentation s'en garde :
   puis « Axe stratégique 4 : … ») la rattachent sans la refermer, quand la
   moitié au moins des fiches du document font de même ; ailleurs, un axe qui
   suit une fiche courte ouvre la suite ;
+- un document qui appelle ses axes « Priorité 1 » ou « Orientation 2 » : sans
+  aucun « Axe » nommé, ce premier niveau numéroté devient l'axe quand les
+  titres « 1.1 », « 1.1.1 » commencent par ses numéros
+  (`settle-hierarchy.ts`) ;
+- une rubrique de gabarit (« PROGRAMMATION 2027–2032 », « MESURES
+  OPÉRATIONNELLES ») : une ligne en majuscules qui revient sous au moins trois
+  axes ou sous-axes numérotés différents n'est ni un axe ni un sous-axe ;
+- un sous-axe annoncé au sommaire comme une fiche (« Fiche 1.1 – … », puis
+  « 1.1 … » au-dessus des mesures 1.1.1, 1.1.2) reste un sous-axe ;
 - un titre de partie en corps de texte juste après une fiche (« Suivi et
   évaluation ») est un intertitre de la fiche ;
 - un document qui nomme ses axes (« AXE STRATEGIQUE 4 ») ne prend pas une
@@ -523,7 +566,9 @@ modèle une fois par fiche.
 - **consolidation** : les actions notées sous 90 sont reprises contre la source,
   par lots de 5.
 - **enrichment** : les sous-actions, par lots de 30 actions.
-- **qualitativeReview** : un avis d'ensemble sur le brouillon, sans la source.
+- **qualitativeReview** donne un avis d'ensemble sur le brouillon, sans la
+  source. Pour les fiches du tableur épinglées à la lecture, elle signale
+  aussi les absences de pilotes et de partenaires décrites plus haut.
 
 Ces étapes améliorent le brouillon sans en être une condition : un lot en
 échec laisse ses actions telles quelles, avec un avertissement et le compte
@@ -714,11 +759,12 @@ attendue.
 
 | Sorte (`kind`) | Ce qui est demandé | Proposé | Détecteur |
 |---|---|---|---|
+| `plan-structure` | les axes et sous-axes suivent-ils les numéros des actions, ou les titres du document ? | `numbering` | `segment-document/detect-plan-structure.ts` |
 | `action-level` | la fiche (ou la mesure) est-elle l'action, ou chacune de ses étapes (ou de ses éléments) ? | selon le document | `segment-document/detect-headings.ts` |
 | `theme-grouping` | un axe par thème de la synthèse, ou un par thème écrit sur les fiches ? | `grouped` | `segment-document/detect-theme-grouping.ts` |
 | `actions-without-fiche` | créer aussi les actions qu'un récapitulatif liste sans fiche ? | `all` | `segment-document/list-actions-without-fiche.ts` |
 
-Le fonctionnement est commun aux trois :
+Le fonctionnement est commun à toutes :
 
 - **Pause** : après la lecture, avant le premier appel au modèle. Tous les
   doutes du document (`detectReadingDoubts`, `segment-document.ts`) partent
@@ -802,6 +848,24 @@ chacun de ses éléments, la mesure devenant un sous-axe.
 - Une lecture qui dépasserait la limite d'unités (`MAX_DOCUMENT_UNITS`)
   n'est pas proposée : l'import lit l'autre sans poser cette question. Les
   autres questions restent posées.
+
+### La structure du plan
+
+Quand les numéros des fiches contredisent les titres au-dessus d'elles (un
+« axe » qui réunit les fiches 1.1.1, 2.3.2 et 5.1.4, ou l'axe 4 qui contient la
+fiche 2.1), les titres lus comme des axes n'en sont sans doute pas.
+
+- **Détection** (`segment-document/detect-plan-structure.ts`) : au moins six
+  fiches numérotées « n.m », soit la moitié des fiches, sur deux premiers
+  numéros ou plus, dont un quart est mal rangé, à l'axe ou au sous-axe. Le
+  doute porte un exemple de chaque niveau pour les deux lectures.
+- **Proposé : `numbering`**. Appliqué sans modèle (`apply-reading-choices.ts`) :
+  2.1.3 va dans le sous-axe 2.1 de l'axe 2, sous les titres que le document
+  leur donne, et les titres écartés ne passent plus pour des axes au squelette.
+- **`headings`** : les unités ne changent pas.
+- Une réponse à cette question écarte l'abandon pour grilles concurrentes.
+- **Limite** : sans numéros sur les fiches, rien ne prouve une autre lecture ;
+  aucune question n'est posée.
 
 ### Les thèmes que la synthèse réunit
 
@@ -897,7 +961,7 @@ configuration : l'abandon est actif, et se calibre par un lot d'évals réel
     reçoit aucune question.
   - `plusieurs-plans` : les citations suffisent.
   - `grilles-concurrentes` : les citations suffisent, sauf quand
-    l'utilisateur a répondu à la question des thèmes.
+    l'utilisateur a répondu à la question des thèmes ou de la structure.
 - **Sortie** : à la fin du tri et du squelette, seuls appels payés, la
   pipeline échoue en `analysis_abandoned` à l'étape `scouting`. Le service
   enregistre un message composé par le code (le problème, les passages

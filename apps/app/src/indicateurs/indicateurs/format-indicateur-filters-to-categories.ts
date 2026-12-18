@@ -1,12 +1,10 @@
 import { appLabels } from '@/app/labels/catalog';
 import { getCategorieLabel } from '@/app/ui/dropdownLists/indicateur/utils';
 import { ListIndicateursInputFilters } from '@tet/domain/indicateurs';
-import { FilterCategory } from '@tet/ui';
+import { FilterCategory, FilterValueWithLabel } from '@tet/ui';
 import { capitalize } from '@tet/ui/labels/plural';
 
-export type IndicateurFilterCategoryKey =
-  | keyof ListIndicateursInputFilters
-  | 'pilotes';
+export type IndicateurFilterCategoryKey = keyof ListIndicateursInputFilters;
 
 type LookupLabels = {
   thematiqueIds?: (id: number) => string | undefined;
@@ -14,6 +12,15 @@ type LookupLabels = {
   serviceIds?: (id: number) => string | undefined;
   piloteIds?: (id: string | number) => string | undefined;
 };
+
+/** Valeur transmise par le badge à la suppression, avec son libellé (la valeur à défaut) */
+const toFilterValue = (
+  value: string | number,
+  label?: string
+): FilterValueWithLabel => ({
+  value: String(value),
+  label: label ?? String(value),
+});
 
 export const formatIndicateurFiltersToCategories = (
   filters: ListIndicateursInputFilters,
@@ -28,10 +35,10 @@ export const formatIndicateurFiltersToCategories = (
 
   if (pilotes.length) {
     categories.push({
-      key: 'pilotes',
+      key: ['utilisateurPiloteIds', 'personnePiloteIds'],
       title: appLabels.personnePilote(),
-      selectedFilters: pilotes.map(
-        (id) => lookupLabels.piloteIds?.(id) ?? id.toString()
+      selectedFilters: pilotes.map((id) =>
+        toFilterValue(id, lookupLabels.piloteIds?.(id))
       ),
     });
   }
@@ -40,7 +47,9 @@ export const formatIndicateurFiltersToCategories = (
     categories.push({
       key: 'categorieNoms',
       title: appLabels.indicateurModele,
-      selectedFilters: filters.categorieNoms.map(getCategorieLabel),
+      selectedFilters: filters.categorieNoms.map((nom) =>
+        toFilterValue(nom, getCategorieLabel(nom))
+      ),
     });
   }
 
@@ -49,7 +58,10 @@ export const formatIndicateurFiltersToCategories = (
       key: 'estRempli',
       title: appLabels.indicateurCompleteParCollectivite,
       selectedFilters: [
-        filters.estRempli ? appLabels.complet : appLabels.incomplet,
+        toFilterValue(
+          String(filters.estRempli),
+          filters.estRempli ? appLabels.complet : appLabels.incomplet
+        ),
       ],
     });
   }
@@ -103,7 +115,7 @@ export const formatIndicateurFiltersToCategories = (
     categories.push({
       key: 'text',
       title: appLabels.recherche,
-      selectedFilters: [filters.text],
+      selectedFilters: [toFilterValue(filters.text)],
     });
   }
 
@@ -111,7 +123,9 @@ export const formatIndicateurFiltersToCategories = (
     categories.push({
       key: 'identifiantsReferentiel',
       title: capitalize(appLabels.referentiel()),
-      selectedFilters: filters.identifiantsReferentiel,
+      selectedFilters: filters.identifiantsReferentiel.map((identifiant) =>
+        toFilterValue(identifiant)
+      ),
     });
   }
 
@@ -119,7 +133,7 @@ export const formatIndicateurFiltersToCategories = (
     categories.push({
       key: 'mesureId',
       title: appLabels.mesure,
-      selectedFilters: [filters.mesureId],
+      selectedFilters: [toFilterValue(filters.mesureId)],
     });
   }
 
@@ -127,8 +141,8 @@ export const formatIndicateurFiltersToCategories = (
     categories.push({
       key: 'thematiqueIds',
       title: appLabels.thematique(),
-      selectedFilters: filters.thematiqueIds.map(
-        (id) => lookupLabels.thematiqueIds?.(id) ?? id.toString()
+      selectedFilters: filters.thematiqueIds.map((id) =>
+        toFilterValue(id, lookupLabels.thematiqueIds?.(id))
       ),
     });
   }
@@ -137,8 +151,8 @@ export const formatIndicateurFiltersToCategories = (
     categories.push({
       key: 'planIds',
       title: appLabels.tableauPlan,
-      selectedFilters: filters.planIds.map(
-        (id) => lookupLabels.planIds?.(id) ?? id.toString()
+      selectedFilters: filters.planIds.map((id) =>
+        toFilterValue(id, lookupLabels.planIds?.(id))
       ),
     });
   }
@@ -147,8 +161,8 @@ export const formatIndicateurFiltersToCategories = (
     categories.push({
       key: 'serviceIds',
       title: appLabels.directionOuServicePilote(),
-      selectedFilters: filters.serviceIds.map(
-        (id) => lookupLabels.serviceIds?.(id) ?? id.toString()
+      selectedFilters: filters.serviceIds.map((id) =>
+        toFilterValue(id, lookupLabels.serviceIds?.(id))
       ),
     });
   }

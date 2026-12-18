@@ -4,6 +4,10 @@ Date : 2026-11-03
 
 Dernière mise à jour : 2026-12-03
 
+**Décision du 12 décembre :** la restriction au format Word est remplacée par
+l'[ADR 0027](0027-import-electrification-pdf.md). Les décisions initiales
+ci-dessous restent historiques.
+
 **Décision du 3 décembre :** les règles de lecture des valeurs absentes, dates,
 statuts, libellés et engagements qualitatifs sont remplacées par
 l'[ADR 0026](0026-tolerances-lecture-import-electrification.md).
@@ -215,6 +219,12 @@ usage, une contradiction, une condition ou plusieurs candidats aussi plausibles.
 Les blancs à compléter ne sont pas des valeurs contradictoires. Les valeurs,
 unités et dates restent contrôlées par le lecteur et le résolveur, sans conversion.
 Aucun alias ni code métier n'est ajouté au lecteur.
+
+**Évolution du 17 décembre 2026.** Les [formulations d'annexe publiées dans
+le catalogue](0024-publier-donnees-electrification-sans-deploiement.md#formulations-des-engagements)
+sont reconnues sur leur axe avant l'appel IA. Le compte rendu rappelle les
+deux textes. Si l'IA ne peut pas trancher, le [formulaire de correction](0026-tolerances-lecture-import-electrification.md#corrections-dans-le-formulaire)
+permet un choix explicite parmi les candidats compatibles.
 
 La configuration `electrificationEngagementMatching.allowInterpretedEngagements`
 remplace `allowScopeDifferences` et vaut `true` pour la recette. À `false`,

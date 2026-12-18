@@ -43,6 +43,7 @@ export const scoutUnits = async (
   {
     units: allUnits,
     themeGrouping,
+    planStructureAnswered = false,
     actionsWithoutFiche = 'all',
     readingStats,
     actionsReadByCode = 0,
@@ -52,6 +53,8 @@ export const scoutUnits = async (
     units: DocumentUnit[];
     /** La réponse sur les thèmes que la synthèse réunit, quand elle est donnée. */
     themeGrouping?: ReadingChoices['themeGrouping'];
+    /** L'utilisateur a dit ce qui fait les axes. */
+    planStructureAnswered?: boolean;
     /** La réponse sur les actions listées sans fiche ; toutes par défaut. */
     actionsWithoutFiche?: ReadingChoices['actionsWithoutFiche'];
     /** Absent d'un tableur et des points de reprise antérieurs. */
@@ -114,7 +117,7 @@ export const scoutUnits = async (
           sortedAsFiche: [...categories.values()].includes('fiche_action'),
           sortingFailed: classified.data.warnings.length > 0,
           readingStats,
-          themeGroupingAnswered: themeGrouping !== undefined,
+          gridAnswered: themeGrouping !== undefined || planStructureAnswered,
           actionsReadByCode,
         })
       : null;

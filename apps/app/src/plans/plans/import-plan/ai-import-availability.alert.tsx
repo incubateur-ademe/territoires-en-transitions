@@ -4,7 +4,7 @@ import {
   type AiPlanImportProfile,
 } from '@tet/domain/plans';
 import { Alert } from '@tet/ui';
-import { RequestPlanImportInfo } from './request-plan-import.info';
+import { PlanImportSupportLinks } from './request-plan-import.info';
 
 export const AiImportAvailabilityAlert = ({
   profiles,
@@ -34,7 +34,9 @@ export const AiImportAvailabilityAlert = ({
               : appLabels.importPlanIaProfilIndisponible}
           </p>
           {selectedPlanTypeId !== null || profiles.length === 0 ? (
-            <RequestPlanImportInfo />
+            <p className="mb-0">
+              {appLabels.importPlanIaContacterEquipe} <PlanImportSupportLinks />
+            </p>
           ) : null}
         </>
       }

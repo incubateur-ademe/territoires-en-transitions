@@ -2,13 +2,12 @@ import gristAxes from './sources/__fixtures__/electrification-grist-axes.json';
 import ImportIndicateurDefinitionService from '@tet/backend/indicateurs/import-indicateurs/import-indicateur-definition.service';
 import { sampleImportIndicateurDefinition } from '@tet/backend/indicateurs/import-indicateurs/samples/import-indicateur-definition.sample';
 import { indicateurReferenceExterneTable } from '@tet/backend/indicateurs/indicateur/indicateur-reference-externe.table';
-import { INestApplication, Logger } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { SyncElectrificationDataModule } from '../sync-electrification-data/sync-electrification-data.module';
 import { SyncElectrificationDataService } from '../sync-electrification-data/sync-electrification-data.service';
 import { addTestCollectiviteAndUser } from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
 import { collectiviteTable } from '@tet/backend/collectivites/shared/models/collectivite.table';
-import { electrificationDataSelectionTable as selectionTable } from './electrification-data-selection.table';
 import { indicateurDefinitionTable } from '@tet/backend/indicateurs/indicateur/indicateur-definition.table';
 import { GenerateImportDraftWorker } from '@tet/backend/plans/ai-plan-import/generate-import-draft/generate-import-draft.worker';
 import {
@@ -18,17 +17,17 @@ import {
 } from '@tet/backend/test';
 import { addUserRoleSupport } from '@tet/backend/users/users/users.test-fixture';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
-import SupabaseService from '@tet/backend/utils/database/supabase.service';
 import { LlmService } from '@tet/backend/utils/llm/llm.service';
 import { FakeLlmRepository } from '@tet/backend/utils/llm/repositories/fake/fake-llm.repository';
 import { TrpcRouter } from '@tet/backend/utils/trpc/trpc.router';
 import {
   ElectrificationConfig,
   ElectrificationLaureatsConfig,
+  PlanReferenceProgrammeEnum,
 } from '@tet/domain/plans';
 import { CollectiviteRole } from '@tet/domain/users';
-import { and, eq, or } from 'drizzle-orm';
-import { createHash, randomUUID } from 'node:crypto';
+import { and, eq, inArray, or } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import {
   afterAll,
   afterEach,
@@ -40,7 +39,9 @@ import {
   vi,
   onTestFinished,
 } from 'vitest';
-import { electrificationStorageConfig } from '../config/electrification-storage.config';
+import { planProgrammeCatalogueTable as catalogues } from '../../publish-programme-data/plan-programme-catalogue.table';
+import { planProgrammeLaureatTable as membres } from '../../publish-programme-data/plan-programme-laureat.table';
+import { planProgrammeListeLaureatsTable as listes } from '../../publish-programme-data/plan-programme-liste-laureats.table';
 import { ElectrificationDataService } from './electrification-data.service';
 import { PrepareElectrificationDataService } from './prepare-electrification-data.service';
 import {
@@ -59,7 +60,6 @@ describe('Publication des données Électrification', () => {
   let syncApp: TestingModule;
   let sync: SyncElectrificationDataService;
   let db: DatabaseService;
-  let storage: SupabaseService;
   let data: ElectrificationDataService;
   let admin: ReturnType<TrpcRouter['createCaller']>;
   let adminUser: ReturnType<typeof getAuthUserFromUserCredentials>;
@@ -69,12 +69,17 @@ describe('Publication des données Électrification', () => {
   let siren: string;
   const laureatsDocumentId = 'test-laureats-document';
   let cleanupRole: (() => Promise<void>) | undefined;
-  let selectionsSaved = false;
-  const versions: { kind: ElectrificationDataKind; version: string }[] = [];
-  const previous = new Map<
-    ElectrificationDataKind,
-    typeof selectionTable.$inferSelect
-  >();
+  let cleanupCommune: (() => Promise<void>) | undefined;
+  const syncOperator = `coolify:test-${randomUUID()}`;
+  const restorePublications: (() => Promise<void>)[] = [];
+  const programme = PlanReferenceProgrammeEnum.ELECTRIFICATION;
+  const deactivate = (table: typeof catalogues | typeof listes) =>
+    db.db
+      .update(table)
+      .set({ active: false })
+      .where(
+        and(eq(table.referenceProgramme, programme), eq(table.active, true))
+      );
   const reference = `test-publication-${randomUUID()}`;
 
   const catalogue = (): ElectrificationConfig => {
@@ -108,13 +113,7 @@ describe('Publication des données Électrification', () => {
   const publish = (
     kind: ElectrificationDataKind,
     payload: ElectrificationConfig | ElectrificationLaureatsConfig
-  ) => {
-    versions.push({ kind, version: payload.version });
-    return admin.plans.plans.electrificationData.publish({
-      kind,
-      data: payload,
-    });
-  };
+  ) => admin.plans.plans.electrificationData.publish({ kind, data: payload });
 
   beforeAll(async () => {
     app = await getDisposableTestApp({
@@ -130,7 +129,6 @@ describe('Publication des données Électrification', () => {
     }).compile();
     sync = syncApp.get(SyncElectrificationDataService);
     db = app.get(DatabaseService);
-    storage = app.get(SupabaseService);
     data = app.get(ElectrificationDataService);
     const router = await getTestRouter(app);
     const fixture = await addTestCollectiviteAndUser(db, {
@@ -152,38 +150,56 @@ describe('Publication des données Électrification', () => {
       isSuperAdminRoleEnabled: true,
     }));
     admin = router.createCaller({ user: adminUser });
-    // Conserve la sélection locale : la recette ne remplace pas les données du développeur.
-    for (const selection of await db.db.select().from(selectionTable)) {
-      previous.set(selection.kind, selection);
+    // Restaurer aussi la révision et l'audit en cas de réactivation d'une version locale.
+    for (const table of [catalogues, listes]) {
+      const previous = await db.db
+        .select({
+          version: table.version,
+          active: table.active,
+          revision: table.revision,
+          activatedAt: table.activatedAt,
+          activatedBy: table.activatedBy,
+          activationSourceRevision: table.activationSourceRevision,
+          activationWorkflowRun: table.activationWorkflowRun,
+        })
+        .from(table)
+        .where(eq(table.referenceProgramme, programme))
+        .orderBy(table.active);
+      restorePublications.push(async () => {
+        await db.db
+          .delete(table)
+          .where(
+            and(
+              eq(table.referenceProgramme, programme),
+              inArray(table.publishedBy, [adminUser.id, syncOperator])
+            )
+          );
+        // Restaurer la version active en dernier pour respecter l'index unique.
+        for (const { version, ...activation } of previous) {
+          await db.db
+            .update(table)
+            .set(activation)
+            .where(
+              and(
+                eq(table.referenceProgramme, programme),
+                eq(table.version, version)
+              )
+            );
+        }
+      });
     }
-    selectionsSaved = true;
   });
 
   afterEach(() => vi.restoreAllMocks());
   afterAll(async () => {
     await syncApp?.close();
     await cleanupRole?.();
-    if (!storage || !selectionsSaved) {
-      await app?.close();
-      return;
-    }
-    await db.db.delete(selectionTable);
-    if (previous.size)
-      await db.db.insert(selectionTable).values([...previous.values()]);
-    await storage.client.storage
-      .from(electrificationStorageConfig.bucket)
-      .remove(
-        versions.map(
-          ({ kind, version }) =>
-            `${kind}/versions/${createHash('sha256')
-              .update(version)
-              .digest('hex')}.json`
-        )
-      );
-    await db.db
+    for (const restore of restorePublications) await restore();
+    await cleanupCommune?.();
+    await db?.db
       .delete(indicateurDefinitionTable)
       .where(eq(indicateurDefinitionTable.identifiantReferentiel, reference));
-    await app.close();
+    await app?.close();
   });
 
   test('réserve la lecture, la vérification et la publication au super admin', async () => {
@@ -325,15 +341,18 @@ describe('Publication des données Électrification', () => {
     expect(await verify()).toMatchObject({ valid: false });
   });
 
-  test.each(['code', 'libellé'] as const)(
+  test.each(['code', 'libellé', 'annexe'] as const)(
     'refuse une identité ambiguë avant publication : %s',
     async (identity) => {
       const payload = catalogue();
       const [first, second] = payload.engagements;
-      second.libelleSource =
-        identity === 'code'
-          ? first.code.toLowerCase()
-          : first.libelleSource.toUpperCase();
+      if (identity === 'annexe')
+        second.libellesAnnexe = [first.libelleSource.toUpperCase()];
+      else
+        second.libelleSource =
+          identity === 'code'
+            ? first.code.toLowerCase()
+            : first.libelleSource.toUpperCase();
       second.axeNumero = first.axeNumero;
       const api = admin.plans.plans.electrificationData;
 
@@ -343,7 +362,10 @@ describe('Publication des données Électrification', () => {
         valid: false,
         issues: expect.arrayContaining([
           expect.objectContaining({
-            location: 'catalogue.engagements[1].libelleSource',
+            location:
+              identity === 'annexe'
+                ? 'catalogue.engagements[1].libellesAnnexe[0]'
+                : 'catalogue.engagements[1].libelleSource',
           }),
         ]),
       });
@@ -415,72 +437,23 @@ describe('Publication des données Électrification', () => {
     expect(await data.getCatalogue()).toEqual({ success: true, data: first });
   });
 
-  test.each(['HTTP', 'réseau'] as const)(
-    'contextualise un échec de téléchargement %s sans exposer de données privées',
-    async (scenario) => {
-      const initial = catalogue();
-      await publish('catalogue', initial);
-      const path = `catalogue/versions/${createHash('sha256')
-        .update(initial.version)
-        .digest('hex')}.json`;
-      const privateMessage =
-        'https://storage.example.test/object?token=private-token contact@example.test';
-      const fetch = globalThis.fetch;
-      const download = vi
-        .spyOn(globalThis, 'fetch')
-        .mockImplementation(async (input, init) => {
-          if (
-            !String(input).endsWith(
-              `/object/${electrificationStorageConfig.bucket}/${path}`
-            )
-          ) {
-            return fetch(input, init);
-          }
-          if (scenario === 'réseau') {
-            throw new TypeError(privateMessage, {
-              cause: Object.assign(new Error(privateMessage), {
-                code: 'ENOTFOUND',
-              }),
-            });
-          }
-          return Response.json(
-            { code: 'AccessDenied', message: privateMessage },
-            { status: 403 }
-          );
-        });
-      const log = vi
-        .spyOn(Logger.prototype, 'error')
-        .mockImplementation(() => {});
-
-      await expect(
-        admin.plans.plans.electrificationData.get({ kind: 'catalogue' })
-      ).rejects.toMatchObject({ code: 'INTERNAL_SERVER_ERROR' });
-      expect(log).toHaveBeenCalledWith(
-        expect.objectContaining({
-          operation: 'download',
-          kind: 'catalogue',
-          bucket: electrificationStorageConfig.bucket,
-          path,
-          ...(scenario === 'HTTP'
-            ? {
-                errorType: 'StorageUnknownError',
-                httpStatus: 403,
-                storageCode: 'AccessDenied',
-              }
-            : { errorType: 'StorageUnknownError', causeCode: 'ENOTFOUND' }),
-        })
-      );
-      const logged = JSON.stringify(log.mock.calls);
-      expect(logged).not.toContain('private-token');
-      expect(logged).not.toContain('contact@example.test');
-      expect(logged).not.toContain('storage.example.test');
-
-      download.mockRestore();
-      expect(
-        await admin.plans.plans.electrificationData.get({ kind: 'catalogue' })
-      ).toEqual(initial);
-    }
-  );
+  test("interdit de modifier une version publiée ou d'activer deux catalogues", async () => {
+    const initial = catalogue();
+    await publish('catalogue', initial);
+    const current = catalogue();
+    await publish('catalogue', current);
+    const first = and(
+      eq(catalogues.referenceProgramme, programme),
+      eq(catalogues.version, initial.version)
+    );
+    await expect(
+      db.db.update(catalogues).set({ source: 'modifiée' }).where(first)
+    ).rejects.toMatchObject({ cause: { code: 'P0001' } });
+    await expect(
+      db.db.update(catalogues).set({ active: true }).where(first)
+    ).rejects.toMatchObject({ cause: { code: '23505' } });
+    expect(await data.getCatalogue()).toEqual({ success: true, data: current });
+  });
 
   test('publie les lauréats indépendamment et réévalue immédiatement la liste courante', async () => {
     const check = () =>
@@ -488,11 +461,27 @@ describe('Publication des données Électrification', () => {
         .get(CheckElectrificationEligibilityService)
         .check({ collectiviteId }, { user: memberUser });
     const first = laureats();
+    await publish('laureats', { ...first, validFrom: '2020-01-01T00:00:00Z' });
     await publish('laureats', first);
     expect(await data.getLaureats()).toEqual({ success: true, data: first });
     expect(await check()).toMatchObject({
       success: true,
       data: { eligible: true, provenance: { version: first.version } },
+    });
+    // Le contrôle final doit voir la même liste que la transaction qui crée le plan.
+    await db.db.transaction(async (tx) => {
+      await tx
+        .update(listes)
+        .set({ active: false })
+        .where(eq(listes.referenceProgramme, programme));
+      expect(
+        await app
+          .get(CheckElectrificationEligibilityService)
+          .check({ collectiviteId }, { user: memberUser, tx })
+      ).toMatchObject({
+        success: false,
+        error: 'ELECTRIFICATION_LAUREATS_UNAVAILABLE',
+      });
     });
     const second = { ...first, version: randomUUID(), laureats: [] };
     await publish('laureats', second);
@@ -501,6 +490,15 @@ describe('Publication des données Électrification', () => {
       success: true,
       data: { eligible: false, provenance: { version: second.version } },
     });
+    await expect(
+      db.db.insert(membres).values({
+        referenceProgramme: programme,
+        version: second.version,
+        collectiviteId,
+        reference: 'insertion-tardive',
+        position: 0,
+      })
+    ).rejects.toMatchObject({ cause: { code: 'P0001' } });
     expect(await data.getLaureats(first.version)).toEqual({
       success: true,
       data: first,
@@ -514,7 +512,6 @@ describe('Publication des données Électrification', () => {
       const other = structuredClone(first);
       if ('axes' in other) other.axes[0].titre = 'Contenu concurrent';
       else other.source = 'Source concurrente';
-      const save = vi.spyOn(storage, 'saveInStorage');
       const outcomes = await Promise.allSettled([
         publish(kind, first),
         publish(kind, other),
@@ -527,9 +524,6 @@ describe('Publication des données Électrification', () => {
       ).toMatchObject({
         reason: { code: 'CONFLICT' },
       });
-      expect(save.mock.calls.every(([args]) => args.upsert === false)).toBe(
-        true
-      );
       const winner = outcomes[0].status === 'fulfilled' ? first : other;
       expect(
         await admin.plans.plans.electrificationData.get({
@@ -543,52 +537,26 @@ describe('Publication des données Électrification', () => {
     }
   );
 
-  test.each([false, true])(
-    'un upload tardif ne remplace pas une publication plus récente (restauration : %s)',
-    async (restoreInitial) => {
-      const initial = catalogue();
-      await publish('catalogue', initial);
-      const slow = catalogue();
-      const recent = catalogue();
-      let release!: () => void;
-      let started!: () => void;
-      const pending = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      const uploading = new Promise<void>((resolve) => {
-        started = resolve;
-      });
-      const save = storage.saveInStorage.bind(storage);
-      vi.spyOn(storage, 'saveInStorage').mockImplementation(async (args) => {
-        if (args.metadata?.version === slow.version) {
-          started();
-          await pending;
-        }
-        return save(args);
-      });
-      const first = publish('catalogue', slow).then(
-        (value) => ({ value }),
-        (error: unknown) => ({ error })
-      );
-      try {
-        await uploading;
-        await publish('catalogue', recent);
-        if (restoreInitial) await publish('catalogue', initial);
-      } finally {
-        release();
-        await first;
-      }
-      expect(await first).toMatchObject({ error: { code: 'CONFLICT' } });
-      expect(await data.getCatalogue()).toEqual({
-        success: true,
-        data: restoreInitial ? initial : recent,
-      });
-      expect(await data.getCatalogue(slow.version)).toEqual({
-        success: true,
-        data: slow,
-      });
-    }
-  );
+  test('refuse une préparation périmée même après retour à la version initiale', async () => {
+    const initial = catalogue();
+    await publish('catalogue', initial);
+    const selection = await data.getSelection('catalogue');
+    if (!selection.success || !selection.data)
+      throw new Error('Sélection absente');
+    const slow = catalogue();
+    await publish('catalogue', catalogue());
+    await publish('catalogue', initial);
+    expect(
+      await data.publishFromSource('catalogue', slow, selection.data.revision, {
+        publishedBy: syncOperator,
+      })
+    ).toEqual({ success: false, error: 'PUBLICATION_CONFLICT' });
+    expect(await data.getCatalogue(slow.version)).toEqual({
+      success: false,
+      error: 'DATA_UNAVAILABLE',
+    });
+    expect(await data.getCatalogue()).toEqual({ success: true, data: initial });
+  });
 
   test('conserve la sélection active si son remplacement échoue, puis permet la reprise de publication', async () => {
     const first = catalogue();
@@ -599,6 +567,10 @@ describe('Publication des données Électrification', () => {
       code: 'INTERNAL_SERVER_ERROR',
     });
     expect(await data.getCatalogue()).toEqual({ success: true, data: first });
+    expect(await data.getCatalogue(second.version)).toEqual({
+      success: false,
+      error: 'DATA_UNAVAILABLE',
+    });
     spy.mockRestore();
     await publish('catalogue', second);
     expect(await data.getCatalogue()).toEqual({ success: true, data: second });
@@ -810,10 +782,7 @@ describe('Publication des données Électrification', () => {
       version: randomUUID(),
       validFrom: '2026-11-12T00:00:00.000Z',
     });
-    const auditContext = {
-      publishedBy: 'github:test-operator',
-      workflowRun: 'https://github.com/test/repo/actions/runs/123',
-    };
+    const auditContext = { publishedBy: syncOperator };
 
     const publishReferences = async (
       codes: string[],
@@ -942,7 +911,6 @@ describe('Publication des données Électrification', () => {
         },
       });
       if (!candidate.success) throw new Error('Missing publication');
-      versions.push({ kind: 'catalogue', version: candidate.data.version });
       expect(
         await admin.plans.plans.electrificationData.get({
           kind: 'catalogue',
@@ -1165,6 +1133,9 @@ describe('Publication des données Électrification', () => {
       await publish('catalogue', initial);
       const tables = sourceTables();
       tables.Axes[0].fields.Code_signe = ' E02 + E01 ';
+      Object.assign(tables.Axes[0].fields, {
+        Libelles_annexe: 'E01 | Sortie du fioul des logements privés',
+      });
       tables.Axes[3].fields.Parametre_signe = 'Étudier le réseau (non chiffré)';
       tables.Axes[6].fields.Parametre_signe =
         'Identifier ___ site clés en main';
@@ -1193,6 +1164,7 @@ describe('Publication des données Électrification', () => {
         expect.arrayContaining([
           expect.objectContaining({
             code: 'E01',
+            libellesAnnexe: ['Sortie du fioul des logements privés'],
             libelleSource:
               "Électrifier d'ici 2030 ___ % des logements chauffés au fioul",
             cibles: [
@@ -1653,22 +1625,17 @@ describe('Publication des données Électrification', () => {
       const result = await sync.sync(kind, false, auditContext);
       expect(result.success).toBe(true);
       if (!result.success) throw new Error(result.error);
-      const existing =
-        kind === 'catalogue'
-          ? await data.getCatalogue(result.data.version)
-          : await data.getLaureats(result.data.version);
-      if (!existing.success && existing.error === 'DATA_UNAVAILABLE') {
-        versions.push({ kind, version: result.data.version });
-      }
       return result.data;
     };
 
-    const activeMetadata = async (kind: ElectrificationDataKind) => {
+    const activeList = async () => {
       const [active] = await db.db
         .select()
-        .from(selectionTable)
-        .where(eq(selectionTable.kind, kind));
-      return active?.metadata;
+        .from(listes)
+        .where(
+          and(eq(listes.referenceProgramme, programme), eq(listes.active, true))
+        );
+      return active;
     };
 
     test.each(['catalogue', 'laureats'] as const)(
@@ -1700,23 +1667,21 @@ describe('Publication des données Électrification', () => {
       }
     );
 
-    test('le workflow calcule la version, date la première publication et ne réécrit pas un contenu inchangé', async () => {
-      const initial = laureats();
-      await publish('laureats', initial);
+    test('la synchronisation calcule la version, date la première publication et ne réécrit pas un contenu inchangé', async () => {
+      await deactivate(listes);
       const rows = [sourceLaureat()];
       mockLaureats(rows);
-      const syncStorage = syncApp.get(SupabaseService);
-      const save = vi.spyOn(syncStorage, 'saveInStorage');
+
       const preview = await verifySync('laureats');
       expect(preview).toMatchObject({
         published: false,
         status: 'verified',
         count: 1,
       });
-      expect(save).not.toHaveBeenCalled();
+
       expect(await data.getLaureats()).toEqual({
-        success: true,
-        data: initial,
+        success: false,
+        error: 'DATA_UNAVAILABLE',
       });
       expect(await data.getLaureats(preview.version)).toMatchObject({
         success: false,
@@ -1736,18 +1701,18 @@ describe('Publication des données Électrification', () => {
       if (!published.success) throw new Error(published.error);
       expect(published.data.validFrom >= before).toBe(true);
       expect(published.data.validFrom <= new Date().toISOString()).toBe(true);
-      const metadata = await activeMetadata('laureats');
+      const metadata = await activeList();
       expect(metadata).toMatchObject({
         ...auditContext,
+        activatedBy: syncOperator,
+        workflowRun: null,
+        activationWorkflowRun: null,
         sourceRevision: 'revision-laureats',
-        publishedAt: published.data.validFrom,
+        publishedAt: new Date(published.data.validFrom),
       });
-      save.mockClear();
+
       expect(
-        await sync.sync('laureats', true, {
-          ...auditContext,
-          workflowRun: 'https://github.com/test/repo/actions/runs/456',
-        })
+        await sync.sync('laureats', true, { publishedBy: adminUser.id })
       ).toMatchObject({
         success: true,
         data: {
@@ -1756,8 +1721,8 @@ describe('Publication des données Électrification', () => {
           status: 'unchanged',
         },
       });
-      expect(save).not.toHaveBeenCalled();
-      expect(await activeMetadata('laureats')).toEqual(metadata);
+
+      expect(await activeList()).toEqual(metadata);
       expect(await data.getLaureats()).toEqual(published);
 
       // Une correction métier crée automatiquement une autre version ; le retour au contenu
@@ -1770,36 +1735,44 @@ describe('Publication des données Électrification', () => {
         data: { version: next.version },
       });
       rows[0]['Code territoire'] = 'reference-stable';
-      save.mockClear();
-      expect(await sync.sync('laureats', true, auditContext)).toMatchObject({
+
+      expect(
+        await sync.sync('laureats', true, { publishedBy: adminUser.id })
+      ).toMatchObject({
         success: true,
         data: { version: preview.version },
       });
-      expect(save).not.toHaveBeenCalled();
+      const reactivated = await activeList();
+      expect(reactivated).toMatchObject({
+        publishedBy: auditContext.publishedBy,
+        publishedAt: metadata.publishedAt,
+        activatedBy: adminUser.id,
+      });
+      expect(reactivated.revision).not.toBe(metadata.revision);
       expect(await data.getLaureats()).toEqual(published);
     });
 
-    test('conserve la première date après un échec d’activation et sérialise les reruns concurrents', async () => {
+    test('annule la publication des lauréats si l’activation échoue et sérialise les relances', async () => {
       const initial = laureats();
       await publish('laureats', initial);
       mockLaureats([
         { ...sourceLaureat(), 'Code territoire': 'reprise-publication' },
       ]);
       const preview = await verifySync('laureats');
-      const syncStorage = syncApp.get(SupabaseService);
+
       const failActivation = failActivationOnce(syncApp.get(DatabaseService));
       expect(await sync.sync('laureats', true, auditContext)).toEqual({
         success: false,
         error: 'STORAGE_ERROR',
       });
       const stored = await data.getLaureats(preview.version);
-      expect(stored.success).toBe(true);
+      expect(stored).toEqual({ success: false, error: 'DATA_UNAVAILABLE' });
       expect(await data.getLaureats()).toEqual({
         success: true,
         data: initial,
       });
       failActivation.mockRestore();
-      const writes = vi.spyOn(syncStorage, 'saveInStorage');
+
       const results = await Promise.all([
         sync.sync('laureats', true, auditContext),
         sync.sync('laureats', true, auditContext),
@@ -1808,8 +1781,11 @@ describe('Publication des données Électrification', () => {
       expect(
         results.map((result) => result.success && result.data.status).sort()
       ).toEqual(['published', 'unchanged']);
-      expect(writes).not.toHaveBeenCalled();
-      expect(await data.getLaureats()).toEqual(stored);
+
+      expect(await data.getLaureats()).toMatchObject({
+        success: true,
+        data: { version: preview.version },
+      });
     });
 
     test('une publication administrative identique garde son identité et sa date pendant la synchronisation', async () => {
@@ -1818,12 +1794,12 @@ describe('Publication des données Électrification', () => {
         laureatsInput()
       );
       await publish('laureats', prepared.data);
-      const save = vi.spyOn(syncApp.get(SupabaseService), 'saveInStorage');
+
       expect(await sync.sync('laureats', true, auditContext)).toMatchObject({
         success: true,
         data: { version: prepared.data.version, status: 'unchanged' },
       });
-      expect(save).not.toHaveBeenCalled();
+
       expect(await data.getLaureats()).toEqual({
         success: true,
         data: prepared.data,
@@ -1862,9 +1838,7 @@ describe('Publication des données Électrification', () => {
 
     test('reprend la périodicité publiée dans TeT même si Grist décrit encore un recensement ponctuel', async () => {
       const old = await data.getCatalogue();
-      await db.db
-        .delete(selectionTable)
-        .where(eq(selectionTable.kind, 'catalogue'));
+      await deactivate(catalogues);
       try {
         const tables = sourceTables();
         tables.Actions[0].fields.Titre =
@@ -1942,6 +1916,7 @@ describe('Publication des données Électrification', () => {
       await publish('catalogue', catalogue());
       await publishReferences(['test-indicateur']);
       mockGrist();
+      await verifySync('catalogue');
       expect(await sync.sync('catalogue', true, auditContext)).toMatchObject({
         success: true,
       });
@@ -1981,30 +1956,7 @@ describe('Publication des données Électrification', () => {
       expect(await data.getCatalogue()).toEqual(previousCatalogue);
     });
 
-    test('ne réinitialise pas un catalogue dont la version active est introuvable', async () => {
-      const initial = catalogue();
-      await publish('catalogue', initial);
-      await db.db
-        .update(selectionTable)
-        .set({ version: 'missing-version' })
-        .where(eq(selectionTable.kind, 'catalogue'));
-      try {
-        const read = mockGrist();
-        expect(await sync.sync('catalogue', true, auditContext)).toEqual({
-          success: false,
-          error: 'INVALID_DATA',
-        });
-        expect(
-          read.mock.calls.filter(([url]) =>
-            String(url).includes('grist.numerique.gouv.fr')
-          )
-        ).toHaveLength(0);
-      } finally {
-        await publish('catalogue', initial);
-      }
-    });
-
-    test('le workflow synchronise le catalogue sans remplacer les lauréats ni les versions précédentes', async () => {
+    test('synchronise le catalogue sans remplacer les lauréats ni les versions précédentes', async () => {
       const previousCatalogue = catalogue();
       const previousLaureats = laureats();
       await publish('catalogue', previousCatalogue);
@@ -2138,7 +2090,8 @@ describe('Publication des données Électrification', () => {
         user: {},
         collectivite: { type: 'commune', communeCode: 'ZZ001' },
       });
-      onTestFinished(commune.cleanup);
+      // La liste historique référence la commune jusqu'au nettoyage des versions.
+      cleanupCommune = commune.cleanup;
       const initial = laureats();
       initial.laureats = [
         { reference: 'groupement-sans-porteur', collectiviteId },
@@ -2187,6 +2140,12 @@ describe('Publication des données Électrification', () => {
       expect(await data.getLaureats()).toEqual({
         success: true,
         data: prepared.data,
+      });
+      expect(
+        await data.getLaureats(undefined, { collectiviteId })
+      ).toMatchObject({
+        success: true,
+        data: { laureats: [{ reference: 'reference-stable', collectiviteId }] },
       });
     });
 

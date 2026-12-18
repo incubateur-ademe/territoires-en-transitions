@@ -18,6 +18,8 @@ export type Option = {
   disabled?: boolean;
   icon?: IconValue;
   iconClassname?: string;
+  /** Reste en tête de liste, hors du tri alphabétique (ex. « Sans pilote ») */
+  pinned?: boolean;
 };
 /** Type d'une liste d'options dans un sélecteur */
 export type OptionSection = {
@@ -58,12 +60,17 @@ export const sortOptionByAlphabet = (
   options: SelectOption[]
 ): SelectOption[] => {
   // crée 2 tableaux pour les options et les section afin de leur appliquer le sort
+  const pinnedArray: Option[] = [];
   const optionArray: Option[] = [];
   const sectionArray: OptionSection[] = [];
 
   options.forEach((option) => {
-    if (isSingleOption(option) && option.value !== ITEM_ALL) {
-      optionArray.push(option);
+    if (isSingleOption(option)) {
+      if (option.pinned) {
+        pinnedArray.push(option);
+      } else if (option.value !== ITEM_ALL) {
+        optionArray.push(option);
+      }
     } else if (isOptionSection(option)) {
       sectionArray.push(option);
     }
@@ -81,7 +88,7 @@ export const sortOptionByAlphabet = (
     );
   });
 
-  const sortedOptions = [...optionArray, ...sectionArray];
+  const sortedOptions = [...pinnedArray, ...optionArray, ...sectionArray];
 
   /** Remet l'option de désélection au début de la liste si présente */
   if (getFlatOptions(options).some((o) => o.value === ITEM_ALL)) {

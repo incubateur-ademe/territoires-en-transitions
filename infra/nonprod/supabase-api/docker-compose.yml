@@ -153,6 +153,8 @@ services:
   storage:
     # Pas plus ancienne que Supabase Cloud : avec des migrations storage
     # inconnues (dump de prod), Storage s'arrête au démarrage, sans log.
+    # Après une montée de version : rejouer sql/003-bootstrap-storage.sql en
+    # preprod puis en prod (infra/RUNBOOKS.md, « Montée de version de Storage API »).
     image: supabase/storage-api:v1.80.2
     restart: unless-stopped
     depends_on:

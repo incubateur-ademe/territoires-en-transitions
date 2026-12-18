@@ -81,6 +81,11 @@ locals {
   # (merge) dans chaque manifeste, qui garde la main en cas de clé en double.
   # Un `secret` reste propre à l'environnement : tet-<env>-<nom>.
   coolify_env_common = {
+    backend = {
+      GRIST_API_KEY                              = { secret = "grist-api-key" }
+      ELECTRIFICATION_LAUREATS_GRIST_DOCUMENT_ID = { value = "mmaV6245VHYR" }
+    }
+
     aldo = {
       ALDO_EMAIL       = { value = "aldo@ademe.fr" }
       GOOGLE_SHEETS_ID = { value = "1utt1PDrsTXpIpGPIxm5W4HPXH2EZNghAOsPpbZ67swU" }
@@ -100,13 +105,13 @@ locals {
       FRESHCLAM_CHECKS                    = { value = "24" }
     }
 
-    # Tâches de db-backup.tf. Export anonymisé (bucket de l'output
+    # Tâches de db-tasks.tf (db-backup en prod, db-restore en preprod). Export anonymisé (bucket de l'output
     # prod_anon_bucket_name de infra/data) : une clé par environnement, d'une
     # application IAM distincte, en prod celle qui dépose, en preprod celle
     # qui lit. Une clé d'écriture sur le serveur nonprod permettrait d'y
     # déposer un faux export. PGSSLMODE : chiffré, sans vérifier le
     # certificat auto-signé de la RDB (réseau privé).
-    db-backup = {
+    db-task = {
       PROD_ANON_BUCKET                = { value = "tet-prod-anon" }
       PROD_ANON_REGION                = { value = "fr-par" }
       PROD_ANON_ENDPOINT_URL          = { value = "https://s3.fr-par.scw.cloud" }
@@ -210,7 +215,7 @@ locals {
         POSTHOG_KEY         = { secret = "posthog-key" }
       }
 
-      backend = {
+      backend = merge(local.coolify_env_common.backend, {
         ENV_NAME                  = { value = local.coolify_env_settings.preprod.env_name }
         APP_URL                   = { value = local.coolify_env_settings.preprod.app_url }
         BACKEND_PUBLIC_URL        = { value = local.coolify_env_settings.preprod.backend_url }
@@ -282,7 +287,7 @@ locals {
         # clamd du serveur (applications.tf), par son alias réseau. Port 3310 par
         # défaut. Mode audit par défaut : rien n'est supprimé.
         CLAMAV_HOST = { value = "clamav" }
-      }
+      })
 
       # Toute la configuration du site est lue au runtime, comme pour l'app
       # (cf. packages/api/src/public-env.ts) : une seule image tet-site:<sha>
@@ -375,7 +380,7 @@ locals {
 
       # Restauration de l'export anonymisé de la prod (mot de passe de tous
       # les comptes : le hash bcrypt de restore-encrypted-password).
-      db-backup = merge(local.coolify_env_common["db-backup"], {
+      db-restore = merge(local.coolify_env_common["db-task"], {
         TO_DB_URL = { secret = "supabase-database-url" }
       })
     }
@@ -397,7 +402,7 @@ locals {
 
       # Repris du service Koyeb prod-backend/backend, sans ce qui n'est plus lu
       # (DATABASE_URL) ni les valeurs par défaut du schéma.
-      backend = {
+      backend = merge(local.coolify_env_common.backend, {
         ENV_NAME                  = { value = local.coolify_env_settings.prod.env_name }
         APP_URL                   = { value = local.coolify_env_settings.prod.app_url }
         BACKEND_PUBLIC_URL        = { value = local.coolify_env_settings.prod.backend_url }
@@ -434,6 +439,8 @@ locals {
         ALBERT_API_KEY              = { secret = "albert-api-key" }
         ALBERT_MODEL                = { value = "openweight-large" }
         ALBERT_MAX_CONCURRENT_CALLS = { value = "5" }
+        # Analyse nocturne des fiches (tâche analyze-fiches, applications.tf).
+        MISTRAL_API_KEY = { secret = "mistral-api-key" }
 
         TRAJECTOIRE_SNBC_SHEET_ID           = { value = "1JsZyIVCa0qn2wGzilUeVUZ3hHm1GiIWA0DRwbtwguGQ" }
         TRAJECTOIRE_SNBC_XLSX_ID            = { value = "1EYPH3_rsJQFn0pZ1ONCQWlUeMUCyp6S3" }
@@ -444,10 +451,8 @@ locals {
         INDICATEUR_DEFINITIONS_SHEET_ID     = { value = "1im08NvNBGsVb-xB2Lmh-3sgKO7Tje7jUAYQOCNixnuM" }
         PERSONNALISATION_QUESTIONS_SHEET_ID = { value = "14zHHgti8nkDI7URZ6VTaJ4ARLr9SJAtOHnQtjs41AYA" }
 
-        GRIST_API_KEY                              = { secret = "grist-api-key" }
-        ELECTRIFICATION_LAUREATS_GRIST_DOCUMENT_ID = { value = "mmaV6245VHYR" }
-        COMMUNS_API_URL                            = { secret = "communs-api-url" }
-        COMMUNS_API_KEY                            = { secret = "communs-api-key" }
+        COMMUNS_API_URL = { secret = "communs-api-url" }
+        COMMUNS_API_KEY = { secret = "communs-api-key" }
 
         BREVO_API_KEY = { secret = "brevo-api-key" }
 
@@ -481,7 +486,7 @@ locals {
         # lot repris de Koyeb.
         CLAMAV_HOST             = { value = "clamav" }
         FICHIER_SCAN_BATCH_SIZE = { value = "2000" }
-      }
+      })
 
       site = {
         ENV_NAME         = { value = local.coolify_env_settings.prod.env_name }
@@ -536,7 +541,7 @@ locals {
       # outputs de infra/platform, clé de l'application IAM qui y écrit
       # (backup.sh), sans droit de suppression. Puis export anonymisé
       # (anon-export.sh).
-      db-backup = merge(local.coolify_env_common["db-backup"], {
+      db-backup = merge(local.coolify_env_common["db-task"], {
         FROM_DB_URL                  = { secret = "supabase-database-url" }
         BACKEND_URL                  = { value = local.coolify_env_settings.prod.backend_url }
         BACKUP_BUCKET                = { value = "tet-database-backups" }
@@ -598,7 +603,7 @@ locals {
       { for k, v in local.alloy_services : k => merge(v, { resource = "services" }) },
       { for k, v in local.git_applications : k => merge(v, { resource = "applications", git = true }) },
       { for k, v in local.tool_applications : k => merge(v, { resource = "applications" }) },
-      { for k, v in local.db_backup_applications : k => merge(v, { resource = "applications" }) },
+      { for k, v in local.db_task_applications : k => merge(v, { resource = "applications" }) },
       ) : id => {
       env               = a.env
       app               = a.app

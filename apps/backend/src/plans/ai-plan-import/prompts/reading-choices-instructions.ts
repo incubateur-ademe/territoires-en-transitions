@@ -29,6 +29,7 @@ const ALL_ACTIONS_INSTRUCTION =
 
 /** La consigne de chaque sorte de choix ; null quand il n'en demande pas. */
 const READING_CHOICE_INSTRUCTIONS = {
+  'document-corrections': () => null,
   'action-level': ({ actionLevel, etapesFrom = 'fiche' }) =>
     actionLevel ? ACTION_LEVEL_INSTRUCTIONS[etapesFrom][actionLevel] : null,
   // Les thèmes se règlent dans les unités ou le squelette, avant l'extraction.
@@ -36,6 +37,8 @@ const READING_CHOICE_INSTRUCTIONS = {
   // Sans elles, les récapitulatifs ne vont plus à l'extraction : le code suffit.
   'actions-without-fiche': ({ actionsWithoutFiche }) =>
     actionsWithoutFiche === 'all' ? ALL_ACTIONS_INSTRUCTION : null,
+  // Les axes se règlent dans les unités, avant le squelette.
+  'plan-structure': () => null,
 } satisfies Record<ImportDoubtKind, (choices: ReadingChoices) => string | null>;
 
 /**

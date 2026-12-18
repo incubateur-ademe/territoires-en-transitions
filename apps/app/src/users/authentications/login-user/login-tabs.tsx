@@ -80,7 +80,8 @@ export const LoginTabs = (props: LoginPropsWithState) => {
         <LoginUserWithOidcButtons idPrefix="connexion" next={redirectTo} />
       )}
       <Tabs
-        className="justify-center"
+        layoutOnOverflow="wrap"
+        tabsListClassName="justify-center [&_button]:w-auto"
         defaultActiveTab={isPasswordless ? 1 : 0}
         onChange={(activeTab) => {
           if (activeTab === 0) {
@@ -168,7 +169,12 @@ const LoginStep1Form = (
             state={errors.password ? 'error' : undefined}
             message={errors.password?.message?.toString()}
           >
-            <Input id="password" type="password" {...register('password')} />
+            <Input
+              id="password"
+              type="password"
+              className="w-0 grow"
+              {...register('password')}
+            />
           </Field>
           <Button
             data-test="auth.login.forgotten-pwd"

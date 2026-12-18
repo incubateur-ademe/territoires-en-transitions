@@ -1,4 +1,6 @@
+import { readImportQuestion } from '../../models/import-question';
 import { Injectable, Logger } from '@nestjs/common';
+import { LlmService } from '@tet/backend/utils/llm/llm.service';
 import { electrificationImportStepStates } from '@tet/backend/plans/plans/electrification/config/electrification-import.config';
 import { PlanVerificationRepository } from '@tet/backend/plans/plans/verify-plan/plan-verification.repository';
 import { buildRequesterUser } from '@tet/backend/users/models/auth.models';
@@ -16,13 +18,15 @@ import { ElectrificationImportProfileAdapter } from '../validate-import/electrif
 import { AiPlanImportJob } from '../../models/ai-plan-import-job';
 import {
   GeneratedImport,
+  AwaitingAnswer,
   ImportGenerationFailure,
   ImportGenerator,
 } from '../../generate-import-draft/generate-import.types';
 import { CompletePlanImportService } from '../../generate-import-draft/complete-plan-import.service';
 import { StoredImportCheckpoint } from '../../models/import-checkpoint';
 import { AiPlanImportProfileEnum } from '../../models/import-profile';
-import { readDocument } from '../../pipeline/read-document/read-document';
+import { readPdfFormPages } from '../../pipeline/read-document/read-pdf';
+import { readImportSource } from '../../pipeline/read-document/read-import-source';
 import { StepStates } from '../../pipeline/run-import-pipeline';
 import { ElectrificationExtractionCheckpoint } from '../extract-plan/electrification-extraction-checkpoint.schema';
 import { ElectrificationExtractionErrors } from '../extract-plan/electrification-extraction.errors';
@@ -45,14 +49,17 @@ export class GenerateElectrificationImportService implements ImportGenerator {
     private readonly verification: PlanVerificationRepository,
     private readonly transactions: TransactionManager,
     private readonly authorization: ElectrificationImportProfileAdapter,
-    private readonly completion: CompletePlanImportService
+    private readonly completion: CompletePlanImportService,
+    private readonly llm: LlmService
   ) {}
 
   async generate(
     job: AiPlanImportJob,
     checkpoint: StoredImportCheckpoint | null,
     telemetry: ImportJobTelemetry
-  ): Promise<Result<GeneratedImport, ImportGenerationFailure>> {
+  ): Promise<
+    Result<GeneratedImport | AwaitingAnswer, ImportGenerationFailure>
+  > {
     if (
       checkpoint &&
       checkpoint.profile !== AiPlanImportProfileEnum.ELECTRIFICATION
@@ -82,7 +89,7 @@ export class GenerateElectrificationImportService implements ImportGenerator {
     job: AiPlanImportJob,
     checkpoint: ElectrificationExtractionCheckpoint | null,
     telemetry: ImportJobTelemetry
-  ): Promise<Result<GeneratedImport, ImportIssue[]>> {
+  ): Promise<Result<GeneratedImport | AwaitingAnswer, ImportIssue[]>> {
     const stepStates: StepStates = { ...electrificationImportStepStates };
     const initialized = await this.jobs.updateStepStates(
       job.id,
@@ -121,6 +128,10 @@ export class GenerateElectrificationImportService implements ImportGenerator {
         this.preparation.prepare(
           {
             ...start.data,
+            interactive: true,
+            choice: readImportQuestion(job.question)?.answer?.choices.find(
+              (c) => c.kind === 'document-corrections'
+            ),
             catalogueVersion,
             collectiviteId: job.collectiviteId,
             onCheckpoint: async (extracted) => {
@@ -141,6 +152,17 @@ export class GenerateElectrificationImportService implements ImportGenerator {
           : { status: 'failed', error: result.error[0]?.code }
     );
     if (!prepared.success) return prepared;
+    if ('awaitingAnswer' in prepared.data) {
+      const paused = await this.jobs.pauseForQuestion({
+        id: job.id,
+        attempt: job.attempt,
+        doubts: prepared.data.doubts,
+        stepStates,
+        stats: telemetry.stats(),
+      });
+      return paused.success ? success(prepared.data) : this.persistenceFailed();
+    }
+    const { checkpoint: ready, prepared: plan } = prepared.data;
     stepStates.extraction = 'ok';
     const extraction = await this.jobs.updateStepStates(
       job.id,
@@ -161,7 +183,7 @@ export class GenerateElectrificationImportService implements ImportGenerator {
               collectiviteId: job.collectiviteId,
               nom: job.options.planName,
               catalogueVersion,
-              checkpoint: prepared.data.checkpoint,
+              checkpoint: ready,
             },
             { ...context, tx }
           );
@@ -201,7 +223,7 @@ export class GenerateElectrificationImportService implements ImportGenerator {
       );
       return this.persistenceFailed();
     }
-    const { axes, fiches, fichesEngagements } = prepared.data.prepared;
+    const { axes, fiches, fichesEngagements } = plan;
     return success({
       ...created.data,
       stats: telemetry.stats(),
@@ -225,7 +247,7 @@ export class GenerateElectrificationImportService implements ImportGenerator {
       return failure<ImportIssue[]>([
         ElectrificationExtractionErrors.issue('SOURCE_UNREADABLE'),
       ]);
-    // Un job ou un fichier modifié ne doit jamais déclencher un OCR générique.
+    // Recontrôler le fichier stocké avant toute lecture ou transcription.
     if (!this.authorization.validateSource(source.data.mimeType).success)
       return failure([
         ElectrificationExtractionErrors.issue(
@@ -233,13 +255,11 @@ export class GenerateElectrificationImportService implements ImportGenerator {
         ),
       ]);
     const document = await telemetry.measureDocument(() =>
-      readDocument(source.data)
+      readImportSource(this.llm, source.data, readPdfFormPages)
     );
     if (!document.success)
       return failure([
-        ElectrificationExtractionErrors.issue(
-          'INVALID_ELECTRIFICATION_DOCUMENT'
-        ),
+        ElectrificationExtractionErrors.fromDocument(document.error),
       ]);
     telemetry.setDocument(source.data, document.data);
     return success({ document: document.data });

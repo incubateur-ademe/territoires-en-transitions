@@ -105,17 +105,22 @@ export class ElectrificationFicheFormRules {
     };
     const { issues } = form;
     let section: 'fields' | ChildSection = 'fields';
+    let reversedSousActions = false;
     let childrenHeaderValid: boolean | null = null;
     let childIndex = 0;
     let indicateursAdapter: ElectrificationIndicateursTableAdapter | null =
       null;
 
     for (const [index, { row, cells: originalCells }] of formRows.entries()) {
-      const cells =
+      const cells: Source[] =
         section === 'indicateurs'
           ? originalCells
           : this.locateRow(
-              originalCells,
+              section === 'sousActions' &&
+                childrenHeaderValid &&
+                reversedSousActions
+                ? [...originalCells].reverse()
+                : originalCells,
               section,
               actionLocation,
               childIndex + 1
@@ -172,6 +177,10 @@ export class ElectrificationFicheFormRules {
           section === 'indicateurs'
             ? indicateursAdapter !== null
             : this.isSousActionsHeader(cells, valueContext);
+        if (section === 'sousActions' && childrenHeaderValid)
+          reversedSousActions =
+            Labels.read(cells[0], sousActions.columns, valueContext) ===
+            sousActions.columns[1];
         if (!childrenHeaderValid)
           issues.push(
             Errors.invalidTableHeader(
@@ -380,15 +389,9 @@ export class ElectrificationFicheFormRules {
     context?: ElectrificationValueContext
   ): boolean {
     const expected = sousActions.columns;
-    return (
-      row.length === expected.length &&
-      row
-        .map(
-          (cell, index) =>
-            Labels.read(cell, [expected[index]], context) === expected[index]
-        )
-        .every(Boolean)
-    );
+    if (row.length !== expected.length) return false;
+    const labels = row.map((cell) => Labels.read(cell, expected, context));
+    return expected.every((label) => labels.includes(label));
   }
 
   private static parseSousAction(

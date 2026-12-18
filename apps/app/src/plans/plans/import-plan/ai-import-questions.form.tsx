@@ -2,10 +2,13 @@ import { appLabels } from '@/app/labels/catalog';
 import { Button } from '@tet/ui';
 import { cn } from '@tet/ui/utils/cn';
 import { ReactElement, useState } from 'react';
+import { CorrectionsFieldset } from './ai-import-corrections.fieldset';
 import { ActionLevelFieldset } from './ai-import-action-level.fieldset';
 import { ActionsWithoutFicheFieldset } from './ai-import-actions-without-fiche.fieldset';
+import { PlanStructureFieldset } from './ai-import-plan-structure.fieldset';
 import {
   choicesToSend,
+  correctionsComplete,
   proposedChoicesOf,
   type ImportChoice,
   type ImportChoices,
@@ -30,6 +33,15 @@ const renderFieldset = ({
   disabled,
 }: FieldsetProps): ReactElement => {
   switch (doubt.kind) {
+    case 'document-corrections':
+      return (
+        <CorrectionsFieldset
+          doubt={doubt}
+          value={choices[doubt.kind] ?? { kind: doubt.kind, answers: [] }}
+          onChange={onChange}
+          disabled={disabled}
+        />
+      );
     case 'action-level':
       return (
         <ActionLevelFieldset
@@ -70,6 +82,20 @@ const renderFieldset = ({
           disabled={disabled}
         />
       );
+    case 'plan-structure':
+      return (
+        <PlanStructureFieldset
+          doubt={doubt}
+          value={
+            choices[doubt.kind] ?? {
+              kind: doubt.kind,
+              structure: doubt.proposed,
+            }
+          }
+          onChange={onChange}
+          disabled={disabled}
+        />
+      );
   }
 };
 
@@ -96,7 +122,14 @@ export const AiImportQuestionsForm = ({
   return (
     <div className="flex flex-col gap-6" data-test="plans.import-ia.question">
       <p className="mb-0 text-sm text-grey-7">
-        {appLabels.importPlanIaQuestionDocumentLu({ count: doubts.length })}
+        {appLabels.importPlanIaQuestionDocumentLu({
+          count: doubts.reduce(
+            (count, doubt) =>
+              count +
+              (doubt.kind === 'document-corrections' ? doubt.items.length : 1),
+            0
+          ),
+        })}
       </p>
 
       {doubts.map((doubt, index) => (
@@ -134,7 +167,14 @@ export const AiImportQuestionsForm = ({
         <Button
           onClick={() => onSubmit(choicesToSend(doubts, choices))}
           loading={isAnswering}
-          disabled={isAnswering}
+          disabled={
+            isAnswering ||
+            doubts.some(
+              (doubt) =>
+                doubt.kind === 'document-corrections' &&
+                !correctionsComplete(doubt, choices[doubt.kind])
+            )
+          }
           dataTest="plans.import-ia.question.continuer"
         >
           {appLabels.importPlanIaQuestionContinuer}

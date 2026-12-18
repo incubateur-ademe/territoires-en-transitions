@@ -400,6 +400,7 @@ export const demarchesLabels = {
    */
   demarcheTransitionBlocage: {
     estPilote: 'Seul un pilote de la démarche peut réaliser cette action.',
+    estSuperAdmin: 'Seul un super admin peut réaliser cette action.',
     dossierComplet:
       'Complétez les documents, le diagnostic et le programme d’actions pour valider le dépôt.',
     avisTousRendus:
@@ -767,6 +768,23 @@ export const demarchesLabels = {
     'Un PCAET précédent archivé par cette publication le reste.',
     'Cette action est irréversible.',
   ],
+  /** Correction de statut par un super admin, dans un sens puis dans l'autre. */
+  demarcheDeclarerInstruitHorsPlateforme:
+    'Passer en « Instruit hors plateforme »',
+  demarcheDeclarerInstruitHorsPlateformeEffets: [
+    'Le dossier passe directement à la finalisation, sans transmission pour avis par la plateforme.',
+    'Les services instructeurs qui couvrent la collectivité voient le dossier, sans avis attendu ni notification.',
+    'La collectivité garde la main sur tout son dossier jusqu’à la publication.',
+  ],
+  demarcheDeclarerInstruitHorsPlateformeSucces:
+    'La démarche est passée en « Instruit hors plateforme »',
+  demarcheRemettreEnElaboration: 'Passer en « En élaboration »',
+  demarcheRemettreEnElaborationEffets: [
+    'Le dossier revient en élaboration : la collectivité pourra le transmettre pour avis par la plateforme.',
+    'Les services instructeurs ne le voient plus jusqu’à cette transmission, qui les notifiera.',
+  ],
+  demarcheRemettreEnElaborationSucces:
+    'La démarche est passée en « En élaboration »',
   demarcheDemoSimulerAvis: 'Simuler les avis (démo)',
   demarcheDemoSimulerAvisSucces:
     'Avis simulés : le dossier passe en finalisation',

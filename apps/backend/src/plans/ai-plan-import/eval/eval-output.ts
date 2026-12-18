@@ -3,6 +3,7 @@ import { basename, extname, join } from 'node:path';
 import type { LlmCallEvent } from '@tet/backend/utils/llm/llm-observer';
 import { normalizeExtractedActions } from '../adapters/extracted-action-to-import-action';
 import type { PlanSkeleton } from '../models/plan-skeleton';
+import type { PlanDraft } from '../models/plan-draft';
 import type { StepName } from '../pipeline/pipeline-step-states';
 import { ImportGenerationErrors } from '../generate-import-draft/generate-import.errors';
 import {
@@ -15,6 +16,7 @@ import type {
   ReadingChoices,
 } from '../models/import-question';
 import type { DocumentUnit } from '../pipeline/segment-document/document-unit';
+import type { ReadDocumentError } from '../pipeline/read-document/read-document';
 import {
   compareWithManualReference,
   compareWithReference,
@@ -215,6 +217,47 @@ export const buildEvalOutput = ({
     draft,
     plan,
     diff,
+  };
+};
+
+export const buildEvalDocumentReadFailureOutput = ({
+  input,
+  error,
+  events,
+  durationMs,
+  provider,
+  model,
+}: {
+  input: GenericEvalInput;
+  error: ReadDocumentError;
+  events: LlmCallEvent[];
+  durationMs: number;
+  provider: string;
+  model: string | undefined;
+}): EvalOutput => {
+  const draft: PlanDraft = {
+    actions: [],
+    qualitativeReview: null,
+  };
+  const plan = {
+    ...draft,
+    actions: normalizeExtractedActions(draft.actions).actions,
+  };
+  return {
+    file: basename(input.file),
+    provider,
+    model,
+    generatedAt: new Date().toISOString(),
+    options: input.options,
+    status: 'failed',
+    error: `lecture du document: ${JSON.stringify(error)}`,
+    stepStates: null,
+    trace: null,
+    warnings: [],
+    metrics: computeEvalMetrics({ draft, events, durationMs }),
+    draft,
+    plan,
+    diff: null,
   };
 };
 

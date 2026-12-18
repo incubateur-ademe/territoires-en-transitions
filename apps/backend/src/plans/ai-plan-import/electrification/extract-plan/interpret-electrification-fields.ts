@@ -25,6 +25,7 @@ type InterpretationInput = {
   catalogue: ElectrificationConfig;
   llm: Pick<LlmService, 'generateStructured'>;
   signal?: AbortSignal;
+  interactive?: boolean;
   valueContext?: ElectrificationValueContext;
 };
 
@@ -34,8 +35,8 @@ export class InterpretElectrificationFields {
     return this.readStages(input, ['section', 'field', 'date']);
   }
 
-  static readUnits(input: InterpretationInput) {
-    return this.readStages(input, ['unit']);
+  static readRemaining(input: InterpretationInput) {
+    return this.readStages(input, ['unit', 'names']);
   }
 
   private static async readStages(
@@ -69,7 +70,18 @@ export class InterpretElectrificationFields {
             });
           }
         );
+      const names = requests.filter((request) => request.kind === 'names');
+      if (names.length) {
+        const result = await InterpretDocumentField.readNames({
+          requests: names,
+          llm: input.llm,
+          signal: input.signal,
+        });
+        interpretations.push(...result.interpretations);
+        tokens.push(result.tokens);
+      }
       for (const request of requests) {
+        if (request.kind === 'names') continue;
         const result = await InterpretDocumentField.run({
           request:
             request.kind === 'unit'
@@ -81,6 +93,24 @@ export class InterpretElectrificationFields {
           llm: input.llm,
           signal: input.signal,
         });
+        input.signal?.throwIfAborted();
+        if (
+          !result.success &&
+          input.interactive &&
+          (request.kind === 'unit' || request.kind === 'date')
+        ) {
+          const source = {
+            sourceId: request.source.id,
+            text: request.source.text,
+            value: null,
+          };
+          interpretations.push(
+            request.kind === 'unit'
+              ? { ...source, kind: 'unit' }
+              : { ...source, kind: 'date', status: 'unresolved' }
+          );
+          continue;
+        }
         if (!result.success)
           return failure([Errors.issue(result.error, request.source.location)]);
         interpretations.push(result.data.interpretation);

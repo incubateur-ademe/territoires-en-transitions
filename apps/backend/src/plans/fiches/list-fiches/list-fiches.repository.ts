@@ -4,6 +4,7 @@ import {
   ListFichesSortValue,
   QueryOptionsSchema,
 } from '@tet/backend/plans/fiches/list-fiches/list-fiches.request';
+import { ficheActionSecteurAttributionTable } from '@tet/backend/plans/fiches/fiche-secteurs/fiche-action-secteur-attribution.table';
 import { actionImpactActionTable } from '@tet/backend/plans/fiches/shared/models/action-impact-action.table';
 import { ficheActionIndicateurTable } from '@tet/backend/plans/fiches/shared/models/fiche-action-indicateur.table';
 import { ficheActionTable } from '@tet/backend/plans/fiches/shared/models/fiche-action.table';
@@ -42,7 +43,7 @@ import { PgColumn } from 'drizzle-orm/pg-core';
 import { omit } from 'es-toolkit';
 import { ficheActionPiloteTable } from '../shared/models/fiche-action-pilote.table';
 import { checkCompletion } from './completion';
-import { DescriptionSearchScope } from './fiches-restreintes.rules';
+import { FichesReadScope } from './fiches-restreintes.rules';
 import {
   CountPiloteFichesError,
   ListFichesErrorEnum,
@@ -67,12 +68,12 @@ export type SousActionsMatchesCount = {
   actionsCount: number;
 };
 
-type ListFichesWithDescriptionSearchArgs = {
+type ListFichesWithReadScopeArgs = {
   collectiviteId: number | null;
   filters?: ListFichesRequestFilters;
   queryOptions?: QueryOptionsSchema;
   tx?: Transaction;
-  descriptionSearch: DescriptionSearchScope;
+  readScope: FichesReadScope;
 };
 
 const toUserIdRequiredFailure = (): Result<never, CountPiloteFichesError> =>
@@ -181,14 +182,8 @@ export class ListFichesRepository {
     filters,
     queryOptions,
     tx,
-    descriptionSearch,
-  }: {
-    collectiviteId: number | null;
-    filters?: ListFichesRequestFilters;
-    queryOptions?: QueryOptionsSchema;
-    tx?: Transaction;
-    descriptionSearch: DescriptionSearchScope;
-  }) {
+    readScope,
+  }: ListFichesWithReadScopeArgs) {
     if (filters && Object.keys(filters).length > 0) {
       const filterSummary = formatFiltersForLogs(filters);
       this.logger.log(
@@ -206,7 +201,7 @@ export class ListFichesRepository {
       this.listFichesFiltersRepository.getConditions({
         collectiviteId,
         filters,
-        descriptionSearch,
+        readScope,
       });
 
     const ficheIdsQuery = (tx || this.databaseService.db)
@@ -254,23 +249,33 @@ export class ListFichesRepository {
     return ficheIdsQuery;
   }
 
-  async listFichesWithDescriptionSearch(
-    args: ListFichesWithDescriptionSearchArgs
+  /** Identifiants seuls, sans charger les fiches ni leurs relations */
+  async listFicheIdsWithReadScope(
+    args: ListFichesWithReadScopeArgs
+  ): Promise<Result<number[], ListFichesQueryError>> {
+    return catchDatabaseFailure(async () => {
+      const rows = await this.getFicheIdsQuery(args);
+      return success(rows.map((row) => row.id));
+    });
+  }
+
+  async listFichesWithReadScope(
+    args: ListFichesWithReadScopeArgs
   ): Promise<
     Result<{ data: FicheWithRelations[]; count: number }, ListFichesQueryError>
   > {
     return catchDatabaseFailure(async () =>
-      success(await this.selectFichesWithDescriptionSearch(args))
+      success(await this.selectFichesWithReadScope(args))
     );
   }
 
-  private async selectFichesWithDescriptionSearch({
+  private async selectFichesWithReadScope({
     collectiviteId,
     filters,
     queryOptions,
     tx,
-    descriptionSearch,
-  }: ListFichesWithDescriptionSearchArgs): Promise<{
+    readScope,
+  }: ListFichesWithReadScopeArgs): Promise<{
     data: FicheWithRelations[];
     count: number;
   }> {
@@ -279,7 +284,7 @@ export class ListFichesRepository {
       filters,
       queryOptions,
       tx,
-      descriptionSearch,
+      readScope,
     });
 
     const ficheIdQueryResult = await ficheIdsQuery;
@@ -419,6 +424,7 @@ export class ListFichesRepository {
         pilotes: ficheActionPilotes.pilotes,
         libreTags: ficheActionLibreTags.libreTags,
         thematiques: ficheActionThematiques.thematiques,
+        secteurs: ficheActionSecteurAttributionTable.secteurs,
         indicateurs: ficheActionIndicateurs.indicateurs,
         sousThematiques: ficheActionSousThematiques.sousThematiques,
         structures: ficheActionStructureTags.structureTags,
@@ -440,7 +446,7 @@ export class ListFichesRepository {
         sousActionsCount:
           this.listFichesFiltersRepository.getSousActionsCountSql(
             filters ?? {},
-            descriptionSearch
+            readScope.descriptionSearch
           ),
         jaugeModifiedAt: sql<string | null>`(
           select ${sqlToDateTimeISO(sql`max(${historiqueJauge.modifiedAt})`)}
@@ -555,6 +561,10 @@ export class ListFichesRepository {
         actionImpactActionTable,
         eq(actionImpactActionTable.actionId, sql`${ficheActionTable.id}::text`)
       )
+      .leftJoin(
+        ficheActionSecteurAttributionTable,
+        eq(ficheActionSecteurAttributionTable.ficheId, ficheActionTable.id)
+      )
       .where(inArray(ficheActionTable.id, ficheIds));
 
     if (queryOptions?.sort) {
@@ -590,12 +600,12 @@ export class ListFichesRepository {
     collectiviteId,
     filters,
     tx,
-    descriptionSearch,
+    readScope,
   }: {
     collectiviteId: number;
     filters: ListFichesRequestFilters;
     tx?: Transaction;
-    descriptionSearch: DescriptionSearchScope;
+    readScope: FichesReadScope;
   }): Promise<Result<SousActionsMatchesCount, ListFichesQueryError>> {
     return catchDatabaseFailure(async () => {
       const { actionFilters, sousActionFieldFilters } =
@@ -607,7 +617,7 @@ export class ListFichesRepository {
           'onlyChildren',
           'parentsId',
         ]),
-        descriptionSearch,
+        readScope,
       });
       const [result] = await (tx ?? this.databaseService.db)
         .select({
@@ -633,7 +643,7 @@ export class ListFichesRepository {
             ...this.listFichesFiltersRepository.getSousActionFieldConditions(
               sousActionTable,
               sousActionFieldFilters,
-              descriptionSearch
+              readScope.descriptionSearch
             )
           )
         );

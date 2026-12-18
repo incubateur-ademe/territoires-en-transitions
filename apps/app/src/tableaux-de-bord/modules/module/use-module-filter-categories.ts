@@ -5,7 +5,7 @@ import { formatIndicateurFiltersToCategories } from '@/app/indicateurs/indicateu
 import { filterCategoriesToBadgeStrings } from '@/app/plans/fiches/list-all-fiches/filters/filter-categories-to-badge-strings';
 import { fromFiltersToFormFilters } from '@/app/plans/fiches/list-all-fiches/filters/filter-converter';
 import { formatToPrintableFilters } from '@/app/plans/fiches/list-all-fiches/filters/format-to-printable-filters';
-import { getFilterValuesLabels } from '@/app/plans/fiches/list-all-fiches/filters/get-filter-values-labels';
+import { getFilterValuesWithLabels } from '@/app/plans/fiches/list-all-fiches/filters/get-filter-values-with-labels';
 import { FilterKeys } from '@/app/plans/fiches/list-all-fiches/filters/types';
 import { useFicheActionFiltersData } from '@/app/plans/fiches/list-all-fiches/filters/use-fiche-action-filters-data';
 import { useListPlans } from '@/app/plans/plans/list-all-plans/data/use-list-plans';
@@ -21,7 +21,7 @@ import {
 } from '@/app/tableaux-de-bord/modules/module/personne-filter-label';
 import { useCollectiviteId } from '@tet/api/collectivites';
 import { useUser } from '@tet/api/users';
-import { FilterCategory } from '@tet/ui';
+import { FilterCategory, FilterValueWithLabel } from '@tet/ui';
 import { useMemo } from 'react';
 
 export type { ModuleFilters };
@@ -65,14 +65,16 @@ export const useModuleFilterCategories = ({
     const getCurrentUserLabelOrFallbackToLookup = (
       categoryKey: FilterKeys,
       filterValue: string | number
-    ): string => {
-      if (isPersonneFilterKey(categoryKey)) {
-        const currentUserLabel = getCurrentUserLabel(user, filterValue);
-        if (currentUserLabel) {
-          return currentUserLabel;
-        }
-      }
-      return getFilterValuesLabels(lookupConfig, categoryKey, [filterValue])[0];
+    ): FilterValueWithLabel => {
+      const [resolved] = getFilterValuesWithLabels(lookupConfig, categoryKey, [
+        filterValue,
+      ]);
+      const currentUserLabel = isPersonneFilterKey(categoryKey)
+        ? getCurrentUserLabel(user, filterValue)
+        : undefined;
+      return currentUserLabel
+        ? { ...resolved, label: currentUserLabel }
+        : resolved;
     };
 
     const actionCategories = formatModuleFiltersToCategories(

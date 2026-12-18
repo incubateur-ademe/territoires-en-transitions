@@ -15,7 +15,6 @@ import ListFichesService from '../../fiches/list-fiches/list-fiches.service';
 import { GetPlanService } from '../get-plan/get-plan.service';
 import { GetPlanError } from '../get-plan/get-plan.errors';
 import { SuiviPlanBlocInput } from './suivi-plan.input';
-import { withSousAxes } from './with-sous-axes';
 
 @Injectable()
 export class ListSuiviPlanFichesService {
@@ -117,7 +116,7 @@ export class ListSuiviPlanFichesService {
         ...filters,
         planActionIds: [planId],
         thematiqueIds: thematiqueIds?.length ? thematiqueIds : undefined,
-        axesId: axeIds?.length ? withSousAxes(plan, axeIds) : undefined,
+        ...(axeIds?.length && { axesId: axeIds, withSousAxes: true }),
         restreint: canReadFichesRestreintes ? undefined : false,
       },
     });

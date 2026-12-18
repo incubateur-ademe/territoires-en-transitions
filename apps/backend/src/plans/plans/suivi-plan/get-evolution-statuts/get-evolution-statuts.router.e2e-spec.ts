@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { addTestCollectiviteAndUser } from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
+import { ficheActionSecteurAttributionTable } from '@tet/backend/plans/fiches/fiche-secteurs/fiche-action-secteur-attribution.table';
 import { ficheActionTable } from '@tet/backend/plans/fiches/shared/models/fiche-action.table';
 import { historiqueFicheActionTable } from '@tet/backend/plans/fiches/shared/models/historique-fiche-action.table';
 import {
@@ -10,7 +11,12 @@ import {
 } from '@tet/backend/test';
 import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
 import { TrpcRouter } from '@tet/backend/utils/trpc/trpc.router';
-import { Statut, StatutEnum } from '@tet/domain/plans';
+import {
+  OrigineSecteursEnum,
+  SecteurReglementaire,
+  Statut,
+  StatutEnum,
+} from '@tet/domain/plans';
 import { CollectiviteRole } from '@tet/domain/users';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -48,12 +54,14 @@ describe('Suivi du plan : évolution des statuts', () => {
       statut,
       ameliorationContinue = false,
       thematiques = [],
+      secteurs = [],
       historique = [],
     }: {
       createdAt: string;
       statut: Statut;
       ameliorationContinue?: boolean;
       thematiques?: number[];
+      secteurs?: SecteurReglementaire[];
       historique?: {
         modifiedAt: string;
         statut: Statut;
@@ -87,6 +95,13 @@ describe('Suivi du plan : évolution des statuts', () => {
           }))
         );
       }
+      if (secteurs.length) {
+        await db.db.insert(ficheActionSecteurAttributionTable).values({
+          ficheId: id,
+          secteurs,
+          origine: OrigineSecteursEnum.MANUELLE,
+        });
+      }
       return id;
     };
 
@@ -109,6 +124,7 @@ describe('Suivi du plan : évolution des statuts', () => {
     await createFiche({
       createdAt: '2024-01-01T10:00:00Z',
       statut: StatutEnum.EN_RETARD,
+      secteurs: ['agriculture'],
     });
     await createFiche({
       createdAt: '2025-09-01T10:00:00Z',
@@ -147,6 +163,7 @@ describe('Suivi du plan : évolution des statuts', () => {
     dateFin?: string;
     inclureActionsContinues?: boolean;
     thematiqueIds?: number[];
+    filters?: { secteursReglementaires?: SecteurReglementaire[] };
   }) =>
     router.createCaller({ user: admin }).plans.suivi.getEvolutionStatuts({
       planId,
@@ -210,6 +227,22 @@ describe('Suivi du plan : évolution des statuts', () => {
     expect(countsOf(evolution.parStatut)).toEqual([
       { statut: StatutEnum.EN_PAUSE, debut: 1, fin: 0 },
       { statut: StatutEnum.BLOQUE, debut: 0, fin: 1 },
+    ]);
+  });
+
+  it('ne retient que les fiches portant un des secteurs réglementaires choisis', async () => {
+    const evolution = await getEvolutionStatuts({
+      filters: { secteursReglementaires: ['agriculture'] },
+    });
+
+    expect(evolution).toMatchObject({
+      totalDebut: 1,
+      totalFin: 1,
+      creeesDepuisDebut: 0,
+      actionsContinues: 0,
+    });
+    expect(countsOf(evolution.parStatut)).toEqual([
+      { statut: StatutEnum.EN_RETARD, debut: 1, fin: 1 },
     ]);
   });
 

@@ -229,7 +229,7 @@ describe('Export des indicateurs des dossiers à instruire', () => {
     expect(ges).toContain('Agglo export figé');
     expect(ges).toContain('Agglo export provisoire');
     expect(ges).not.toContain('Agglo export non saisi');
-    const donnees = listRows(workbook, 'Données');
+    const donnees = listRows(workbook, 'Comparaison de données');
     const valeursDe = (nom: string) =>
       donnees.filter(([collectivite]) => collectivite === nom).flat();
     // Le figé rend sa valeur instruite, pas celle du jour…
@@ -301,7 +301,7 @@ describe('Export des indicateurs des dossiers à instruire', () => {
         ),
       ])
     );
-    expect(listTestWorksheetTexts(result.workbook, 'Données')).not.toContain(
+    expect(listTestWorksheetTexts(result.workbook, 'Comparaison de données')).not.toContain(
       'Agglo export illisible'
     );
   });

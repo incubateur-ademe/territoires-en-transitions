@@ -3,6 +3,8 @@ import {
   AI_PLAN_IMPORT_PROFILE_LABELS,
   AiPlanImportProfile,
   AiPlanImportProfileEnum,
+  aiPlanImportProfileValues,
+  ElectrificationImportFormatRules,
   OrigineSecteurs,
   SECTEUR_REGLEMENTAIRE_LABELS,
   StatutFigeantJauge,
@@ -10,6 +12,11 @@ import {
 import { plural } from '@tet/ui/labels/plural';
 
 const nbIndicateurs = plural({ one: 'indicateur', other: 'indicateurs' });
+
+const formatImportProfiles = (profiles: readonly AiPlanImportProfile[]) =>
+  new Intl.ListFormat('fr').format(
+    profiles.map((profile) => AI_PLAN_IMPORT_PROFILE_LABELS[profile])
+  );
 
 type ImportPlanContent = {
   axes: number;
@@ -294,6 +301,16 @@ export const plansLabels = {
   ficheSupprimerBudgetDescription:
     "Ce budget sera supprimé définitivement de l'action. Souhaitez-vous vraiment supprimer ce budget ?",
 
+  /** Filtres : groupes du panneau « Toutes les actions » */
+  filtresGroupePerimetre: 'Périmètre',
+  filtresGroupeStatutEtCalendrier: 'Statut et calendrier',
+  filtresGroupeActeurs: 'Acteurs',
+  filtresGroupeCategorisation: 'Catégorisation',
+  filtresGroupeElementsLies: 'Éléments liés',
+  filtresGroupeBudget: 'Budget',
+  filtresGroupeNotes: 'Notes',
+  filtresActifs: plural({ one: 'filtre actif', other: 'filtres actifs' }),
+
   /** Filtres */
   filtreNoObjectif: 'Sans objectif',
   filtreNoReferent: 'Sans personne élue référente',
@@ -305,11 +322,13 @@ export const plansLabels = {
   filtreRestreint: 'Action en mode privé',
   filtreHasIndicateurLies: 'Indicateurs liés',
   filtreHasMesuresLiees: 'Mesures des référentiels liées',
+  filtreHasDocumentsLies: 'Documents liés',
   filtreHasBudget: 'Budgets renseignés',
   actionRepeteTousLesAns: 'Action se répète tous les ans',
   filtreFinanceurIds: 'Financeur',
   filtrePartenaireIds: 'Partenaire',
   filtreCibles: 'Cible',
+  filtreSecteursReglementaires: 'Secteur réglementaire',
   filtreLibreTagsIds: 'Tags personnalisés',
   filtreInstanceGouvernanceIds: 'Instance de gouvernance',
   filtreStructurePiloteIds: 'Structure pilote',
@@ -343,6 +362,8 @@ export const plansLabels = {
   optionActionsSansNotesRecentes: 'Actions sans notes récentes (> 1 an)',
   optionAvecMesuresLiees: 'Avec mesures liées',
   optionSansMesuresLiees: 'Sans mesures liées',
+  optionAvecDocumentsLies: 'Avec documents liés',
+  optionSansDocumentsLies: 'Sans documents liés',
   optionActionsAvecBudget: 'Actions avec budget',
   optionActionsSansBudget: 'Actions sans budget',
 
@@ -386,6 +407,8 @@ export const plansLabels = {
   importPlanSupportSousTitre:
     "Envoyez-nous votre plan d'actions (PDF, Excel) via le support en ligne ou à l'adresse contact@territoiresentransitions.fr",
   importPlanSupportEnvoyez: 'Envoyez-nous votre document (PDF ou Excel) via le',
+  importPlanIaContacterEquipe:
+    'Pour demander un import à notre équipe, contactez-nous via le',
   importPlanSupportChat: 'chat en ligne',
   importPlanSupportOuAdresse: 'ou à l’adresse',
   importPlanSupportEmail: 'contact@territoiresentransitions.fr',
@@ -396,20 +419,26 @@ export const plansLabels = {
   importPlanIaChoixTitre: "Importer un plan avec l'IA",
   importPlanIaTypesCompatiblesSousTitre: (
     profiles: readonly AiPlanImportProfile[]
-  ) =>
-    profiles.includes(AiPlanImportProfileEnum.GENERIC)
-      ? 'depuis un fichier, pour tous les types de plan'
-      : `depuis un fichier, pour ${new Intl.ListFormat('fr').format(
-          profiles.map((profile) => AI_PLAN_IMPORT_PROFILE_LABELS[profile])
-        )}`,
+  ) => {
+    if (!profiles.includes(AiPlanImportProfileEnum.GENERIC)) {
+      return `depuis un fichier, pour ${formatImportProfiles(profiles)}`;
+    }
+    const unavailable = aiPlanImportProfileValues.filter(
+      (profile) => !profiles.includes(profile)
+    );
+    return unavailable.length
+      ? `depuis un fichier, sauf pour les plans ${formatImportProfiles(
+          unavailable
+        )}`
+      : 'depuis un fichier, pour tous les types de plan';
+  },
   importPlanIaEtapeReperage: 'Repérage des actions',
   importPlanIaContact:
     'Un résultat qui ne correspond pas à votre fichier ? Écrivez-nous via le live chat avec votre fichier et quelques mots de contexte.',
   importPlanIaFormatsAcceptes:
     'PDF, Word (.docx), Excel (.xlsx) ou CSV, 25 Mo maximum',
-  importElectrificationFormat: 'Annexe 3 de la convention signée sur Word',
-  importElectrificationFormatErreur:
-    'Utilisez le document de votre convention au format Word (.docx).',
+  importElectrificationFormat: `Annexe 3 de la convention signée, ${ElectrificationImportFormatRules.label}`,
+  importElectrificationFormatErreur: `Utilisez le document de votre convention au format ${ElectrificationImportFormatRules.label}.`,
   importElectrificationDescription:
     'Importez l’annexe 3 remplie de votre convention Électrification. Le plan sera créé après validation du document. Les sous-actions sont conservées et les actions référencées par un lien TeT sont rattachées sans modifier leurs données. Les budgets et financements ne sont pas importés.',
   importPlanIaProfilIndisponible:
@@ -417,10 +446,8 @@ export const plansLabels = {
   importPlanIaIndisponible:
     "L'import IA n'est pas disponible pour votre collectivité avec vos droits actuels.",
   importPlanIaTypesAutorises: (profiles: readonly AiPlanImportProfile[]) =>
-    `L'import IA est disponible pour les plans ${new Intl.ListFormat(
-      'fr'
-    ).format(
-      profiles.map((profile) => AI_PLAN_IMPORT_PROFILE_LABELS[profile])
+    `L'import IA est disponible pour les plans ${formatImportProfiles(
+      profiles
     )}. Sélectionnez un type disponible pour continuer.`,
   importPlanIaFichierSuggere:
     "Programme d'actions déposé à l'étape Documents, pré-sélectionné pour vous.",
@@ -519,6 +546,15 @@ export const plansLabels = {
   importPlanIaTermineContenu: (content: ImportPlanContent): string =>
     `Votre plan compte ${formatImportPlanContent(content)}.`,
   importPlanIaEnAttenteReponse: 'Réponse attendue',
+  importPlanIaDatesInversees:
+    'Dans le document, la fin précède le début. Corrigez les dates ici ou complétez le calendrier plus tard.',
+  importPlanIaReporterDates:
+    'Importer cette action sans dates et compléter le calendrier plus tard',
+  importPlanIaDateDebut: 'Date de début',
+  importPlanIaDateFin: 'Date de fin',
+  importPlanIaUnite: 'Quelle unité utilisez-vous pour cet indicateur ?',
+  importPlanIaConfirmerCorrespondance:
+    'Quel engagement du catalogue correspond à cette phrase ? Les objectifs seront repris sans conversion.',
   importPlanIaQuestionDocumentLu: ({ count }: { count: number }): string =>
     count > 1
       ? `Votre document est lu. ${count} précisions avant de créer le plan.`
@@ -620,6 +656,29 @@ export const plansLabels = {
     themes: number;
   }): string =>
     `Les ${themes} thèmes concernés restent ${themes} axes distincts, sous les libellés des fiches.`,
+  importPlanIaQuestionStructureTitre:
+    'Dans votre document, quels sont les axes ?',
+  importPlanIaQuestionStructureIntro:
+    'Un axe réunit plusieurs actions, parfois rangées en sous-axes. Dans votre document, les numéros des actions ne correspondent pas aux titres placés au-dessus d’elles : dites-nous lesquels suivre.',
+  importPlanIaQuestionStructureNumeros: 'Suivre les numéros des actions',
+  importPlanIaQuestionStructureTitres: 'Suivre les titres du document',
+  importPlanIaQuestionStructureRaisonNumeros:
+    'les numéros rangent les actions de façon plus cohérente que les titres.',
+  importPlanIaQuestionStructureConsequence: ({
+    axes,
+    sousAxes,
+    actions,
+  }: {
+    axes: number;
+    sousAxes: number;
+    actions: number;
+  }): string =>
+    `Votre plan aura environ ${formatImportPlanContent({
+      axes,
+      sousAxes,
+      actions,
+      sousActions: 0,
+    })}.`,
   importPlanIaQuestionActionsSansFicheTitre:
     'Faut-il créer les actions listées sans fiche ?',
   importPlanIaQuestionActionsSansFicheIntro: ({

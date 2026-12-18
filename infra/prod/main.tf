@@ -53,8 +53,17 @@ module "app_server" {
 
   # Port 22 ouvert à la seule instance Coolify de l'incubateur et à la
   # passerelle VPN des opérateurs.
-  ssh_allowed_ips     = local.ssh_allowed_ips
-  ssh_authorized_keys = var.server_ssh_authorized_keys
+  ssh_allowed_ips = local.ssh_allowed_ips
+
+  # Clés tunnel : command coupe le shell (et sftp) si une session est ouverte,
+  # restrict coupe le reste, permitopen borne -L à la base. Les sockets unix
+  # (-L vers docker.sock = root) et -R sont coupés pour tous dans sshd (module
+  # app-server) : permitlisten="none" n'existe pas dans authorized_keys, sshd
+  # rejetterait toute la ligne.
+  ssh_authorized_keys = concat(var.server_ssh_authorized_keys, [
+    for key in var.server_ssh_db_tunnel_keys :
+    "command=\"/bin/false\",restrict,port-forwarding,permitopen=\"${module.postgres.private_endpoint_ip}:${module.postgres.private_endpoint_port}\" ${key}"
+  ])
 }
 
 module "postgres" {
@@ -68,6 +77,8 @@ module "postgres" {
   volume_size_in_gb  = var.pg_volume_size_in_gb
   database_name      = "tet"
   private_network_id = local.private_network_id
+
+  personal_users = var.pg_personal_users
 
   backup_schedule_frequency = var.pg_backup_schedule_frequency
   backup_schedule_retention = var.pg_backup_schedule_retention
@@ -126,6 +137,13 @@ resource "scaleway_rdb_privilege" "supabase_auth_admin" {
   database_name = module.postgres.database_name
   user_name     = scaleway_rdb_user.supabase_auth_admin.name
   permission    = "all"
+
+  # « all » ne vaut qu'à la création, base vide. Scaleway passe en « custom » dès
+  # qu'un objet est créé ensuite (restore, migrations) : réappliquer « all »
+  # donnerait à ce rôle lecture/écriture sur toutes les tables de TET.
+  lifecycle {
+    ignore_changes = [permission]
+  }
 }
 
 # Rôle de connexion de Storage API self-hostée (supabase/storage-api), créé via
@@ -155,6 +173,13 @@ resource "scaleway_rdb_privilege" "supabase_storage_admin" {
   database_name = module.postgres.database_name
   user_name     = scaleway_rdb_user.supabase_storage_admin.name
   permission    = "all"
+
+  # « all » ne vaut qu'à la création, base vide. Scaleway passe en « custom » dès
+  # qu'un objet est créé ensuite (restore, migrations) : réappliquer « all »
+  # donnerait à ce rôle lecture/écriture sur toutes les tables de TET.
+  lifecycle {
+    ignore_changes = [permission]
+  }
 }
 
 module "redis" {

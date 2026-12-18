@@ -1,9 +1,10 @@
 import { omit } from 'es-toolkit';
 import {
-  CheckboxFilterKeys,
-  filtersByCheckboxProperties,
-} from './format-to-printable-filters';
-import { FilterKeys, FormFilters, isFilterKey } from './types';
+  FilterKeys,
+  FormFilters,
+  isEmptyFilterValue,
+  isFilterKey,
+} from './types';
 
 /**
  * Filter keys that should be counted as a single category
@@ -14,22 +15,8 @@ const combinedFilterKeys: Record<string, FilterKeys[]> = {
   referents: ['utilisateurReferentIds', 'personneReferenteIds'],
 };
 
-const isActiveFilter = ([key, value]: [string, any]): boolean => {
-  if (value === undefined || value === null) {
-    return false;
-  }
-  if (Array.isArray(value)) {
-    return value.length > 0;
-  }
-  if (
-    value ===
-    filtersByCheckboxProperties[key as CheckboxFilterKeys]?.defaultValue
-  ) {
-    return false;
-  }
-
-  return true;
-};
+const isActiveFilter = ([, value]: [string, unknown]): boolean =>
+  !isEmptyFilterValue(value);
 
 const getCombinedCategoryForKey = (key: FilterKeys): string | null => {
   const entry = Object.entries(combinedFilterKeys).find(([, keys]) =>

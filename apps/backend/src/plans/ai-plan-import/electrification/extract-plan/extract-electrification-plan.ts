@@ -4,6 +4,8 @@ import { ElectrificationConfig } from '@tet/domain/plans';
 import { AiPlanImportProfileEnum } from '../../models/import-profile';
 import { ReadDocument } from '../../pipeline/document/document-page';
 import { ImportIssue } from '../../models/import-issue';
+import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
+import { ElectrificationCorrectionsRules } from './electrification-corrections.rules';
 import { ElectrificationDocumentRules } from './electrification-document.rules';
 import { ElectrificationEngagementsDocumentRules } from './electrification-engagements-document.rules';
 import {
@@ -30,12 +32,18 @@ export class ExtractElectrificationPlan {
   }): Result<ElectrificationExtractionCheckpoint, ImportIssue[]> {
     signal?.throwIfAborted();
     const warnings: ImportIssue[] = [];
-    valueContext = {
-      ...valueContext,
-      onWarning: (issue) => warnings.push(issue),
-    };
     const selected = ElectrificationDocumentRules.read(document);
     if (!selected.success) return selected;
+    const review: ElectrificationExtractionCheckpoint['review'] =
+      valueContext?.pendingEngagements
+        ? { items: [], candidates: [] }
+        : undefined;
+    valueContext = {
+      review,
+      ...valueContext,
+      documentKind: selected.data.documentKind,
+      onWarning: (issue) => warnings.push(issue),
+    };
     const response: ElectrificationExtractionResponse = {
       engagements: [],
       axes: [],
@@ -65,11 +73,30 @@ export class ExtractElectrificationPlan {
       }
     }
     if (issues.length) return failure(issues);
+    if (
+      review?.candidates.length &&
+      !ElectrificationCorrectionsRules.restrictSelections(
+        review,
+        response.engagements
+      )
+    ) {
+      return failure([Errors.issue('CONFLICTING_ELECTRIFICATION_ENGAGEMENTS')]);
+    }
     const draft = ElectrificationExtractionRules.adapt(
       response,
       selected.data.sources
     );
-    if (!draft.success) return draft;
+    // Tant que tous les engagements attendent confirmation, le brouillon peut être vide.
+    if (
+      !draft.success &&
+      !(
+        review?.candidates.length &&
+        draft.error.every(
+          (issue) => issue.code === 'INVALID_ELECTRIFICATION_DOCUMENT'
+        )
+      )
+    )
+      return draft;
     return success({
       profile: AiPlanImportProfileEnum.ELECTRIFICATION,
       schemaVersion:
@@ -77,8 +104,9 @@ export class ExtractElectrificationPlan {
       engagementInterpretations: valueContext?.engagementInterpretations ?? [],
 
       catalogueVersion: catalogue.version,
-      documentKind: 'docx',
+      documentKind: selected.data.documentKind,
       response,
+      ...(review?.items.length ? { review } : {}),
       sources: selected.data.sources,
       interpretations: valueContext?.interpretations ?? [],
       fieldInterpretations: valueContext?.fieldInterpretations ?? [],
