@@ -17,18 +17,18 @@ vi.mock('./use-is-element-visible', () => ({
 }));
 
 const renderAvis = () => {
-  const onShown = vi.fn();
+  const onAnswered = vi.fn();
   const onClose = vi.fn();
   render(
     <IndicateursObjectifsAvis
       survey={null}
       questionIds={{ utile: 'q1', note: 'q2', commentaire: 'q3' }}
       properties={{}}
-      onShown={onShown}
+      onAnswered={onAnswered}
       onClose={onClose}
     />
   );
-  return { onShown, onClose };
+  return { onAnswered, onClose };
 };
 
 const click = (name: string) =>
@@ -38,11 +38,18 @@ describe('IndicateursObjectifsAvis', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('signale son affichage une seule fois', () => {
-    const { onShown } = renderAvis();
+    renderAvis();
     click(appLabels.indicateursObjectifsAvisOui);
 
     expect(survey.trackShown).toHaveBeenCalledTimes(1);
-    expect(onShown).toHaveBeenCalledTimes(1);
+  });
+
+  it('compte comme répondu dès le pouce', () => {
+    const { onAnswered } = renderAvis();
+    expect(onAnswered).not.toHaveBeenCalled();
+
+    click(appLabels.indicateursObjectifsAvisOui);
+    expect(onAnswered).toHaveBeenCalledTimes(1);
   });
 
   it('envoie le pouce aussitôt, puis toutes les réponses', () => {
