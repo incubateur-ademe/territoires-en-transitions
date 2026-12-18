@@ -891,29 +891,7 @@ export const plansLabels = {
     anneeDepart: number
   ): string => `soit ${evolution} par rapport à ${anneeDepart}`,
   indicateursObjectifsAvancement: "Chemin parcouru vers l'objectif",
-  indicateursObjectifsRythmeAuDessus: (ecart: string): string =>
-    `${ecart} au-dessus du rythme linéaire`,
-  indicateursObjectifsRythmeSous: (ecart: string): string =>
-    `${ecart} sous le rythme linéaire`,
-  indicateursObjectifsRythmeDans: 'Dans le rythme linéaire',
-  indicateursObjectifsAujourdhui: "aujourd'hui",
   indicateursObjectifsObjectifCourt: (annee: number): string => `obj. ${annee}`,
-  indicateursObjectifsInfobulleChemin: (chemin: string): string =>
-    `Chemin parcouru : ${chemin}`,
-  indicateursObjectifsInfobulleAttendu: (
-    annee: number,
-    tempsEcoule: string
-  ): string => `Attendu en ${annee} : ${tempsEcoule}`,
-  indicateursObjectifsInfobulleReste: (reste: string): string =>
-    `Reste à parcourir : ${reste}`,
-  indicateursObjectifsInfobulleEvolution: (
-    anneeDepart: number,
-    evolution: string
-  ): string => `Évolution depuis ${anneeDepart} : ${evolution}`,
-  indicateursObjectifsEnRecul: (
-    evolution: string,
-    anneeDepart: number
-  ): string => `En recul : ${evolution} depuis ${anneeDepart}`,
   indicateursObjectifsAtteint: 'Objectif atteint',
   indicateursObjectifsEcheanceAtteinte: (annee: number): string =>
     `Objectif ${annee} atteint`,
@@ -922,8 +900,6 @@ export const plansLabels = {
     dernier: string,
     cible: string
   ): string => `Objectif ${annee} non atteint (${dernier} au lieu de ${cible})`,
-  indicateursObjectifsFormule:
-    "Le rythme linéaire relie la valeur de départ à l'objectif à pas réguliers. Le repère « aujourd'hui » marque où l'on devrait en être à la date du dernier résultat.",
   indicateursObjectifsAujourdhuiPart: (part: string): string =>
     `aujourd'hui · ${part}`,
   indicateursObjectifsTendanceBonneVoie: (annee: number): string =>
@@ -950,6 +926,21 @@ export const plansLabels = {
   indicateursObjectifsTendanceFormule: (annees: number): string =>
     `La tendance prolonge jusqu'à l'année d'objectif la variation moyenne annuelle des ${annees} dernières années. Le pourcentage indique la part du chemin vers l'objectif parcourue à ce rythme.`,
   indicateursObjectifsSurvolTendance: 'Au rythme actuel',
+  indicateursObjectifsAvisTitre: 'Votre avis sur cette présentation',
+  indicateursObjectifsAvisUtile:
+    'Cette présentation vous aide-t-elle à savoir si vos objectifs seront atteints ?',
+  indicateursObjectifsAvisOui: 'Oui',
+  indicateursObjectifsAvisNon: 'Non',
+  indicateursObjectifsAvisNote: 'Est-elle facile à comprendre ?',
+  indicateursObjectifsAvisNoteMin: 'Pas du tout',
+  indicateursObjectifsAvisNoteMax: 'Très facile',
+  indicateursObjectifsAvisCommentaire:
+    "Qu'est-ce qui vous manque ou vous gêne ?",
+  indicateursObjectifsAvisFacultatif: 'Facultatif',
+  indicateursObjectifsAvisObligatoire: '(obligatoire)',
+  indicateursObjectifsAvisEnvoyer: 'Envoyer',
+  indicateursObjectifsAvisFermer: 'Fermer',
+  indicateursObjectifsAvisMerci: 'Merci pour votre avis !',
   indicateursObjectifsAucun:
     "Aucun indicateur n'est lié aux actions ou aux axes de ce plan.",
   indicateursObjectifsAucunRecherche:
