@@ -4,7 +4,13 @@ import type {
   DemarchePcaet,
   DemarchePcaetUpdatePatch,
 } from '@/app/demarches/types';
-import { MetadataLine, MetadataSeparator } from '@/app/ui/metadata-line';
+import { appLabels } from '@/app/labels/catalog';
+import {
+  MetadataItem,
+  MetadataLine,
+  MetadataSeparator,
+} from '@/app/ui/metadata-line';
+import { getTextFormattedDate } from '@/app/utils/formatUtils';
 import { isPublieDemarchePcaetStatus } from '@tet/domain/demarches';
 import { PageHeader } from '@tet/ui';
 import { useCurrentCollectivite } from '@tet/api/collectivites';
@@ -68,6 +74,13 @@ export const DemarchePcaetHeader = ({
             <DateModificationItem
               dateModification={demarche.dateModification}
             />
+            {demarche.dateAdoption && (
+              <MetadataItem
+                icon="award-line"
+                label={appLabels.demarcheConsultationAdopteLe}
+                value={getTextFormattedDate({ date: demarche.dateAdoption })}
+              />
+            )}
             <PilotesField
               pilotes={demarche.pilotes}
               readOnly={!pilotesModifiables}
