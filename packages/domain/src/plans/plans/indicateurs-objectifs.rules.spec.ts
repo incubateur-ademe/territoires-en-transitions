@@ -6,7 +6,6 @@ import {
   computeAvancementObjectif,
   computeCheminParcouru,
   computeTendanceObjectif,
-  computeEcartRythme,
   computeEvolutionObjectif,
   trimResultatsAvantDepart,
   pickDepart,
@@ -513,44 +512,35 @@ describe('computeAvancementObjectif', () => {
     anneeCourante: 2026,
   };
 
-  it('compare le chemin parcouru au temps écoulé : en retard', () => {
-    const avancement = computeAvancementObjectif(ges);
-    expect(avancement?.chemin).toBeCloseTo(28 / 62);
-    expect(avancement?.tempsEcoule).toBeCloseTo(0.6);
-    expect(avancement?.evolutionDepuisDepart).toBeCloseTo(-28 / 152);
-    expect(avancement?.evolutionObjectif).toBeCloseTo(-62 / 152);
-    expect(avancement?.etat).toBe('en-retard');
+  it('mesure le chemin parcouru, à la baisse comme à la hausse', () => {
+    expect(computeAvancementObjectif(ges)?.chemin).toBeCloseTo(28 / 62);
+    expect(
+      computeAvancementObjectif({
+        depart: { annee: 2015, valeur: 100 },
+        dernier: { annee: 2020, valeur: 180 },
+        cible: { annee: 2030, valeur: 250 },
+        anneeCourante: 2026,
+      })?.chemin
+    ).toBeCloseTo(80 / 150);
   });
 
-  it('vaut aussi à la hausse : à l’heure', () => {
-    const avancement = computeAvancementObjectif({
-      depart: { annee: 2015, valeur: 100 },
-      dernier: { annee: 2020, valeur: 180 },
-      cible: { annee: 2030, valeur: 250 },
-      anneeCourante: 2026,
-    });
-    expect(avancement?.chemin).toBeCloseTo(80 / 150);
-    expect(avancement?.tempsEcoule).toBeCloseTo(1 / 3);
-    expect(avancement?.etat).toBe('a-l-heure');
+  it('garde un chemin négatif en cas de recul', () => {
+    expect(
+      computeAvancementObjectif({
+        ...ges,
+        dernier: { annee: 2024, valeur: 160 },
+      })?.chemin
+    ).toBeLessThan(0);
   });
 
-  it('signale le recul, avec un chemin négatif', () => {
-    const avancement = computeAvancementObjectif({
-      ...ges,
-      dernier: { annee: 2024, valeur: 160 },
-    });
-    expect(avancement?.chemin).toBeLessThan(0);
-    expect(avancement?.evolutionDepuisDepart).toBeCloseTo(8 / 152);
-    expect(avancement?.etat).toBe('en-recul');
-  });
-
-  it('dit l’objectif atteint au-delà de 100 %', () => {
+  it('reste en cours avant l’échéance, même objectif déjà atteint', () => {
+    expect(computeAvancementObjectif(ges)?.etat).toBe('en-cours');
     expect(
       computeAvancementObjectif({
         ...ges,
         dernier: { annee: 2024, valeur: 85 },
       })?.etat
-    ).toBe('atteint');
+    ).toBe('en-cours');
   });
 
   it('après l’échéance, ne dit plus que atteint ou manqué', () => {
@@ -564,35 +554,23 @@ describe('computeAvancementObjectif', () => {
     ).toBe('echeance-atteinte');
   });
 
-  it('borne le temps écoulé à 1 quand le dernier résultat dépasse l’échéance', () => {
+  it('juge l’échéance dès qu’un résultat de son année est connu', () => {
     expect(
       computeAvancementObjectif({
         ...ges,
-        dernier: { annee: 2032, valeur: 100 },
-        anneeCourante: 2033,
-      })?.tempsEcoule
-    ).toBe(1);
+        cible: { annee: 2026, valeur: 90 },
+        dernier: { annee: 2026, valeur: 100 },
+      })?.etat
+    ).toBe('echeance-manquee');
   });
 
-  it('n’a pas d’évolution en pourcentage depuis un départ nul', () => {
-    const avancement = computeAvancementObjectif({
-      depart: { annee: 2015, valeur: 0 },
-      dernier: { annee: 2020, valeur: 10 },
-      cible: { annee: 2030, valeur: 40 },
-      anneeCourante: 2026,
-    });
-    expect(avancement?.chemin).toBeCloseTo(0.25);
-    expect(avancement?.evolutionDepuisDepart).toBeNull();
-    expect(avancement?.evolutionObjectif).toBeNull();
-  });
-
-  it('pas de barre sans départ, dernier résultat ou cible', () => {
+  it('pas d’avancement sans départ, dernier résultat ou cible', () => {
     expect(computeAvancementObjectif({ ...ges, depart: null })).toBeNull();
     expect(computeAvancementObjectif({ ...ges, dernier: null })).toBeNull();
     expect(computeAvancementObjectif({ ...ges, cible: null })).toBeNull();
   });
 
-  it('pas de barre si le départ est déjà l’objectif ou à son année', () => {
+  it('pas d’avancement si le départ est déjà l’objectif ou à son année', () => {
     expect(
       computeAvancementObjectif({ ...ges, cible: { annee: 2030, valeur: 152 } })
     ).toBeNull();
@@ -601,7 +579,7 @@ describe('computeAvancementObjectif', () => {
     ).toBeNull();
   });
 
-  it('pas de barre sans résultat postérieur au départ', () => {
+  it('pas d’avancement sans résultat postérieur au départ', () => {
     expect(
       computeAvancementObjectif({
         ...ges,
@@ -698,17 +676,6 @@ describe('computeEvolutionObjectif', () => {
         { annee: 2030, valeur: 1 }
       )
     ).toBeNull();
-  });
-});
-
-describe('computeEcartRythme', () => {
-  it('soustrait le temps écoulé du chemin parcouru', () => {
-    expect(computeEcartRythme({ chemin: 0.6, tempsEcoule: 0.5 })).toBeCloseTo(
-      0.1
-    );
-    expect(computeEcartRythme({ chemin: 0.3, tempsEcoule: 0.5 })).toBeCloseTo(
-      -0.2
-    );
   });
 });
 

@@ -9,7 +9,6 @@ import {
   computeCheminParcouru,
   computeEvolutionObjectif,
   computeTendanceObjectif,
-  IndicateursObjectifsLecture,
   pickDepart,
   pickDernier,
   pickObjectifAHorizon,
@@ -20,10 +19,8 @@ import { cn } from '@tet/ui/utils/cn';
 import Link from 'next/link';
 import { ReactNode, useRef } from 'react';
 import { IndicateurObjectifMenu } from './indicateur-objectif.menu';
-import {
-  formatEvolution,
-  IndicateurObjectifAvancement,
-} from './indicateur-objectif.avancement';
+import { IndicateurObjectifEcheance } from './indicateur-objectif.echeance';
+import { formatEvolution } from './indicateur-objectif.format';
 import { IndicateurObjectifSparkline } from './indicateur-objectif.sparkline';
 import { IndicateurObjectifTendance } from './indicateur-objectif.tendance';
 
@@ -52,7 +49,6 @@ export const IndicateurObjectifCard = ({
   collectiviteId,
   indicateur,
   horizon,
-  lecture = 'rythme-lineaire',
   canMutateValeurs,
   showSources,
   poignee,
@@ -60,8 +56,6 @@ export const IndicateurObjectifCard = ({
   collectiviteId: number;
   indicateur: IndicateurObjectif;
   horizon: number;
-  /** Comment l'avancement se lit : écart au rythme linéaire, ou tendance */
-  lecture?: IndicateursObjectifsLecture;
   canMutateValeurs: boolean;
   /** Les badges de source, seulement pour un plan rattaché à un dépôt PCAET */
   showSources: boolean;
@@ -109,9 +103,8 @@ export const IndicateurObjectifCard = ({
   });
   const evolutionObjectif = computeEvolutionObjectif(depart, cible);
 
-  // une échéance passée garde le verdict de l'autre lecture
+  // une échéance passée, ou déjà mesurée, n'a plus que son verdict
   const isTendanceLisible =
-    lecture === 'tendance' &&
     !!depart &&
     !!dernierResultat &&
     !!cible &&
@@ -276,8 +269,9 @@ export const IndicateurObjectifCard = ({
                   formatNombre={formatNombre}
                 />
               ) : (
-                avancement && (
-                  <IndicateurObjectifAvancement
+                avancement &&
+                avancement.etat !== 'en-cours' && (
+                  <IndicateurObjectifEcheance
                     avancement={avancement}
                     formatValeur={formatValeur}
                   />

@@ -5,7 +5,6 @@ import { AvancementParAxeBloc } from './avancement-par-axe/avancement-par-axe.bl
 import { EvolutionStatutsBloc } from './evolution-statuts/evolution-statuts.bloc';
 import { FaireAvancerLePlanBloc } from './faire-avancer-le-plan/faire-avancer-le-plan.bloc';
 import { IndicateursObjectifsBloc } from './indicateurs-objectifs/indicateurs-objectifs.bloc';
-import { useIsIndicateursObjectifsEnabled } from './indicateurs-objectifs/use-is-indicateurs-objectifs-enabled';
 import { ModulesPersonnalisesBloc } from './modules-personnalises/modules-personnalises.bloc';
 import { RenseignerAvancementSidePanel } from './faire-avancer-le-plan/renseigner-avancement.side-panel';
 import { VueEnsembleBloc } from './vue-ensemble/vue-ensemble.bloc';
@@ -21,8 +20,6 @@ export const SuiviPlanView = ({
   dateDebutPlan: string;
   axes: PlanNode[];
 }) => {
-  const isIndicateursObjectifsEnabled = useIsIndicateursObjectifsEnabled();
-
   return (
     <div className="flex flex-col gap-6">
       <VueEnsembleBloc collectiviteId={collectiviteId} planId={planId} />
@@ -33,13 +30,11 @@ export const SuiviPlanView = ({
         dateDebutPlan={dateDebutPlan}
         axes={axes}
       />
-      {isIndicateursObjectifsEnabled && (
-        <IndicateursObjectifsBloc
-          collectiviteId={collectiviteId}
-          planId={planId}
-          axes={axes}
-        />
-      )}
+      <IndicateursObjectifsBloc
+        collectiviteId={collectiviteId}
+        planId={planId}
+        axes={axes}
+      />
       <FaireAvancerLePlanBloc collectiviteId={collectiviteId} planId={planId} />
       <ModulesPersonnalisesBloc planId={planId} />
       <RenseignerAvancementSidePanel

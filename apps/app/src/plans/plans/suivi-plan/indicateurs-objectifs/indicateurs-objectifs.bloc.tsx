@@ -12,7 +12,6 @@ import { useCurrentCollectivite } from '@tet/api/collectivites';
 import {
   getHorizonParDefaut,
   INDICATEURS_OBJECTIFS_HORIZONS,
-  INDICATEURS_OBJECTIFS_LECTURES,
   PlanNode,
 } from '@tet/domain/plans';
 import { Alert, Button, ButtonGroup, Icon, SearchCombobox } from '@tet/ui';
@@ -50,6 +49,7 @@ import { SuiviPlanFiltersButton } from '../suivi-plan-filters.button';
 import { useSuiviPlanBlocFilters } from '../use-suivi-plan-bloc-filters';
 import { IndicateurObjectifCard } from './indicateur-objectif.card';
 import { IndicateurObjectifSortable } from './indicateur-objectif.sortable';
+import { IndicateursObjectifsAvis } from './indicateurs-objectifs.avis';
 import {
   buildSearchSuggestions,
   filterIndicateursObjectifs,
@@ -58,6 +58,12 @@ import {
   IndicateursObjectifsFiltreSource,
   parseSuggestionFiltre,
 } from './search-indicateurs-objectifs';
+import {
+  AVIS_QUESTION_IDS,
+  AVIS_SURVEY,
+  useIndicateursObjectifsAvis,
+} from './use-indicateurs-objectifs-avis';
+import { useIsElementVisible } from './use-is-element-visible';
 
 const NB_INDICATEURS_VISIBLES = 6;
 
@@ -106,14 +112,6 @@ export const IndicateursObjectifsBloc = ({
       getHorizonParDefaut(new Date().getFullYear())
     )
   );
-  // Deux lectures de l'avancement sont à l'essai ; l'URL choisit, pour les
-  // comparer sur un même plan.
-  const [lecture] = useQueryState(
-    'indicateursLecture',
-    parseAsStringLiteral(INDICATEURS_OBJECTIFS_LECTURES).withDefault(
-      'rythme-lineaire'
-    )
-  );
   const [source, setSource] = useQueryState(
     'indicateursSource',
     parseAsStringLiteral(INDICATEURS_OBJECTIFS_FILTRES_SOURCE).withDefault(
@@ -124,6 +122,7 @@ export const IndicateursObjectifsBloc = ({
   const [selectionIds, setSelectionIds] = useState<number[]>([]);
   const [isAllVisible, setIsAllVisible] = useState(false);
   const blocRef = useRef<HTMLElement>(null);
+  const isBlocVisible = useIsElementVisible(blocRef);
   const { mutate: exportExcel, isPending: isExportingExcel } =
     useExportIndicateursObjectifs();
   const { mutate: updateOrdre, isPending: isOrdreEnregistrement } =
@@ -173,6 +172,10 @@ export const IndicateursObjectifsBloc = ({
     ? filtres
     : filtres.slice(0, NB_INDICATEURS_VISIBLES);
   const nbMasques = filtres.length - NB_INDICATEURS_VISIBLES;
+  const avis = useIndicateursObjectifsAvis({
+    isVisible: isBlocVisible,
+    hasCartes: visibles.length > 0,
+  });
 
   // la recherche et les indicateurs choisis s'affichent en badges, avec les
   // filtres du bloc, sous le champ
@@ -402,7 +405,6 @@ export const IndicateursObjectifsBloc = ({
                           collectiviteId={collectiviteId}
                           indicateur={indicateur}
                           horizon={horizon}
-                          lecture={lecture}
                           canMutateValeurs={canMutateValeurs}
                           showSources={hasReglementaires}
                           poignee={poignee}
@@ -413,6 +415,16 @@ export const IndicateursObjectifsBloc = ({
                 </div>
               </SortableContext>
             </DndContext>
+          )}
+
+          {avis.isOpen && (
+            <IndicateursObjectifsAvis
+              survey={AVIS_SURVEY}
+              questionIds={AVIS_QUESTION_IDS}
+              properties={{ planId }}
+              onShown={avis.onShown}
+              onClose={avis.onClose}
+            />
           )}
 
           {nbMasques > 0 && (

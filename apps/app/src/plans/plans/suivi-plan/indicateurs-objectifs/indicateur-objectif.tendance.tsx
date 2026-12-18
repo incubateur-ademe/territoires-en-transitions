@@ -8,7 +8,7 @@ import {
 } from '@tet/domain/plans';
 import { Badge, Tooltip } from '@tet/ui';
 import { cn } from '@tet/ui/utils/cn';
-import { formatPourcentage } from './indicateur-objectif.avancement';
+import { formatPourcentage } from './indicateur-objectif.format';
 
 // la place de l'année de départ et de celle de l'objectif, de part et d'autre
 // du libellé « aujourd'hui »

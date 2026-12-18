@@ -407,10 +407,7 @@ export function pickDernier(
 }
 
 export type AvancementObjectifEtat =
-  | 'a-l-heure'
-  | 'en-retard'
-  | 'en-recul'
-  | 'atteint'
+  | 'en-cours'
   | 'echeance-atteinte'
   | 'echeance-manquee';
 
@@ -420,12 +417,6 @@ export type AvancementObjectif = {
   cible: IndicateurObjectifHorizon;
   /** Part du chemin parcouru entre le départ et l'objectif, signée et non bornée */
   chemin: number;
-  /** Part du temps écoulé entre l'année de départ et celle de l'objectif, de 0 à 1 */
-  tempsEcoule: number;
-  /** Évolution du dernier résultat par rapport au départ, `null` si départ nul */
-  evolutionDepuisDepart: number | null;
-  /** Évolution visée par l'objectif par rapport au départ, `null` si départ nul */
-  evolutionObjectif: number | null;
   etat: AvancementObjectifEtat;
 };
 
@@ -453,12 +444,12 @@ export function computeEvolutionObjectif(
 /**
  * Où en est un indicateur de son objectif. Le chemin parcouru vaut
  * `(dernier - départ) / (objectif - départ)`, valable à la hausse comme à la
- * baisse ; il est comparé au temps écoulé pour dire si l'indicateur tient le
- * rythme d'une trajectoire linéaire.
+ * baisse. Une fois l'échéance passée, ou mesurée par un résultat, il ne reste
+ * qu'à dire si l'objectif est atteint.
  *
- * `null` (pas de barre) si une valeur manque, si le départ est déjà l'objectif,
- * si l'objectif n'est pas postérieur au départ, ou si aucun résultat n'est
- * postérieur au départ : il n'y a encore rien à mesurer.
+ * `null` si une valeur manque, si le départ est déjà l'objectif, si l'objectif
+ * n'est pas postérieur au départ, ou si aucun résultat n'est postérieur au
+ * départ : il n'y a encore rien à mesurer.
  */
 export function computeAvancementObjectif({
   depart,
@@ -490,55 +481,19 @@ export function computeAvancementObjectif({
   if (chemin === null) {
     return null;
   }
-  const tempsEcoule = clamp01(
-    (dernier.annee - depart.annee) / (cible.annee - depart.annee)
-  );
+  const isEcheance =
+    anneeCourante > cible.annee || dernier.annee >= cible.annee;
   return {
     depart,
     dernier,
     cible,
     chemin,
-    tempsEcoule,
-    evolutionDepuisDepart: evolution(depart.valeur, dernier.valeur),
-    evolutionObjectif: computeEvolutionObjectif(depart, cible),
-    etat: getEtat({
-      chemin,
-      tempsEcoule,
-      echeancePassee: anneeCourante > cible.annee,
-    }),
+    etat: !isEcheance
+      ? 'en-cours'
+      : chemin >= 1
+      ? 'echeance-atteinte'
+      : 'echeance-manquee',
   };
-}
-
-function getEtat({
-  chemin,
-  tempsEcoule,
-  echeancePassee,
-}: {
-  chemin: number;
-  tempsEcoule: number;
-  echeancePassee: boolean;
-}): AvancementObjectifEtat {
-  if (echeancePassee) {
-    return chemin >= 1 ? 'echeance-atteinte' : 'echeance-manquee';
-  }
-  if (chemin >= 1) {
-    return 'atteint';
-  }
-  if (chemin < 0) {
-    return 'en-recul';
-  }
-  return chemin >= tempsEcoule ? 'a-l-heure' : 'en-retard';
-}
-
-/**
- * L'écart au rythme linéaire, en points : la part du chemin parcouru moins la
- * part du temps écoulé. Positif quand l'indicateur est en avance.
- */
-export function computeEcartRythme({
-  chemin,
-  tempsEcoule,
-}: Pick<AvancementObjectif, 'chemin' | 'tempsEcoule'>): number {
-  return chemin - tempsEcoule;
 }
 
 /** Les résultats montrés avant l'année de départ, au plus, dans un aperçu. */
@@ -563,15 +518,6 @@ export function trimResultatsAvantDepart(
     (p) => getAnneeResultat(p) >= depart.annee || gardes.has(p)
   );
 }
-
-/** Les deux lectures de l'avancement d'un indicateur vers son objectif. */
-export const INDICATEURS_OBJECTIFS_LECTURES = [
-  'rythme-lineaire',
-  'tendance',
-] as const;
-
-export type IndicateursObjectifsLecture =
-  (typeof INDICATEURS_OBJECTIFS_LECTURES)[number];
 
 /** La tendance se lit sur les résultats de ces années avant le dernier. */
 export const TENDANCE_FENETRE_ANNEES = 4;
