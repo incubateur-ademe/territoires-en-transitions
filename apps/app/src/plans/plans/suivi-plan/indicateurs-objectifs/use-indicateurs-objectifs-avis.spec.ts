@@ -57,6 +57,25 @@ describe('useIndicateursObjectifsAvis', () => {
     );
   });
 
+  it('se masque dans un onglet en attente quand un autre onglet répond', () => {
+    const autreOnglet = renderHook(useIndicateursObjectifsAvis);
+    expect(autreOnglet.result.current.isOpen).toBe(true);
+
+    const onglet = renderHook(useIndicateursObjectifsAvis);
+    act(() => onglet.result.current.onChange(brouillon));
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: 'plans.suivi.indicateurs-objectifs.avis-repondu',
+          newValue: new Date().toISOString(),
+        })
+      );
+    });
+
+    expect(autreOnglet.result.current.isOpen).toBe(false);
+    expect(onglet.result.current.isOpen).toBe(true);
+  });
+
   it('oublie le brouillon une fois fermé', () => {
     const first = renderHook(useIndicateursObjectifsAvis);
     act(() => first.result.current.onChange(brouillon));
