@@ -9,6 +9,7 @@ import {
   computeCheminParcouru,
   computeEvolutionObjectif,
   computeTendanceObjectif,
+  isTendanceLisible,
   pickDepart,
   pickDernier,
   pickObjectifAHorizon,
@@ -103,17 +104,13 @@ export const IndicateurObjectifCard = ({
   });
   const evolutionObjectif = computeEvolutionObjectif(depart, cible);
 
-  // une échéance passée, ou déjà mesurée, n'a plus que son verdict
-  const isTendanceLisible =
-    !!depart &&
-    !!dernierResultat &&
-    !!cible &&
-    cible.annee >= anneeCourante &&
-    cible.annee > dernierResultat.annee &&
-    cible.annee > depart.annee &&
-    depart.annee <= dernierResultat.annee &&
-    depart.valeur !== cible.valeur;
-  const tendance = isTendanceLisible
+  const tendanceLisible = isTendanceLisible({
+    depart,
+    dernier: dernierResultat,
+    cible,
+    anneeCourante,
+  });
+  const tendance = tendanceLisible
     ? computeTendanceObjectif({ points, depart, cible })
     : null;
 
@@ -259,7 +256,7 @@ export const IndicateurObjectifCard = ({
                   </span>
                 )}
               </span>
-              {isTendanceLisible && depart && dernierResultat ? (
+              {tendanceLisible && depart && dernierResultat ? (
                 <IndicateurObjectifTendance
                   depart={depart}
                   cible={cible}
