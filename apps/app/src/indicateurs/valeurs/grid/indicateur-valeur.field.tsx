@@ -15,6 +15,7 @@ import {
   toGridTabDirection,
 } from './grid-keyboard-navigation';
 import { IndicateurValeurTypeBadge } from './indicateur-valeur-type.badge';
+import { stepCellNumber } from './parse-cell-number';
 import type { IndicateurValeurField } from './types';
 import type { CellEdit } from './use-cell-edit';
 
@@ -137,6 +138,11 @@ export const IndicateurValeurInput = ({
           if (event.nativeEvent.isComposing) return;
           event.preventDefault();
           onCommit();
+        } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+          event.preventDefault();
+          edit.onChange(
+            stepCellNumber(edit.text, event.key === 'ArrowUp' ? 1 : -1)
+          );
         } else if (event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
