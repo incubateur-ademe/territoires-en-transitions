@@ -165,7 +165,12 @@ export const DemarchePcaetActionsButton = ({
   return (
     <>
       {menuActions.length > 0 ? (
-        <SplitButton {...ouvertureProps} menuActions={menuActions} />
+        <SplitButton
+          {...ouvertureProps}
+          menuActions={menuActions}
+          // « Passer en « Instruit hors plateforme » » tient sur une ligne
+          menuClassName="max-w-none"
+        />
       ) : (
         <Button {...ouvertureProps} />
       )}
