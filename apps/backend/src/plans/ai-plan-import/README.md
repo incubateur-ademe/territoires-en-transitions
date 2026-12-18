@@ -614,6 +614,7 @@ Configuration (`utils/config/configuration.model.ts`) :
 | Variable | Défaut | Rôle |
 |---|---|---|
 | `LLM_PROVIDER` | `albert` | `albert` ou `gemini` |
+| `ALBERT_API_KEY` | aucune | clé requise pour tous les appels Albert, y compris l'OCR |
 | `ALBERT_MODEL` | — | modèle fort, requis avec Albert |
 | `ALBERT_MODEL_LIGHT` | `openweight-small` | tri ; vide : le modèle fort |
 | `ALBERT_MODEL_OCR` | `openweight-ocr` | OCR ; vide : désactivé |
