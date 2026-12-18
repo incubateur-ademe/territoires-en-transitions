@@ -37,14 +37,30 @@ async function keepAliveStreamlit(page: Page, iframeSrc: string, label: string) 
   });
 
   const frame = page.frameLocator('iframe[title="streamlitApp"]');
-  const wakeButton = frame.getByRole('button', {
-    name: /get this app back up/i,
-  });
+  // The sleep screen is served by the Community Cloud shell, outside the app
+  // iframe; also look inside it in case the layout changes. Playwright cannot
+  // combine locators across frames with or(), hence the separate locators.
+  const wakeButtonName = { name: /get this app back up/i };
+  const wakeButtons = [
+    page.getByRole('button', wakeButtonName),
+    frame.getByRole('button', wakeButtonName),
+  ];
+  const appView = frame.locator('[data-testid="stAppViewContainer"]');
 
-  if (await wakeButton.isVisible()) {
-    console.log(`[${label}] App asleep — clicking wake button`);
-    await wakeButton.click();
-    await wakeButton.waitFor({ state: 'hidden', timeout: LOAD_TIMEOUT_MS });
+  // isVisible() does not wait: right after domcontentloaded the page is still
+  // empty, so wait for either the sleep screen or the app before deciding.
+  await Promise.any(
+    [...wakeButtons, appView].map((locator) =>
+      locator.waitFor({ timeout: LOAD_TIMEOUT_MS }),
+    ),
+  );
+
+  for (const wakeButton of wakeButtons) {
+    if (await wakeButton.isVisible()) {
+      console.log(`[${label}] App asleep — clicking wake button`);
+      await wakeButton.click();
+      await wakeButton.waitFor({ state: 'hidden', timeout: LOAD_TIMEOUT_MS });
+    }
   }
 
   await waitForStreamlitReady(frame);
