@@ -5,7 +5,7 @@ import {
   PCAET_DIAGNOSTIC_INDICATEURS_REQUIRED_OBJECTIF_YEARS,
 } from '@tet/domain/demarches';
 import { IndicateurPeriodes } from '@tet/domain/indicateurs';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type IndicateurTableRow } from '../../../../indicateurs/valeurs/grid/types';
 import type { IndicateurValeursTableMeta } from '../../../../indicateurs/valeurs/grid/utils';
 import { useSetIndicateurApplicable } from '../data/use-set-indicateur-applicable';
@@ -123,6 +123,14 @@ export const useDiagnosticIndicateurValeursTable = ({
 
   const unit = rows[0]?.indicateurDefinition.unite;
 
+  // Chaque valeur enregistrée renouvelle `rows`. Si le callback en dépendait,
+  // les colonnes seraient reconstruites et les cellules remontées : le focus,
+  // rendu à une cellule détachée, retomberait sur le body (TET-8318).
+  const rowsRef = useRef(rows);
+  useEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
+
   /**
    * L'année affichée passe tout de suite à `nextYear` : le serveur ne stocke
    * pas l'année de référence, il ne peut donc pas la confirmer quand le tableau
@@ -139,12 +147,12 @@ export const useDiagnosticIndicateurValeursTable = ({
       }
 
       void setReferenceYear({
-        indicateurIds: rows.map((row) => row.indicateurId),
+        indicateurIds: rowsRef.current.map((row) => row.indicateurId),
         fromYear: referenceYear,
         toYear: nextYear,
       });
     },
-    [isReadonly, referenceYear, rows, setReferenceYear]
+    [isReadonly, referenceYear, setReferenceYear]
   );
 
   return {
