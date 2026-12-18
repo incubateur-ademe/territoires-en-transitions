@@ -413,6 +413,32 @@ describe('IndicateurValeurCell', () => {
     expect(updateIndicateurValeurs).toHaveBeenCalledTimes(1);
   });
 
+  it('ajuste la valeur d’un centième avec les flèches haut et bas', async () => {
+    const { updateIndicateurValeurs } = renderCell({
+      indicateurValeurType: 'resultat',
+      resultat: 10,
+      objectif: null,
+    });
+
+    fireEvent.click(screen.getByText('10'));
+    const input = screen.getByRole('textbox', { name: 'Résultat' });
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect((input as HTMLInputElement).value).toBe('9,98');
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    expect((input as HTMLInputElement).value).toBe('9,99');
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    await waitFor(() =>
+      expect(updateIndicateurValeurs).toHaveBeenCalledWith({
+        indicateurId,
+        periode: annualPeriode,
+        field: 'resultat',
+        value: 9.99,
+      })
+    );
+  });
+
   it('conserve le format numérique français limité à trois décimales', async () => {
     const { updateIndicateurValeurs } = renderCell({
       indicateurValeurType: 'resultat',
