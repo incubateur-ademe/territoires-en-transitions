@@ -2,7 +2,13 @@ import { appLabels } from '@/app/labels/catalog';
 import { ENV } from '@tet/api/environmentVariables';
 import { areAllFeatureFlagsEnabled } from '@tet/domain/utils';
 import type { ApiSurvey } from '@tet/ui';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type {
   AvisBrouillon,
   AvisQuestionIds,
@@ -135,11 +141,21 @@ export function useIndicateursObjectifsAvis() {
   const [etat, setEtat] = useState<'en-attente' | 'en-reponse' | 'ferme'>(
     'en-attente'
   );
-  // une réponse donnée dans un autre onglet masque la demande encore en attente
-  // ici, même si son brouillon arrive ensuite
+  // ouvert sur un brouillon repris, et non sur la première question
+  const isBrouillonRepris = useRef(false);
+  useEffect(() => {
+    isBrouillonRepris.current = isRepondu && brouillon !== null;
+  });
+  // une réponse donnée dans un autre onglet masque la demande restée à la
+  // première question ici, même si son brouillon arrive ensuite ; un brouillon
+  // repris reste ouvert
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY && event.newValue !== null) {
+      if (
+        event.key === STORAGE_KEY &&
+        event.newValue !== null &&
+        !isBrouillonRepris.current
+      ) {
         setEtat((current) => (current === 'en-attente' ? 'ferme' : current));
       }
     };
