@@ -76,6 +76,24 @@ describe('useIndicateursObjectifsAvis', () => {
     expect(onglet.result.current.isOpen).toBe(true);
   });
 
+  it('garde ouvert un brouillon repris quand un autre onglet répond', () => {
+    const first = renderHook(useIndicateursObjectifsAvis);
+    act(() => first.result.current.onChange(brouillon));
+    first.unmount();
+
+    const repris = renderHook(useIndicateursObjectifsAvis);
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: 'plans.suivi.indicateurs-objectifs.avis-repondu',
+          newValue: new Date().toISOString(),
+        })
+      );
+    });
+
+    expect(repris.result.current.isOpen).toBe(true);
+  });
+
   it('oublie le brouillon une fois fermé', () => {
     const first = renderHook(useIndicateursObjectifsAvis);
     act(() => first.result.current.onChange(brouillon));
