@@ -535,6 +535,10 @@ export const demarchesLabels = {
       'Renseigner la consommation énergétique finale de votre territoire et vos objectifs de réduction de consommation d’énergie finale aux différents horizons.',
     enr: 'Renseigner l’état de la production d’énergies renouvelables de votre territoire et vos objectifs de production et de consommation des énergies renouvelables.',
   } satisfies Record<PcaetDiagnosticIndicateurCode, string>,
+  demarcheDiagnosticSnbc3Titre: 'Fixez vos objectifs avec la SNBC 3',
+  demarcheDiagnosticSnbc3Description:
+    'La trajectoire SNBC 3 territorialisée de votre collectivité donne un repère pour fixer ou challenger vos objectifs 2030.',
+  demarcheDiagnosticSnbc3Lien: 'Voir ma trajectoire SNBC 3',
   /** Complétude d'une étape du dépôt, rendue par `DemarcheCompletionBadge`. */
   demarcheCompletionComplete: 'Complété',
   demarcheCompletionAComplete: 'À compléter',
