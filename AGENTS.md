@@ -48,6 +48,33 @@ Nx monorepo with pnpm. Data flow: Frontend (`useQuery`/`useMutation`) → tRPC R
 
 - Tests are **colocated** with source files.
 - DB tests: pgTAP in `data_layer/tests/`.
+- Add a test only if you can name the regression it would catch that would go unnoticed today. Low-value tests slow the CI and make refactors harder, and a code change does not always need one.
+- Reuse the existing coverage first. Test observable behavior, not implementation details, mocks or the framework itself.
+- Skip redundant cases and exhaustive combinations with no business meaning. Pick the cheapest test level that gives enough confidence.
+- For a bug fix, check that the test fails without the fix.
+
+## Code comments
+
+- Write as few comments as possible: the code is the source of truth, and a comment drifts out of sync and misleads the next reader.
+- A comment only says why (a constraint, a non-obvious choice), never what the code already says.
+
+## Branches, commits and pull requests
+
+- Commit messages follow Conventional Commits (`type(scope): description`). The CI checks them with `.github/scripts/check-commit-messages.sh`, and the release changelog is built from them.
+- A branch tied to a Notion ticket starts with the ticket ID, e.g. `TET-8416/cot-premiere-etoile`. Notion then links the PR to the ticket by itself, so don't add the link by hand.
+- When given a Notion ticket link, read the ticket and find the cause in the code, then summarize the diagnosis to the user before changing anything.
+- One PR, one topic. An off-topic change found on the way goes to its own branch and PR, so each PR stays reviewable on its own.
+- Rebase on the PR's target branch before pushing: `main` by default, the parent branch for a stacked PR. Resolve conflicts, then rerun the affected tests.
+- Squash to the fewest commits before pushing: one when the change is a whole, one per topic otherwise. In a stacked PR, squash only the PR's own commits, never the parent branch's.
+- After a squash or a rebase, push with `git push --force-with-lease --force-if-includes`. If the push is refused, the remote branch has commits you don't have locally: integrate them before rewriting, so a teammate's work is never overwritten.
+
+## Once a pull request is open
+
+Opening the PR stays the user's call. Once a PR is open and ready for review (not a draft), watch it until the CI passes and the CodeRabbit feedback is handled, so nobody has to ask for it each time.
+
+- CI failure: read the job logs, fix the cause, push. If the failure doesn't come from the PR (flaky test, infra outage), say so instead of fixing it.
+- CodeRabbit comment: check it against the current code and fix it if it holds. Reply on the thread in one or two sentences (fixed, or why not), then resolve the thread.
+- Human reviewer comment: propose the fix and the reply to the user, and leave the thread for them to resolve.
 
 ## Paid external AI calls — humans only (strict)
 
