@@ -63,7 +63,6 @@ import {
   AVIS_SURVEY,
   useIndicateursObjectifsAvis,
 } from './use-indicateurs-objectifs-avis';
-import { useIsElementVisible } from './use-is-element-visible';
 
 const NB_INDICATEURS_VISIBLES = 6;
 
@@ -122,7 +121,6 @@ export const IndicateursObjectifsBloc = ({
   const [selectionIds, setSelectionIds] = useState<number[]>([]);
   const [isAllVisible, setIsAllVisible] = useState(false);
   const blocRef = useRef<HTMLElement>(null);
-  const isBlocVisible = useIsElementVisible(blocRef);
   const { mutate: exportExcel, isPending: isExportingExcel } =
     useExportIndicateursObjectifs();
   const { mutate: updateOrdre, isPending: isOrdreEnregistrement } =
@@ -172,10 +170,7 @@ export const IndicateursObjectifsBloc = ({
     ? filtres
     : filtres.slice(0, NB_INDICATEURS_VISIBLES);
   const nbMasques = filtres.length - NB_INDICATEURS_VISIBLES;
-  const avis = useIndicateursObjectifsAvis({
-    isVisible: isBlocVisible,
-    hasCartes: visibles.length > 0,
-  });
+  const avis = useIndicateursObjectifsAvis();
 
   // la recherche et les indicateurs choisis s'affichent en badges, avec les
   // filtres du bloc, sous le champ
@@ -418,13 +413,16 @@ export const IndicateursObjectifsBloc = ({
           )}
 
           {avis.isOpen && (
-            <IndicateursObjectifsAvis
-              survey={AVIS_SURVEY}
-              questionIds={AVIS_QUESTION_IDS}
-              properties={{ planId }}
-              onShown={avis.onShown}
-              onClose={avis.onClose}
-            />
+            // sans carte, rien à juger : masqué, il garde ses réponses en cours
+            <div hidden={visibles.length === 0}>
+              <IndicateursObjectifsAvis
+                survey={AVIS_SURVEY}
+                questionIds={AVIS_QUESTION_IDS}
+                properties={{ planId }}
+                onAnswered={avis.onAnswered}
+                onClose={avis.onClose}
+              />
+            </div>
           )}
 
           {nbMasques > 0 && (

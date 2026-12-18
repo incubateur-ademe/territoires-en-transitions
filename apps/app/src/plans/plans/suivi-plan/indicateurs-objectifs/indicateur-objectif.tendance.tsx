@@ -68,14 +68,21 @@ const getBadge = (
 const formatRythme = (
   rythme: number,
   unite: string,
+  precision: number,
   formatNombre: (valeur: number) => string
 ) => {
   const signe = rythme > 0 ? '+' : rythme < 0 ? '−' : '';
+  const valeur = Math.abs(rythme);
+  // arrondi à la précision de l'indicateur, un rythme faible s'écrirait « +0 »
+  const nombre =
+    valeur > 0 && Math.round(valeur * 10 ** precision) === 0
+      ? valeur.toLocaleString('fr-FR', { maximumSignificantDigits: 1 })
+      : formatNombre(valeur);
   const uniteAnnuelle =
     unite === '%'
       ? appLabels.indicateursObjectifsTendancePoint
       : unite.replace(/\s*\/\s*an$/, '');
-  return `${signe}${formatNombre(Math.abs(rythme))} ${uniteAnnuelle}`.trim();
+  return `${signe}${nombre} ${uniteAnnuelle}`.trim();
 };
 
 /**
@@ -89,6 +96,7 @@ export const IndicateurObjectifTendance = ({
   chemin,
   tendance,
   unite,
+  precision,
   formatNombre,
 }: {
   depart: IndicateurValeurAnnee;
@@ -97,6 +105,8 @@ export const IndicateurObjectifTendance = ({
   chemin: number;
   tendance: TendanceObjectif | null;
   unite: string;
+  /** Nombre de décimales de l'indicateur */
+  precision: number;
   formatNombre: (valeur: number) => string;
 }) => {
   const badge = getBadge(tendance);
@@ -227,7 +237,7 @@ export const IndicateurObjectifTendance = ({
           {appLabels.indicateursObjectifsTendanceDetail(
             tendance.depuis.annee,
             tendance.dernier.annee,
-            formatRythme(tendance.rythmeAnnuel, unite, formatNombre)
+            formatRythme(tendance.rythmeAnnuel, unite, precision, formatNombre)
           )}
         </span>
       )}

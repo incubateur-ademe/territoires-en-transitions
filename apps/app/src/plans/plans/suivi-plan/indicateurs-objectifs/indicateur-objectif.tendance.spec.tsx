@@ -5,6 +5,7 @@ import {
 } from '@tet/domain/plans';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { toLocaleFixed } from '@/app/utils/to-locale-fixed';
 import { IndicateurObjectifTendance } from './indicateur-objectif.tendance';
 
 const serie = (valeurs: Record<number, number>): IndicateurResultat[] =>
@@ -22,9 +23,11 @@ const GES = { 2015: 152, 2021: 133, 2022: 130, 2024: 124 };
 const renderTendance = ({
   valeurs = GES,
   unite = 'kteq',
+  precision = 1,
 }: {
   valeurs?: Record<number, number>;
   unite?: string;
+  precision?: number;
 } = {}) => {
   const points = serie(valeurs);
   const dernier = points.at(-1);
@@ -45,7 +48,8 @@ const renderTendance = ({
       )}
       tendance={computeTendanceObjectif({ points, depart, cible })}
       unite={unite}
-      formatNombre={(valeur) => String(Math.round(valeur * 10) / 10)}
+      precision={precision}
+      formatNombre={(valeur) => toLocaleFixed(valeur, precision)}
     />
   );
 };
@@ -115,6 +119,17 @@ describe('IndicateurObjectifTendance', () => {
     renderTendance({ unite: 'logements/an' });
     expect(getByDataTest('tendance-detail').textContent).toBe(
       'Tendance 2021-2024 : −3 logements/an'
+    );
+  });
+
+  it('garde un chiffre significatif à un rythme sous la précision', () => {
+    renderTendance({
+      valeurs: { 2015: 152, 2021: 130, 2022: 130, 2024: 129 },
+      unite: 'logements/an',
+      precision: 0,
+    });
+    expect(getByDataTest('tendance-detail').textContent).toBe(
+      'Tendance 2021-2024 : −0,3 logements/an'
     );
   });
 

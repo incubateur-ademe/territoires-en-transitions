@@ -266,6 +266,7 @@ export const IndicateurObjectifCard = ({
                   chemin={computeCheminParcouru(depart, dernierResultat, cible)}
                   tendance={tendance}
                   unite={unite}
+                  precision={precision}
                   formatNombre={formatNombre}
                 />
               ) : (

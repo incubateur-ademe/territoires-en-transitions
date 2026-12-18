@@ -2,7 +2,7 @@ import { appLabels } from '@/app/labels/catalog';
 import { ENV } from '@tet/api/environmentVariables';
 import { areAllFeatureFlagsEnabled } from '@tet/domain/utils';
 import type { ApiSurvey } from '@tet/ui';
-import { useEffect, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import type { AvisQuestionIds } from './indicateurs-objectifs.avis';
 
 /**
@@ -37,12 +37,9 @@ export const AVIS_SURVEY: ApiSurvey | null = SURVEY_ID
     }
   : null;
 
-/** Le temps de lire les cartes avant d'en demander un avis. */
-export const AVIS_DELAI_MS = 15_000;
+const STORAGE_KEY = 'plans.suivi.indicateurs-objectifs.avis-repondu';
 
-const STORAGE_KEY = 'plans.suivi.indicateurs-objectifs.avis-vu';
-
-const hasSeenAvis = () => {
+const hasRepondu = () => {
   try {
     return localStorage.getItem(STORAGE_KEY) !== null;
   } catch {
@@ -50,45 +47,48 @@ const hasSeenAvis = () => {
   }
 };
 
-const markAvisAsSeen = () => {
+const markAsRepondu = () => {
   try {
     localStorage.setItem(STORAGE_KEY, new Date().toISOString());
   } catch {
-    // stockage indisponible : la demande ne s'est pas ouverte
+    // stockage indisponible : la demande reviendra à la prochaine visite
   }
 };
 
+// une réponse donnée dans un autre onglet vaut aussi ici
+const subscribeStorage = (onChange: () => void) => {
+  window.addEventListener('storage', onChange);
+  return () => window.removeEventListener('storage', onChange);
+};
+
 /**
- * Affiche la demande d'avis une seule fois par navigateur, après
- * `AVIS_DELAI_MS` passées sur le bloc. Sans carte affichée, il n'y a pas de
- * présentation à juger : la demande attend, ou se masque.
+ * La demande d'avis revient à chaque visite, jusqu'à une réponse ou une
+ * fermeture. Le pouce suffit : une autre demande ferait un second avis.
  */
-export function useIndicateursObjectifsAvis({
-  isVisible,
-  hasCartes,
-}: {
-  isVisible: boolean;
-  hasCartes: boolean;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
+export function useIndicateursObjectifsAvis() {
+  // sans localStorage, le rendu serveur ne montre pas la demande
+  const isRepondu = useSyncExternalStore(
+    subscribeStorage,
+    hasRepondu,
+    () => true
+  );
+  // une réponse en cours garde le formulaire ouvert jusqu'à sa fermeture
+  const [etat, setEtat] = useState<'en-attente' | 'en-reponse' | 'ferme'>(
+    'en-attente'
+  );
   const isEligible =
     AVIS_SURVEY !== null || areAllFeatureFlagsEnabled(ENV.application_env);
 
-  useEffect(() => {
-    if (!isVisible || !hasCartes || !isEligible || hasSeenAvis()) {
-      return;
-    }
-    const timer = setTimeout(() => setIsOpen(true), AVIS_DELAI_MS);
-    return () => clearTimeout(timer);
-  }, [isVisible, hasCartes, isEligible]);
-
   return {
-    isOpen: isOpen && isEligible && hasCartes,
-    onShown: markAvisAsSeen,
+    isOpen:
+      isEligible && etat !== 'ferme' && (etat === 'en-reponse' || !isRepondu),
+    onAnswered: () => {
+      setEtat('en-reponse');
+      markAsRepondu();
+    },
     onClose: () => {
-      // refermée en bas d'écran, la demande n'a pas forcément compté comme vue
-      markAvisAsSeen();
-      setIsOpen(false);
+      markAsRepondu();
+      setEtat('ferme');
     },
   };
 }

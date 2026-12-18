@@ -23,14 +23,15 @@ export const IndicateursObjectifsAvis = ({
   survey,
   questionIds,
   properties,
-  onShown,
+  onAnswered,
   onClose,
 }: {
   /** `null` : sondage pas encore créé dans PostHog, rien n'est envoyé */
   survey: ApiSurvey | null;
   questionIds: AvisQuestionIds;
   properties: Record<string, unknown>;
-  onShown: () => void;
+  /** Dès le pouce : la demande ne reviendra plus */
+  onAnswered: () => void;
   onClose: () => void;
 }) => {
   const { trackShown, trackDismissed, sendAnswers } = useApiSurvey(
@@ -49,13 +50,13 @@ export const IndicateursObjectifsAvis = ({
     if (isVisible && !isShownTracked.current) {
       isShownTracked.current = true;
       trackShown();
-      onShown();
     }
   });
 
   // envoyé dès le pouce : la suite est facultative
   const answerUtile = (answer: string) => {
     setUtile(answer);
+    onAnswered();
     sendAnswers({ [questionIds.utile]: answer }, { isCompleted: false });
   };
 
