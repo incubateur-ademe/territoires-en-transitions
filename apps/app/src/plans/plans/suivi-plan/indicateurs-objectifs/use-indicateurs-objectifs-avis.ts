@@ -2,7 +2,7 @@ import { appLabels } from '@/app/labels/catalog';
 import { ENV } from '@tet/api/environmentVariables';
 import { areAllFeatureFlagsEnabled } from '@tet/domain/utils';
 import type { ApiSurvey } from '@tet/ui';
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type {
   AvisBrouillon,
   AvisQuestionIds,
@@ -135,6 +135,17 @@ export function useIndicateursObjectifsAvis() {
   const [etat, setEtat] = useState<'en-attente' | 'en-reponse' | 'ferme'>(
     'en-attente'
   );
+  // une réponse donnée dans un autre onglet masque la demande encore en attente
+  // ici, même si son brouillon arrive ensuite
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY && event.newValue !== null) {
+        setEtat((current) => (current === 'en-attente' ? 'ferme' : current));
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
   const isEligible =
     AVIS_SURVEY !== null || areAllFeatureFlagsEnabled(ENV.application_env);
 
