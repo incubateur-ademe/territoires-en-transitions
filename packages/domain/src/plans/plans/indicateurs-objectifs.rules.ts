@@ -521,6 +521,33 @@ export function trimResultatsAvantDepart(
   );
 }
 
+/**
+ * La tendance se lit tant que l'échéance n'est ni passée ni déjà mesurée par
+ * un résultat : ensuite, il ne reste que son verdict.
+ */
+export function isTendanceLisible({
+  depart,
+  dernier,
+  cible,
+  anneeCourante,
+}: {
+  depart: IndicateurValeurAnnee | null;
+  dernier: IndicateurValeurAnnee | null;
+  cible: IndicateurObjectifHorizon | null;
+  anneeCourante: number;
+}): boolean {
+  return (
+    !!depart &&
+    !!dernier &&
+    !!cible &&
+    cible.annee >= anneeCourante &&
+    cible.annee > dernier.annee &&
+    cible.annee > depart.annee &&
+    depart.annee <= dernier.annee &&
+    depart.valeur !== cible.valeur
+  );
+}
+
 /** La tendance se lit sur les résultats de ces années avant le dernier. */
 export const TENDANCE_FENETRE_ANNEES = 4;
 

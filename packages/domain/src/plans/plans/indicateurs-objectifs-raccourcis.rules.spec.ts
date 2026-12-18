@@ -57,26 +57,30 @@ describe('matchRaccourci', () => {
     ).toBe(false);
   });
 
-  it('« En retard ou en recul » retient le retard, le recul et l’échéance manquée', () => {
-    // 152 → 124 vers 90 en 2030 : 45 % du chemin pour 60 % du temps
-    const enRetard = avecResultats(
+  it('« En retard ou en recul » retient la tendance insuffisante, l’éloignement et l’échéance manquée', () => {
+    // −2,5/an depuis 2020 : 105 en 2030, l'objectif de 90 n'est pas atteint
+    const insuffisante = avecResultats(
       [
-        [2015, 152],
-        [2024, 124],
+        [2020, 130],
+        [2022, 125],
+        [2024, 120],
       ],
       [[2030, 90]]
     );
-    const enRecul = avecResultats(
+    const eloigne = avecResultats(
       [
-        [2019, 100],
+        [2020, 100],
+        [2022, 105],
         [2024, 110],
       ],
       [[2030, 50]]
     );
-    const aLHeure = avecResultats(
+    // −10/an : l'objectif est atteint avant 2030
+    const enBonneVoie = avecResultats(
       [
-        [2015, 152],
-        [2024, 100],
+        [2020, 150],
+        [2022, 130],
+        [2024, 110],
       ],
       [[2030, 90]]
     );
@@ -87,20 +91,38 @@ describe('matchRaccourci', () => {
       ],
       [[2025, 90]]
     );
-    expect(matchRaccourci(enRetard, 'en-retard', contexte)).toBe(true);
-    expect(matchRaccourci(enRecul, 'en-retard', contexte)).toBe(true);
+    expect(matchRaccourci(insuffisante, 'en-retard', contexte)).toBe(true);
+    expect(matchRaccourci(eloigne, 'en-retard', contexte)).toBe(true);
     expect(matchRaccourci(echeanceManquee, 'en-retard', contexte)).toBe(true);
-    expect(matchRaccourci(aLHeure, 'en-retard', contexte)).toBe(false);
+    expect(matchRaccourci(enBonneVoie, 'en-retard', contexte)).toBe(false);
     expect(matchRaccourci(indicateur(), 'en-retard', contexte)).toBe(false);
   });
 
-  it('juge le rythme à l’horizon choisi', () => {
-    // 152 → 114 : à l'heure vers 90 en 2030 (61 % du chemin, 60 % du temps),
-    // en retard vers 0 en 2050 (25 % du chemin, 26 % du temps)
+  it('« En retard ou en recul » écarte l’indicateur sans tendance calculable', () => {
+    // deux résultats seulement dans la fenêtre : la carte n'a pas de verdict
+    expect(
+      matchRaccourci(
+        avecResultats(
+          [
+            [2022, 130],
+            [2024, 128],
+          ],
+          [[2030, 90]]
+        ),
+        'en-retard',
+        contexte
+      )
+    ).toBe(false);
+  });
+
+  it('juge la tendance à l’horizon choisi', () => {
+    // −4/an depuis 2020 : 86 en 2030, en bonne voie vers 90 ; 6 en 2050,
+    // insuffisant vers 0
     const ind = avecResultats(
       [
-        [2015, 152],
-        [2024, 114],
+        [2020, 126],
+        [2022, 118],
+        [2024, 110],
       ],
       [
         [2030, 90],
@@ -140,6 +162,37 @@ describe('matchRaccourci', () => {
         contexte
       )
     ).toBe(true);
+  });
+
+  it('« Objectif atteint » suit la tendance quand elle se calcule', () => {
+    expect(
+      matchRaccourci(
+        avecResultats(
+          [
+            [2020, 120],
+            [2022, 100],
+            [2024, 85],
+          ],
+          [[2030, 90]]
+        ),
+        'objectif-atteint',
+        contexte
+      )
+    ).toBe(true);
+    expect(
+      matchRaccourci(
+        avecResultats(
+          [
+            [2020, 130],
+            [2022, 125],
+            [2024, 120],
+          ],
+          [[2030, 90]]
+        ),
+        'objectif-atteint',
+        contexte
+      )
+    ).toBe(false);
   });
 
   it('« Objectif atteint » reconnaît une cible exactement atteinte sans rythme calculable', () => {

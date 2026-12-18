@@ -1,10 +1,13 @@
 import {
   AvancementObjectifEtat,
   computeAvancementObjectif,
+  computeTendanceObjectif,
   IndicateurObjectif,
+  isTendanceLisible,
   pickDepart,
   pickDernier,
   pickObjectifAHorizon,
+  TendanceObjectifEtat,
 } from './indicateurs-objectifs.rules';
 
 /**
@@ -31,15 +34,14 @@ export type IndicateursObjectifsRaccourci =
  */
 export const ANCIENNETE_MAX_DERNIER_RESULTAT = 2;
 
-const ETATS_EN_RETARD: AvancementObjectifEtat[] = [
-  'en-retard',
-  'en-recul',
+type Verdict = TendanceObjectifEtat | AvancementObjectifEtat;
+
+const VERDICTS_EN_RETARD: Verdict[] = [
+  'insuffisante',
+  'eloigne',
   'echeance-manquee',
 ];
-const ETATS_ATTEINT: AvancementObjectifEtat[] = [
-  'atteint',
-  'echeance-atteinte',
-];
+const VERDICTS_ATTEINT: Verdict[] = ['atteint', 'echeance-atteinte'];
 
 type IndicateurRaccourci = Pick<
   IndicateurObjectif,
@@ -47,8 +49,9 @@ type IndicateurRaccourci = Pick<
 >;
 
 /**
- * L'indicateur répond-il au raccourci ? Le rythme vers l'objectif se juge à
- * l'horizon choisi, comme la barre de chemin parcouru de la carte.
+ * L'indicateur répond-il au raccourci ? Le verdict est celui de la carte, à
+ * l'horizon choisi : la tendance tant que l'échéance est à venir, puis le
+ * verdict de l'échéance.
  */
 export function matchRaccourci(
   indicateur: IndicateurRaccourci,
@@ -62,28 +65,33 @@ export function matchRaccourci(
   const points = indicateur.resultats?.points ?? [];
   const dernier = pickDernier(points);
   const cible = pickObjectifAHorizon(indicateur.objectifs, horizon);
-  const etat = () =>
-    computeAvancementObjectif({
-      depart: pickDepart(points, indicateur.departDepot),
-      dernier,
-      cible,
-      anneeCourante,
-    })?.etat;
+  const depart = pickDepart(points, indicateur.departDepot);
+  const avancement = () =>
+    computeAvancementObjectif({ depart, dernier, cible, anneeCourante });
+  const verdict = (): Verdict | undefined =>
+    isTendanceLisible({ depart, dernier, cible, anneeCourante })
+      ? computeTendanceObjectif({ points, depart, cible })?.etat
+      : avancement()?.etat;
 
   switch (raccourci) {
     case 'mes-indicateurs':
       return userId !== null && indicateur.piloteUserIds.includes(userId);
     case 'en-retard': {
-      const etatCourant = etat();
-      return etatCourant !== undefined && ETATS_EN_RETARD.includes(etatCourant);
+      const courant = verdict();
+      return courant !== undefined && VERDICTS_EN_RETARD.includes(courant);
     }
     case 'objectif-atteint': {
-      const etatCourant = etat();
-      if (etatCourant !== undefined) {
-        return ETATS_ATTEINT.includes(etatCourant);
+      const courant = verdict();
+      if (courant !== undefined && VERDICTS_ATTEINT.includes(courant)) {
+        return true;
       }
-      // sans départ distinct du dernier résultat, le rythme ne se calcule pas,
-      // mais une cible exactement atteinte se reconnaît sans sens de variation
+      // trop peu de résultats pour une tendance : le chemin parcouru suffit
+      const chemin = avancement()?.chemin;
+      if (chemin !== undefined) {
+        return chemin >= 1;
+      }
+      // sans départ distinct du dernier résultat, une cible exactement
+      // atteinte se reconnaît sans sens de variation
       return (
         dernier !== null && cible !== null && dernier.valeur === cible.valeur
       );
