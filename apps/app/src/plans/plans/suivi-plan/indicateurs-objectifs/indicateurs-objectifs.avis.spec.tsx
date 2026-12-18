@@ -1,9 +1,13 @@
 import { appLabels } from '@/app/labels/catalog';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { IndicateursObjectifsAvis } from './indicateurs-objectifs.avis';
+import {
+  type AvisBrouillon,
+  IndicateursObjectifsAvis,
+} from './indicateurs-objectifs.avis';
 
 const survey = vi.hoisted(() => ({
+  submissionId: 'soumission-1',
   trackShown: vi.fn(),
   trackDismissed: vi.fn(),
   sendAnswers: vi.fn(),
@@ -16,19 +20,22 @@ vi.mock('./use-is-element-visible', () => ({
   useIsElementVisible: () => true,
 }));
 
-const renderAvis = () => {
-  const onAnswered = vi.fn();
+const renderAvis = (brouillon: AvisBrouillon | null = null) => {
+  const onChange = vi.fn();
+  const onSent = vi.fn();
   const onClose = vi.fn();
   render(
     <IndicateursObjectifsAvis
       survey={null}
       questionIds={{ utile: 'q1', note: 'q2', commentaire: 'q3' }}
       properties={{}}
-      onAnswered={onAnswered}
+      brouillon={brouillon}
+      onChange={onChange}
+      onSent={onSent}
       onClose={onClose}
     />
   );
-  return { onAnswered, onClose };
+  return { onChange, onSent, onClose };
 };
 
 const click = (name: string) =>
@@ -44,12 +51,45 @@ describe('IndicateursObjectifsAvis', () => {
     expect(survey.trackShown).toHaveBeenCalledTimes(1);
   });
 
-  it('compte comme répondu dès le pouce', () => {
-    const { onAnswered } = renderAvis();
-    expect(onAnswered).not.toHaveBeenCalled();
+  it('compte comme répondu dès le pouce, puis garde chaque saisie', () => {
+    const { onChange } = renderAvis();
+    expect(onChange).not.toHaveBeenCalled();
 
     click(appLabels.indicateursObjectifsAvisOui);
-    expect(onAnswered).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith({
+      submissionId: 'soumission-1',
+      utile: 'Oui',
+      note: null,
+      commentaire: '',
+    });
+
+    click('2');
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'Clair' },
+    });
+    expect(onChange).toHaveBeenLastCalledWith({
+      submissionId: 'soumission-1',
+      utile: 'Oui',
+      note: 2,
+      commentaire: 'Clair',
+    });
+  });
+
+  it('reprend un brouillon là où il s’était arrêté', () => {
+    const { onSent } = renderAvis({
+      submissionId: 'soumission-1',
+      utile: 'Non',
+      note: 5,
+      commentaire: 'Lisible',
+    });
+    expect(screen.getByRole('textbox')).toHaveProperty('value', 'Lisible');
+
+    click(appLabels.indicateursObjectifsAvisEnvoyer);
+    expect(survey.sendAnswers).toHaveBeenLastCalledWith(
+      { q1: 'Non', q2: 5, q3: 'Lisible' },
+      { isCompleted: true }
+    );
+    expect(onSent).toHaveBeenCalledTimes(1);
   });
 
   it('envoie le pouce aussitôt, puis toutes les réponses', () => {

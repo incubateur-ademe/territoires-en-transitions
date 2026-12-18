@@ -19,15 +19,19 @@ export type ApiSurveyAnswers = Record<string, string | number | undefined>;
  * (pas encore créé dans PostHog), rien n'est envoyé.
  *
  * `sendAnswers` s'appelle à chaque étape avec toutes les réponses données
- * jusque-là : PostHog garde le dernier envoi d'une même soumission.
+ * jusque-là : PostHog garde le dernier envoi d'une même soumission. Pour
+ * reprendre un brouillon, passer l'identifiant de sa soumission.
  */
 export function useApiSurvey(
   survey: ApiSurvey | null,
-  properties?: Record<string, unknown>
+  properties?: Record<string, unknown>,
+  options?: { submissionId?: string }
 ) {
   const posthog = usePostHog();
   const defaultProperties = useGetDefaultEventProperties();
-  const [submissionId] = useState(() => crypto.randomUUID());
+  const [submissionId] = useState(
+    () => options?.submissionId ?? crypto.randomUUID()
+  );
 
   const capture = (
     event: EventName,
@@ -46,6 +50,7 @@ export function useApiSurvey(
   };
 
   return {
+    submissionId,
     trackShown: () => capture(Event.surveys.shown),
     trackDismissed: () => capture(Event.surveys.dismissed),
     sendAnswers: (
@@ -59,7 +64,8 @@ export function useApiSurvey(
         ...Object.fromEntries(
           Object.entries(answers)
             .filter(([, answer]) => answer !== undefined && answer !== '')
-            .map(([id, answer]) => [`$survey_response_${id}`, answer])
+            // PostHog attend une chaîne pour une note
+            .map(([id, answer]) => [`$survey_response_${id}`, String(answer)])
         ),
       }),
   };

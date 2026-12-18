@@ -2,8 +2,11 @@ import { appLabels } from '@/app/labels/catalog';
 import { ENV } from '@tet/api/environmentVariables';
 import { areAllFeatureFlagsEnabled } from '@tet/domain/utils';
 import type { ApiSurvey } from '@tet/ui';
-import { useState, useSyncExternalStore } from 'react';
-import type { AvisQuestionIds } from './indicateurs-objectifs.avis';
+import { useMemo, useState, useSyncExternalStore } from 'react';
+import type {
+  AvisBrouillon,
+  AvisQuestionIds,
+} from './indicateurs-objectifs.avis';
 
 /**
  * À remplir une fois le sondage « API » créé dans PostHog : son identifiant et
@@ -55,6 +58,54 @@ const markAsRepondu = () => {
   }
 };
 
+// réponses en cours, pour les retrouver après un rechargement de la page
+const BROUILLON_KEY = 'plans.suivi.indicateurs-objectifs.avis-brouillon';
+
+const getBrouillonRaw = () => {
+  try {
+    return localStorage.getItem(BROUILLON_KEY);
+  } catch {
+    return null;
+  }
+};
+
+const parseBrouillon = (raw: string | null): AvisBrouillon | null => {
+  if (!raw) {
+    return null;
+  }
+  try {
+    const value = JSON.parse(raw);
+    return typeof value?.submissionId === 'string' &&
+      typeof value?.utile === 'string'
+      ? {
+          submissionId: value.submissionId,
+          utile: value.utile,
+          note: typeof value.note === 'number' ? value.note : null,
+          commentaire:
+            typeof value.commentaire === 'string' ? value.commentaire : '',
+        }
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+const saveBrouillon = (brouillon: AvisBrouillon) => {
+  try {
+    localStorage.setItem(BROUILLON_KEY, JSON.stringify(brouillon));
+  } catch {
+    // stockage indisponible : le brouillon sera perdu au rechargement
+  }
+};
+
+const removeBrouillon = () => {
+  try {
+    localStorage.removeItem(BROUILLON_KEY);
+  } catch {
+    // rien à effacer
+  }
+};
+
 // une réponse donnée dans un autre onglet vaut aussi ici
 const subscribeStorage = (onChange: () => void) => {
   window.addEventListener('storage', onChange);
@@ -63,7 +114,9 @@ const subscribeStorage = (onChange: () => void) => {
 
 /**
  * La demande d'avis revient à chaque visite, jusqu'à une réponse ou une
- * fermeture. Le pouce suffit : une autre demande ferait un second avis.
+ * fermeture. Le pouce suffit : une autre demande ferait un second avis. Une
+ * réponse commencée puis interrompue revient avec son brouillon jusqu'à
+ * l'envoi ou la fermeture.
  */
 export function useIndicateursObjectifsAvis() {
   // sans localStorage, le rendu serveur ne montre pas la demande
@@ -72,6 +125,12 @@ export function useIndicateursObjectifsAvis() {
     hasRepondu,
     () => true
   );
+  const brouillonRaw = useSyncExternalStore(
+    subscribeStorage,
+    getBrouillonRaw,
+    () => null
+  );
+  const brouillon = useMemo(() => parseBrouillon(brouillonRaw), [brouillonRaw]);
   // une réponse en cours garde le formulaire ouvert jusqu'à sa fermeture
   const [etat, setEtat] = useState<'en-attente' | 'en-reponse' | 'ferme'>(
     'en-attente'
@@ -81,13 +140,19 @@ export function useIndicateursObjectifsAvis() {
 
   return {
     isOpen:
-      isEligible && etat !== 'ferme' && (etat === 'en-reponse' || !isRepondu),
-    onAnswered: () => {
+      isEligible &&
+      etat !== 'ferme' &&
+      (etat === 'en-reponse' || !isRepondu || brouillon !== null),
+    brouillon,
+    onChange: (brouillon: AvisBrouillon) => {
       setEtat('en-reponse');
       markAsRepondu();
+      saveBrouillon(brouillon);
     },
+    onSent: removeBrouillon,
     onClose: () => {
       markAsRepondu();
+      removeBrouillon();
       setEtat('ferme');
     },
   };

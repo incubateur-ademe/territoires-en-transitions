@@ -6,6 +6,13 @@ import { useIndicateursObjectifsAvis } from './use-indicateurs-objectifs-avis';
 const env = vi.hoisted(() => ({ application_env: 'preview' }));
 vi.mock('@tet/api/environmentVariables', () => ({ ENV: env }));
 
+const brouillon = {
+  submissionId: 'soumission-1',
+  utile: 'Oui',
+  note: 4,
+  commentaire: 'En cours',
+};
+
 describe('useIndicateursObjectifsAvis', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -24,13 +31,41 @@ describe('useIndicateursObjectifsAvis', () => {
 
   it('ne revient plus après une réponse, sans se fermer aussitôt', () => {
     const first = renderHook(useIndicateursObjectifsAvis);
-    act(() => first.result.current.onAnswered());
+    act(() => first.result.current.onChange(brouillon));
+    act(() => first.result.current.onSent());
     expect(first.result.current.isOpen).toBe(true);
     first.unmount();
 
     expect(renderHook(useIndicateursObjectifsAvis).result.current.isOpen).toBe(
       false
     );
+  });
+
+  it('revient avec son brouillon après un rechargement, jusqu’à l’envoi', () => {
+    const first = renderHook(useIndicateursObjectifsAvis);
+    act(() => first.result.current.onChange(brouillon));
+    first.unmount();
+
+    const second = renderHook(useIndicateursObjectifsAvis);
+    expect(second.result.current.isOpen).toBe(true);
+    expect(second.result.current.brouillon).toEqual(brouillon);
+    act(() => second.result.current.onSent());
+    second.unmount();
+
+    expect(renderHook(useIndicateursObjectifsAvis).result.current.isOpen).toBe(
+      false
+    );
+  });
+
+  it('oublie le brouillon une fois fermé', () => {
+    const first = renderHook(useIndicateursObjectifsAvis);
+    act(() => first.result.current.onChange(brouillon));
+    act(() => first.result.current.onClose());
+    first.unmount();
+
+    const second = renderHook(useIndicateursObjectifsAvis);
+    expect(second.result.current.isOpen).toBe(false);
+    expect(second.result.current.brouillon).toBeNull();
   });
 
   it('se ferme et ne revient plus une fois fermé', () => {

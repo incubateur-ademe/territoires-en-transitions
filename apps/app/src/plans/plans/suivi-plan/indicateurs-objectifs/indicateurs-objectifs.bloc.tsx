@@ -419,7 +419,9 @@ export const IndicateursObjectifsBloc = ({
                 survey={AVIS_SURVEY}
                 questionIds={AVIS_QUESTION_IDS}
                 properties={{ planId }}
-                onAnswered={avis.onAnswered}
+                brouillon={avis.brouillon}
+                onChange={avis.onChange}
+                onSent={avis.onSent}
                 onClose={avis.onClose}
               />
             </div>

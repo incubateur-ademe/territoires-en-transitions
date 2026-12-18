@@ -58,6 +58,25 @@ describe('useApiSurvey', () => {
     expect(ids[1]).toBe(ids[0]);
   });
 
+  it('envoie une note en chaîne', () => {
+    const { result } = renderHook(() => useApiSurvey(survey));
+    result.current.sendAnswers({ [QUESTION_ID]: 4 }, { isCompleted: true });
+
+    expect(capture.mock.calls[0][1]).toMatchObject({
+      [`$survey_response_${QUESTION_ID}`]: '4',
+    });
+  });
+
+  it('reprend la soumission d’un brouillon', () => {
+    const { result } = renderHook(() =>
+      useApiSurvey(survey, undefined, { submissionId: 'soumission-1' })
+    );
+    result.current.sendAnswers({ [QUESTION_ID]: 'Oui' }, { isCompleted: true });
+
+    expect(result.current.submissionId).toBe('soumission-1');
+    expect(capture.mock.calls[0][1].$survey_submission_id).toBe('soumission-1');
+  });
+
   it("n'envoie rien sans sondage configuré", () => {
     const { result } = renderHook(() => useApiSurvey(null));
     result.current.trackShown();
