@@ -12,7 +12,7 @@
 # est copiée dans le registre Scaleway sous le SHA déployé, que lit le compose.
 # Changer de base supprime la preview avant de la redéployer : ses données
 # repartent de zéro. Les étapes de déploiement sont dans l'action
-# preview/deploy.
+# preview/deploy, partagée avec preview-ronde.yml.
 #
 # Fermer la PR supprime sa preview : c'est le webhook de la GitHub App de
 # Coolify qui s'en charge, même previews désactivées

@@ -1,0 +1,213 @@
+# Construit et déploie la preview d'une pull request à la demande, sans label :
+# c'est le workflow que Ronde (ronde.mingacommons.com) lance quand un testeur
+# prépare une recette sur une branche (recette/environment.yaml). Il se lance
+# aussi à la main, depuis l'onglet Actions ou :
+#   gh workflow run preview-ronde.yml --ref main -f pr=<n> -f db=seed
+#
+# Même preview que celle des labels (une par PR, cf. preview-deploy.yml) : mêmes
+# images, même base, même URL. Ronde ne détient aucun token Coolify ; il lit le
+# statut de commit « Preview » posé ici, dont le lien est l'adresse de la
+# preview une fois déployée.
+name: Preview pour une recette
+
+run-name: 'Recette de la PR #${{ inputs.pr }} (${{ inputs.db }})'
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Numéro de la pull request
+        required: true
+        type: string
+      sha:
+        description: Commit à déployer (SHA complet, sur la branche de la PR) ; sa tête si vide
+        required: false
+        type: string
+        default: ''
+      db:
+        description: Base de départ
+        type: choice
+        options: [seed, prod-anon]
+        default: seed
+      reset:
+        description: Repartir d'une base neuve
+        type: boolean
+        default: true
+
+permissions: {}
+
+jobs:
+  check:
+    name: Vérifie la PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read
+      pull-requests: read
+      statuses: write
+    outputs:
+      sha: ${{ steps.pr.outputs.sha }}
+      db: ${{ steps.pr.outputs.db }}
+      built: ${{ steps.images.outputs.built }}
+
+    steps:
+      # L'environnement preview-scaleway n'est ouvert qu'à main : ailleurs, le
+      # déploiement serait refusé après 15 minutes de build.
+      - name: Refuse une autre branche que main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::À lancer sur main (--ref main) : la branche à déployer se choisit par le numéro de PR."
+          exit 1
+
+      # PR ouverte, branche du dépôt (une PR de fork tournerait sur le
+      # serveur), commit de cette branche. Un brouillon passe : le lancement est
+      # explicite.
+      - name: Vérifie la PR et le commit
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_ID: ${{ inputs.pr }}
+          SHA: ${{ inputs.sha }}
+          DB: ${{ inputs.db }}
+        run: |
+          [[ "$PR_ID" =~ ^[1-9][0-9]{0,9}$ ]] || { echo "::error::Numéro de PR invalide."; exit 1; }
+          [[ -z "$SHA" || "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::SHA invalide : 40 caractères attendus."; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_ID" >pr.json
+          jq -e --arg repo "$GITHUB_REPOSITORY" \
+            '.state == "open" and .head.repo.full_name == $repo' pr.json >/dev/null || {
+            echo "::error::PR #$PR_ID : fermée, ou branche d'un fork."
+            exit 1
+          }
+          head="$(jq -r .head.sha pr.json)"
+          base="$(jq -r .base.sha pr.json)"
+          sha="${SHA:-$head}"
+          # Entre la base et la tête de la PR : ni un commit d'avant la
+          # branche, ni un commit écarté par un force-push.
+          if [ "$sha" != "$head" ]; then
+            to_head="$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$head" --jq .status)"
+            from_base="$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$sha" --jq .ahead_by)"
+            [ "$to_head" = ahead ] && [ "$from_base" -gt 0 ] || {
+              echo "::error::$sha n'est pas un commit de la PR #$PR_ID."
+              exit 1
+            }
+          fi
+          {
+            echo "sha=$sha"
+            [ "$DB" = prod-anon ] && echo "db=prod" || echo "db=seed"
+          } >>"$GITHUB_OUTPUT"
+
+      - name: Statut Preview en cours
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ steps.pr.outputs.sha }}
+          DB: ${{ steps.pr.outputs.db == 'prod' && 'base issue de la prod' || 'base seedée' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$COMMIT" -f context=Preview -f state=pending \
+            -f description="Build et déploiement en cours ($DB)" -f target_url="$RUN_URL" >/dev/null
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/docker/login
+        with:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Deuxième recette du même commit, ou PR déjà labellisée : les images
+      # sont là, inutile de les reconstruire. Un registre indisponible laisse
+      # le build prendre le relais.
+      - name: Cherche les images déjà construites
+        id: images
+        env:
+          COMMIT: ${{ steps.pr.outputs.sha }}
+        run: |
+          for app in app backend site; do
+            docker buildx imagetools inspect "ghcr.io/incubateur-ademe/tet-$app:$COMMIT" >/dev/null 2>&1 || exit 0
+          done
+          echo "built=true" >>"$GITHUB_OUTPUT"
+
+  build:
+    name: Images
+    needs: check
+    if: needs.check.outputs.built != 'true'
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/_preview-build.yml
+    with:
+      sha: ${{ needs.check.outputs.sha }}
+    secrets:
+      BRYNTUM_ACCESS_TOKEN: ${{ secrets.BRYNTUM_ACCESS_TOKEN }}
+
+  deploy:
+    name: Déploie la preview
+    needs: [check, build]
+    if: >
+      !cancelled() && needs.check.result == 'success' &&
+      (needs.build.result == 'success' || needs.build.result == 'skipped')
+    environment:
+      name: preview-scaleway
+      url: https://${{ inputs.pr }}-app.preview.territoiresentransitions.fr
+    # Le groupe de preview-deploy.yml : un déploiement à la fois par PR, quel
+    # que soit le chemin qui le demande.
+    concurrency:
+      group: preview-deploy-${{ inputs.pr }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      # main, jamais le code de la PR : ce job détient le token Coolify.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/preview/deploy
+        with:
+          pr: ${{ inputs.pr }}
+          commit: ${{ needs.check.outputs.sha }}
+          db: ${{ needs.check.outputs.db }}
+          reset: ${{ inputs.reset }}
+          seed-tag: ${{ vars.PREVIEW_DB_SEED_TAG }}
+          coolify-endpoint: ${{ vars.COOLIFY_ENDPOINT }}
+          coolify-token: ${{ secrets.COOLIFY_TOKEN }}
+          scw-registry-secret: ${{ secrets.SCW_REGISTRY_SECRET_KEY }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+  # Job à part : un build en échec ou un run annulé doivent aussi fermer le
+  # statut, sans quoi Ronde attendrait jusqu'à son délai.
+  status:
+    name: Statut Preview final
+    needs: [check, build, deploy]
+    if: always() && needs.check.outputs.sha != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+
+    steps:
+      - name: Pose le statut
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ needs.check.outputs.sha }}
+          BUILD: ${{ needs.build.result }}
+          DEPLOY: ${{ needs.deploy.result }}
+          PREVIEW_URL: https://${{ inputs.pr }}-app.preview.territoiresentransitions.fr
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          case "$BUILD/$DEPLOY" in
+          */success) set -- success "Preview déployée" "$PREVIEW_URL" ;;
+          cancelled/* | */cancelled) set -- error "Déploiement annulé" "$RUN_URL" ;;
+          failure/*) set -- failure "Build en échec : voir les logs" "$RUN_URL" ;;
+          *) set -- failure "Déploiement en échec : voir les logs" "$RUN_URL" ;;
+          esac
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$COMMIT" -f context=Preview -f state="$1" \
+            -f description="$2" -f target_url="$3" >/dev/null

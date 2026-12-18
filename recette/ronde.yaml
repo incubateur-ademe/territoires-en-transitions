@@ -1,0 +1,123 @@
+# Ce que Ronde (ronde.mingacommons.com) sait de la plateforme : ses domaines et
+# les comptes avec lesquels la tester. Mode d'emploi : recette/README.md.
+#
+# Les comptes sont ceux du seed (data_layer/seed/fakes). Jamais de mot de passe
+# ici : il se saisit une fois dans Ronde.
+version: 1
+
+dimensions:
+  - key: profil
+    name: Profil
+    icon: user
+    values:
+      - { key: collectivite, label: Collectivité, persona: yolo, default: true }
+      - { key: lecture, label: Lecture seule, persona: yala }
+      - { key: service-etat, label: "Service de l'État", persona: camille }
+      - { key: supra, label: Syndicat porteur, persona: supra }
+
+modules:
+  - key: users
+    name: Comptes et accès
+    paths:
+      - apps/app/src/users/**
+      - apps/app/app/(public)/**
+      - apps/app/app/(authed)/profil/**
+      - apps/app/app/(authed)/rejoindre-une-collectivite/**
+      - apps/app/app/(authed)/finaliser-mon-inscription/**
+      - apps/backend/src/users/**
+      - packages/domain/src/users/**
+    features:
+      - { key: connexion, name: Connexion et inscription }
+      - { key: profil, name: Profil }
+      - { key: rattachement, name: Rattachement à une collectivité }
+  - key: collectivites
+    name: Collectivités
+    paths:
+      - apps/app/src/collectivites/**
+      - apps/app/src/tableaux-de-bord/**
+      - apps/backend/src/collectivites/**
+      - packages/domain/src/collectivites/**
+    features:
+      - { key: membres, name: Membres et invitations }
+      - { key: personnalisation, name: Personnalisation }
+      - { key: documents, name: Documents }
+      - { key: tableaux-de-bord, name: Tableaux de bord }
+  - key: referentiels
+    name: Référentiels
+    paths:
+      - apps/app/src/referentiels/**
+      - apps/backend/src/referentiels/**
+      - packages/domain/src/referentiels/**
+    features:
+      - { key: mesures, name: Mesures et statuts }
+      - { key: scores, name: Scores }
+      - { key: labellisation, name: Audit et labellisation }
+  - key: indicateurs
+    name: Indicateurs
+    paths:
+      - apps/app/src/indicateurs/**
+      - apps/backend/src/indicateurs/**
+      - packages/domain/src/indicateurs/**
+    features:
+      - { key: valeurs, name: Valeurs et graphiques }
+      - { key: personnalises, name: Indicateurs personnalisés }
+      - { key: trajectoires, name: Trajectoires }
+  - key: plans
+    name: Plans et actions
+    paths:
+      - apps/app/src/plans/**
+      - apps/backend/src/plans/**
+      - packages/domain/src/plans/**
+    features:
+      - { key: plans, name: Plans }
+      - { key: fiches, name: Fiches action }
+      - { key: suivi, name: Suivi du plan }
+      - { key: import, name: Import de plans }
+  - key: demarches
+    name: Démarches PCAET
+    paths:
+      - apps/app/src/demarches/**
+      - apps/backend/src/demarches/**
+      - packages/domain/src/demarches/**
+    features:
+      - { key: depot, name: Dépôt }
+      - { key: avis, name: Transmission et avis }
+      - { key: publication, name: Publication }
+
+personas:
+  - key: yolo
+    name: Yolo Dodo
+    role: Administre la collectivité n° 1, en édition sur la n° 2
+    login: yolo@dodo.com
+    auth: password
+    dimensions: { profil: collectivite }
+  - key: yulu
+    name: Yulu Dudu
+    role: En édition sur la collectivité n° 3 seulement
+    login: yulu@dudu.com
+    auth: password
+    dimensions: { profil: collectivite }
+  - key: yala
+    name: Yala Dada
+    role: En lecture sur les collectivités n° 1 à 5 et n° 10
+    login: yala@dada.com
+    auth: password
+    dimensions: { profil: lecture }
+  - key: camille
+    name: Camille Dreal
+    role: Administre la DREAL Bourgogne-Franche-Comté
+    login: camille@dreal.fr
+    auth: password
+    dimensions: { profil: service-etat }
+  - key: supra
+    name: Compte Supra
+    role: Administre des syndicats qui portent le PCAET de plusieurs EPCI
+    login: supra@dodo.com
+    auth: password
+    dimensions: { profil: supra }
+  - key: epci
+    name: Compte EPCI couvert
+    role: En édition sur la CC Val 81, dont le dépôt PCAET est porté par un syndicat
+    login: epci@dodo.com
+    auth: password
+    dimensions: { profil: collectivite }
