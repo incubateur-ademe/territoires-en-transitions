@@ -2,7 +2,8 @@
 
 import { makeCollectivitePlanActionUrl } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
-import { Button, Icon } from '@tet/ui';
+import PictoAction from '@/app/ui/pictogrammes/PictoAction';
+import { Button, EmptyCard, Icon } from '@tet/ui';
 import { useRef, useState } from 'react';
 import { AvancementInfoTooltip } from '../avancement-info.tooltip';
 import { useExportSuiviPlanBloc } from '../data/use-export-suivi-plan-bloc';
@@ -72,9 +73,14 @@ export const AvancementParAxeBloc = ({
           <Icon icon="loader-4-line" className="animate-spin text-grey-6" />
         </div>
       ) : axes.length === 0 ? (
-        <p className="mb-0 text-sm text-grey-8">
-          {appLabels.avancementParAxeAucunAxe}
-        </p>
+        <EmptyCard
+          size="xs"
+          variant="transparent"
+          picto={(props) => <PictoAction {...props} />}
+          title={appLabels.avancementParAxeVideTitre}
+          subTitle={appLabels.avancementParAxeVideDescription}
+          dataTest="plans.suivi.avancement-par-axe.vide"
+        />
       ) : isAucunAxeCorrespondant ? (
         <p className="mb-0 text-sm text-grey-8">
           {appLabels.avancementParAxeAucunAxeCorrespondant}

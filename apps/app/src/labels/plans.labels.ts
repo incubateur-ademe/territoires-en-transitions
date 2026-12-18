@@ -855,7 +855,9 @@ export const plansLabels = {
   avancementParAxeVoirPlus: (count: number): string =>
     `Voir plus (${count} ${count > 1 ? 'axes' : 'axe'})`,
   avancementParAxeVoirMoins: 'Voir moins',
-  avancementParAxeAucunAxe: "Ce plan n'a pas encore d'axe.",
+  avancementParAxeVideTitre: "Ce plan n'a pas encore d'axe",
+  avancementParAxeVideDescription:
+    'Organisez les actions du plan en axes pour suivre ici la progression de chacun.',
   avancementParAxeAucunAxeCorrespondant:
     'Aucun axe ne correspond à votre recherche.',
   evolutionStatutsTitre: 'Évolution des statuts sur la période',
@@ -1000,8 +1002,9 @@ export const plansLabels = {
   indicateursObjectifsAvisEnvoyer: 'Envoyer',
   indicateursObjectifsAvisFermer: 'Fermer',
   indicateursObjectifsAvisMerci: 'Merci pour votre avis !',
-  indicateursObjectifsAucun:
-    "Aucun indicateur n'est lié aux actions ou aux axes de ce plan.",
+  indicateursObjectifsVideTitre: 'Aucun indicateur lié à ce plan',
+  indicateursObjectifsVideDescription:
+    'Liez des indicateurs aux actions ou aux axes du plan pour suivre ici leurs résultats et leurs objectifs.',
   indicateursObjectifsAucunRecherche:
     'Aucun indicateur ne correspond à la recherche.',
   indicateursObjectifsVoirPlus: (count: number): string =>
