@@ -16,6 +16,12 @@ prod_project_id = "ab89df2d-0d28-4b5b-9ad8-74e5160e9a31"
 pg_public_reader_tiers     = ["nonprod"]
 pg_public_endpoint_enabled = true
 
+# Au pic, restore-prod-anon garde quatre copies des données de prod (export
+# restauré et prod_next dans la base de travail, prod_next et prod_anon dans
+# stats), soit ~26 Go avec public, plus les WAL du chargement : à 30 Go, le
+# volume s'est rempli et Scaleway a passé la base en lecture seule (2026-12-18).
+pg_volume_size_in_gb = 50
+
 # Instance Coolify de l'incubateur (Team « TeT - Data »).
 coolify_endpoint = "https://ops.incubateur.ademe.fr/api/v1"
 
