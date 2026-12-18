@@ -14,7 +14,15 @@ import {
   INDICATEURS_OBJECTIFS_HORIZONS,
   PlanNode,
 } from '@tet/domain/plans';
-import { Alert, Button, ButtonGroup, Icon, SearchCombobox } from '@tet/ui';
+import { DatavizPicto } from '@/app/plans/fiches/show-fiche/content/indicateurs/empty-view/dataviz-picto';
+import {
+  Alert,
+  Button,
+  ButtonGroup,
+  EmptyCard,
+  Icon,
+  SearchCombobox,
+} from '@tet/ui';
 import {
   parseAsNumberLiteral,
   parseAsStringLiteral,
@@ -308,6 +316,16 @@ export const IndicateursObjectifsBloc = ({
           state="error"
           title={appLabels.indicateursObjectifsErreurChargement}
         />
+      ) : indicateursSansFiltre?.length === 0 ? (
+        // sans indicateur dans le plan, la recherche n'a rien à chercher
+        <EmptyCard
+          size="xs"
+          variant="transparent"
+          picto={(props) => <DatavizPicto {...props} />}
+          title={appLabels.indicateursObjectifsVideTitre}
+          subTitle={appLabels.indicateursObjectifsVideDescription}
+          dataTest="plans.suivi.indicateurs-objectifs.vide"
+        />
       ) : (
         <div className="flex flex-col gap-4">
           {/* la recherche reste en place pendant qu'un filtre recharge la liste
@@ -370,10 +388,6 @@ export const IndicateursObjectifsBloc = ({
             <div className="flex justify-center p-12">
               <Icon icon="loader-4-line" className="animate-spin text-grey-6" />
             </div>
-          ) : indicateurs.length === 0 ? (
-            <p className="mb-0 text-sm text-grey-8">
-              {appLabels.indicateursObjectifsAucun}
-            </p>
           ) : filtres.length === 0 ? (
             <p className="mb-0 text-sm text-grey-8">
               {appLabels.indicateursObjectifsAucunRecherche}
