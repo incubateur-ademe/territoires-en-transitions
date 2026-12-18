@@ -37,6 +37,8 @@ type Props = {
   menuPlacement?: Placement;
   /** `data-test` de la flèche — l'action principale reçoit `dataTest`. */
   menuDataTest?: string;
+  /** Classes du menu, par exemple pour lever sa largeur maximale. */
+  menuClassName?: string;
 } & ButtonProps;
 
 /**
@@ -48,6 +50,7 @@ export const SplitButton = ({
   menuActions,
   menuPlacement,
   menuDataTest,
+  menuClassName,
   className,
   ...props
 }: Props) => {
@@ -77,9 +80,11 @@ export const SplitButton = ({
           placement: menuPlacement,
           itemSize: size,
           offset: 4,
-          className: cn(menuBorderClassnames[variant], {
-            'p-1': size === 'xs',
-          }),
+          className: cn(
+            menuBorderClassnames[variant],
+            { 'p-1': size === 'xs' },
+            menuClassName
+          ),
         }}
       />
     </div>
