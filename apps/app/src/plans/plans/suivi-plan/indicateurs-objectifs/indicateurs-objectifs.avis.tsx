@@ -19,29 +19,50 @@ export type AvisQuestionIds = {
   commentaire: string;
 };
 
+/** Réponses commencées après le pouce, à reprendre après un rechargement */
+export type AvisBrouillon = {
+  submissionId: string;
+  utile: string;
+  note: number | null;
+  commentaire: string;
+};
+
 export const IndicateursObjectifsAvis = ({
   survey,
   questionIds,
   properties,
-  onAnswered,
+  brouillon,
+  onChange,
+  onSent,
   onClose,
 }: {
   /** `null` : sondage pas encore créé dans PostHog, rien n'est envoyé */
   survey: ApiSurvey | null;
   questionIds: AvisQuestionIds;
   properties: Record<string, unknown>;
-  /** Dès le pouce : la demande ne reviendra plus */
-  onAnswered: () => void;
+  brouillon: AvisBrouillon | null;
+  /** Dès le pouce, puis à chaque saisie : la demande ne reviendra plus */
+  onChange: (brouillon: AvisBrouillon) => void;
+  onSent: () => void;
   onClose: () => void;
 }) => {
-  const { trackShown, trackDismissed, sendAnswers } = useApiSurvey(
-    survey,
-    properties
-  );
-  const [utile, setUtile] = useState<string | null>(null);
-  const [note, setNote] = useState<number | null>(null);
-  const [commentaire, setCommentaire] = useState('');
+  const { submissionId, trackShown, trackDismissed, sendAnswers } =
+    useApiSurvey(survey, properties, {
+      submissionId: brouillon?.submissionId,
+    });
+  const [utile, setUtile] = useState<string | null>(brouillon?.utile ?? null);
+  const [note, setNote] = useState<number | null>(brouillon?.note ?? null);
+  const [commentaire, setCommentaire] = useState(brouillon?.commentaire ?? '');
   const [isSent, setIsSent] = useState(false);
+
+  const updateBrouillon = (
+    changes: Partial<Omit<AvisBrouillon, 'submissionId'>>
+  ) => {
+    const next = { utile, note, commentaire, ...changes };
+    if (next.utile !== null) {
+      onChange({ ...next, utile: next.utile, submissionId });
+    }
+  };
 
   const ref = useRef<HTMLDivElement>(null);
   const isVisible = useIsElementVisible(ref);
@@ -56,7 +77,7 @@ export const IndicateursObjectifsAvis = ({
   // envoyé dès le pouce : la suite est facultative
   const answerUtile = (answer: string) => {
     setUtile(answer);
-    onAnswered();
+    updateBrouillon({ utile: answer });
     sendAnswers({ [questionIds.utile]: answer }, { isCompleted: false });
   };
 
@@ -70,6 +91,7 @@ export const IndicateursObjectifsAvis = ({
       { isCompleted: true }
     );
     setIsSent(true);
+    onSent();
   };
 
   const close = () => {
@@ -141,7 +163,10 @@ export const IndicateursObjectifsAvis = ({
                   buttons={NOTES.map((valeur) => ({
                     id: String(valeur),
                     children: String(valeur),
-                    onClick: () => setNote(valeur),
+                    onClick: () => {
+                      setNote(valeur);
+                      updateBrouillon({ note: valeur });
+                    },
                     dataTest: `plans.suivi.indicateurs-objectifs.avis-note-${valeur}`,
                   }))}
                 />
@@ -158,7 +183,10 @@ export const IndicateursObjectifsAvis = ({
                 id="indicateurs-objectifs-avis-commentaire"
                 rows={2}
                 value={commentaire}
-                onChange={(event) => setCommentaire(event.target.value)}
+                onChange={(event) => {
+                  setCommentaire(event.target.value);
+                  updateBrouillon({ commentaire: event.target.value });
+                }}
                 dataTest="plans.suivi.indicateurs-objectifs.avis-commentaire"
               />
             </Field>
