@@ -291,6 +291,7 @@ excluded_tables:
   - audit_preuves_archive                   # suivi technique des archives de preuves
   - collectivite_fichier_scan               # suivi technique de l'antivirus
   - user_api_key                            # secrets
+  - impersonation_session                   # audit du support : motifs et IP des sessions « en tant que »
   - utilisateur_identite_oidc               # identités de connexion
   - utilisateur_identite_oidc_invitation    # jetons d'invitation
   - utilisateur.export_connect              # synchronisation avec le CRM
