@@ -82,8 +82,8 @@ après relance ou une grille impossible à reconstruire bloque l'extraction.
 Vérifier les pages indiquées dans `report.issues` ou utiliser le fichier Word
 d'origine.
 Aucun plan ni indicateur n'est créé. La CLI ne répond pas aux questions du
-formulaire. Les calendriers inversés, les engagements non résolus et les unités
-manquantes y restent signalés comme erreurs.
+formulaire. Un engagement non résolu bloque l'extraction. Les dates inversées
+et l'absence d'unité sur un indicateur libre ne la bloquent pas.
 Un autre format ou une structure non reconnue est refusé explicitement ;
 aucun fallback vers l'import générique n'est lancé pour ces erreurs.
 
@@ -133,22 +133,19 @@ si la cellule ne les précise pas. Une unité non répétée auprès d'une quant
 identifiable reste `null` dans l'interprétation, comme une année absente de la
 cellule. Une unité ou une échéance explicite incompatible reste refusée.
 Elle signale une cellule ambiguë ou conditionnelle par `status: "unresolved"`.
-Pour une observation d'indicateur, tout motif de refus arrête l'extraction
-avec une erreur documentaire. Pour une cible d'engagement, les motifs
-`contradiction` et `instruction` arrêtent également l'extraction. Les autres
-motifs conservent l'engagement sans cet objectif, avec un avertissement.
+Pour une observation d'indicateur incertaine, la cellule reste vide.
+Dans la CLI, retrouver la saisie dans `checkpoint.warnings` avec le code
+`OMITTED_INDICATEUR_VALUE` et vérifier les valeurs retenues dans
+`checkpoint.response.fiches[].indicateurs`. Dans l'application, le compte
+rendu cite la saisie. La colonne Objectif 2030 impose son année. Une fourchette
+permet de retenir la borne la plus ambitieuse uniquement si le sens est clair.
+Une alternative comme "8 ou 10" reste vide. Pour une cible d'engagement, les
+motifs `contradiction` et `instruction` arrêtent l'extraction. Les autres motifs
+conservent l'engagement sans cet objectif, avec un avertissement.
 
-Pour un indicateur libre quantitatif sans unité disponible après lecture des
-valeurs, le modèle interprète son titre. Aucun préfixe comme "Nombre de" ne
-fixe l'unité. La notation explicite "(unité : kWh)", une unité dans les
-valeurs ou celle d'une référence au catalogue garde la priorité. Un mot entre
-parenthèses n'est pas automatiquement une unité : "(précaires)" et "(kWh)"
-restent à interpréter si aucune autre source ne fournit l'unité. Une interprétation ambiguë demande de préciser l'unité dans le
-document, sans valeur par défaut. La décision est conservée dans
-`checkpoint.fieldInterpretations` et signalée dans `checkpoint.warnings`,
-avec le titre source et l'unité retenue. La reprise les conserve sans nouvel
-appel. Vérifier ces rapprochements avec le modèle réel, notamment les titres
-qui comptent des unités physiques comme "Nombre de kWh consommés".
+Un indicateur libre sans unité explicite est créé sans unité. Vérifier la
+notation "(unité : kWh)", les unités des valeurs et les références du catalogue.
+L'import n'utilise pas le sens du titre pour déduire une unité.
 
 Les sources originales et les interprétations retenues sont conservées dans
 `checkpoint.sources` et `checkpoint.interpretations`, avec `numberId`, `yearId`
@@ -210,14 +207,16 @@ chaque valeur à la source, y compris les absences et les zéros. Pour les fiche
 et sous-actions, une période donne son premier jour pour un début et son dernier
 jour pour une fin : `juin 2028` donne `2028-06-01` ou `2028-06-30`, `T1 2027`
 donne `2027-01-01` ou `2027-03-31`. Une année seule est une période annuelle.
-Une date illisible est omise avec un warning. Les dates inversées restent refusées.
+Pour les dates illisibles, inversées, anciennes ou interprétées, comparer
+`checkpoint.warnings` et les dates des fiches et sous-actions selon les
+[règles de l'import IA](../README.md).
 Le vide et les séparateurs conventionnels ne créent pas de valeur. Les formulations
 libres d'absence sont interprétées par le modèle, même sans chiffre : elles restent
 distinctes d'une incertitude. Une absence déclarée conserve la citation complète
-dans le checkpoint ; aucun nombre ni Oui/Non explicite ne peut être écarté ainsi. Une cible
-illisible d'engagement est omise avec un warning ; une observation ambiguë reste
-refusée. Les libellés rapprochés et dates interprétées doivent être vérifiés dans
-les avertissements du checkpoint. Pour les réponses qualitatives, vérifier que les
+dans le checkpoint. Aucun nombre ni Oui/Non explicite ne peut être écarté ainsi.
+Pour les rapprochements d'engagements, comparer la citation et le code de
+`checkpoint.engagementInterpretations` au catalogue.
+Pour les réponses qualitatives, vérifier que les
 textes présents ou incertains sont conservés à l'identique, et que seules les
 absences déclarées sont omises. Les variantes des libellés passent par le modèle,
 après comparaison normalisée au canevas. La reprise conserve ces décisions.

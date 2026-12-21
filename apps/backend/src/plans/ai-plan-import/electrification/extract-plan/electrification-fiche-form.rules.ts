@@ -1,5 +1,6 @@
 import { DocumentLabels } from '../../pipeline/document/document-labels.rules';
 import { ElectrificationDocumentLabels as Labels } from './electrification-document-labels.rules';
+import { DocumentDates } from '../../pipeline/document/document-dates.rules';
 import { ElectrificationDocumentDates as Dates } from './electrification-document-dates.rules';
 import { ElectrificationIndicateursTableAdapter } from './electrification-indicateurs-table.adapter';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
@@ -416,7 +417,15 @@ export class ElectrificationFicheFormRules {
     return success({
       source: row[0].id,
       reference: noReference,
-      champs: { ...this.createEmptyFields(), titre, dateFin },
+      champs: {
+        ...this.createEmptyFields(),
+        titre,
+        ...DocumentDates.review(
+          { dateDebut: null, dateFin },
+          { dateFin: row[1] },
+          context?.onWarning
+        ),
+      },
     });
   }
 

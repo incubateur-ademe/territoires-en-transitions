@@ -105,17 +105,6 @@ export class DocumentFieldInterpretationRules {
     return { status: 'unresolved', value: null };
   }
 
-  static readUnit<
-    Request extends Extract<DocumentFieldRequest, { kind: 'unit' }>
-  >(
-    request: Request,
-    context?: DocumentFieldContext<Request>
-  ): Extract<DocumentFieldInterpretation, { kind: 'unit' }> | undefined {
-    const interpretation = this.find(request.source, 'unit', context);
-    if (!interpretation) context?.onUnparsedField?.(request);
-    return interpretation;
-  }
-
   /** Vérifie les sources et les preuves conservées avant une reprise. */
   static hasValidSources({
     interpretations,

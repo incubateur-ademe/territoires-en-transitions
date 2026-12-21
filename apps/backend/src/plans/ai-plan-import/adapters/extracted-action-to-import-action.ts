@@ -16,6 +16,8 @@ import {
   unifyAxisLabels,
 } from './normalize-plan-labels';
 import { removeDuplicatedContent } from './remove-duplicated-content';
+import type { ImportIssue } from '../models/import-issue';
+import { DocumentDates } from '../pipeline/document/document-dates.rules';
 import { textToRichText } from './text-to-rich-text';
 
 export const MAX_FICHE_TITLE_LENGTH = 300;
@@ -54,6 +56,7 @@ export const dedupeExtractedActions = (
 
 export type NormalizedExtractedActions = {
   actions: ExtractedAction[];
+  dateWarnings: ImportIssue[];
   truncatedCount: number;
   duplicateCount: number;
   /** Lignes de description qui répétaient un autre champ, ou un libellé seul. */
@@ -72,8 +75,29 @@ export const normalizeExtractedActions = (
   // de même intitulé sont deux fiches.
   const deduped = dedupeExtractedActions(capped);
   const cleaned = removeDuplicatedContent(normalizeTitleNumbers(deduped));
+  const dateWarnings: ImportIssue[] = [];
+  const review = (
+    fiche: ExtractedSousAction | ExtractedAction,
+    location: string
+  ) =>
+    DocumentDates.review(
+      fiche,
+      { dateDebut: { location }, dateFin: { location } },
+      (issue) => dateWarnings.push(issue)
+    );
   return {
-    actions: cleaned.actions,
+    actions: cleaned.actions.map((action) => {
+      const location = [...axisPathOf(action), action.titre].join(' / ');
+      return {
+        ...action,
+        ...review(action, location),
+        sousActions: action.sousActions.map((child) => ({
+          ...child,
+          ...review(child, `${location} / ${child.titre}`),
+        })),
+      };
+    }),
+    dateWarnings,
     truncatedCount,
     duplicateCount: capped.length - deduped.length,
     removedDescriptionLines: cleaned.descriptionLines,

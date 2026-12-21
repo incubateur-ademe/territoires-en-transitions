@@ -1,21 +1,76 @@
+import { FicheImportRules } from '@tet/domain/plans';
+import type { ImportIssue } from '../../models/import-issue';
 import { z } from 'zod';
 import { DocumentLabels } from './document-labels.rules';
 
 export type DateBoundary = 'start' | 'end';
+type FicheDates = { dateDebut: string | null; dateFin: string | null };
+type DateSource = { location: string; text?: string };
 type ParsedDocumentDate = {
   date: string;
   precision: 'day' | 'month' | 'quarter' | 'semester' | 'year';
 };
 
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})(?:T[\d:.]+Z?)?$/i;
+const ISO_DATE_PATTERN = String.raw`(\d{4})-(\d{2})-(\d{2})(?:T[\d:.]+Z?)?`;
+const ISO_DATE = new RegExp(`^${ISO_DATE_PATTERN}$`, 'i');
+const ISO_DATE_IN_TEXT = new RegExp(String.raw`\b${ISO_DATE_PATTERN}\b`, 'gi');
 const FRENCH_DATE = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/;
 // Numéros de série Excel entre 1954 et 2119, seulement dans une colonne de dates.
 const SERIAL_DATE = /^[2-8]\d{4}$/;
 const EXCEL_EPOCH_MS = Date.UTC(1899, 11, 30);
 const DAY_MS = 86_400_000;
 
-/** Dates et périodes explicites ; les approximations et diagnostics restent chez l'appelant. */
 export class DocumentDates {
+  static display(date: string): string {
+    return date.replace(ISO_DATE_IN_TEXT, '$3/$2/$1');
+  }
+
+  /** Vérifie les dates du document avant l'application des valeurs du catalogue. */
+  static review(
+    { dateDebut, dateFin }: FicheDates,
+    sources: { dateDebut?: DateSource; dateFin?: DateSource },
+    onWarning?: (issue: ImportIssue) => void
+  ): FicheDates {
+    const threshold = new Date().getUTCFullYear() - 10;
+    const isOld = (date: string) => Number(date.slice(0, 4)) < threshold;
+    if (
+      dateDebut &&
+      dateFin &&
+      FicheImportRules.validateFields({ dateDebut, dateFin }).includes(
+        'INVALID_FICHE_DATES'
+      )
+    ) {
+      const keepStart = isOld(dateFin) && !isOld(dateDebut);
+      onWarning?.({
+        code: 'INVALID_FICHE_DATES',
+        kind: 'warning',
+        location: sources.dateFin?.location,
+        message: `La fin (${this.display(
+          dateFin
+        )}) précède le début (${this.display(dateDebut)}). ${
+          keepStart
+            ? 'Seule la date de début a été importée.'
+            : "Aucune des deux dates n'a été importée."
+        }`,
+      });
+      return { dateDebut: keepStart ? dateDebut : null, dateFin: null };
+    }
+    const warnIfOld = (date: string | null, source?: DateSource) => {
+      if (date && isOld(date))
+        onWarning?.({
+          code: 'REVIEW_FICHE_DATE',
+          kind: 'warning',
+          location: source?.location,
+          message: `Date ancienne importée (${this.display(
+            source?.text ?? date
+          )}). Vérifiez l'année.`,
+        });
+    };
+    warnIfOld(dateDebut, sources.dateDebut);
+    warnIfOld(dateFin, sources.dateFin);
+    return { dateDebut, dateFin };
+  }
+
   /** L'IA peut isoler une expression, pas inventer une date ni ignorer d'autres nombres. */
   static fromQuote(
     text: string,

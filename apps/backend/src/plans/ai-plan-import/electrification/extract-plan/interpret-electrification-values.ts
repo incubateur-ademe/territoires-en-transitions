@@ -51,7 +51,6 @@ export class InterpretElectrificationValues {
       : undefined;
     const values = await this.readValues(input, pendingEngagements);
     if (!values.success) return values;
-    // Les valeurs peuvent fournir l'unité. N'interpréter le titre qu'après leur lecture.
     const valueContext = {
       pendingEngagements,
       interpretations: values.data.interpretations,
@@ -103,12 +102,12 @@ export class InterpretElectrificationValues {
         onUnmatchedEngagement: (request) => unmatched.push(request),
       },
     });
-    if (initial.success || (!requests.length && !unmatched.length)) {
+    if (!requests.length && !unmatched.length) {
       if (initial.success) initial.data.tokens = sumTokenUsage(tokens);
       return initial;
     }
     const unrelatedIssues = this.getUnrelatedErrors(
-      initial.error,
+      initial.success ? [] : initial.error,
       requests,
       unmatched
     );
@@ -174,14 +173,17 @@ export class InterpretElectrificationValues {
           onUnparsedValue: (request) => requests.push(request),
         },
       });
-      if (initial.success) {
-        initial.data.tokens = sumTokenUsage(tokens);
+      if (!requests.length) {
+        if (initial.success) initial.data.tokens = sumTokenUsage(tokens);
         return initial;
       }
-      if (!requests.length) return initial;
     }
     // Les champs ont déjà été lus ; une autre erreur bloquante évite les appels numériques inutiles.
-    if (this.getUnrelatedErrors(initial.error, requests).length) return initial;
+    if (
+      !initial.success &&
+      this.getUnrelatedErrors(initial.error, requests).length
+    )
+      return initial;
 
     const interpretations: DocumentValueInterpretation[] = [];
     for (const request of requests) {
@@ -191,6 +193,7 @@ export class InterpretElectrificationValues {
         llm,
         signal: input.signal,
       });
+      if (!completion.success && request.kind === 'observation') continue;
       if (!completion.success)
         return failure([
           Errors.issue(
@@ -215,12 +218,12 @@ export class InterpretElectrificationValues {
         );
         continue;
       }
+      if (response.rejection && request.kind === 'observation') continue;
       if (
         response.rejection &&
-        (request.kind === 'observation' ||
-          ['contradiction', 'source_contradiction', 'instruction'].includes(
-            response.rejection.reason
-          ))
+        ['contradiction', 'source_contradiction', 'instruction'].includes(
+          response.rejection.reason
+        )
       )
         return failure([
           Errors.rejectedValue(response.rejection.reason, request.source),
@@ -255,10 +258,8 @@ export class InterpretElectrificationValues {
         !values.some(
           (request) =>
             request.source.location === location &&
-            code ===
-              (request.kind === 'target'
-                ? 'INVALID_ELECTRIFICATION_TARGET'
-                : 'INVALID_ELECTRIFICATION_INDICATEUR')
+            request.kind === 'target' &&
+            code === 'INVALID_ELECTRIFICATION_TARGET'
         ) &&
         !engagements.some(
           (request) =>

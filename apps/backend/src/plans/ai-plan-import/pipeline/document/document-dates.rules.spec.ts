@@ -7,6 +7,9 @@ describe('DocumentDates', () => {
       '2025-08-08'
     );
     expect(DocumentDates.parseDateValue('1/9/2025')).toBe('2025-09-01');
+    expect(DocumentDates.display('Du 2007-01-01T00:00:00Z au 2025-08-08')).toBe(
+      'Du 01/01/2007 au 08/08/2025'
+    );
   });
 
   it('ne lit un numéro de série que dans un contexte Excel explicite', () => {

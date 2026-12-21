@@ -93,6 +93,7 @@ export type DocumentValueRequest = {
     }
   | {
       kind: 'observation';
+      field: 'resultat' | 'objectif';
       valueType: 'booleen' | 'quantitatif';
       keys: ['valeur'];
     }
