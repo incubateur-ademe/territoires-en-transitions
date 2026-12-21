@@ -391,6 +391,18 @@ describe('Se connecter en tant que', () => {
     expect(openSessions).toEqual([{ targetUserId: otherTarget.id }]);
   });
 
+  test("quitter ferme la session même quand sa lecture n'a rien donné", async () => {
+    await start(admin, target.email);
+
+    // `createCaller` avec l'admin tel quel : comme si le résolveur avait
+    // échoué, aucune usurpation n'est résolue.
+    await expect(
+      callerFor(admin).users.impersonations.stop()
+    ).resolves.toBeUndefined();
+
+    expect(await resolveService.resolve(admin)).toBe(admin);
+  });
+
   describe("Page qui n'affiche plus l'identité effective", () => {
     test('la page qui affiche la session en cours passe, comme une requête sans en-tête', async () => {
       await start(admin, target.email);

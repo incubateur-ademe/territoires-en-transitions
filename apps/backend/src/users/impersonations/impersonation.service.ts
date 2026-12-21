@@ -122,25 +122,41 @@ export class ImpersonationService {
   }: {
     user: AuthenticatedUser;
   }): Promise<Result<void, ImpersonationError>> {
-    if (!user.impersonation) {
+    // Sans usurpation résolue, on ferme quand même la session ouverte de cette
+    // session de connexion : une lecture en échec du résolveur l'aurait
+    // laissée ouverte, prête à revenir à la lecture suivante.
+    const adminSessionId = user.jwtPayload.session_id;
+    const session = user.impersonation
+      ? and(
+          eq(impersonationSessionTable.id, user.impersonation.sessionId),
+          eq(
+            impersonationSessionTable.adminUserId,
+            user.impersonation.impersonatorId
+          )
+        )
+      : adminSessionId &&
+        and(
+          eq(impersonationSessionTable.adminUserId, user.id),
+          eq(impersonationSessionTable.adminSessionId, adminSessionId)
+        );
+    if (!session) {
       return success(undefined);
     }
 
-    const { sessionId, impersonatorId } = user.impersonation;
-    await this.databaseService.db
+    const closed = await this.databaseService.db
       .update(impersonationSessionTable)
       .set({ endedAt: sql`now()` })
-      .where(
-        and(
-          eq(impersonationSessionTable.id, sessionId),
-          eq(impersonationSessionTable.adminUserId, impersonatorId),
-          isNull(impersonationSessionTable.endedAt)
-        )
-      );
+      .where(and(session, isNull(impersonationSessionTable.endedAt)))
+      .returning({
+        id: impersonationSessionTable.id,
+        adminUserId: impersonationSessionTable.adminUserId,
+      });
 
-    this.logger.log(
-      `Session « en tant que » ${sessionId} fermée par ${impersonatorId}`
-    );
+    for (const { id, adminUserId } of closed) {
+      this.logger.log(
+        `Session « en tant que » ${id} fermée par ${adminUserId}`
+      );
+    }
     return success(undefined);
   }
 }
