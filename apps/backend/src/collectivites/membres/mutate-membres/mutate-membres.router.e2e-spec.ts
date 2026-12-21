@@ -567,13 +567,25 @@ describe('CollectiviteMembresRouter mutate', () => {
       expect(await getReferents()).toEqual([]);
     });
 
-    test('refuse un membre non conseiller ou un non-membre, sans écriture partielle', async () => {
+    test('désigne un membre de toute fonction, même sans fiche membre', async () => {
+      const { user: sansFiche } = await addTestUser(db, {
+        collectiviteId,
+        role: CollectiviteRole.LECTURE,
+      });
+
+      await update(editeur, [nonConseiller, sansFiche.id]);
+      expect(await getReferents()).toEqual(
+        [nonConseiller, sansFiche.id].sort()
+      );
+    });
+
+    test('refuse un non-membre, sans écriture partielle', async () => {
       await update(editeur, [conseillerA]);
 
-      for (const intrus of [nonConseiller, externalUser.id]) {
-        await expect(update(editeur, [conseillerB, intrus])).rejects.toThrow();
-        expect(await getReferents()).toEqual([conseillerA]);
-      }
+      await expect(
+        update(editeur, [conseillerB, externalUser.id])
+      ).rejects.toThrow();
+      expect(await getReferents()).toEqual([conseillerA]);
     });
 
     test('lecture et utilisateur externe ne peuvent pas désigner', async () => {

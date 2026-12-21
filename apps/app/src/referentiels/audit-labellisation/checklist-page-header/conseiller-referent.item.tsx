@@ -13,9 +13,9 @@ export const ConseillerReferentItem = ({
   hideSeparator?: boolean;
 }): ReactElement => {
   const {
-    conseillers,
+    membres,
     referents,
-    areConseillersLoading,
+    areMembresLoading,
     isReadOnly,
     isMutating,
     saveConseillers,
@@ -28,7 +28,7 @@ export const ConseillerReferentItem = ({
     .filter(Boolean)
     .join(', ');
 
-  const isInteractive = !isReadOnly && conseillers.length > 0;
+  const isInteractive = !isReadOnly;
 
   return (
     <InlineEditWrapper
@@ -37,7 +37,7 @@ export const ConseillerReferentItem = ({
       renderOnEdit={({ openState }) => (
         <ReferentsDropdown
           buttonClassName="border-none"
-          membres={conseillers}
+          membres={membres}
           onChange={({ values }) => saveConseillers((values ?? []).map(String))}
           openState={openState}
         />
@@ -49,7 +49,7 @@ export const ConseillerReferentItem = ({
         icon="user-star-line"
         label={appLabels.membreTeteFonctionConseiller}
         value={
-          areConseillersLoading
+          areMembresLoading
             ? appLabels.chargement
             : names || <i>{appLabels.nonRenseigne}</i>
         }

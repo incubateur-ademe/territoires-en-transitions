@@ -105,12 +105,8 @@ export class MutateMembresService {
 
   /**
    * Désigne les conseillers référents de la collectivité : `userIds` remplace
-   * la liste. Seuls des membres actifs de fonction « conseiller » peuvent être
-   * désignés ; tout ou rien.
-   *
-   * Les membres d'une autre fonction ne sont jamais modifiés : ils peuvent
-   * s'être déclarés « personne référente » en rejoignant la collectivité, et
-   * restent à ce titre contacts dans Recherches.
+   * la liste. Tout membre actif peut être désigné, quelle que soit sa
+   * fonction ; tout ou rien.
    */
   async updateConseillersReferents(
     { collectiviteId, userIds }: UpdateConseillersReferentsInput,

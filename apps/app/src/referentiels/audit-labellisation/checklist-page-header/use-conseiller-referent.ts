@@ -3,7 +3,6 @@ import {
   useListMembres,
 } from '@/app/collectivites/membres/list-membres/use-list-membres';
 import { useReferentielId } from '@/app/referentiels/referentiel-context';
-import { groupeParFonction } from '@/app/referentiels/tableau-de-bord/referents/useMembres';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTRPC } from '@tet/api';
 import {
@@ -12,9 +11,9 @@ import {
 } from '@tet/api/collectivites';
 
 export const useConseillerReferent = (): {
-  conseillers: Membre[];
+  membres: Membre[];
   referents: Membre[];
-  areConseillersLoading: boolean;
+  areMembresLoading: boolean;
   isReadOnly: boolean;
   isMutating: boolean;
   saveConseillers: (userIds: string[]) => void;
@@ -31,9 +30,9 @@ export const useConseillerReferent = (): {
     ) && hasReferentielPermission('referentiels.mutate', referentielId)
   );
 
-  const { data: membres, isLoading: areConseillersLoading } = useListMembres();
-  const conseillers = groupeParFonction(membres ?? [])?.conseiller ?? [];
-  const referents = conseillers.filter((membre) => membre.estReferent);
+  const { data, isLoading: areMembresLoading } = useListMembres();
+  const membres = data ?? [];
+  const referents = membres.filter((membre) => membre.estReferent);
 
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -64,9 +63,9 @@ export const useConseillerReferent = (): {
   };
 
   return {
-    conseillers,
+    membres,
     referents,
-    areConseillersLoading,
+    areMembresLoading,
     isReadOnly,
     isMutating,
     saveConseillers,
