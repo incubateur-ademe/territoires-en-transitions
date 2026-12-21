@@ -143,6 +143,26 @@ describe('ExtractElectrificationPlan', () => {
     }
   );
 
+  it('garde le premier champ de la page suivante séparé du titre de la fiche', async () => {
+    const document = buildDocument('pdf', [
+      ocrPage(0, [
+        ['B. Fiches actions'],
+        ['Axe', '1'],
+        ["Intitulé de l'action", 'Rénovation'],
+      ]),
+      ocrPage(1, [["Description de l'action", 'Rénover les écoles']]),
+    ]);
+    const { result, calls } = await readPdf(document, []);
+    assert(result.success);
+    const table = result.data.document.blocks?.[1];
+    assert(table?.type === 'table');
+    expect(table.rows.slice(-2)).toMatchObject([
+      [{ text: "Intitulé de l'action" }, { text: 'Rénovation' }],
+      [{ text: "Description de l'action" }, { text: 'Rénover les écoles' }],
+    ]);
+    expect(calls).toBe(0);
+  });
+
   it('conserve les sous-actions après un titre qui ressemble à la section C en haut de page', async () => {
     const document = buildDocument('pdf', [
       ocrPage(0, [

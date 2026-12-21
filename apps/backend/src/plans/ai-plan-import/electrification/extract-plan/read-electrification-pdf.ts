@@ -55,7 +55,8 @@ Respecte l'ordre du document. Les titres A (engagements), B (fiches actions), pu
 Reconstitue les lignes visibles des tableaux, y compris les suites de la page précédente sans en-tête. En section B, un tableau regroupe TOUS les champs, sous-actions et indicateurs d'une seule fiche. Les coordonnées PDF partent du bas de la page ; pour l'OCR, lineIndex indique la ligne et col la position originale, y compris les décalages dus aux cellules vides.
 Les annotations sans texte d'une page OCR sont fournies après le texte, sans ordre relatif fiable. Rattache-les à un bloc textuel de la même page, selon leurs coordonnées.
 rows contient des lignes, puis des cellules, puis les identifiants des fragments de chaque cellule dans l'ordre de lecture. Une cellule vide est []. Pour une cellule fusionnée, répète exactement la même liste d'identifiants dans chaque case couverte. Ne duplique jamais un fragment dans des cellules différentes. Conserve les en-têtes, les champs facultatifs, les valeurs zéro, les cases non cochées et les cellules sans texte portant un lien.
-Les champs des fiches sont des lignes à deux cellules (libellé, valeur), leurs titres de section des lignes à une seule cellule. Conserve les colonnes d'origine des tableaux d'engagements, de sous-actions et d'indicateurs. Ne reformule pas les libellés, ne corrige pas les données et ne complète pas les blancs.`;
+Les champs des fiches sont des lignes à deux cellules (libellé, valeur), leurs titres de section des lignes à une seule cellule. Si une valeur se poursuit en haut de page sans libellé, garde la première cellule vide et la suite dans la deuxième cellule.
+Conserve les colonnes d'origine des tableaux d'engagements, de sous-actions et d'indicateurs. Ne reformule pas les libellés, ne corrige pas les données et ne complète pas les blancs.`;
 
 /** La grille native ou OCR prime. Le modèle ne classe que les fragments des pages incertaines. */
 export class ReadElectrificationPdf {
@@ -265,6 +266,8 @@ export class ReadElectrificationPdf {
         continue;
       }
       if (cells.length !== 2 || (label !== axe && label !== titre)) continue;
+      if (!inSousActions && label === titre && index + 1 === previousRowCount)
+        this.joinSplitTitle(rows, index);
       // Un titre de sous-action peut reprendre un libellé de fiche. La
       // deuxième colonne contient alors une échéance ou reste vide.
       if (inSousActions) {
@@ -303,6 +306,30 @@ export class ReadElectrificationPdf {
       ),
       ambiguous,
     };
+  }
+
+  private static joinSplitTitle(rows: DocumentTableCell[][], index: number) {
+    const [label, start] = rows[index];
+    const next = rows[index + 1];
+    if (
+      rows[index].length !== 2 ||
+      next.length !== 2 ||
+      next[0].text.trim() ||
+      next[0].links.length ||
+      !next[1].text.trim()
+    )
+      return;
+    // Remplacer les deux lignes dans la copie assemblée, sans modifier la
+    // page précédente si le modèle doit encore reconstruire la suivante.
+    const end = next[1];
+    rows.splice(index, 2, [
+      label,
+      {
+        ...start,
+        text: [start.text.trim(), end.text.trim()].filter(Boolean).join(' '),
+        links: [...start.links, ...end.links],
+      },
+    ]);
   }
 
   private static pageFragments(
