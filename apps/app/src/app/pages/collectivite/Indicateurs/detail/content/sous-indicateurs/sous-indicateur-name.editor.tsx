@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 type Props = {
   label: string;
   shouldEdit: boolean;
-  onRename: ((titre: string) => void) | undefined;
+  onRename: ((titre: string) => Promise<void>) | undefined;
   onEditingEnd: () => void;
 };
 
@@ -21,15 +21,17 @@ export const SousIndicateurNameEditor = ({
     shouldEdit && onRename !== undefined
   );
   const [draft, setDraft] = useState(label);
+  const [pendingLabel, setPendingLabel] = useState<string>();
+  const displayedLabel = pendingLabel ?? label;
   const isFinishedRef = useRef(false);
   const shouldRefocusRef = useRef(false);
   const renameButtonRef = useRef<HTMLButtonElement>(null);
 
   const startEditing = useCallback((): void => {
     isFinishedRef.current = false;
-    setDraft(label);
+    setDraft(displayedLabel);
     setIsEditing(true);
-  }, [label]);
+  }, [displayedLabel]);
 
   useEffect(() => {
     if (
@@ -59,8 +61,9 @@ export const SousIndicateurNameEditor = ({
       return;
     }
     const titre = draft.trim();
-    if (onRename !== undefined && titre !== '' && titre !== label) {
-      onRename(titre);
+    if (onRename !== undefined && titre !== '' && titre !== displayedLabel) {
+      setPendingLabel(titre);
+      void onRename(titre).finally(() => setPendingLabel(undefined));
     }
     setDraft(label);
     stopEditing();
@@ -120,12 +123,14 @@ export const SousIndicateurNameEditor = ({
       ref={renameButtonRef}
       type="button"
       className="group/name flex w-full cursor-text text-left font-bold text-grey-8"
-      title={label}
-      aria-label={appLabels.indicateurSousIndicateurRenommer({ label })}
+      title={displayedLabel}
+      aria-label={appLabels.indicateurSousIndicateurRenommer({
+        label: displayedLabel,
+      })}
       onClick={startEditing}
     >
       <span className="-ml-1 h-6 min-w-0 max-w-full truncate rounded px-1 leading-6 group-hover/name:bg-grey-3">
-        {label}
+        {displayedLabel}
       </span>
     </button>
   );

@@ -6,13 +6,13 @@ import { useCallback } from 'react';
 
 export type RenameSousIndicateur = (
   input: Readonly<{ indicateurId: number; titre: string }>
-) => void;
+) => Promise<void>;
 
 export const useRenameSousIndicateur = (): RenameSousIndicateur => {
   const collectiviteId = useCollectiviteId();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const { mutate } = useMutation(
+  const { mutateAsync } = useMutation(
     trpc.indicateurs.indicateurs.update.mutationOptions({
       meta: { error: appLabels.indicateurSousIndicateurRenommeErreur },
       onSuccess: () =>
@@ -24,7 +24,14 @@ export const useRenameSousIndicateur = (): RenameSousIndicateur => {
 
   return useCallback(
     ({ indicateurId, titre }) =>
-      mutate({ indicateurId, collectiviteId, indicateurFields: { titre } }),
-    [mutate, collectiviteId]
+      mutateAsync({
+        indicateurId,
+        collectiviteId,
+        indicateurFields: { titre },
+      }).then(
+        () => undefined,
+        () => undefined
+      ),
+    [mutateAsync, collectiviteId]
   );
 };
