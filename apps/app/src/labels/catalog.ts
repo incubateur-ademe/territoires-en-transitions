@@ -460,6 +460,7 @@ export const appLabels = {
    * serveur nomme la cause, l'app l'écrit.
    */
   erreursApi: {
+    REFERENTIEL_NOT_WRITABLE: referentielsLabels.erreurReferentielNonModifiable,
     DEMARCHE_PCAET_NOT_FOUND: 'La démarche demandée n’a pas été trouvée.',
     TRANSITION_NOT_ALLOWED:
       'Cette action n’est pas possible au statut actuel de la démarche.',

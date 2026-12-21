@@ -23,12 +23,16 @@ export const useAddPreuveComplementaireToAction = (
   };
 };
 
-export const useAddPreuveReglementaireToAction = (
-  preuveId: string
-): AddPreuveHandlers => {
+export const useAddPreuveReglementaireToAction = ({
+  preuveId,
+  actionId,
+}: {
+  preuveId: string;
+  actionId: string;
+}): AddPreuveHandlers => {
   const collectiviteId = useCollectiviteId();
   const { mutate, mutateAsync } = useAddPreuveReglementaire();
-  const input = { preuveId, collectiviteId, commentaire: '' };
+  const input = { preuveId, actionId, collectiviteId, commentaire: '' };
 
   return {
     addFile: async (fichierId) => {

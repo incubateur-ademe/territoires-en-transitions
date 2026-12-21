@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { REFERENTIEL_NOT_WRITABLE_MESSAGE } from '@tet/backend/collectivites/collectivite-referentiel-mode/referentiel-mode-guard.errors';
 import { addTestCollectiviteAndUsers } from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
 import { buildRandomDocumentHash } from '@tet/backend/collectivites/documents/documents.test-fixture';
 import { bibliothequeFichierTable } from '@tet/backend/collectivites/documents/models/bibliotheque-fichier.table';
@@ -27,8 +28,8 @@ type AddPreuveComplementaireInput = inferProcedureInput<
 >;
 
 const PREUVE_REGLEMENTAIRE = {
-  preuveId: 'etude_vulnerabiliteCC',
-  actionId: 'cae_1.1.3.2',
+  preuveId: 'PLPDMA',
+  actionId: 'eci_2.1.0',
 } as const;
 
 describe('AddPreuveRouter', () => {
@@ -62,6 +63,15 @@ describe('AddPreuveRouter', () => {
     databaseService = await getTestDatabase(app);
 
     const fixture = await addTestCollectiviteAndUsers(databaseService, {
+      collectivite: {
+        preferences: {
+          referentiels: {
+            cae: { display: false, mode: 'archived' },
+            eci: { display: true, mode: 'write' },
+            te: { display: true, mode: 'readonly' },
+          },
+        },
+      },
       users: [
         { role: CollectiviteRole.EDITION },
         { role: CollectiviteRole.LECTURE },
@@ -87,12 +97,12 @@ describe('AddPreuveRouter', () => {
     await app.close();
   });
 
-  test('un éditeur peut créer une preuve réglementaire depuis la bibliothèque', async () => {
+  test("un éditeur peut déposer un fichier sur l'ECI même si la preuve est partagée avec le CAE archivé", async () => {
     const caller = router.createCaller({ user: editorUser });
 
     const result = await caller.referentiels.actions.addPreuveReglementaire({
       collectiviteId: collectivite.id,
-      preuveId: PREUVE_REGLEMENTAIRE.preuveId,
+      ...PREUVE_REGLEMENTAIRE,
       fichierId: createdDocumentId,
       commentaire: '',
     } satisfies AddPreuveReglementaireInput);
@@ -116,6 +126,32 @@ describe('AddPreuveRouter', () => {
       commentaire: '',
       modifiedBy: editorUser.id,
     });
+  });
+
+  test("le CAE archivé reste non modifiable même si la preuve est partagée avec l'ECI en écriture", async () => {
+    const caller = router.createCaller({ user: editorUser });
+
+    await expect(
+      caller.referentiels.actions.addPreuveReglementaire({
+        collectiviteId: collectivite.id,
+        preuveId: PREUVE_REGLEMENTAIRE.preuveId,
+        actionId: 'cae_1.2.3.1',
+        lien: { titre: 'PLPDMA', url: 'https://example.com/plpdma' },
+      })
+    ).rejects.toThrow(REFERENTIEL_NOT_WRITABLE_MESSAGE);
+  });
+
+  test("refuse une mesure en écriture qui n'attend pas cette preuve", async () => {
+    const caller = router.createCaller({ user: editorUser });
+
+    await expect(
+      caller.referentiels.actions.addPreuveReglementaire({
+        collectiviteId: collectivite.id,
+        preuveId: PREUVE_REGLEMENTAIRE.preuveId,
+        actionId: 'eci_2.2.0',
+        fichierId: createdDocumentId,
+      })
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
   test('un éditeur peut créer une preuve complémentaire avec un lien', async () => {
@@ -158,7 +194,7 @@ describe('AddPreuveRouter', () => {
 
     const result = await caller.referentiels.actions.addPreuveReglementaire({
       collectiviteId: collectivite.id,
-      preuveId: PREUVE_REGLEMENTAIRE.preuveId,
+      ...PREUVE_REGLEMENTAIRE,
       lien: {
         url: 'https://example.com/preuve-reglementaire',
         titre: 'Preuve réglementaire',
@@ -244,7 +280,7 @@ describe('AddPreuveRouter', () => {
       await expect(
         caller.referentiels.actions.addPreuveReglementaire({
           collectiviteId: collectivite.id,
-          preuveId: PREUVE_REGLEMENTAIRE.preuveId,
+          ...PREUVE_REGLEMENTAIRE,
           fichierId: autreDocumentId,
           commentaire: '',
         } satisfies AddPreuveReglementaireInput)
@@ -260,7 +296,7 @@ describe('AddPreuveRouter', () => {
     await expect(
       caller.referentiels.actions.addPreuveComplementaire({
         collectiviteId: collectivite.id,
-        actionId: 'cae_9.9.9.9',
+        actionId: 'eci_9.9.9.9',
         fichierId: createdDocumentId,
       } satisfies AddPreuveComplementaireInput)
     ).rejects.toThrow(/n'existe pas/i);
@@ -273,6 +309,7 @@ describe('AddPreuveRouter', () => {
       caller.referentiels.actions.addPreuveReglementaire({
         collectiviteId: collectivite.id,
         preuveId: 'preuve_inconnue',
+        actionId: PREUVE_REGLEMENTAIRE.actionId,
         fichierId: createdDocumentId,
       } satisfies AddPreuveReglementaireInput)
     ).rejects.toThrow(/n'existe pas/i);
@@ -297,7 +334,7 @@ describe('AddPreuveRouter', () => {
     await expect(
       caller.referentiels.actions.addPreuveReglementaire({
         collectiviteId: collectivite.id,
-        preuveId: PREUVE_REGLEMENTAIRE.preuveId,
+        ...PREUVE_REGLEMENTAIRE,
         fichierId: createdDocumentId,
         commentaire: '',
       } satisfies AddPreuveReglementaireInput)

@@ -2,19 +2,24 @@ import { Injectable, Logger } from '@nestjs/common';
 import { preuveActionTable } from '@tet/backend/collectivites/documents/models/preuve-action.table';
 import { preuveComplementaireTable } from '@tet/backend/collectivites/documents/models/preuve-complementaire.table';
 import { preuveReglementaireTable } from '@tet/backend/collectivites/documents/models/preuve-reglementaire.table';
+import { actionRelationTable } from '@tet/backend/referentiels/models/action-relation.table';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import type { Transaction } from '@tet/backend/utils/database/transaction.utils';
 import { isErrorWithCause } from '@tet/backend/utils/nest/errors.utils';
 import { PgIntegrityConstraintViolation } from '@tet/backend/utils/postgresql-error-codes.enum';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
-import { CommonError, CommonErrorEnum } from '@tet/backend/utils/trpc/common-errors';
+import {
+  CommonError,
+  CommonErrorEnum,
+} from '@tet/backend/utils/trpc/common-errors';
 import { getErrorMessage } from '@tet/domain/utils';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type {
-    AddPreuveComplementaireWithFileInput,
-    AddPreuveComplementaireWithLinkInput,
-    AddPreuveReglementaireWithFileInput,
-    AddPreuveReglementaireWithLinkInput,
+  AddPreuveComplementaireWithFileInput,
+  AddPreuveComplementaireWithLinkInput,
+  AddPreuveReglementaireInput,
+  AddPreuveReglementaireWithFileInput,
+  AddPreuveReglementaireWithLinkInput,
 } from './add-preuve.input';
 import type { AddPreuveOutput } from './add-preuve.output';
 
@@ -39,16 +44,27 @@ export class AddPreuveRepository {
 
   constructor(private readonly databaseService: DatabaseService) {}
 
-  async getActionIdByPreuveReglementaireId(
-    preuveId: string
-  ): Promise<string | null> {
-    const [row] = await this.databaseService.db
-      .select({ actionId: preuveActionTable.actionId })
+  async listReferentielIdsForPreuve({
+    preuveId,
+    actionId,
+  }: Pick<AddPreuveReglementaireInput, 'preuveId' | 'actionId'>) {
+    const rows = await this.databaseService.db
+      .selectDistinct({ referentielId: actionRelationTable.referentiel })
       .from(preuveActionTable)
-      .where(eq(preuveActionTable.preuveId, preuveId))
-      .limit(1);
+      .innerJoin(
+        actionRelationTable,
+        eq(actionRelationTable.id, preuveActionTable.actionId)
+      )
+      .where(
+        and(
+          eq(preuveActionTable.preuveId, preuveId),
+          actionId === undefined
+            ? undefined
+            : eq(preuveActionTable.actionId, actionId)
+        )
+      );
 
-    return row?.actionId ?? null;
+    return rows.map(({ referentielId }) => referentielId);
   }
 
   async addPreuveReglementaireWithFile(
@@ -187,8 +203,7 @@ export class AddPreuveRepository {
   ): Result<AddPreuveOutput, CommonError> {
     if (
       isErrorWithCause(error) &&
-      error.cause.code ===
-        PgIntegrityConstraintViolation.ForeignKeyViolation &&
+      error.cause.code === PgIntegrityConstraintViolation.ForeignKeyViolation &&
       (error.cause.constraint === 'preuve_complementaire_action_id_fkey' ||
         error.cause.constraint === 'preuve_reglementaire_preuve_id_fkey')
     ) {

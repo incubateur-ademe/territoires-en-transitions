@@ -22,6 +22,8 @@ export const referentielsLabels = {
   referentielPreferenceModeWrite: 'Écriture',
   referentielPreferenceModeReadonly: 'Lecture seule',
   referentielPreferenceModeArchived: 'Archivé',
+  erreurReferentielNonModifiable:
+    'Ce référentiel est en lecture seule ou archivé. Vous ne pouvez pas le modifier.',
   referentielPreferenceDisplay: 'Visible',
   referentielPreferenceAlerteTitle:
     'Ces réglages s’appliquent immédiatement et sans contrôle',
