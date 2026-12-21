@@ -9,6 +9,17 @@ export const userImpersonationSchema = z.object({
 
 export type UserImpersonation = z.infer<typeof userImpersonationSchema>;
 
+/**
+ * En-tête par lequel le navigateur annonce la session « en tant que » que la
+ * page affiche (`sessionId`, ou `none` hors usurpation). Le backend refuse
+ * toute requête dont l'en-tête ne correspond plus à la session effective.
+ */
+export const IMPERSONATION_SESSION_HEADER = 'x-impersonation-session-id';
+export const NO_IMPERSONATION_SESSION = 'none';
+
+/** Code d'erreur (`data.errorKey`) d'une requête partie d'une page périmée. */
+export const IMPERSONATION_STATE_CHANGED_ERROR = 'IMPERSONATION_STATE_CHANGED';
+
 export const startImpersonationInputSchema = z.object({
   email: z
     .string()

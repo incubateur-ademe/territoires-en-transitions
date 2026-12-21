@@ -21,7 +21,12 @@ import ConfigurationService from '@tet/backend/utils/config/configuration.servic
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { TrpcRouter } from '@tet/backend/utils/trpc/trpc.router';
 import { TrpcService } from '@tet/backend/utils/trpc/trpc.service';
-import { CollectiviteRole, Dcp } from '@tet/domain/users';
+import {
+  CollectiviteRole,
+  Dcp,
+  IMPERSONATION_SESSION_HEADER,
+  IMPERSONATION_STATE_CHANGED_ERROR,
+} from '@tet/domain/users';
 import { TRPCError } from '@trpc/server';
 import type { CreateExpressContextOptions } from '@trpc/server/adapters/express';
 import { eq, sql } from 'drizzle-orm';
@@ -32,11 +37,21 @@ import { ResolveImpersonationService } from './resolve-impersonation.service';
 
 const REASON = 'Ticket Crisp 1234 : tableau de bord vide';
 
+const preferences = {
+  utils: {
+    notifications: {
+      isNotifyPiloteActionEnabled: false,
+      isNotifyPiloteSousActionEnabled: false,
+    },
+  },
+};
+
 describe('Se connecter en tant que', () => {
   let app: INestApplication;
   let router: TrpcRouter;
   let databaseService: DatabaseService;
   let resolveService: ResolveImpersonationService;
+  let jwtSecret: string;
 
   let admin: AuthenticatedUser;
   let target: Dcp;
@@ -70,6 +85,31 @@ describe('Se connecter en tant que', () => {
     return callerFor(user).users.impersonations.start({ email, reason });
   };
 
+  /**
+   * Requête du navigateur : `createContext` lit le jeton de `user` et, s'il est
+   * donné, l'en-tête de la session « en tant que » que la page affiche.
+   */
+  const browserCallerFor = async (
+    user: AuthenticatedUser,
+    displayedSessionId?: string
+  ) =>
+    router.createCaller(
+      await app.get(TrpcService).createContext({
+        req: {
+          headers: {
+            authorization: `Bearer ${signTestAuthToken(
+              { ...user.jwtPayload, sub: user.id },
+              jwtSecret
+            )}`,
+            'x-forwarded-for': randomUUID(),
+            ...(displayedSessionId !== undefined && {
+              [IMPERSONATION_SESSION_HEADER]: displayedSessionId,
+            }),
+          },
+        },
+      } as unknown as CreateExpressContextOptions)
+    );
+
   const expectErrorKey = async (promise: Promise<unknown>, key: string) => {
     const error = await promise.then(
       () => null,
@@ -77,6 +117,22 @@ describe('Se connecter en tant que', () => {
     );
     expect(error).toBeInstanceOf(TRPCError);
     expect((error as TRPCError).cause?.message).toBe(key);
+    return error as TRPCError;
+  };
+
+  const expectPageOutdated = async (promise: Promise<unknown>) => {
+    const error = await expectErrorKey(
+      promise,
+      IMPERSONATION_STATE_CHANGED_ERROR
+    );
+    expect(error.code).toBe('CONFLICT');
+  };
+
+  const activeSessionId = async (user: AuthenticatedUser) => {
+    const sessionId = (await resolveService.resolve(user)).impersonation
+      ?.sessionId;
+    expect(sessionId).toBeDefined();
+    return sessionId ?? '';
   };
 
   const addSuperAdmin = async () => {
@@ -95,6 +151,7 @@ describe('Se connecter en tant que', () => {
     router = await getTestRouter(app);
     databaseService = await getTestDatabase(app);
     resolveService = app.get(ResolveImpersonationService);
+    jwtSecret = app.get(ConfigurationService).get('SUPABASE_JWT_SECRET');
 
     admin = await addSuperAdmin();
 
@@ -214,14 +271,6 @@ describe('Se connecter en tant que', () => {
 
     // La même écriture passe pour la cible elle-même : seule l'usurpation la
     // refuse.
-    const preferences = {
-      utils: {
-        notifications: {
-          isNotifyPiloteActionEnabled: false,
-          isNotifyPiloteSousActionEnabled: false,
-        },
-      },
-    };
     await expect(
       callerFor(targetUser).users.preferences.update(preferences)
     ).resolves.toBeDefined();
@@ -243,7 +292,7 @@ describe('Se connecter en tant que', () => {
     await start(admin, target.email);
     const token = signTestAuthToken(
       { ...admin.jwtPayload, sub: admin.id },
-      app.get(ConfigurationService).get('SUPABASE_JWT_SECRET')
+      jwtSecret
     );
 
     const { user } = await app.get(TrpcService).createContext({
@@ -340,5 +389,97 @@ describe('Se connecter en tant que', () => {
         sql`${impersonationSessionTable.adminUserId} = ${admin.id} and ${impersonationSessionTable.endedAt} is null`
       );
     expect(openSessions).toEqual([{ targetUserId: otherTarget.id }]);
+  });
+
+  describe("Page qui n'affiche plus l'identité effective", () => {
+    test('la page qui affiche la session en cours passe, comme une requête sans en-tête', async () => {
+      await start(admin, target.email);
+      const sessionId = await activeSessionId(admin);
+
+      for (const caller of [
+        await browserCallerFor(admin, sessionId),
+        await browserCallerFor(admin),
+      ]) {
+        await expect(caller.users.users.get()).resolves.toMatchObject({
+          id: target.id,
+        });
+        await expectErrorKey(
+          caller.users.preferences.update(preferences),
+          'IMPERSONATION_READ_ONLY'
+        );
+      }
+    });
+
+    test("une page de l'admin est refusée dès qu'une session commence, lecture comprise", async () => {
+      await start(admin, target.email);
+      const caller = await browserCallerFor(admin, 'none');
+
+      await expectPageOutdated(caller.users.users.get());
+      await expectPageOutdated(caller.users.preferences.update(preferences));
+    });
+
+    test('une page de la cible est refusée une fois sa session finie, sans rien exécuter', async () => {
+      await start(admin, target.email);
+      const endedSessionId = await activeSessionId(admin);
+      await callerFor(
+        await resolveService.resolve(admin)
+      ).users.impersonations.stop();
+
+      const caller = await browserCallerFor(admin, endedSessionId);
+      await expectPageOutdated(caller.users.users.get());
+      await expectPageOutdated(
+        caller.users.impersonations.start({
+          email: otherTarget.email,
+          reason: REASON,
+        })
+      );
+      expect(await resolveService.resolve(admin)).toBe(admin);
+    });
+
+    test('une page de la cible est refusée une fois sa session expirée', async () => {
+      const [expired] = await databaseService.db
+        .insert(impersonationSessionTable)
+        .values({
+          adminUserId: admin.id,
+          targetUserId: target.id,
+          adminSessionId: admin.jwtPayload.session_id ?? '',
+          reason: REASON,
+          startedAt: sql`now() - interval '1 hour'`,
+          expiresAt: sql`now() - interval '1 minute'`,
+        })
+        .returning({ id: impersonationSessionTable.id });
+      onTestFinished(async () => {
+        await databaseService.db
+          .update(impersonationSessionTable)
+          .set({ endedAt: sql`now()` })
+          .where(eq(impersonationSessionTable.id, expired.id));
+      });
+
+      await expectPageOutdated(
+        (await browserCallerFor(admin, expired.id)).users.users.get()
+      );
+    });
+
+    test('un en-tête mal formé ne correspond à aucune session', async () => {
+      for (const header of ['pas-une-session', 'NONE', '']) {
+        await expectPageOutdated(
+          (await browserCallerFor(admin, header)).users.users.get()
+        );
+      }
+    });
+
+    test('une page périmée peut toujours quitter la session', async () => {
+      await start(admin, target.email);
+      const sessionId = await activeSessionId(admin);
+
+      await expect(
+        (await browserCallerFor(admin, 'none')).users.impersonations.stop()
+      ).resolves.toBeUndefined();
+      expect(await resolveService.resolve(admin)).toBe(admin);
+
+      await expect(
+        (await browserCallerFor(admin, sessionId)).users.impersonations.stop()
+      ).resolves.toBeUndefined();
+    });
   });
 });

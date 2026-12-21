@@ -7,6 +7,11 @@ import {
   getStatusKeyFromCode,
   TRPC_ERROR_CODES_BY_KEY,
 } from '@trpc/server/unstable-core-do-not-import';
+import {
+  IMPERSONATION_SESSION_HEADER,
+  IMPERSONATION_STATE_CHANGED_ERROR,
+  NO_IMPERSONATION_SESSION,
+} from '@tet/domain/users';
 import { ConvertJwtToAuthUserService } from '../../users/convert-jwt-to-auth-user.service';
 import { ResolveImpersonationService } from '../../users/impersonations/resolve-impersonation.service';
 import {
@@ -37,13 +42,15 @@ export type RateLimitOptions = {
 /**
  * Contexte d'une requête tRPC.
  *
- * `clientIp` est facultatif — et doit le rester : les appels côté serveur
- * (`createCaller`, tests e2e) construisent leur contexte à la main, sans
- * requête HTTP d'où la tirer.
+ * `clientIp` et `displayedImpersonationSessionId` sont facultatifs — et
+ * doivent le rester : les appels côté serveur (`createCaller`, tests e2e)
+ * construisent leur contexte à la main, sans requête HTTP d'où les tirer.
  */
 export type TrpcContext = {
   user: AuthUser | null;
   clientIp?: string;
+  /** En-tête `IMPERSONATION_SESSION_HEADER`, brut : absent hors navigateur. */
+  displayedImpersonationSessionId?: string;
 };
 
 /** Code d'erreur (`data.errorKey`) d'une écriture refusée sous usurpation. */
@@ -52,7 +59,7 @@ export const IMPERSONATION_READ_ONLY_ERROR = 'IMPERSONATION_READ_ONLY';
 export type TrpcMeta = {
   /**
    * Seules les procédures qui le déclarent peuvent écrire sous une session
-   * « se connecter en tant que ».
+   * « se connecter en tant que », ou partir d'une page qui ne l'affiche plus.
    */
   allowedDuringImpersonation?: true;
 };
@@ -129,6 +136,30 @@ export class TrpcService {
 
   contextStoreMiddleware = this.trpc.middleware(
     async ({ next, ctx, getRawInput, type, meta, path }) => {
+      // La page qui envoie la requête doit afficher l'identité qui l'exécutera :
+      // sinon un clic sur une page de la cible partirait en super-admin une
+      // fois la session finie, ou l'inverse. Toute autre valeur que la session
+      // effective, y compris mal formée, est refusée ; `stop` reste permis pour
+      // qu'une page périmée puisse quitter la session.
+      const effectiveImpersonationSessionId =
+        ctx.user?.impersonation?.sessionId ?? NO_IMPERSONATION_SESSION;
+      if (
+        ctx.displayedImpersonationSessionId !== undefined &&
+        ctx.displayedImpersonationSessionId !==
+          effectiveImpersonationSessionId &&
+        !meta?.allowedDuringImpersonation
+      ) {
+        this.logger.warn(
+          `Requête ${path} refusée : la page affiche la session « en tant que » ${ctx.displayedImpersonationSessionId}, la session effective est ${effectiveImpersonationSessionId}`
+        );
+        throw new TRPCError({
+          code: 'CONFLICT',
+          message:
+            "La session « se connecter en tant que » a changé depuis l'affichage de la page : elle va être rechargée",
+          cause: new Error(IMPERSONATION_STATE_CHANGED_ERROR),
+        });
+      }
+
       // Lecture seule sous usurpation, posée ici parce que toutes les
       // procédures passent par ce middleware : une écriture doit l'autoriser
       // explicitement, l'oubli la refuse.
@@ -310,6 +341,10 @@ export class TrpcService {
     // leur contexte à la main et n'en ont pas. `rateLimit` retombe alors sur un
     // seau commun.
     const clientIp = getClientIp(req);
+    const impersonationHeader = req.headers[IMPERSONATION_SESSION_HEADER];
+    const displayedImpersonationSessionId = Array.isArray(impersonationHeader)
+      ? impersonationHeader.join(',')
+      : impersonationHeader;
 
     const supabaseJwtFromCookie = await extractAccessTokenFromSupabaseCookie(
       req,
@@ -321,7 +356,7 @@ export class TrpcService {
       supabaseJwtFromCookie ?? req.headers.authorization?.split('Bearer ')[1];
 
     if (!supabaseJwt) {
-      return { user: null, clientIp };
+      return { user: null, clientIp, displayedImpersonationSessionId };
     }
 
     try {
@@ -335,9 +370,9 @@ export class TrpcService {
         authRole: user.role,
       });
 
-      return { user, clientIp };
+      return { user, clientIp, displayedImpersonationSessionId };
     } catch {
-      return { user: null, clientIp };
+      return { user: null, clientIp, displayedImpersonationSessionId };
     }
   }
 }

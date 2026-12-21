@@ -11,15 +11,22 @@ import {
   httpLink,
   TRPCClient,
   TRPCClientErrorLike,
+  TRPCLink,
 } from '@trpc/client';
 import type { inferRouterInputs, inferRouterOutputs } from '@trpc/server';
+import { observable } from '@trpc/server/observable';
 import { createTRPCContext } from '@trpc/tanstack-react-query';
 import { getQueryClient } from './react-query-client';
 
 import type { AppRouter } from '@tet/backend/utils/trpc/trpc.router';
-import { useEffect, useState } from 'react';
+import {
+  IMPERSONATION_SESSION_HEADER,
+  IMPERSONATION_STATE_CHANGED_ERROR,
+} from '@tet/domain/users';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import {
   useCurrentUserId,
+  useDisplayedImpersonationSessionId,
   useUserSession,
 } from '../../users/user-context/user-provider';
 import { listenForCrossTabQueryInvalidation } from '../react-query/cross-tab-invalidation';
@@ -55,9 +62,19 @@ export type TRPCUseMutationResult<TVariables, TData> = UseMutationResult<
   unknown
 >;
 
+let displayedImpersonationSessionId: string | undefined;
+
 const CLIENT_HTTP_LINK = httpLink({
   url: getBrowserTrpcUrl(),
-  headers: (opts) => setCorrelationIdInContextAndGetHeader(opts),
+  headers: (opts) => {
+    const headers = setCorrelationIdInContextAndGetHeader(opts);
+    return displayedImpersonationSessionId === undefined
+      ? headers
+      : {
+          ...headers,
+          [IMPERSONATION_SESSION_HEADER]: displayedImpersonationSessionId,
+        };
+  },
   fetch: (url, options) => {
     return fetch(url, {
       ...options,
@@ -66,9 +83,42 @@ const CLIENT_HTTP_LINK = httpLink({
   },
 });
 
+let isReloadingWithCurrentIdentity = false;
+
+/**
+ * La session « en tant que » a commencé, fini ou expiré depuis l'affichage de
+ * la page, éventuellement dans un autre onglet : on repart d'une page rendue
+ * par le serveur avec l'identité effective. Une seule fois, la page rechargée
+ * faisant foi.
+ */
+export const impersonationStateChangedLink: TRPCLink<AppRouter> =
+  () =>
+  ({ op, next }) =>
+    observable((observer) =>
+      next(op).subscribe({
+        next: (result) => observer.next(result),
+        error: (error) => {
+          if (
+            error.data?.errorKey === IMPERSONATION_STATE_CHANGED_ERROR &&
+            !isReloadingWithCurrentIdentity
+          ) {
+            isReloadingWithCurrentIdentity = true;
+            getQueryClient().clear();
+            window.location.assign('/');
+          }
+          observer.error(error);
+        },
+        complete: () => observer.complete(),
+      })
+    );
+
 export function getTrpcClient(): TRPCClient<AppRouter> {
   return createTRPCClient<AppRouter>({
-    links: [getTrpcLoggerLink(), CLIENT_HTTP_LINK],
+    links: [
+      getTrpcLoggerLink(),
+      impersonationStateChangedLink,
+      CLIENT_HTTP_LINK,
+    ],
   });
 }
 
@@ -92,6 +142,12 @@ export function TrpcWithReactQueryProvider({
   // seraient d'abord rendus avec le cache de l'ancien compte. La fin de
   // session compte aussi, y compris une déconnexion faite dans un autre onglet
   // (le profil, lui, reste en mémoire jusqu'à la navigation suivante).
+  // Avant les effets des enfants, où partent leurs requêtes.
+  const impersonationSessionId = useDisplayedImpersonationSessionId();
+  useLayoutEffect(() => {
+    displayedImpersonationSessionId = impersonationSessionId;
+  }, [impersonationSessionId]);
+
   const userId = useCurrentUserId();
   const hasSession = useUserSession() !== null;
   const [previous, setPrevious] = useState({ userId, hasSession });

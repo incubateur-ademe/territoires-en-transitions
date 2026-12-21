@@ -1,7 +1,10 @@
 'use client';
 
 import { Session } from '@supabase/supabase-js';
-import { UserWithRolesAndPermissions } from '@tet/domain/users';
+import {
+  NO_IMPERSONATION_SESSION,
+  UserWithRolesAndPermissions,
+} from '@tet/domain/users';
 import {
   createContext,
   ReactNode,
@@ -46,6 +49,17 @@ export function useUser() {
 /** Identifiant de l'utilisateur courant, `null` hors `UserProvider` ou déconnecté. */
 export function useCurrentUserId(): string | null {
   return useContext(UserContext)?.user?.id ?? null;
+}
+
+/**
+ * Session « en tant que » que la page affiche : `none` hors usurpation,
+ * `undefined` tant qu'aucun utilisateur n'est chargé.
+ */
+export function useDisplayedImpersonationSessionId(): string | undefined {
+  const user = useContext(UserContext)?.user;
+  return user
+    ? user.impersonation?.sessionId ?? NO_IMPERSONATION_SESSION
+    : undefined;
 }
 
 export function useUserSession(): Session | null {
