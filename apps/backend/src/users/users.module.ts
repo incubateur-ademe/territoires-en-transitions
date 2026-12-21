@@ -45,6 +45,9 @@ import { UserPreferencesRepository } from './preferences/user-preferences.reposi
 import { UserPreferencesRouter } from './preferences/user-preferences.router';
 import { UserPreferencesService } from './preferences/user-preferences.service';
 import { UsersRouter } from './users.router';
+import { ImpersonationRouter } from './impersonations/impersonation.router';
+import { ImpersonationService } from './impersonations/impersonation.service';
+import { ResolveImpersonationService } from './impersonations/resolve-impersonation.service';
 import { ListUsersRepository } from './users/list-users/list-users.repository';
 import { ListUsersRouter } from './users/list-users/list-users.router';
 import { ListUsersService } from './users/list-users/list-users.service';
@@ -116,6 +119,10 @@ import { TransactionModule } from '@tet/backend/utils/transaction/transaction.mo
     UpdateUserRoleService,
     UpdateUserRoleRouter,
 
+    ImpersonationService,
+    ImpersonationRouter,
+    ResolveImpersonationService,
+
     UsersRouter,
 
     ConvertJwtToAuthUserService,
@@ -136,6 +143,7 @@ import { TransactionModule } from '@tet/backend/utils/transaction/transaction.mo
     UsersRouter,
     UserPreferencesRouter,
     ConvertJwtToAuthUserService,
+    ResolveImpersonationService,
     UserPreferencesService,
   ],
 })

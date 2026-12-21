@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { TrpcService } from '@tet/backend/utils/trpc/trpc.service';
+import { UserWithRolesAndPermissions } from '@tet/domain/users';
 import z from 'zod';
 import { ListUsersService } from './list-users.service';
 
@@ -11,9 +12,12 @@ export class ListUsersRouter {
   ) {}
 
   router = this.trpc.router({
-    get: this.trpc.authedProcedure.query(({ ctx: { user } }) =>
-      this.listUsersService.getUserWithRolesAndPermissionsBy({
-        userId: user.id,
+    get: this.trpc.authedProcedure.query(
+      async ({ ctx: { user } }): Promise<UserWithRolesAndPermissions> => ({
+        ...(await this.listUsersService.getUserWithRolesAndPermissionsBy({
+          userId: user.id,
+        })),
+        impersonation: user.impersonation ?? null,
       })
     ),
 

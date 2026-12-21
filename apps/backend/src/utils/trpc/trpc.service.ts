@@ -8,6 +8,7 @@ import {
   TRPC_ERROR_CODES_BY_KEY,
 } from '@trpc/server/unstable-core-do-not-import';
 import { ConvertJwtToAuthUserService } from '../../users/convert-jwt-to-auth-user.service';
+import { ResolveImpersonationService } from '../../users/impersonations/resolve-impersonation.service';
 import {
   AuthUser,
   isAnonymousUser,
@@ -45,6 +46,17 @@ export type TrpcContext = {
   clientIp?: string;
 };
 
+/** Code d'erreur (`data.errorKey`) d'une écriture refusée sous usurpation. */
+export const IMPERSONATION_READ_ONLY_ERROR = 'IMPERSONATION_READ_ONLY';
+
+export type TrpcMeta = {
+  /**
+   * Seules les procédures qui le déclarent peuvent écrire sous une session
+   * « se connecter en tant que ».
+   */
+  allowedDuringImpersonation?: true;
+};
+
 /**
  * Adresse de l'appelant, pour les limites par IP.
  *
@@ -70,6 +82,7 @@ export class TrpcService {
   constructor(
     private readonly contextStoreService: ContextStoreService,
     private readonly convertJwtToAuthUserService: ConvertJwtToAuthUserService,
+    private readonly resolveImpersonationService: ResolveImpersonationService,
     private readonly config: ConfigurationService,
     @Inject(ThrottlerStorage)
     private readonly throttlerStorage: ThrottlerStorage
@@ -77,6 +90,7 @@ export class TrpcService {
 
   trpc = initTRPC
     .context<Awaited<ReturnType<typeof this.createContext>>>()
+    .meta<TrpcMeta>()
     .create({
       // transformer: superJson,
       errorFormatter({ shape, error }) {
@@ -114,7 +128,26 @@ export class TrpcService {
     });
 
   contextStoreMiddleware = this.trpc.middleware(
-    async ({ next, ctx, getRawInput }) => {
+    async ({ next, ctx, getRawInput, type, meta, path }) => {
+      // Lecture seule sous usurpation, posée ici parce que toutes les
+      // procédures passent par ce middleware : une écriture doit l'autoriser
+      // explicitement, l'oubli la refuse.
+      if (
+        ctx.user?.impersonation &&
+        type !== 'query' &&
+        !meta?.allowedDuringImpersonation
+      ) {
+        this.logger.warn(
+          `Écriture ${path} refusée sous la session « en tant que » ${ctx.user.impersonation.sessionId}`
+        );
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message:
+            "Vous êtes connecté en tant qu'un autre utilisateur, en lecture seule : cette action n'est pas permise",
+          cause: new Error(IMPERSONATION_READ_ONLY_ERROR),
+        });
+      }
+
       const rawInput = await getRawInput();
       this.contextStoreService.autoSetContextFromPayload(rawInput);
 
@@ -292,12 +325,13 @@ export class TrpcService {
     }
 
     try {
-      const user = await this.convertJwtToAuthUserService.convertJwtToAuthUser(
-        supabaseJwt
+      const user = await this.resolveImpersonationService.resolve(
+        await this.convertJwtToAuthUserService.convertJwtToAuthUser(supabaseJwt)
       );
 
       this.contextStoreService.updateContext({
         userId: user.id || undefined,
+        impersonatorId: user.impersonation?.impersonatorId,
         authRole: user.role,
       });
 

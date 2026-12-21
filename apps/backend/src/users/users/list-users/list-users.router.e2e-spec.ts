@@ -194,6 +194,9 @@ describe('ListUsersRouter', () => {
 
     const userInfoResponse = await caller.users.users.get();
 
-    expect(userInfoResponse).toEqual(buildExpectedUserInfo());
+    expect(userInfoResponse).toEqual({
+      ...buildExpectedUserInfo(),
+      impersonation: null,
+    });
   });
 });

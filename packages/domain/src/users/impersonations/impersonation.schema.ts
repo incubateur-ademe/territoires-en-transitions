@@ -1,0 +1,32 @@
+import z from 'zod';
+
+/** Session « se connecter en tant que » en cours, vue par le compte usurpé. */
+export const userImpersonationSchema = z.object({
+  sessionId: z.string(),
+  impersonatorId: z.string(),
+  expiresAt: z.string(),
+});
+
+export type UserImpersonation = z.infer<typeof userImpersonationSchema>;
+
+export const startImpersonationInputSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .pipe(
+      z.email({
+        pattern: z.regexes.unicodeEmail,
+        error: 'Adresse e-mail invalide',
+      })
+    ),
+  reason: z
+    .string()
+    .trim()
+    .min(10, 'Le motif doit faire au moins 10 caractères')
+    .max(500, 'Le motif doit faire au plus 500 caractères'),
+});
+
+export type StartImpersonationInput = z.infer<
+  typeof startImpersonationInputSchema
+>;
