@@ -9,13 +9,27 @@ import { useListServices } from '@/app/collectivites/tags/use-list-services';
 import { appLabels } from '@/app/labels/catalog';
 import { useGetThematiqueOptions } from '@/app/shared/thematiques/use-get-thematique-and-sous-thematique-options';
 import { useCurrentCollectivite } from '@tet/api/collectivites';
+import { useUser } from '@tet/api/users';
 import {
+  ANCIENNETE_MAX_DERNIER_RESULTAT,
+  filterByRaccourcis,
   getHorizonParDefaut,
   INDICATEURS_OBJECTIFS_HORIZONS,
+  INDICATEURS_OBJECTIFS_RACCOURCIS,
+  IndicateursObjectifsRaccourci,
   PlanNode,
 } from '@tet/domain/plans';
-import { Alert, Button, ButtonGroup, Icon, SearchCombobox } from '@tet/ui';
+import { DatavizPicto } from '@/app/plans/fiches/show-fiche/content/indicateurs/empty-view/dataviz-picto';
 import {
+  Alert,
+  Button,
+  ButtonGroup,
+  EmptyCard,
+  Icon,
+  SearchCombobox,
+} from '@tet/ui';
+import {
+  parseAsArrayOf,
   parseAsNumberLiteral,
   parseAsStringLiteral,
   useQueryState,
@@ -49,6 +63,7 @@ import { SuiviPlanFiltersButton } from '../suivi-plan-filters.button';
 import { useSuiviPlanBlocFilters } from '../use-suivi-plan-bloc-filters';
 import { IndicateurObjectifCard } from './indicateur-objectif.card';
 import { IndicateurObjectifSortable } from './indicateur-objectif.sortable';
+import { IndicateursObjectifsAvis } from './indicateurs-objectifs.avis';
 import {
   buildSearchSuggestions,
   filterIndicateursObjectifs,
@@ -56,7 +71,13 @@ import {
   INDICATEURS_OBJECTIFS_FILTRES_SOURCE,
   IndicateursObjectifsFiltreSource,
   parseSuggestionFiltre,
+  RaccourciCherchable,
 } from './search-indicateurs-objectifs';
+import {
+  AVIS_QUESTION_IDS,
+  AVIS_SURVEY,
+  useIndicateursObjectifsAvis,
+} from './use-indicateurs-objectifs-avis';
 
 const NB_INDICATEURS_VISIBLES = 6;
 
@@ -67,6 +88,53 @@ const FILTRE_SOURCE_LABELS: Record<IndicateursObjectifsFiltreSource, string> = {
 };
 
 const uniques = (values: number[]) => [...new Set(values)];
+
+/** « Liés à mes actions » pose le filtre de personne pilote des fiches. */
+const RACCOURCI_MES_ACTIONS = 'mes-actions';
+
+const getRaccourciLabels = (
+  anneeCourante: number
+): Record<
+  IndicateursObjectifsRaccourci | typeof RACCOURCI_MES_ACTIONS,
+  Omit<RaccourciCherchable, 'id'>
+> => ({
+  'en-retard': {
+    nom: appLabels.indicateursObjectifsRaccourciEnRetard,
+    description: appLabels.indicateursObjectifsRaccourciEnRetardDescription,
+  },
+  'mes-indicateurs': {
+    nom: appLabels.indicateursObjectifsRaccourciMesIndicateurs,
+    description:
+      appLabels.indicateursObjectifsRaccourciMesIndicateursDescription,
+  },
+  [RACCOURCI_MES_ACTIONS]: {
+    nom: appLabels.indicateursObjectifsRaccourciMesActions,
+    description: appLabels.indicateursObjectifsRaccourciMesActionsDescription,
+  },
+  'objectif-atteint': {
+    nom: appLabels.indicateursObjectifsRaccourciObjectifAtteint,
+    description:
+      appLabels.indicateursObjectifsRaccourciObjectifAtteintDescription,
+  },
+  'a-mettre-a-jour': {
+    nom: appLabels.indicateursObjectifsRaccourciAMettreAJour,
+    // le premier millésime qui suffit à ne plus être « à mettre à jour »
+    description: appLabels.indicateursObjectifsRaccourciAMettreAJourDescription(
+      anneeCourante - ANCIENNETE_MAX_DERNIER_RESULTAT
+    ),
+  },
+  'sans-objectif': {
+    nom: appLabels.indicateursObjectifsRaccourciSansObjectif,
+    description: appLabels.indicateursObjectifsRaccourciSansObjectifDescription,
+  },
+  favoris: {
+    nom: appLabels.indicateursObjectifsRaccourciFavoris,
+    description: appLabels.indicateursObjectifsRaccourciFavorisDescription,
+  },
+});
+
+const isRaccourci = (valeur: string): valeur is IndicateursObjectifsRaccourci =>
+  (INDICATEURS_OBJECTIFS_RACCOURCIS as readonly string[]).includes(valeur);
 
 export const IndicateursObjectifsBloc = ({
   collectiviteId,
@@ -95,14 +163,22 @@ export const IndicateursObjectifsBloc = ({
   const { data: services } = useListServices();
   const { thematiqueListe } = useGetThematiqueOptions();
   const { hasCollectivitePermission } = useCurrentCollectivite();
+  const user = useUser();
+  // les raccourcis personnels n'ont de sens que pour un membre
+  const isMembreCourant = (personnes ?? []).some(
+    (personne) => isMembre(personne) && personne.userId === user.id
+  );
   const canMutateValeurs = hasCollectivitePermission(
     'indicateurs.valeurs.mutate'
   );
 
+  // la même année pour la description « À mettre à jour » et pour le filtre
+  const anneeCourante = new Date().getFullYear();
+
   const [horizon, setHorizon] = useQueryState(
     'indicateursHorizon',
     parseAsNumberLiteral(INDICATEURS_OBJECTIFS_HORIZONS).withDefault(
-      getHorizonParDefaut(new Date().getFullYear())
+      getHorizonParDefaut(anneeCourante)
     )
   );
   const [source, setSource] = useQueryState(
@@ -113,6 +189,12 @@ export const IndicateursObjectifsBloc = ({
   );
   const [recherche, setRecherche] = useState('');
   const [selectionIds, setSelectionIds] = useState<number[]>([]);
+  const [raccourcis, setRaccourcis] = useQueryState(
+    'indicateursRaccourcis',
+    parseAsArrayOf(
+      parseAsStringLiteral(INDICATEURS_OBJECTIFS_RACCOURCIS)
+    ).withDefault([])
+  );
   const [isAllVisible, setIsAllVisible] = useState(false);
   const blocRef = useRef<HTMLElement>(null);
   const { mutate: exportExcel, isPending: isExportingExcel } =
@@ -126,10 +208,33 @@ export const IndicateursObjectifsBloc = ({
     })
   );
 
+  const raccourciLabels = useMemo(
+    () => getRaccourciLabels(anneeCourante),
+    [anneeCourante]
+  );
+
+  const raccourcisProposes = useMemo(
+    (): RaccourciCherchable[] =>
+      (
+        [
+          'en-retard',
+          ...(isMembreCourant
+            ? (['mes-indicateurs', RACCOURCI_MES_ACTIONS] as const)
+            : []),
+          'objectif-atteint',
+          'a-mettre-a-jour',
+          'sans-objectif',
+          'favoris',
+        ] as const
+      ).map((id) => ({ id, ...raccourciLabels[id] })),
+    [isMembreCourant, raccourciLabels]
+  );
+
   const getSuggestions = useMemo(
     () =>
       indicateurs
         ? buildSearchSuggestions({
+            raccourcis: raccourcisProposes,
             indicateurs,
             axes,
             pilotes: (personnes ?? []).filter(isMembre).map((personne) => ({
@@ -146,7 +251,14 @@ export const IndicateursObjectifsBloc = ({
             })),
           })
         : undefined,
-    [indicateurs, axes, personnes, services, thematiqueListe]
+    [
+      indicateurs,
+      raccourcisProposes,
+      axes,
+      personnes,
+      services,
+      thematiqueListe,
+    ]
   );
   // badges et filtre de source n'ont de sens que pour un plan du dépôt PCAET
   const hasReglementaires =
@@ -154,19 +266,29 @@ export const IndicateursObjectifsBloc = ({
       sources.includes('reglementaire')
     ) ?? false;
   const filtres = indicateurs
-    ? filterIndicateursObjectifs(indicateurs, {
-        recherche,
-        selectionIds,
-        source: hasReglementaires ? source : 'tous',
-      })
+    ? filterByRaccourcis(
+        filterIndicateursObjectifs(indicateurs, {
+          recherche,
+          selectionIds,
+          source: hasReglementaires ? source : 'tous',
+        }),
+        raccourcis,
+        {
+          userId: user.id,
+          horizon,
+          anneeCourante,
+        }
+      )
     : [];
   const visibles = isAllVisible
     ? filtres
     : filtres.slice(0, NB_INDICATEURS_VISIBLES);
   const nbMasques = filtres.length - NB_INDICATEURS_VISIBLES;
+  const avis = useIndicateursObjectifsAvis();
 
-  // la recherche et les indicateurs choisis s'affichent en badges, avec les
-  // filtres du bloc, sous le champ
+  // la recherche, les raccourcis et les indicateurs choisis s'affichent en
+  // badges, avec les filtres du bloc, sous le champ
+  // « Liés à mes actions » n'a pas de badge à lui : il pose le filtre pilote
   const badgesRecherche: SuiviPlanExtraBadgeCategory[] = [
     {
       key: 'recherche',
@@ -175,6 +297,15 @@ export const IndicateursObjectifsBloc = ({
         ? [{ value: recherche, label: recherche.trim() }]
         : [],
       onChange: (values) => setRecherche(values[0] ?? ''),
+    },
+    {
+      key: 'raccourcis',
+      title: appLabels.indicateursObjectifsRaccourcis,
+      options: raccourcis.map((raccourci) => ({
+        value: raccourci,
+        label: raccourciLabels[raccourci].nom,
+      })),
+      onChange: (values) => setRaccourcis(values.filter(isRaccourci)),
     },
     {
       key: 'indicateurs',
@@ -206,6 +337,7 @@ export const IndicateursObjectifsBloc = ({
     filters.filtersCount === 0 &&
     recherche === '' &&
     selectionIds.length === 0 &&
+    raccourcis.length === 0 &&
     (!hasReglementaires || source === 'tous');
 
   // les cartes masquées par « voir plus » doivent pouvoir servir de cible
@@ -235,7 +367,21 @@ export const IndicateursObjectifsBloc = ({
       pose
         ? (uniques([...values, value] as never[]) as T[])
         : values.filter((item) => item !== value);
-    if (prefixe === FILTRE_PREFIXES.axe) {
+    if (prefixe === FILTRE_PREFIXES.raccourci) {
+      if (valeur === RACCOURCI_MES_ACTIONS) {
+        filters.setFormFilters({
+          ...filters.formFilters,
+          pilotes: ajoute(filters.formFilters.pilotes ?? [], user.id),
+        });
+      } else if (isRaccourci(valeur)) {
+        setRaccourcis((actuels) =>
+          pose
+            ? [...new Set([...actuels, valeur])]
+            : actuels.filter((r) => r !== valeur)
+        );
+      }
+      setIsAllVisible(false);
+    } else if (prefixe === FILTRE_PREFIXES.axe) {
       filters.setAxeIds(ajoute(filters.axeIds, Number(valeur)));
     } else if (prefixe === FILTRE_PREFIXES.service) {
       filters.setServicePiloteIds(
@@ -250,6 +396,16 @@ export const IndicateursObjectifsBloc = ({
       });
     }
     setRecherche('');
+  };
+
+  const isFiltreSelected = (id: string) => {
+    const filtre = parseSuggestionFiltre(id);
+    if (filtre?.prefixe !== FILTRE_PREFIXES.raccourci) {
+      return selectionIds.includes(Number(id));
+    }
+    return filtre.valeur === RACCOURCI_MES_ACTIONS
+      ? (filters.formFilters.pilotes ?? []).includes(user.id)
+      : raccourcis.some((raccourci) => raccourci === filtre.valeur);
   };
 
   return (
@@ -301,6 +457,16 @@ export const IndicateursObjectifsBloc = ({
           state="error"
           title={appLabels.indicateursObjectifsErreurChargement}
         />
+      ) : indicateursSansFiltre?.length === 0 ? (
+        // sans indicateur dans le plan, la recherche n'a rien à chercher
+        <EmptyCard
+          size="xs"
+          variant="transparent"
+          picto={(props) => <DatavizPicto {...props} />}
+          title={appLabels.indicateursObjectifsVideTitre}
+          subTitle={appLabels.indicateursObjectifsVideDescription}
+          dataTest="plans.suivi.indicateurs-objectifs.vide"
+        />
       ) : (
         <div className="flex flex-col gap-4">
           {/* la recherche reste en place pendant qu'un filtre recharge la liste
@@ -335,9 +501,8 @@ export const IndicateursObjectifsBloc = ({
                 }}
                 debounce={200}
                 getSuggestions={getSuggestions}
-                isOptionSelected={(option) =>
-                  selectionIds.includes(Number(option.id))
-                }
+                isOptionSelected={(option) => isFiltreSelected(option.id)}
+                minQueryLength={0}
                 onSelectOption={(option) =>
                   parseSuggestionFiltre(option.id)
                     ? toggleFiltre(option.id, true)
@@ -363,10 +528,6 @@ export const IndicateursObjectifsBloc = ({
             <div className="flex justify-center p-12">
               <Icon icon="loader-4-line" className="animate-spin text-grey-6" />
             </div>
-          ) : indicateurs.length === 0 ? (
-            <p className="mb-0 text-sm text-grey-8">
-              {appLabels.indicateursObjectifsAucun}
-            </p>
           ) : filtres.length === 0 ? (
             <p className="mb-0 text-sm text-grey-8">
               {appLabels.indicateursObjectifsAucunRecherche}
@@ -403,6 +564,21 @@ export const IndicateursObjectifsBloc = ({
                 </div>
               </SortableContext>
             </DndContext>
+          )}
+
+          {avis.isOpen && (
+            // sans carte, rien à juger : masqué, il garde ses réponses en cours
+            <div hidden={visibles.length === 0}>
+              <IndicateursObjectifsAvis
+                survey={AVIS_SURVEY}
+                questionIds={AVIS_QUESTION_IDS}
+                properties={{ planId }}
+                brouillon={avis.brouillon}
+                onChange={avis.onChange}
+                onSent={avis.onSent}
+                onClose={avis.onClose}
+              />
+            </div>
           )}
 
           {nbMasques > 0 && (

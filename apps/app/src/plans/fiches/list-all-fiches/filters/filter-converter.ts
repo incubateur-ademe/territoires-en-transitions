@@ -1,4 +1,5 @@
 import {
+  ListFichesRequestFilters,
   notesOptionValues,
   Priorite,
   SANS_PRIORITE_LABEL,
@@ -6,7 +7,7 @@ import {
   Statut,
   typePeriodeEnumValues,
 } from '@tet/domain/plans';
-import { mapValues } from 'es-toolkit/object';
+import { mapValues, omitBy } from 'es-toolkit/object';
 import {
   createParser,
   parseAsArrayOf,
@@ -22,12 +23,23 @@ import {
   FilterKeys,
   Filters,
   FormFilters,
+  isEmptyFilterValue,
   PrioriteOrNot,
   StatutOrNot,
   WITH,
+  WITH_OR_WITHOUT_FILTERS_KEYS,
+  WithOrWithoutFilterKeys,
   WithOrWithoutOptions,
   WITHOUT,
 } from './types';
+
+/** Construit une valeur pour chacun des filtres « avec / sans » */
+const mapWithOrWithoutFilters = <T>(
+  toValue: (key: WithOrWithoutFilterKeys) => T
+) =>
+  Object.fromEntries(
+    WITH_OR_WITHOUT_FILTERS_KEYS.map((key) => [key, toValue(key)])
+  ) as Record<WithOrWithoutFilterKeys, T>;
 
 const fromWithOrWithoutToBoolean = (
   value: WithOrWithoutOptions | undefined
@@ -102,10 +114,6 @@ export const fromFormPrioritesToApiPriorites = (
 
 export const fromFiltersToFormFilters = (filters: Filters): FormFilters => {
   const {
-    hasIndicateurLies,
-    hasMesuresLiees,
-    hasDateDeFinPrevisionnelle,
-    hasBudget,
     noStatut,
     statuts: apiStatuts,
     noPriorite,
@@ -115,31 +123,34 @@ export const fromFiltersToFormFilters = (filters: Filters): FormFilters => {
 
   return {
     ...rest,
-    hasIndicateurLies: fromBooleanToWithOrWithout(hasIndicateurLies),
-    hasMesuresLiees: fromBooleanToWithOrWithout(hasMesuresLiees),
-    hasDateDeFinPrevisionnelle: fromBooleanToWithOrWithout(
-      hasDateDeFinPrevisionnelle
+    ...mapWithOrWithoutFilters((key) =>
+      fromBooleanToWithOrWithout(filters[key])
     ),
-    hasBudget: fromBooleanToWithOrWithout(hasBudget),
     statuts: fromApiStatutsToFormStatuts(apiStatuts, noStatut),
     priorites: fromApiPrioritesToFormPriorites(apiPriorites, noPriorite),
     sort: 'titre',
   };
 };
 
+/**
+ * Les axes choisis dans le formulaire incluent leurs sous-axes. Un champ
+ * effacé vaut `''` dans le formulaire : il ne filtre pas.
+ */
 export const fromFormFiltersToFilters = (
-  filters: Partial<FormFilters>
-): Filters => {
+  formFilters: Partial<FormFilters>
+): Filters & Pick<ListFichesRequestFilters, 'withSousAxes'> => {
+  const filters = omitBy(
+    formFilters,
+    (value) => (value as unknown) === ''
+  ) as Partial<FormFilters>;
   const { statuts: formStatuts, priorites: formPriorites, ...rest } = filters;
 
   return {
     ...rest,
-    hasIndicateurLies: fromWithOrWithoutToBoolean(filters.hasIndicateurLies),
-    hasMesuresLiees: fromWithOrWithoutToBoolean(filters.hasMesuresLiees),
-    hasDateDeFinPrevisionnelle: fromWithOrWithoutToBoolean(
-      filters.hasDateDeFinPrevisionnelle
+    withSousAxes: filters.axesId?.length ? true : undefined,
+    ...mapWithOrWithoutFilters((key) =>
+      fromWithOrWithoutToBoolean(filters[key])
     ),
-    hasBudget: fromWithOrWithoutToBoolean(filters.hasBudget),
     ...fromFormStatutsToApiStatuts(formStatuts),
     ...fromFormPrioritesToApiPriorites(formPriorites),
   };
@@ -195,10 +206,7 @@ export const searchParametersParser: Record<FilterKeys, Parser<any>> = {
   withSousActionsMatches: parseAsBoolean,
 
   notes: parseAsStringEnum([...notesOptionValues]),
-  hasIndicateurLies: withOrWithoutArrayParserWithFlag(),
-  hasMesuresLiees: withOrWithoutArrayParserWithFlag(),
-  hasDateDeFinPrevisionnelle: withOrWithoutArrayParserWithFlag(),
-  hasBudget: withOrWithoutArrayParserWithFlag(),
+  ...mapWithOrWithoutFilters(() => withOrWithoutArrayParserWithFlag()),
 
   planActionIds: parseAsArrayOfWithFlag(parseAsInteger),
   axesId: parseAsArrayOfWithFlag(parseAsInteger),
@@ -219,6 +227,7 @@ export const searchParametersParser: Record<FilterKeys, Parser<any>> = {
   statuts: parseAsArrayOfWithFlag(parseAsString),
   priorites: parseAsArrayOfWithFlag(parseAsString),
   cibles: parseAsArrayOfWithFlag(parseAsString),
+  secteursReglementaires: parseAsArrayOfWithFlag(parseAsString),
   anneesNotes: parseAsArrayOfWithFlag(parseAsString),
   utilisateurPiloteIds: parseAsArrayOfWithFlag(parseAsString),
   utilisateurReferentIds: parseAsArrayOfWithFlag(parseAsString),
@@ -234,14 +243,6 @@ const emptyFilters = Object.keys(searchParametersParser).reduce((acc, key) => {
   return acc;
 }, {} as Record<FilterKeys, null>);
 
-const parameterMustBeNull = (value: any) => {
-  return (
-    value === undefined ||
-    value === '' ||
-    value === false ||
-    (Array.isArray(value) && value.length === 0)
-  );
-};
 export function useFicheFiltersFromUrl(): {
   filters: FormFilters;
   setFilters: (filters: Partial<FormFilters> | null) => void;
@@ -265,7 +266,7 @@ export function useFicheFiltersFromUrl(): {
 
   const setFilters = (filters: Partial<FormFilters> | null) => {
     const sanitizedFilters = mapValues(filters ?? {}, (value: any) => {
-      if (parameterMustBeNull(value)) {
+      if (isEmptyFilterValue(value)) {
         //nuqs expect null values only when a param is not present
         return null;
       }

@@ -12,6 +12,7 @@ type FicheSearchParameters =
   | 'i'
   | 'il'
   | 'ml'
+  | 'dl'
   | 'iitop'
   | 'fa'
   | 'pa'
@@ -27,6 +28,7 @@ type FicheSearchParameters =
   | 't'
   | 'f'
   | 'c'
+  | 'sr'
   | 'dd'
   | 'df'
   | 'ac'
@@ -71,6 +73,7 @@ export const nameToparams: Record<
   restreint: 'r',
   hasIndicateurLies: 'il',
   hasMesuresLiees: 'ml',
+  hasDocumentsLies: 'dl',
   hasBudget: 'bu',
   doesBelongToSeveralPlans: 'iitop',
   planActionIds: 'pa',
@@ -88,6 +91,7 @@ export const nameToparams: Record<
   thematiqueIds: 't',
   financeurIds: 'f',
   cibles: 'c',
+  secteursReglementaires: 'sr',
   ameliorationContinue: 'ac',
   page: 'p',
   sort: 'sort',

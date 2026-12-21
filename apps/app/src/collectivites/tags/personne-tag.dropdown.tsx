@@ -7,19 +7,19 @@ import { useQueryClient } from '@tanstack/react-query';
 import { RouterOutput, useTRPC } from '@tet/api';
 import { useCurrentCollectivite } from '@tet/api/collectivites';
 import { PersonneTagOrUser, TagEnum } from '@tet/domain/collectivites';
-import {
-  Option,
-  OptionValue,
-  SelectFilter,
-  SelectMultipleProps,
-} from '@tet/ui';
+import { Option, OptionValue, SelectFilter, SelectFilterProps } from '@tet/ui';
 import { useCallback } from 'react';
 import { getPersonneStringId } from './personnes.utils';
 import { usePersonneListe } from './use-list-personnes';
 
 type Tag = RouterOutput['collectivites']['personnes']['list'][number];
 
-type Props = Omit<SelectMultipleProps, 'values' | 'onChange' | 'options'> & {
+type Props = Omit<
+  SelectFilterProps,
+  'values' | 'onChange' | 'options' | 'placeholder'
+> & {
+  /** Texte, ou fonction qui l'adapte selon que l'utilisateur peut créer une personne */
+  placeholder?: string | ((isEditionEnabled: boolean) => string);
   values?: string[];
   /**
    * Si spécifié, on récupère les tags de toutes ces collectivités et pas uniquement de la collectivité courante
@@ -105,7 +105,7 @@ const PersonneTagDropdown = ({
     },
   });
 
-  const { mutate: createTag } = useCreateTag({
+  const { mutateAsync: createTag } = useCreateTag({
     tagType: TagEnum.Personne,
     onSuccess: () => {
       refetch();
@@ -118,26 +118,33 @@ const PersonneTagDropdown = ({
     },
   });
 
+  // On s'appuie sur la résolution de la promesse de `mutateAsync` plutôt que
+  // sur le callback `onSuccess` de `mutate(args, { onSuccess })` : ce dernier
+  // n'est pas appelé si le composant est démonté avant la fin de la mutation
+  // (ex. accordéon de filtres replié pendant la création).
+  // En cas d'échec, on ne sélectionne rien : le toast d'erreur est affiché par
+  // le subscriber global des mutations, et `SelectBase` n'attend pas la
+  // promesse, d'où le `catch` pour éviter un rejet non intercepté.
   const handleTagCreate = useCallback(
-    (inputValue: string) =>
-      createTag(
-        { nom: inputValue },
-        {
-          onSuccess: (createdTag) => {
-            const tag: PersonneTagOrUser = {
-              collectiviteId,
-              nom: createdTag.nom,
-              tagId: createdTag.id ?? null,
-              userId: null,
-            };
+    async (inputValue: string) => {
+      let createdTag: Awaited<ReturnType<typeof createTag>>;
+      try {
+        createdTag = await createTag({ nom: inputValue });
+      } catch {
+        return;
+      }
+      const tag: PersonneTagOrUser = {
+        collectiviteId,
+        nom: createdTag.nom,
+        tagId: createdTag.id ?? null,
+        userId: null,
+      };
 
-            onChange({
-              personnes: [tag, ...getSelectedPersonnes(values)],
-              selectedPersonne: tag,
-            });
-          },
-        }
-      ),
+      onChange({
+        personnes: [tag, ...getSelectedPersonnes(values)],
+        selectedPersonne: tag,
+      });
+    },
     [collectiviteId, createTag, getSelectedPersonnes, onChange, values]
   );
 
@@ -150,8 +157,10 @@ const PersonneTagDropdown = ({
       isLoading={isLoading || props.isLoading}
       options={options}
       placeholder={
-        placeholder ??
-        appLabels.personnePiloteSelectOrCreatePlaceholder(isEditionEnabled)
+        typeof placeholder === 'function'
+          ? placeholder(isEditionEnabled)
+          : placeholder ??
+            appLabels.personnePiloteSelectOrCreatePlaceholder(isEditionEnabled)
       }
       onChange={({ values, selectedValue }) =>
         onChange({

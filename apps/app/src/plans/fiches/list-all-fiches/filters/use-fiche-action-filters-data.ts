@@ -6,6 +6,7 @@ import { useListPartenaires } from '@/app/collectivites/tags/use-list-partenaire
 import { usePersonneListe } from '@/app/collectivites/tags/use-list-personnes';
 import { useListServices } from '@/app/collectivites/tags/use-list-services';
 import { useListStructures } from '@/app/collectivites/tags/use-list-structures';
+import { getPlanAxes } from '@/app/plans/plans/components/filter-options';
 import { useListPlans } from '@/app/plans/plans/list-all-plans/data/use-list-plans';
 import { useGetThematiqueOptions } from '@/app/shared/thematiques/use-get-thematique-and-sous-thematique-options';
 import { useCollectiviteId } from '@tet/api/collectivites';
@@ -40,6 +41,7 @@ export const useFicheActionFiltersData = () => {
     () =>
       buildLookupConfig({
         plans,
+        axes: plans.flatMap(getPlanAxes),
         personneOptions,
         services,
         thematiques: thematiqueListe,
@@ -63,6 +65,7 @@ export const useFicheActionFiltersData = () => {
   );
 
   return {
+    plans,
     lookupConfig,
   };
 };

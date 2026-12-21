@@ -1,7 +1,10 @@
 import * as formatter from '@/app/plans/plans/show-plan/data/use-fiches-filters-list/filter-formatters';
 import { FormFilters } from '@/app/plans/plans/show-plan/data/use-fiches-filters-list/types';
 import { useCollectiviteId } from '@tet/api/collectivites';
-import { listFichesRequestFiltersObjectSchema } from '@tet/domain/plans';
+import {
+  listFichesRequestFiltersObjectSchema,
+  SecteurReglementaire,
+} from '@tet/domain/plans';
 import { omit } from 'es-toolkit';
 import { parseAsJson, useQueryState } from 'nuqs';
 import { z } from 'zod';
@@ -9,6 +12,7 @@ import { z } from 'zod';
 const blocFiltersSchema = listFichesRequestFiltersObjectSchema
   .pick({
     thematiqueIds: true,
+    secteursReglementaires: true,
     statuts: true,
     noStatut: true,
     priorites: true,
@@ -43,6 +47,7 @@ export const useSuiviPlanBlocFilters = (urlKey: string) => {
   );
   const {
     thematiqueIds = [],
+    secteursReglementaires = [],
     axeIds = [],
     servicePiloteIds = [],
     ...pilotageFilters
@@ -61,6 +66,7 @@ export const useSuiviPlanBlocFilters = (urlKey: string) => {
   const setFormFilters = (filters: FormFilters) => {
     save({
       thematiqueIds,
+      secteursReglementaires,
       axeIds,
       servicePiloteIds,
       ...omit(formatter.splitReferentsAndPilotesIds(filters), [
@@ -77,6 +83,7 @@ export const useSuiviPlanBlocFilters = (urlKey: string) => {
 
   const filtersCount =
     (thematiqueIds.length > 0 ? 1 : 0) +
+    (secteursReglementaires.length > 0 ? 1 : 0) +
     (axeIds.length > 0 ? 1 : 0) +
     (servicePiloteIds.length > 0 ? 1 : 0) +
     (['pilotes', 'statuts', 'referents', 'priorites', 'suivi'] as const).filter(
@@ -88,15 +95,26 @@ export const useSuiviPlanBlocFilters = (urlKey: string) => {
     setThematiqueIds: (ids: number[]) =>
       save({
         ...pilotageFilters,
+        secteursReglementaires,
         axeIds,
         servicePiloteIds,
         thematiqueIds: ids,
+      }),
+    secteursReglementaires,
+    setSecteursReglementaires: (secteurs: SecteurReglementaire[]) =>
+      save({
+        ...pilotageFilters,
+        thematiqueIds,
+        axeIds,
+        servicePiloteIds,
+        secteursReglementaires: secteurs,
       }),
     axeIds,
     setAxeIds: (ids: number[]) =>
       save({
         ...pilotageFilters,
         thematiqueIds,
+        secteursReglementaires,
         servicePiloteIds,
         axeIds: ids,
       }),
@@ -105,6 +123,7 @@ export const useSuiviPlanBlocFilters = (urlKey: string) => {
       save({
         ...pilotageFilters,
         thematiqueIds,
+        secteursReglementaires,
         axeIds,
         servicePiloteIds: ids,
       }),
@@ -119,6 +138,7 @@ export const useSuiviPlanBlocFilters = (urlKey: string) => {
       filters: omitEmpty({
         ...queryFilters,
         ...(servicePiloteIds.length ? { servicePiloteIds } : {}),
+        ...(secteursReglementaires.length ? { secteursReglementaires } : {}),
       }),
     },
   };

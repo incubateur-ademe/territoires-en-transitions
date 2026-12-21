@@ -5,7 +5,11 @@ import { toLocaleFixed } from '@/app/utils/to-locale-fixed';
 import { CellContext } from '@tanstack/react-table';
 import { IndicateurPeriode, IndicateurPeriodes } from '@tet/domain/indicateurs';
 import { cn, TableCell, VisibleWhen } from '@tet/ui';
-import { memo, ReactNode, useCallback } from 'react';
+import { memo, ReactNode, useCallback, useId } from 'react';
+import {
+  activateGridStop,
+  findAdjacentGridStop,
+} from './grid-keyboard-navigation';
 import { IndicateurValeurRequiseMarker } from './indicateur-valeur-requise.marker';
 import {
   IndicateurValeurContent,
@@ -85,6 +89,9 @@ export const IndicateurValeurCell = memo(
       onSave: persist,
     });
 
+    // L'éditeur est rendu en portail : il retrouve sa cellule par cette clé.
+    const cellKey = useId();
+
     // Chaque sous-colonne se referme à droite : sans quoi le résultat et
     // l'objectif d'une même période, comme la référence qui n'a qu'un
     // résultat, se touchaient sans séparateur.
@@ -118,6 +125,7 @@ export const IndicateurValeurCell = memo(
     return (
       <TableCell
         data-field={indicateurValeurType}
+        data-cell-key={cellKey}
         tabIndex={-1}
         className={cellClassName}
         aria-invalid={edit.status === 'error'}
@@ -131,6 +139,20 @@ export const IndicateurValeurCell = memo(
               isRequired={isRequired}
               onCommit={() => openState.setIsOpen(false)}
               onCancel={() => openState.setIsOpen(false)}
+              onTab={async (direction) => {
+                // Une saisie invalide ou refusée garde l'éditeur ouvert.
+                if (!(await edit.save())) return;
+                await openState.setIsOpen(false);
+                // Le focus revient d'abord à la cellule, au démontage de
+                // l'éditeur : on ne part qu'ensuite.
+                requestAnimationFrame(() => {
+                  const td = document.querySelector<HTMLElement>(
+                    `td[data-cell-key="${cellKey}"]`
+                  );
+                  const stop = td && findAdjacentGridStop(td, direction);
+                  if (stop) activateGridStop(stop);
+                });
+              }}
             />
           ),
         }}

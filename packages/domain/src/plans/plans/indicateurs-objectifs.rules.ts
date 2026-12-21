@@ -67,6 +67,8 @@ export type IndicateurObjectif = {
   departDepot: IndicateurValeurAnnee | null;
   /** Une trajectoire SNBC existe : la page de l'indicateur permet de s'y comparer */
   hasTrajectoireSnbc: boolean;
+  /** Les comptes pilotes de l'indicateur dans la collectivité */
+  piloteUserIds: string[];
 };
 
 /** Les horizons proposés au choix, ceux des objectifs du dépôt PCAET. */
@@ -407,10 +409,7 @@ export function pickDernier(
 }
 
 export type AvancementObjectifEtat =
-  | 'a-l-heure'
-  | 'en-retard'
-  | 'en-recul'
-  | 'atteint'
+  | 'en-cours'
   | 'echeance-atteinte'
   | 'echeance-manquee';
 
@@ -420,12 +419,6 @@ export type AvancementObjectif = {
   cible: IndicateurObjectifHorizon;
   /** Part du chemin parcouru entre le départ et l'objectif, signée et non bornée */
   chemin: number;
-  /** Part du temps écoulé entre l'année de départ et celle de l'objectif, de 0 à 1 */
-  tempsEcoule: number;
-  /** Évolution du dernier résultat par rapport au départ, `null` si départ nul */
-  evolutionDepuisDepart: number | null;
-  /** Évolution visée par l'objectif par rapport au départ, `null` si départ nul */
-  evolutionObjectif: number | null;
   etat: AvancementObjectifEtat;
 };
 
@@ -453,12 +446,12 @@ export function computeEvolutionObjectif(
 /**
  * Où en est un indicateur de son objectif. Le chemin parcouru vaut
  * `(dernier - départ) / (objectif - départ)`, valable à la hausse comme à la
- * baisse ; il est comparé au temps écoulé pour dire si l'indicateur tient le
- * rythme d'une trajectoire linéaire.
+ * baisse. Une fois l'échéance passée, ou mesurée par un résultat, il ne reste
+ * qu'à dire si l'objectif est atteint.
  *
- * `null` (pas de barre) si une valeur manque, si le départ est déjà l'objectif,
- * si l'objectif n'est pas postérieur au départ, ou si aucun résultat n'est
- * postérieur au départ : il n'y a encore rien à mesurer.
+ * `null` si une valeur manque, si le départ est déjà l'objectif, si l'objectif
+ * n'est pas postérieur au départ, ou si aucun résultat n'est postérieur au
+ * départ : il n'y a encore rien à mesurer.
  */
 export function computeAvancementObjectif({
   depart,
@@ -490,55 +483,19 @@ export function computeAvancementObjectif({
   if (chemin === null) {
     return null;
   }
-  const tempsEcoule = clamp01(
-    (dernier.annee - depart.annee) / (cible.annee - depart.annee)
-  );
+  const isEcheance =
+    anneeCourante > cible.annee || dernier.annee >= cible.annee;
   return {
     depart,
     dernier,
     cible,
     chemin,
-    tempsEcoule,
-    evolutionDepuisDepart: evolution(depart.valeur, dernier.valeur),
-    evolutionObjectif: computeEvolutionObjectif(depart, cible),
-    etat: getEtat({
-      chemin,
-      tempsEcoule,
-      echeancePassee: anneeCourante > cible.annee,
-    }),
+    etat: !isEcheance
+      ? 'en-cours'
+      : chemin >= 1
+      ? 'echeance-atteinte'
+      : 'echeance-manquee',
   };
-}
-
-function getEtat({
-  chemin,
-  tempsEcoule,
-  echeancePassee,
-}: {
-  chemin: number;
-  tempsEcoule: number;
-  echeancePassee: boolean;
-}): AvancementObjectifEtat {
-  if (echeancePassee) {
-    return chemin >= 1 ? 'echeance-atteinte' : 'echeance-manquee';
-  }
-  if (chemin >= 1) {
-    return 'atteint';
-  }
-  if (chemin < 0) {
-    return 'en-recul';
-  }
-  return chemin >= tempsEcoule ? 'a-l-heure' : 'en-retard';
-}
-
-/**
- * L'écart au rythme linéaire, en points : la part du chemin parcouru moins la
- * part du temps écoulé. Positif quand l'indicateur est en avance.
- */
-export function computeEcartRythme({
-  chemin,
-  tempsEcoule,
-}: Pick<AvancementObjectif, 'chemin' | 'tempsEcoule'>): number {
-  return chemin - tempsEcoule;
 }
 
 /** Les résultats montrés avant l'année de départ, au plus, dans un aperçu. */
@@ -561,5 +518,177 @@ export function trimResultatsAvantDepart(
   const gardes = new Set(avant.slice(Math.max(0, avant.length - max)));
   return points.filter(
     (p) => getAnneeResultat(p) >= depart.annee || gardes.has(p)
+  );
+}
+
+/**
+ * La tendance se lit tant que l'échéance n'est ni passée ni déjà mesurée par
+ * un résultat : ensuite, il ne reste que son verdict.
+ */
+export function isTendanceLisible({
+  depart,
+  dernier,
+  cible,
+  anneeCourante,
+}: {
+  depart: IndicateurValeurAnnee | null;
+  dernier: IndicateurValeurAnnee | null;
+  cible: IndicateurObjectifHorizon | null;
+  anneeCourante: number;
+}): boolean {
+  return (
+    !!depart &&
+    !!dernier &&
+    !!cible &&
+    cible.annee >= anneeCourante &&
+    cible.annee > dernier.annee &&
+    cible.annee > depart.annee &&
+    depart.annee <= dernier.annee &&
+    depart.valeur !== cible.valeur
+  );
+}
+
+/** La tendance se lit sur les résultats de ces années avant le dernier. */
+export const TENDANCE_FENETRE_ANNEES = 4;
+
+/** En dessous, deux points isolés passeraient pour un rythme. */
+export const TENDANCE_RESULTATS_MIN = 3;
+
+export type TendanceObjectifEtat =
+  | 'atteint'
+  | 'en-bonne-voie'
+  | 'insuffisante'
+  | 'eloigne';
+
+export type TendanceObjectif = {
+  /** Le premier résultat de la fenêtre : la tendance se lit de là au dernier */
+  depuis: IndicateurValeurAnnee;
+  dernier: IndicateurValeurAnnee;
+  cible: IndicateurObjectifHorizon;
+  /** Variation moyenne par an sur la fenêtre, signée */
+  rythmeAnnuel: number;
+  /** Valeur à l'année de l'objectif si ce rythme se poursuit */
+  projection: number;
+  /** Part du chemin départ → objectif faite à l'échéance à ce rythme, de 0 à 1 */
+  part: number;
+  etat: TendanceObjectifEtat;
+};
+
+// en année décimale : un résultat trimestriel se place entre deux années
+const toAnneeDecimale = ({ dateValeur }: IndicateurResultat) => {
+  const [annee, mois] = dateValeur.split('-').map(Number);
+  return annee + ((mois || 1) - 1) / 12;
+};
+
+const isMemeSource = (
+  a: IndicateurResultatsSource,
+  b: IndicateurResultatsSource
+) =>
+  a.type === b.type &&
+  (a.type !== 'open-data' || b.type !== 'open-data' || a.libelle === b.libelle);
+
+/**
+ * Où mènerait le rythme récent d'un indicateur : la variation moyenne par an
+ * des derniers résultats, prolongée jusqu'à l'année de l'objectif.
+ *
+ * Seuls comptent les résultats de la même source que le dernier : passer de
+ * l'open data à une saisie change la méthode de mesure, pas la réalité. Les
+ * résultats antérieurs au départ comptent aussi, la tendance ne dépend pas de
+ * l'année de référence.
+ *
+ * `null` sans départ, résultat ou objectif, si l'échéance n'est pas postérieure
+ * au dernier résultat, si le départ est déjà l'objectif, ou s'il y a moins de
+ * `TENDANCE_RESULTATS_MIN` résultats dans la fenêtre.
+ */
+export function computeTendanceObjectif({
+  points,
+  depart,
+  cible,
+}: {
+  points: IndicateurResultat[];
+  depart: IndicateurValeurAnnee | null;
+  cible: IndicateurObjectifHorizon | null;
+}): TendanceObjectif | null {
+  const dernierPoint = points.at(-1);
+  const dernier = toValeurAnnee(dernierPoint);
+  if (
+    !dernierPoint ||
+    !dernier ||
+    !depart ||
+    !cible ||
+    cible.annee <= dernier.annee ||
+    depart.annee > dernier.annee ||
+    depart.valeur === cible.valeur
+  ) {
+    return null;
+  }
+
+  const sens = cible.valeur > depart.valeur ? 1 : -1;
+  const isAtteint = (valeur: number) => (valeur - cible.valeur) * sens >= 0;
+  const toPart = (valeur: number) =>
+    clamp01((valeur - depart.valeur) / (cible.valeur - depart.valeur));
+
+  const fin = toAnneeDecimale(dernierPoint);
+  const fenetre = points.filter(
+    (p) =>
+      isMemeSource(p.source, dernierPoint.source) &&
+      toAnneeDecimale(p) >= fin - TENDANCE_FENETRE_ANNEES
+  );
+  const premierPoint = fenetre[0];
+  const depuis = toValeurAnnee(premierPoint);
+  if (!depuis || fenetre.length < TENDANCE_RESULTATS_MIN) {
+    return null;
+  }
+  const rythmeAnnuel =
+    (dernier.valeur - depuis.valeur) / (fin - toAnneeDecimale(premierPoint));
+
+  if (isAtteint(dernier.valeur)) {
+    return {
+      depuis,
+      dernier,
+      cible,
+      rythmeAnnuel,
+      projection: dernier.valeur,
+      part: 1,
+      etat: 'atteint',
+    };
+  }
+
+  const prolongee = dernier.valeur + rythmeAnnuel * (cible.annee - fin);
+  // une grandeur jamais négative ne le devient pas en prolongeant une baisse,
+  // sauf si l'objectif lui-même est négatif (un solde, des émissions nettes)
+  const projection =
+    cible.valeur >= 0 && fenetre.every((p) => p.valeur >= 0)
+      ? Math.max(0, prolongee)
+      : prolongee;
+  return {
+    depuis,
+    dernier,
+    cible,
+    rythmeAnnuel,
+    projection,
+    part: toPart(projection),
+    etat: isAtteint(projection)
+      ? 'en-bonne-voie'
+      : rythmeAnnuel * sens < 0
+      ? 'eloigne'
+      : 'insuffisante',
+  };
+}
+
+/**
+ * La part du chemin départ → objectif déjà parcourue, de 0 à 1 : nulle tant
+ * qu'aucun résultat ne suit le départ, ou en cas de recul.
+ */
+export function computeCheminParcouru(
+  depart: IndicateurValeurAnnee,
+  dernier: IndicateurValeurAnnee,
+  cible: IndicateurObjectifHorizon
+): number {
+  if (!estPosterieur(dernier, depart)) {
+    return 0;
+  }
+  return clamp01(
+    computeProgression(depart.valeur, cible.valeur, dernier.valeur) ?? 0
   );
 }

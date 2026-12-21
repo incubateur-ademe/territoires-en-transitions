@@ -43,6 +43,8 @@ export const dossierInstructionSchema = z.object({
    */
   titresDeposables: z.array(pcaetAvisAuTitreDeSchema),
   launchedAt: z.string().nullable(),
+  /** Date de la délibération d'adoption, nulle tant que le PCAET n'est pas adopté. */
+  adoptedAt: z.string().nullable(),
   createdAt: z.string(),
   modifiedAt: z.string(),
   pilotes: z.string().array(),

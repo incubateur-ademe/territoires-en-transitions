@@ -17,14 +17,14 @@ describe('formatModuleFiltersToCategories', () => {
         expect.objectContaining({
           key: 'referentielIds',
           selectedFilters: expect.arrayContaining([
-            'Climat Air Énergie',
-            'Économie Circulaire',
+            { value: 'cae', label: 'Climat Air Énergie' },
+            { value: 'eci', label: 'Économie Circulaire' },
           ]),
           readonly: true,
         }),
         expect.objectContaining({
           key: 'pilotes',
-          selectedFilters: ['user-1'],
+          selectedFilters: [{ value: 'user-1', label: 'user-1' }],
         }),
       ])
     );

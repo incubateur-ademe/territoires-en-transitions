@@ -6,6 +6,8 @@ import {
   createEmptyExtractedAction,
   ExtractedAction,
 } from '../../models/extracted-action';
+import { estimateCharCount } from '@tet/backend/utils/llm/estimate-token-count';
+import { DEFAULT_REVIEW_MAX_TOKENS } from './render-actions-compact';
 import { reviewQuality } from './qualitative-review';
 
 const tokens: TokenUsage = {
@@ -39,6 +41,41 @@ describe('reviewQuality', () => {
     expect(llm.generateStructured).toHaveBeenCalledWith(
       expect.objectContaining({ thinkingLevel: 'low' })
     );
+  });
+
+  it('ne retire que les absences citées intégralement sur les champs du tableur relus', async () => {
+    const sourceTableur = {
+      onglet: 'Plan',
+      premiereLigne: 1,
+      derniereLigne: 1,
+    };
+    const pending = 'Le pilote sera nommé au prochain conseil';
+    const first = {
+      ...action,
+      sourceTableur,
+      partenaires: 'Région, Interco',
+      structurePilote: 'NC',
+      personnePilote: pending,
+    };
+    const omitted = {
+      ...first,
+      description: 'a'.repeat(estimateCharCount(DEFAULT_REVIEW_MAX_TOKENS)),
+    };
+    const absencesPilotes = [
+      { id: '0.partenaires', quote: 'Région' },
+      { id: '0.structurePilote', quote: 'NC' },
+      { id: '0.personnePilote', quote: pending },
+      { id: '1.personnePilote', quote: pending },
+    ];
+    const llm = {
+      generateStructured: async () =>
+        success({ data: { avis: 'ok', absencesPilotes }, tokens }),
+    } as unknown as Pick<LlmService, 'generateStructured'>;
+    const result = await reviewQuality(llm, { actions: [first, omitted] });
+    expect(result.success && result.data.actions).toEqual([
+      { ...first, personnePilote: null },
+      omitted,
+    ]);
   });
 
   it("rend un avis absent et un avertissement quand l'appel échoue", async () => {

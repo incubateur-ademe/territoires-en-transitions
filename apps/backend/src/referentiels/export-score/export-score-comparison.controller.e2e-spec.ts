@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { addTestCollectiviteAndUser } from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
-import { SnapshotsService } from '@tet/backend/referentiels/snapshots/snapshots.service';
 import { SNAPSHOTS } from '@tet/backend/referentiels/snapshots/snapshots.constants';
+import { SnapshotsService } from '@tet/backend/referentiels/snapshots/snapshots.service';
 import {
   getAuthUserFromUserCredentials,
   insertFixturePourScoreIndicatif,
@@ -812,10 +812,10 @@ Pourcentage indicatif Fait en 2020 de 100% calculé si 300 kg/hab en 2020 (sourc
     // de labellisation Gold
     expect(getCells('1.1.1.4')).toMatchObject({
       volets: 'CAE',
-      adaptation: 'Exposition forte',
+      adaptation: 'Enjeu fort',
       labellisationGold: undefined,
     });
-    expect(getCells('1.1.1.5').adaptation).toBe('Exposition partielle');
+    expect(getCells('1.1.1.5').adaptation).toBe('Enjeu partiel');
     expect(getCells('1.1.1.1').adaptation).toBeUndefined();
   }, 30000);
 });

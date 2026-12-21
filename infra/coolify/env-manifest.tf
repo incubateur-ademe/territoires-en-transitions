@@ -81,6 +81,13 @@ locals {
   # (merge) dans chaque manifeste, qui garde la main en cas de clé en double.
   # Un `secret` reste propre à l'environnement : tet-<env>-<nom>.
   coolify_env_common = {
+    backend = {
+      ALBERT_API_KEY                             = { secret = "albert-api-key" }
+      ALBERT_MODEL                               = { value = "openweight-large" }
+      GRIST_API_KEY                              = { secret = "grist-api-key" }
+      ELECTRIFICATION_LAUREATS_GRIST_DOCUMENT_ID = { value = "mmaV6245VHYR" }
+    }
+
     aldo = {
       ALDO_EMAIL       = { value = "aldo@ademe.fr" }
       GOOGLE_SHEETS_ID = { value = "1utt1PDrsTXpIpGPIxm5W4HPXH2EZNghAOsPpbZ67swU" }
@@ -210,7 +217,7 @@ locals {
         POSTHOG_KEY         = { secret = "posthog-key" }
       }
 
-      backend = {
+      backend = merge(local.coolify_env_common.backend, {
         ENV_NAME                  = { value = local.coolify_env_settings.preprod.env_name }
         APP_URL                   = { value = local.coolify_env_settings.preprod.app_url }
         BACKEND_PUBLIC_URL        = { value = local.coolify_env_settings.preprod.backend_url }
@@ -241,7 +248,6 @@ locals {
         GOOGLE_CLOUD_PROJECT       = { value = "tet-gcloud" }
         GOOGLE_CLOUD_LOCATION      = { value = "eu" }
         GEMINI_MODEL               = { value = "gemini-3.5-flash" }
-        ALBERT_MODEL               = { value = "openweight-large" }
 
         TRAJECTOIRE_SNBC_SHEET_ID           = { value = "1JsZyIVCa0qn2wGzilUeVUZ3hHm1GiIWA0DRwbtwguGQ" }
         TRAJECTOIRE_SNBC_XLSX_ID            = { value = "1EYPH3_rsJQFn0pZ1ONCQWlUeMUCyp6S3" }
@@ -282,7 +288,7 @@ locals {
         # clamd du serveur (applications.tf), par son alias réseau. Port 3310 par
         # défaut. Mode audit par défaut : rien n'est supprimé.
         CLAMAV_HOST = { value = "clamav" }
-      }
+      })
 
       # Toute la configuration du site est lue au runtime, comme pour l'app
       # (cf. packages/api/src/public-env.ts) : une seule image tet-site:<sha>
@@ -397,7 +403,7 @@ locals {
 
       # Repris du service Koyeb prod-backend/backend, sans ce qui n'est plus lu
       # (DATABASE_URL) ni les valeurs par défaut du schéma.
-      backend = {
+      backend = merge(local.coolify_env_common.backend, {
         ENV_NAME                  = { value = local.coolify_env_settings.prod.env_name }
         APP_URL                   = { value = local.coolify_env_settings.prod.app_url }
         BACKEND_PUBLIC_URL        = { value = local.coolify_env_settings.prod.backend_url }
@@ -431,9 +437,9 @@ locals {
         GOOGLE_CLOUD_PROJECT        = { value = "tet-gcloud" }
         GOOGLE_CLOUD_LOCATION       = { value = "eu" }
         GEMINI_MODEL                = { value = "gemini-3.5-flash" }
-        ALBERT_API_KEY              = { secret = "albert-api-key" }
-        ALBERT_MODEL                = { value = "openweight-large" }
         ALBERT_MAX_CONCURRENT_CALLS = { value = "5" }
+        # Analyse nocturne des fiches (tâche analyze-fiches, applications.tf).
+        MISTRAL_API_KEY = { secret = "mistral-api-key" }
 
         TRAJECTOIRE_SNBC_SHEET_ID           = { value = "1JsZyIVCa0qn2wGzilUeVUZ3hHm1GiIWA0DRwbtwguGQ" }
         TRAJECTOIRE_SNBC_XLSX_ID            = { value = "1EYPH3_rsJQFn0pZ1ONCQWlUeMUCyp6S3" }
@@ -444,10 +450,8 @@ locals {
         INDICATEUR_DEFINITIONS_SHEET_ID     = { value = "1im08NvNBGsVb-xB2Lmh-3sgKO7Tje7jUAYQOCNixnuM" }
         PERSONNALISATION_QUESTIONS_SHEET_ID = { value = "14zHHgti8nkDI7URZ6VTaJ4ARLr9SJAtOHnQtjs41AYA" }
 
-        GRIST_API_KEY                              = { secret = "grist-api-key" }
-        ELECTRIFICATION_LAUREATS_GRIST_DOCUMENT_ID = { value = "mmaV6245VHYR" }
-        COMMUNS_API_URL                            = { secret = "communs-api-url" }
-        COMMUNS_API_KEY                            = { secret = "communs-api-key" }
+        COMMUNS_API_URL = { secret = "communs-api-url" }
+        COMMUNS_API_KEY = { secret = "communs-api-key" }
 
         BREVO_API_KEY = { secret = "brevo-api-key" }
 
@@ -481,7 +485,7 @@ locals {
         # lot repris de Koyeb.
         CLAMAV_HOST             = { value = "clamav" }
         FICHIER_SCAN_BATCH_SIZE = { value = "2000" }
-      }
+      })
 
       site = {
         ENV_NAME         = { value = local.coolify_env_settings.prod.env_name }

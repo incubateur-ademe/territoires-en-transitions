@@ -17,7 +17,8 @@ import * as z from 'zod/mini';
  * exigées, et modifiables, jusqu'à la publication.
  *
  * Le cycle n'est donc plus une ligne mais un Y : deux entrées dans la
- * finalisation, une seule suite. Il reste sans retour en arrière.
+ * finalisation, une seule suite. Il reste sans retour en arrière, sauf pour un
+ * super admin qui corrige l'entrée empruntée.
  *
  * L'adoption et la mise à disposition du public sont un seul acte : `publier`
  * vaut adoption, et exige la délibération d'adoption.

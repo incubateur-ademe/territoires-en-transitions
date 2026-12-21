@@ -156,6 +156,26 @@ resource "coolify_application_docker_image" "app" {
   }
 }
 
+# --- Analyse nocturne des fiches (prod) ---
+#
+# La RDB de prod n'a pas d'endpoint public : le passage quotidien tourne dans
+# le conteneur du backend, avec ses variables (dont MISTRAL_API_KEY), et non
+# plus sur un runner GitHub. Heure en UTC, comme db-tasks.tf. Un redéploiement
+# du backend interrompt le passage en cours. Passage ponctuel :
+# infra/README.md, « Analyse des fiches ».
+#
+# Suspendre la tâche : `enabled = false` ici. Désactivée dans l'UI, le prochain
+# apply la réactive.
+resource "coolify_scheduled_task" "analyze_fiches" {
+  for_each = { for k, a in local.applications : k => a if k == "prod/backend" }
+
+  application_uuid = coolify_application_docker_image.app[each.key].uuid
+  name             = "analyze-fiches"
+  command          = "node dist/collectivites/analysis/analyze-fiches/analyze-fiches.script.js"
+  frequency        = "0 23 * * *"
+  timeout          = 21600
+}
+
 # --- Outils internes ---
 #
 # Images publiques, configurées par variables (manifeste) : pas de build ni de

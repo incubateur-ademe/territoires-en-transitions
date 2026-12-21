@@ -4,6 +4,9 @@ import {
 } from '@/app/collectivites/tags/personnes.utils';
 import { usePersonneListe } from '@/app/collectivites/tags/use-list-personnes';
 import { useListServices } from '@/app/collectivites/tags/use-list-services';
+import { AxesFilterDropdown } from '@/app/plans/plans/components/axes-filter.dropdown';
+import { toAxeOptions } from '@/app/plans/plans/components/filter-options';
+import { SecteursFilterDropdown } from '@/app/plans/plans/components/secteurs-filter.dropdown';
 import { appLabels } from '@/app/labels/catalog';
 import {
   PlanFilterKey,
@@ -11,6 +14,7 @@ import {
 } from '@/app/plans/plans/show-plan/filters/plan-filters.fields';
 import ThematiquesDropdown from '@/app/shared/thematiques/thematiques.dropdown';
 import { FiltersGenericButtonMenu } from '@/app/ui/lists/filters.generic-button-menu';
+import { useIsFeatureFlagEnabled } from '@/app/utils/posthog/use-is-feature-flag-enabled';
 import { PlanNode } from '@tet/domain/plans';
 import { Alert, Button, Field, SelectFilter } from '@tet/ui';
 import { useSuiviPlanBlocFilters } from './use-suivi-plan-bloc-filters';
@@ -36,22 +40,16 @@ export const SuiviPlanFiltersButton = ({
       label: personne.nom,
     })) ?? [];
   const { data: services } = useListServices();
+  const isSecteursEnabled = useIsFeatureFlagEnabled(
+    'is-fiche-secteurs-enabled'
+  );
 
   const axesField = axes && (
     <Field title={appLabels.suiviPlanAxe}>
-      <SelectFilter
-        values={filters.axeIds.map(String)}
-        options={axes.map((axe) => ({
-          value: String(axe.id),
-          label: `${' '.repeat((axe.depth - 1) * 4)}${
-            axe.nom || appLabels.sansTitre
-          }`,
-        }))}
-        onChange={({ values }) =>
-          filters.setAxeIds(Array.isArray(values) ? values.map(Number) : [])
-        }
-        disabled={axes.length === 0}
-        isSearcheable
+      <AxesFilterDropdown
+        options={toAxeOptions(axes)}
+        values={filters.axeIds}
+        onChange={filters.setAxeIds}
         dataTest={dataTest && `${dataTest}.axes`}
       />
     </Field>
@@ -110,6 +108,15 @@ export const SuiviPlanFiltersButton = ({
         ) : (
           <>
             {thematiquesField}
+            {isSecteursEnabled && (
+              <Field title={appLabels.filtreSecteursReglementaires}>
+                <SecteursFilterDropdown
+                  values={filters.secteursReglementaires}
+                  onChange={filters.setSecteursReglementaires}
+                  dataTest={dataTest && `${dataTest}.secteurs-reglementaires`}
+                />
+              </Field>
+            )}
             <PlanFiltersFields
               filters={filters.formFilters}
               setFilters={filters.setFormFilters}

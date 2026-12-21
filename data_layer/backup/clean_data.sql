@@ -73,6 +73,38 @@ begin
   end if;
 end $$;
 
+-- ---- Publications des programmes de plans ----
+-- L'export anonymisé charge les données avant les triggers. Sur une base
+-- migrée, suspendre la protection de chaque publication le temps du nettoyage.
+do $$
+declare
+  publication record;
+begin
+  for publication in
+    select p.relation, t.tgname, t.tgenabled
+    from (values
+      ('public.plan_programme_catalogue'::regclass, 'immutable_plan_programme_catalogue'),
+      ('public.plan_programme_liste_laureats'::regclass, 'immutable_plan_programme_liste')
+    ) as p(relation, protection)
+    left join pg_trigger t on t.tgrelid = p.relation and t.tgname = p.protection
+      and t.tgenabled in ('O', 'A')
+  loop
+    if publication.tgname is not null then
+      execute format('alter table %s disable trigger %I', publication.relation, publication.tgname);
+    end if;
+
+    execute format('update %s
+      set published_by = null, workflow_run = null, activated_by = null, activation_workflow_run = null
+      where coalesce(published_by, workflow_run, activated_by, activation_workflow_run) is not null',
+      publication.relation);
+
+    if publication.tgname is not null then
+      execute format('alter table %s enable %s trigger %I', publication.relation,
+        case when publication.tgenabled = 'A' then 'always' else '' end, publication.tgname);
+    end if;
+  end loop;
+end $$;
+
 -- ---- Post-scrub safety assertion ----
 do $$
 declare
@@ -113,6 +145,16 @@ begin
   select count(*) into bad_token from config.service_configurations where token is not null;
   if bad_token > 0 then
     raise exception 'Credential leak: % config.service_configurations rows still have token IS NOT NULL', bad_token;
+  end if;
+
+  if exists (
+    select from public.plan_programme_catalogue
+    where coalesce(published_by, workflow_run, activated_by, activation_workflow_run) is not null
+  ) or exists (
+    select from public.plan_programme_liste_laureats
+    where coalesce(published_by, workflow_run, activated_by, activation_workflow_run) is not null
+  ) then
+    raise exception 'PII leak: programme publication still identifies an operator or workflow run';
   end if;
 
   if pwd is not null and pwd <> '' then

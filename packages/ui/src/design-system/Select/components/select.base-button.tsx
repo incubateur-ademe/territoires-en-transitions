@@ -55,7 +55,8 @@ export const SelectBaseButton = forwardRef(
         return null;
       }
 
-      return renderValueItem ? (
+      // option à part (« Sans pilote »…) : badge standard, hors rendu personnalisé
+      return renderValueItem && !option.pinned ? (
         <Fragment key={value.toString()}>{renderValueItem(option)}</Fragment>
       ) : (
         <Badge

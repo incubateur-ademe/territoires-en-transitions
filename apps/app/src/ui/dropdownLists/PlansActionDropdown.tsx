@@ -5,6 +5,7 @@ import {
   Option,
   SelectFilter,
   SelectMultiple,
+  SelectFilterNoneOption,
   SelectMultipleProps,
 } from '@tet/ui';
 
@@ -18,9 +19,15 @@ type Props = Omit<SelectMultipleProps, 'values' | 'onChange' | 'options'> & {
     plans?: number[];
     selectedPlan: number;
   }) => void;
+  /** Option « Sans plan » en tête de liste, pour un filtre */
+  noneOption?: SelectFilterNoneOption;
 };
 
-const PlansActionDropdown = ({ type = 'filter', ...props }: Props) => {
+const PlansActionDropdown = ({
+  type = 'filter',
+  noneOption,
+  ...props
+}: Props) => {
   const collectiviteId = useCollectiviteId();
   const { plans } = useListPlans(collectiviteId);
 
@@ -47,7 +54,7 @@ const PlansActionDropdown = ({ type = 'filter', ...props }: Props) => {
     return <SelectMultiple {...sharedProps} />;
   }
 
-  return <SelectFilter {...sharedProps} />;
+  return <SelectFilter {...sharedProps} noneOption={noneOption} />;
 };
 
 export default PlansActionDropdown;

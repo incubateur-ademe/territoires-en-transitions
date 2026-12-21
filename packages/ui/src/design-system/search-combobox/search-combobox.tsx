@@ -113,28 +113,39 @@ export const SearchCombobox = ({
 
   const query = draft.trim();
 
-  // Une saisie nouvelle, tapée ou venue d'ailleurs, change la liste : l'option
-  // active n'y désignerait plus la même, ou plus rien.
-  const [activeQuery, setActiveQuery] = useState(query);
-  if (query !== activeQuery) {
-    setActiveQuery(query);
-    setActiveIndex(-1);
-  }
   const canSuggest = !!getSuggestions && query.length >= minQueryLength;
   const groups = useMemo(
     () => (canSuggest && isOpen ? getSuggestions(query) : []),
     [canSuggest, isOpen, getSuggestions, query]
   );
+
+  // Une saisie nouvelle, ou des suggestions qui changent sans saisie (données
+  // arrivées après l'ouverture), changent la liste : l'option active n'y
+  // désignerait plus la même. On compare le contenu, pas l'identité de
+  // `getSuggestions`, recréée à chaque rendu chez certains appelants.
+  const listKey = [
+    query,
+    ...groups.flatMap((group) =>
+      group.options.map((option) => `${group.id}/${option.id}`)
+    ),
+  ].join('\u0000');
+  const [activeListKey, setActiveListKey] = useState(listKey);
+  if (listKey !== activeListKey) {
+    setActiveListKey(listKey);
+    setActiveIndex(-1);
+  }
+  // sans saisie (`minQueryLength` à 0), il n'y a pas de texte à chercher
+  const hasFreeText = query.length > 0;
   const flatOptions: FlatOption[] = [
     ...groups.flatMap((group) =>
       group.options.map(
         (option): FlatOption => ({ kind: 'option', option, group })
       )
     ),
-    { kind: 'freeText' },
+    ...(hasFreeText ? [{ kind: 'freeText' } as const] : []),
   ];
-  const nbSuggestions = flatOptions.length - 1;
-  const isExpanded = isOpen && canSuggest;
+  const nbSuggestions = flatOptions.length - (hasFreeText ? 1 : 0);
+  const isExpanded = isOpen && canSuggest && (hasFreeText || groups.length > 0);
 
   const {
     refs: { setReference, setFloating },
@@ -416,23 +427,26 @@ export const SearchCombobox = ({
                 </li>
               );
             })}
-            <li
-              id={optionId(nbSuggestions)}
-              role="option"
-              aria-selected={false}
-              className={cn(
-                'flex items-center gap-2 px-3 py-2 cursor-pointer text-sm text-primary-9',
-                groups.length > 0 && 'mt-1 border-t border-solid border-grey-3',
-                activeIndex === nbSuggestions && 'bg-primary-1'
-              )}
-              onMouseMove={() => setActiveIndex(nbSuggestions)}
-              onClick={() => choose({ kind: 'freeText' })}
-            >
-              <Icon icon="search-line" size="sm" />
-              <span className="grow truncate">
-                {uiLabels.rechercherLeTexte({ texte: query })}
-              </span>
-            </li>
+            {hasFreeText && (
+              <li
+                id={optionId(nbSuggestions)}
+                role="option"
+                aria-selected={false}
+                className={cn(
+                  'flex items-center gap-2 px-3 py-2 cursor-pointer text-sm text-primary-9',
+                  groups.length > 0 &&
+                    'mt-1 border-t border-solid border-grey-3',
+                  activeIndex === nbSuggestions && 'bg-primary-1'
+                )}
+                onMouseMove={() => setActiveIndex(nbSuggestions)}
+                onClick={() => choose({ kind: 'freeText' })}
+              >
+                <Icon icon="search-line" size="sm" />
+                <span className="grow truncate">
+                  {uiLabels.rechercherLeTexte({ texte: query })}
+                </span>
+              </li>
+            )}
           </ul>
         </FloatingPortal>
       )}

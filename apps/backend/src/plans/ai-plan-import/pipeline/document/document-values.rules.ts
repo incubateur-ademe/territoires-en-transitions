@@ -1,6 +1,9 @@
+import { ORGANIZATION_SEPARATOR } from '@tet/backend/plans/plans/import-plan-aggregate/schemas/import-action.input';
+import { deduplicateStrings } from '@tet/backend/plans/plans/import-plan-aggregate/utils/deduplication.utils';
 import { escapeRegExp } from 'es-toolkit';
 import { DocumentLabels } from './document-labels.rules';
-import type { DocumentTableCell } from './document-page';
+import type { DocumentName } from './document-field.schema';
+import type { DocumentKind, DocumentTableCell } from './document-page';
 import type {
   DocumentValueInterpretation,
   DocumentValueResponse,
@@ -44,14 +47,67 @@ export class DocumentValues {
     return { sourceId: value === null ? null : source.id, value };
   }
 
-  /** Les séparateurs explicites gardent les noms composés et leur ponctuation. */
-  static names(text: string | null): string[] | null {
-    return text === null
-      ? null
-      : text
-          .split(/[;\n]/)
-          .map((value) => value.trim())
+  /** Les puces et points-virgules séparent les entrées, même sans modèle. */
+  static nameGroups(text: string, kind?: DocumentKind): string[] {
+    const list =
+      kind === 'pdf' ? text.replace(/\r?\n[ \t]*(?=\p{Ll})/gu, ' ') : text;
+    return list
+      .split(/(?:[,/][ \t]*)?\r?\n|[;•▪●]/)
+      .map((item) =>
+        item
+          .trim()
+          .replace(/^[-–—]\s+/, '')
+          .replace(/\s+/g, ' ')
+      )
+      .filter((name) => !this.isEmpty(name));
+  }
+
+  /** Chaque citation doit couvrir une entrée ou une partie délimitée, dans l'ordre. */
+  static hasNameEvidence(groups: string[], items: DocumentName[]): boolean {
+    let index = 0;
+    for (const group of groups) {
+      let rest = group;
+      while (rest) {
+        const item = items[index++];
+        if (!item || !rest.startsWith(item.quote)) return false;
+        if (
+          item.status === 'absent' &&
+          !this.hasNameAbsenceEvidence(group, item.quote)
+        )
+          return false;
+        rest = rest.slice(item.quote.length);
+        if (!rest) break;
+        const separator = ORGANIZATION_SEPARATOR.exec(rest);
+        if (separator?.index !== 0 || separator[0].length === rest.length)
+          return false;
+        rest = rest.slice(separator[0].length);
+      }
+    }
+    return index === items.length;
+  }
+
+  /** Une absence porte sur un nom entier, sans masquer une liste ni un sigle. */
+  static hasNameAbsenceEvidence(text: string, quote: string): boolean {
+    return (
+      this.hasAbsenceEvidence(text, quote) &&
+      !ORGANIZATION_SEPARATOR.test(text) &&
+      !/^\p{Lu}{2,}$/u.test(text)
+    );
+  }
+
+  static names(
+    groups: string[],
+    items?: DocumentName[] | null
+  ): string[] | null {
+    // Sans décision fiable, ne séparer les noms composés que devant une majuscule.
+    const names = items
+      ? items
+          .filter((item) => item.status !== 'absent')
+          .map((item) => item.quote)
+      : groups
+          .flatMap((group) => group.split(fallbackNameSeparator))
           .filter(Boolean);
+    return names.length ? deduplicateStrings(names) : null;
   }
 
   /** Supprime les séparateurs de milliers et uniformise la décimale en `.`. */
@@ -157,4 +213,9 @@ export class DocumentValues {
 const numberLiteralPattern = new RegExp(
   `(?<![\\p{L}\\p{N}])${DocumentValues.NUMBER_LITERAL}(?:[eE][+-]?\\d+)?(?!\\p{N})`,
   'gu'
+);
+
+const fallbackNameSeparator = new RegExp(
+  ORGANIZATION_SEPARATOR.source + /(?=[\p{Lu}"«])/u.source,
+  'u'
 );

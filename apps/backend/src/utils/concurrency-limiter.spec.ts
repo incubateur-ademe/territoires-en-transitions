@@ -20,6 +20,20 @@ describe('ConcurrencyLimiter', () => {
     expect(peak).toBe(2);
   });
 
+  it("transmet la place si l'annulation arrive juste après son attribution", async () => {
+    const limiter = new ConcurrencyLimiter(1);
+    const controller = new AbortController();
+    const first = limiter.run(async () => 'première');
+    const waiting = limiter.run(async () => 'annulée', controller.signal);
+    const next = limiter.run(async () => 'suite');
+
+    await Promise.resolve();
+    controller.abort(new Error('annulée'));
+    await first;
+    await expect(waiting).rejects.toThrow('annulée');
+    await expect(next).resolves.toBe('suite');
+  });
+
   it('libère la place quand la tâche échoue', async () => {
     const limiter = new ConcurrencyLimiter(1);
 

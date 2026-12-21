@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { referentielModeGuardErrorConfig } from '@tet/backend/collectivites/collectivite-referentiel-mode/referentiel-mode-guard.errors';
 import { createTrpcErrorHandler } from '@tet/backend/utils/trpc/trpc-error-handler';
 import { TrpcService } from '@tet/backend/utils/trpc/trpc.service';
 import {
-    addPreuveComplementaireInputSchema,
-    addPreuveReglementaireInputSchema,
+  addPreuveComplementaireInputSchema,
+  addPreuveReglementaireInputSchema,
 } from './add-preuve.input';
 import { addPreuveOutputSchema } from './add-preuve.output';
 import { AddPreuveService } from './add-preuve.service';
@@ -15,7 +16,9 @@ export class AddPreuveRouter {
     private readonly addPreuveService: AddPreuveService
   ) {}
 
-  private readonly getResultDataOrThrowError = createTrpcErrorHandler();
+  private readonly getResultDataOrThrowError = createTrpcErrorHandler(
+    referentielModeGuardErrorConfig
+  );
 
   router = this.trpc.router({
     addPreuveReglementaire: this.trpc.authedProcedure

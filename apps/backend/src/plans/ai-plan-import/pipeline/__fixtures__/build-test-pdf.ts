@@ -6,6 +6,7 @@
 export type TestPdfPage = (
   | {
       kind: 'text';
+      cells?: [number, number, number, number][];
       /** Lignes posées de haut en bas, une par bloc. */
       blocks: { text: string; x?: number; y?: number; size?: number }[];
     }
@@ -44,12 +45,18 @@ export const buildTestPdf = (pages: TestPdfPage[]): Buffer => {
         ? `/Annots [${annotations.map((id) => `${id} 0 R`).join(' ')}]`
         : '';
     if (page.kind === 'text') {
-      const content = page.blocks
-        .map(({ text, x = 50, y = PAGE_HEIGHT - 80, size = 12 }) => {
-          const escaped = escapeString(text);
-          return `BT /F1 ${size} Tf ${x} ${y} Td (${escaped}) Tj ET`;
-        })
+      const grid = (page.cells ?? [])
+        .map((rect) => 'q 0.9 g ' + rect.join(' ') + ' re f Q')
         .join('\n');
+      const content =
+        grid +
+        '\n' +
+        page.blocks
+          .map(({ text, x = 50, y = PAGE_HEIGHT - 80, size = 12 }) => {
+            const escaped = escapeString(text);
+            return `BT /F1 ${size} Tf ${x} ${y} Td (${escaped}) Tj ET`;
+          })
+          .join('\n');
       const contentId = add(stream(Buffer.from(content, 'latin1')));
       return add(
         `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 ${fontId} 0 R >> >> /Contents ${contentId} 0 R ${annotationReferences} >>`

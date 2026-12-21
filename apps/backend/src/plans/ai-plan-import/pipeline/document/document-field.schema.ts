@@ -24,6 +24,12 @@ export const documentUnitInterpretationSchema = z.strictObject({
   quote: z.string(),
 });
 
+export const documentNameSchema = z.strictObject({
+  quote: z.string().trim().min(1),
+  status: z.enum(['name', 'absent', 'unresolved']),
+});
+export type DocumentName = z.infer<typeof documentNameSchema>;
+
 /** Une décision de lecture porte toujours sur une cellule originale. */
 export const documentFieldInterpretationSchema = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -31,6 +37,12 @@ export const documentFieldInterpretationSchema = z.discriminatedUnion('kind', [
     text: z.string(),
     kind: z.literal('label'),
     value: z.string().nullable(),
+  }),
+  z.strictObject({
+    sourceId: z.string().min(1),
+    text: z.string(),
+    kind: z.literal('names'),
+    items: z.array(documentNameSchema).nullable(),
   }),
   documentUnitInterpretationSchema.omit({ quote: true }).extend({
     sourceId: z.string().min(1),
@@ -52,6 +64,7 @@ export type DocumentFieldRequest = {
 } & (
   | { kind: 'label'; role: 'section' | 'field'; labels: readonly string[] }
   | { kind: 'date'; boundary: DateBoundary }
+  | { kind: 'names'; field: string; groups: string[] }
   | { kind: 'unit' }
 );
 

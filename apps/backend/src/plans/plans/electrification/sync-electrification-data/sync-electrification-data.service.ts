@@ -19,7 +19,7 @@ type SyncSummary = {
   status: 'verified' | 'published' | 'unchanged';
 };
 
-/** Entrée interne du runner CI ; aucun endpoint ni session utilisateur simulée. */
+/** Synchronisation manuelle depuis le conteneur du backend. */
 @Injectable()
 export class SyncElectrificationDataService {
   private readonly logger = new Logger(SyncElectrificationDataService.name);
@@ -37,7 +37,7 @@ export class SyncElectrificationDataService {
     if (!result.success) return result;
     const candidate = result.data;
     if (!candidate.valid) {
-      // Localiser l'erreur sans exposer les valeurs de l'annuaire dans les logs CI.
+      // Localiser l'erreur sans exposer les valeurs de l'annuaire.
       this.logger.warn(
         `Données invalides : ${candidate.issues
           .map(({ location }) => location)

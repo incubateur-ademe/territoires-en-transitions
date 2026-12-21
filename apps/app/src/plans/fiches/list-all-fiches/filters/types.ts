@@ -27,6 +27,7 @@ const NON_UI_FILTER_KEYS = [
   'onlyChildren',
   'withChildren',
   'withAxesAncestors',
+  'withSousAxes',
   'enCoursSansAvancement',
   'notModifiedForOverAYear',
 ] as const;
@@ -40,12 +41,25 @@ export type FilterKeys = keyof Filters | 'sort';
 export const WITH_OR_WITHOUT_FILTERS_KEYS = [
   'hasIndicateurLies',
   'hasMesuresLiees',
+  'hasDocumentsLies',
   'hasDateDeFinPrevisionnelle',
   'hasBudget',
 ] as const;
 
 export type WithOrWithoutFilterKeys =
   (typeof WITH_OR_WITHOUT_FILTERS_KEYS)[number];
+
+/**
+ * Valeur sans effet sur le filtrage : absente, liste à choix unique
+ * désélectionnée (`''`), case décochée ou liste vide. Elle n'est ni reportée
+ * dans l'URL, ni comptée parmi les filtres actifs.
+ */
+export const isEmptyFilterValue = (value: unknown): boolean =>
+  value === undefined ||
+  value === null ||
+  value === '' ||
+  value === false ||
+  (Array.isArray(value) && value.length === 0);
 
 export const isFilterKey = (key: string): key is FilterKeys => {
   if ((NON_UI_FILTER_KEYS as readonly string[]).includes(key)) {
@@ -56,18 +70,11 @@ export const isFilterKey = (key: string): key is FilterKeys => {
 
 export type FormFilters = Omit<
   Filters,
-  | 'hasIndicateurLies'
-  | 'hasMesuresLiees'
-  | 'hasDateDeFinPrevisionnelle'
-  | 'hasBudget'
-  | 'statuts'
-  | 'priorites'
+  WithOrWithoutFilterKeys | 'statuts' | 'priorites'
 > & {
+  [K in WithOrWithoutFilterKeys]?: WithOrWithoutOptions;
+} & {
   indicateurIds?: number[];
-  hasIndicateurLies?: WithOrWithoutOptions;
-  hasMesuresLiees?: WithOrWithoutOptions;
-  hasDateDeFinPrevisionnelle?: WithOrWithoutOptions;
-  hasBudget?: WithOrWithoutOptions;
   statuts?: StatutOrNot[];
   priorites?: PrioriteOrNot[];
   sort: SortValue;

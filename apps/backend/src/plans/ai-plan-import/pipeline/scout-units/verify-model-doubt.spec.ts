@@ -47,7 +47,7 @@ const facts = (overrides: Partial<DoubtFacts> = {}): DoubtFacts => ({
   units: diagnostic,
   sortedAsFiche: false,
   sortingFailed: false,
-  themeGroupingAnswered: false,
+  gridAnswered: false,
   actionsReadByCode: 0,
   ...overrides,
 });
@@ -275,10 +275,7 @@ describe('judgeModelDoubt', () => {
     expect(judgeModelDoubt(grilles, facts()).abandon).toMatchObject({
       motif: 'grilles-concurrentes',
     });
-    const answered = judgeModelDoubt(
-      grilles,
-      facts({ themeGroupingAnswered: true })
-    );
+    const answered = judgeModelDoubt(grilles, facts({ gridAnswered: true }));
     expect(answered.abandon).toBeNull();
     expect(answered.warning).toContain('non confirmé');
   });

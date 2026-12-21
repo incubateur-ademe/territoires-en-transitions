@@ -6,7 +6,10 @@ import { RouterOutput } from '@tet/api';
 import { IndicateurPeriodes } from '@tet/domain/indicateurs';
 import {
   computeAvancementObjectif,
+  computeCheminParcouru,
   computeEvolutionObjectif,
+  computeTendanceObjectif,
+  isTendanceLisible,
   pickDepart,
   pickDernier,
   pickObjectifAHorizon,
@@ -17,11 +20,10 @@ import { cn } from '@tet/ui/utils/cn';
 import Link from 'next/link';
 import { ReactNode, useRef } from 'react';
 import { IndicateurObjectifMenu } from './indicateur-objectif.menu';
-import {
-  formatEvolution,
-  IndicateurObjectifAvancement,
-} from './indicateur-objectif.avancement';
+import { IndicateurObjectifEcheance } from './indicateur-objectif.echeance';
+import { formatEvolution } from './indicateur-objectif.format';
 import { IndicateurObjectifSparkline } from './indicateur-objectif.sparkline';
+import { IndicateurObjectifTendance } from './indicateur-objectif.tendance';
 
 export type IndicateurObjectif =
   RouterOutput['plans']['suivi']['getIndicateursObjectifs'][number];
@@ -92,13 +94,25 @@ export const IndicateurObjectifCard = ({
   const objectifsAHorizon = objectifs.filter(({ annee }) => annee <= horizon);
   const cible = pickObjectifAHorizon(objectifs, horizon);
   const depart = pickDepart(points, departDepot);
+  const anneeCourante = new Date().getFullYear();
+  const dernierResultat = pickDernier(points);
   const avancement = computeAvancementObjectif({
     depart,
-    dernier: pickDernier(points),
+    dernier: dernierResultat,
     cible,
-    anneeCourante: new Date().getFullYear(),
+    anneeCourante,
   });
   const evolutionObjectif = computeEvolutionObjectif(depart, cible);
+
+  const tendanceLisible = isTendanceLisible({
+    depart,
+    dernier: dernierResultat,
+    cible,
+    anneeCourante,
+  });
+  const tendance = tendanceLisible
+    ? computeTendanceObjectif({ points, depart, cible })
+    : null;
 
   return (
     <article
@@ -204,6 +218,15 @@ export const IndicateurObjectifCard = ({
           objectifs={objectifsAHorizon}
           cible={cible}
           depart={avancement || evolutionObjectif !== null ? depart : null}
+          tendance={
+            tendance && tendance.etat !== 'atteint'
+              ? {
+                  annee: tendance.cible.annee,
+                  valeur: tendance.projection,
+                  rythmeAnnuel: tendance.rythmeAnnuel,
+                }
+              : null
+          }
           formatValeur={formatNombre}
         />
       ) : (
@@ -233,11 +256,24 @@ export const IndicateurObjectifCard = ({
                   </span>
                 )}
               </span>
-              {avancement && (
-                <IndicateurObjectifAvancement
-                  avancement={avancement}
-                  formatValeur={formatValeur}
+              {tendanceLisible && depart && dernierResultat ? (
+                <IndicateurObjectifTendance
+                  depart={depart}
+                  cible={cible}
+                  chemin={computeCheminParcouru(depart, dernierResultat, cible)}
+                  tendance={tendance}
+                  unite={unite}
+                  precision={precision}
+                  formatNombre={formatNombre}
                 />
+              ) : (
+                avancement &&
+                avancement.etat !== 'en-cours' && (
+                  <IndicateurObjectifEcheance
+                    avancement={avancement}
+                    formatValeur={formatValeur}
+                  />
+                )
               )}
             </>
           ) : (

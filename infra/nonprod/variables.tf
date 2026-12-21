@@ -70,6 +70,12 @@ variable "pg_node_type" {
   default     = "DB-DEV-S"
 }
 
+variable "pg_personal_users" {
+  description = "Utilisateurs Postgres personnels (prenom_nom), un par membre de l'équipe qui se connecte à la base depuis un client SQL. Versionnée dans terraform.tfvars."
+  type        = set(string)
+  default     = []
+}
+
 variable "pg_volume_size_in_gb" {
   description = "Taille du volume Postgres en GB. Les seules données de la prod restaurée pèsent ~8 GB avant index : 10 GB saturent pendant la restauration (le volume passe en disk_full, l'instance en lecture seule). Le volume s'agrandit à chaud mais ne se réduit pas : réduire impose de recréer l'instance."
   type        = number

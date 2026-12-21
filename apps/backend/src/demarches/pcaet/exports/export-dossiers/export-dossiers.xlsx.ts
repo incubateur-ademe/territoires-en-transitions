@@ -29,7 +29,7 @@ export type ExportDossiersContent = {
 };
 
 export const PERIMETRE_SHEET = 'Périmètre';
-export const DONNEES_SHEET = 'Données';
+export const DONNEES_SHEET = 'Comparaison de données';
 export const VULNERABILITE_SHEET = 'Vulnérabilité';
 
 const NON_APPLICABLE = 'Non applicable';
@@ -251,7 +251,6 @@ const addVulnerabiliteWorksheet = (
 ) => {
   worksheet.addRow([
     ...DEPOT_HEADERS,
-    'Code',
     'Thématique',
     'Sous-thématique',
     'Vulnérabilité actuelle',
@@ -263,7 +262,6 @@ const addVulnerabiliteWorksheet = (
   for (const { depot, ligne } of listVulnerabilite(depots)) {
     worksheet.addRow([
       ...depotCells(depot),
-      ligne.code ?? '',
       ligne.thematique,
       ligne.sousThematique ?? '',
       formatNiveau(ligne.niveauActuel),

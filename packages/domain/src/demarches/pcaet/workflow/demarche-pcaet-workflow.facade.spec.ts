@@ -65,9 +65,10 @@ describe('getRequiredGuards', () => {
     expect(getRequiredGuards('en_elaboration')).toEqual([
       'estPilote',
       'dossierComplet',
+      'estSuperAdmin',
     ]);
-    // Plus aucun acteur ici : les deux seules sorties d'un dossier transmis
-    // sont constatées par le système, donc `estPilote` n'a rien à garder.
+    // La collectivité n'agit plus ici : les sorties d'un dossier transmis sont
+    // constatées par le système.
     expect(getRequiredGuards('transmis_pour_avis')).toEqual([
       'avisTousRendus',
       'delaiAvisEcoule',
@@ -81,6 +82,7 @@ describe('getRequiredGuards', () => {
       'estPilote',
       'dossierComplet',
       'documentsAvalComplets',
+      'estSuperAdmin',
     ]);
     expect(getRequiredGuards('archive')).toEqual([]);
   });
@@ -166,6 +168,44 @@ describe('applyTransition', () => {
       error: 'GUARD_NOT_SATISFIED',
       blockedBy: ['delaiAvisEcoule'],
     });
+  });
+
+  it('réserve au super admin la bascule hors plateforme, dans les deux sens', () => {
+    expect(
+      applyTransition('en_elaboration', 'declarer_instruit_hors_plateforme', {
+        guardResults: { estSuperAdmin: true },
+      })
+    ).toEqual({
+      success: true,
+      data: { toStatus: 'instruit_hors_plateforme' },
+    });
+    expect(
+      applyTransition('instruit_hors_plateforme', 'remettre_en_elaboration', {
+        guardResults: { estSuperAdmin: true },
+      })
+    ).toEqual({ success: true, data: { toStatus: 'en_elaboration' } });
+    expect(
+      applyTransition('en_elaboration', 'declarer_instruit_hors_plateforme', {
+        guardResults: { estPilote: true, estSuperAdmin: false },
+      })
+    ).toEqual({
+      success: false,
+      error: 'GUARD_NOT_SATISFIED',
+      blockedBy: ['estSuperAdmin'],
+    });
+    // Un dossier transmis ne s'y prête pas : ses services ont été saisis.
+    for (const status of [
+      'transmis_pour_avis',
+      'instruit',
+      'publie',
+      'archive',
+    ] as const) {
+      const evaluation = evaluateTransitions(status, { estSuperAdmin: true });
+      expect(evaluation.declarer_instruit_hors_plateforme.reachable).toBe(
+        false
+      );
+      expect(evaluation.remettre_en_elaboration.reachable).toBe(false);
+    }
   });
 
   it('refuse quand une partie seulement des guards est satisfaite', () => {

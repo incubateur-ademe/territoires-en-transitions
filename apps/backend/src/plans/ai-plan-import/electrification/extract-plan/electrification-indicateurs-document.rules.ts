@@ -1,3 +1,4 @@
+import { DocumentIndicateurMetadata } from '../../pipeline/document/document-indicateur-metadata.rules';
 import { electrificationIndicateursDocument } from '@tet/backend/plans/plans/electrification/config/electrification-indicateurs-document.config';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { ElectrificationConfig } from '@tet/domain/plans';
@@ -80,6 +81,18 @@ export class ElectrificationIndicateursDocumentRules {
       context
     );
     if (!unit.success) return unit;
+    if (!unit.data && identity.titre && identity.reference.sourceId === null)
+      context?.review?.items.push({
+        kind: 'unit',
+        id: identity.source,
+        label: identity.titre,
+      });
+    if (identity.titre && titleUnit && !identity.reference.sourceId)
+      identity.titre = DocumentIndicateurMetadata.withoutUnit(
+        identity.titre,
+        electrificationIndicateursDocument.fields.titre.unitLabel,
+        titleUnit
+      );
     return success({
       ...identity,
       ...quantitatif,

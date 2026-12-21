@@ -131,6 +131,7 @@ describe('maskFicheRestreinte', () => {
       piliersEci: null,
       objectifs: null,
       cibles: null,
+      secteurs: null,
       ressources: null,
       financements: null,
       budgetPrevisionnel: null,
@@ -205,6 +206,18 @@ describe('hasFilterOnMaskedField', () => {
     expect(hasFilterOnMaskedField({ texteNomOuDescription: 'vélo' })).toBe(
       false
     );
+  });
+
+  it('ne voit aucun champ masqué dans un filtre sur les axes et leurs sous-axes', () => {
+    expect(hasFilterOnMaskedField({ axesId: [6], withSousAxes: true })).toBe(
+      false
+    );
+  });
+
+  it('voit un champ masqué dans un filtre sur les secteurs réglementaires', () => {
+    expect(
+      hasFilterOnMaskedField({ secteursReglementaires: ['dechets'] })
+    ).toBe(true);
   });
 
   it('ignore un filtre de thématiques vide', () => {

@@ -61,6 +61,8 @@ export const DemarchePcaetActeurEnum = {
   INSTRUCTEUR: 'instructeur',
   PUBLIC: 'public',
   SYSTEME: 'systeme',
+  /** Correction de statut faite par l'équipe, mode super admin activé. */
+  SUPER_ADMIN: 'super_admin',
 } as const;
 
 export type DemarchePcaetActeur =

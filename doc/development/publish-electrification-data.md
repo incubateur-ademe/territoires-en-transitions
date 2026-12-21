@@ -1,42 +1,26 @@
 # Publier le catalogue et les lauréats Électrification
 
-La synchronisation lit les deux sources Grist, vérifie les données puis publie
-une version dans le stockage privé TeT. Elle se lance uniquement à la main via
-[GitHub Actions](../../.github/workflows/sync-electrification-data.yml).
-Elle ne déclenche aucun import de plan ni appel IA. Les imports utilisent les
-versions publiées, sans interroger Grist.
+La [synchronisation manuelle](#lancer-une-synchronisation) lit Grist, vérifie
+les données puis publie une version dans PostgreSQL. Elle s'exécute dans le
+terminal Coolify du backend de l'environnement choisi. Elle ne déclenche
+aucun import de plan ni appel IA. Les imports utilisent les versions publiées.
 
-## Configurer les environnements GitHub
+## Configurer le backend
 
-Le backend de publication doit être déployé sur la cible. Le workflow doit être présent sur la
-branche par défaut pour être proposé dans l'onglet Actions. Utiliser une
-révision compatible avec le backend déployé.
+Le [manifeste Coolify](../../infra/coolify/env-manifest.tf) configure le
+backend en préprod et en prod. La commande utilise la connexion PostgreSQL
+du conteneur, avec son certificat TLS.
 
-Renseigner ces secrets séparément dans les environnements `staging`, `preprod` et `prod` :
+- `GRIST_API_KEY` provient du secret `grist-api-key` propre à chaque
+  environnement. Le compte doit pouvoir lire les deux documents Grist,
+  y compris les lignes et les métadonnées de la table `Territoires`.
+- `ELECTRIFICATION_LAUREATS_GRIST_DOCUMENT_ID` désigne l'annuaire des
+  lauréats. Pour le catalogue, les références d'indicateurs publiées
+  dans la base cible désignent le document à lire.
 
-| Secret                            | Usage                                                                              |
-| --------------------------------- | ---------------------------------------------------------------------------------- |
-| `DB_URL`                          | Connexion PostgreSQL de la cible, pour les validations et métadonnées du stockage. |
-| `API_URL`                         | URL Supabase de la même cible.                                                     |
-| `SUPABASE_SERVICE_ROLE_KEY`       | Accès au stockage privé de cette cible.                                            |
-| `SUPABASE_DATABASE_SSL_ROOT_CERT` | CA PEM, uniquement si la base exige un certificat propre.                          |
-| `GRIST_API_KEY`                   | Clé d'un compte ayant accès en lecture aux deux documents Grist.                   |
-
-Ajouter aussi la variable d'environnement GitHub
-`ELECTRIFICATION_LAUREATS_GRIST_DOCUMENT_ID` : identifiant du document de
-lauréats autorisé pour cette cible, obligatoire pour `kind=laureats`.
-L'adresse du catalogue vient des références d'indicateurs publiées dans la
-base cible ; aucun identifiant de document catalogue n'est configuré en code.
-
-Le build réutilise la préparation pnpm et le secret Bryntum habituels du dépôt.
-Les droits de lancement et les protections de l'environnement GitHub contrôlent
-la publication. Aucune session utilisateur TeT n'est nécessaire dans le runner.
-Le workflow lit les secrets de l'environnement GitHub choisi. Aucune configuration Grist du backend déployé n'est
-nécessaire pour cette synchronisation.
-Les endpoints d'administration conservent leur contrôle `SUPER_ADMIN`.
-Ne pas copier les identifiants prod dans les secrets staging ou préprod.
-Le dépôt possède aussi un secret `SUPABASE_SERVICE_ROLE_KEY` : le définir dans
-chaque environnement pour utiliser la clé de cette cible, sans hériter de celle du dépôt.
+Pour ajouter ou renouveler une clé, suivre la
+[procédure Secret Manager et Coolify](../../infra/README.md#variables-denvironnement-secret-manager--coolify)
+puis redéployer le backend concerné. Ne jamais passer de secret en argument.
 
 ## Préparer les sources
 
@@ -56,7 +40,7 @@ vérifier cette continuité.
 ### Publier les références d’indicateurs
 
 1. Appliquer les migrations `indicateur/references-externes` et
-   `plan_action/electrification_data_selection` avant de déployer le backend de publication.
+   `plan_action/plan_programme_publication` lors du déploiement du backend.
 2. Compléter et faire valider l’onglet "Références externes" du Sheets configuré
    par `INDICATEUR_DEFINITIONS_SHEET_ID`. Le WIP n’est ni lu ni publié.
 3. Utiliser les boutons existants de vérification puis de publication des
@@ -97,10 +81,10 @@ sources bloque la synchronisation du catalogue. Aucun repli vers un ancien
 document n'est prévu. Sans aucune référence, la synchronisation est bloquée.
 
 Pour changer de document, corriger tous les `lienSource` concernés, republier
-les indicateurs, puis vérifier et publier le catalogue via le workflow manuel.
+les indicateurs, puis vérifier et publier le catalogue depuis Coolify.
 Vérifier la stabilité des codes et identités des sous-actions dans l'aperçu.
-La source résolue figure dans le catalogue et le résumé du workflow ; elle
-participe à l'identité de la version. Un échec laisse le catalogue actif intact.
+La source résolue figure dans le catalogue et le résumé de la commande.
+Elle participe à l'identité de la version. Un échec laisse le catalogue actif intact.
 Les imports en cours continuent avec la version admise.
 
 La publication des indicateurs conserve les références dans la même transaction
@@ -226,30 +210,47 @@ Pour couvrir tous les groupements, la source doit désigner leurs porteurs
 avec un identifiant public ; voir les [dépendances dans l'ADR 0024](../adr/0024-publier-donnees-electrification-sans-deploiement.md#couverture-des-lauréats--décision-du-13-novembre-2026).
 
 Pour tester sur une collectivité non lauréate, activer le mode super-admin dans
-TeT. Le catalogue doit être publié et valide, et le flag de création doit cibler
-cette collectivité. La liste des lauréats peut ne pas être publiée ; si elle
+TeT. Ce mode permet de tester un catalogue publié et valide même si le flag
+de création est désactivé. La liste des lauréats peut être absente. Si elle
 existe, elle doit rester valide et lisible. Les sessions ordinaires restent
 bloquées sans liste. Aucun ajout de collectivité de démonstration à Grist ou
 à la liste publiée n'est nécessaire. Garder le mode actif jusqu'à la fin de l'import.
 
 ## Lancer une synchronisation
 
-Dans GitHub, ouvrir **Actions > Synchronisation Grist Électrification > Run workflow** :
+Dans Coolify, ouvrir le **Terminal** du service `backend` de la préprod
+ou de la prod. Dans `/app`, vérifier la cible puis saisir son identifiant
+personnel (par exemple `prenom.nom`).
 
-1. Choisir une branche compatible avec le backend déployé.
-2. Choisir la cible `staging`, `preprod` ou `prod` et le jeu `catalogue` ou `laureats`.
-3. Choisir `verify` pour contrôler sans écriture, ou `publish` pour contrôler
-   puis publier. Chaque lancement est manuel ; aucun cron ni push ne lance la synchronisation.
+```sh
+echo "$ENV_NAME"
+printf 'Identifiant opérateur : '
+read -r operateur
+```
 
-Le résultat indique le jeu, sa version, la révision Grist, le nombre d'entrées
-et d'exclusions, ainsi que le statut `verified`, `published` ou `unchanged`. Les deux jeux sont indépendants :
-faire un lancement pour chacun. Une panne sur les lauréats ne retire pas le catalogue.
-Une modification de Grist pendant une lecture bloque cette exécution. Un second
-lancement relit la source : `verify` ne réserve pas les données pour un futur `publish`.
-Pour une publication nécessitant une revue des exclusions, utiliser la
-[préparation administrative](#examiner-un-fichier-préparé), puis vérifier et
-publier le même fichier. Ne pas remplacer cette publication par un nouveau
-run de synchronisation, qui pourrait activer un contenu différent.
+Choisir `catalogue` ou `laureats` pour `jeu` et vérifier la source.
+
+```sh
+script=dist/plans/plans/electrification/sync-electrification-data/sync-electrification-data.script.js
+jeu=catalogue
+node "$script" --kind "$jeu" --actor "$operateur" --mode verify
+```
+
+Le mode par défaut, `verify`, ne publie rien. Contrôler l'environnement, la
+version, la révision Grist, le nombre d'entrées et les exclusions. Après
+validation du résultat, publier le jeu choisi dans le même terminal.
+
+```sh
+node "$script" --kind "$jeu" --actor "$operateur" --mode publish
+```
+
+La commande retourne `verified`, `published` ou `unchanged`. Les jeux sont
+indépendants. Un échec sur les lauréats laisse le catalogue actif intact.
+Une modification de Grist pendant la lecture interrompt la commande.
+Chaque lancement relit la source. Pour publier exactement le contenu relu,
+notamment après examen des exclusions, utiliser la
+[préparation administrative](#examiner-un-fichier-préparé) puis vérifier
+et publier le même fichier.
 
 La version est calculée automatiquement à partir du contenu validé (SHA-256),
 correspondances TeT comprises. Une modification de la seule révision Grist ou
@@ -258,15 +259,15 @@ Un contenu actif inchangé renvoie `unchanged` : aucune nouvelle version,
 activation ou réécriture des métadonnées. Une version administrative déjà active
 est également conservée si son contenu est identique.
 
-Pour les lauréats, `validFrom` est la date de première publication dans TeT,
-avec l'heure UTC ; ce n'est pas la date officielle de sélection du lauréat.
-La liste reste active jusqu'à remplacement. Un retry après échec d'activation
-ou un retour à un contenu déjà publié conserve sa première date.
+Pour les lauréats, la première publication réussie depuis Grist fixe
+`validFrom` en UTC. Un échec d'activation annule toute la transaction. Réactiver une
+version déjà publiée conserve sa date de début de validité.
 
-Les métadonnées conservent l'opérateur GitHub, le lien du run et la révision
-source de la publication effective. Les runs sont sérialisés par environnement,
-sans annuler celui en cours. Aucun fichier contenant l'annuaire n'est publié
-comme artifact GitHub.
+Pour chaque publication ou réactivation, la base conserve la révision
+Grist et l'opérateur déclaré sous la forme `coolify:prenom.nom`.
+L'accès au terminal est réservé aux opérateurs de l'environnement.
+Un redéploiement du backend interrompt la commande. En cas de doute,
+contrôler la version active avant de relancer.
 
 En cas de refus :
 
@@ -277,25 +278,32 @@ En cas de refus :
   la ressource concernés, sans clé API ni contenu de la réponse. Un statut 403
   demande de vérifier les droits du compte associé à `GRIST_API_KEY` sur la
   table concernée. L'accès au catalogue ne garantit pas l'accès à l'annuaire.
+- `PUBLICATION_CONFLICT` : une autre publication a changé la version active.
+  Relancer la vérification avant de publier.
 - `SOURCE_CHANGED` : relancer après la fin des modifications dans Grist.
 - `INVALID_SOURCE` : vérifier les liens Grist, tables, colonnes et rattachements
   attendus. Les liens des deux espaces du catalogue doivent désigner le même document.
 - `INVALID_DATA` : vérifier les identités et correspondances avec TeT ; utiliser
   la préparation administrative ci-dessous pour obtenir les erreurs localisées.
 - `VERSION_ALREADY_EXISTS` : le contenu stocké sous cette identité est incohérent ;
-  inspecter la version via la CLI admin avant de relancer, sans écraser son objet.
-- `STORAGE_ERROR` : contrôler les secrets Supabase de la cible et sa disponibilité.
-  Lors d'un échec de téléchargement, les logs indiquent le type de données,
-  le bucket, le chemin de l'objet, le statut HTTP et le code d'erreur du stockage
-  quand ils sont disponibles. Le code de la cause réseau est aussi affiché
-  lorsqu'il est disponible (par exemple `ENOTFOUND`). Une réponse sans erreur
-  ni contenu indique `EMPTY_RESPONSE`. Les messages bruts, URLs signées et
-  contenus ne sont pas logués.
+  inspecter la version via la CLI admin avant de relancer.
+- `STORAGE_ERROR` indique un échec de lecture ou d'écriture dans PostgreSQL.
+  Contrôler la connexion et les migrations de la cible.
 
 ## Administration et restauration par CLI
 
+Le [circuit de restauration des plans](../../data_layer/backup/restore-config.yml)
+reprend les versions publiées et leur état actif en préprod, dans les
+previews `preview-db-prod-anon` et dans le miroir de statistiques.
+Les codes territoire, identifiants TeT et dates de validité sont conservés.
+Le [nettoyage commun](../../data_layer/backup/clean_data.sql) retire l'identité
+de l'opérateur et les éventuels liens d'exécution, y compris lors d'une restauration
+datée de préprod.
+Le reset de préprod remplace les publications locales. Sans liste publiée,
+la recette exige le rôle `SUPER_ADMIN` et le droit d'importer dans la collectivité.
+
 - Le backend de publication est déployé dans la cible et expose
-  `plans.plans.electrificationData` et dispose de son stockage Supabase privé.
+  `plans.plans.electrificationData` après les migrations Sqitch.
 - L'opérateur est connecté à cet environnement avec un utilisateur
   `SUPER_ADMIN`. Le backend vérifie ce rôle en base et exige un token de
   session utilisateur. Les clés API, tokens avec permissions limitées et
@@ -334,16 +342,8 @@ redirections et n'affiche pas le token. Le fichier de sortie d'un export doit
 La CLI administrative conserve la saisie explicite de version et de date pour
 les fichiers relus, corrections et restaurations. Elle peut préparer un fichier
 sans le publier, pour inspecter
-les erreurs et comparer les changements. Pour préparer les lauréats, le backend
-doit disposer de `GRIST_API_KEY` et de `ELECTRIFICATION_LAUREATS_GRIST_DOCUMENT_ID`.
-Pour une synchronisation via GitHub, ces paramètres sont nécessaires uniquement
-dans l'environnement du workflow.
-
-Le backend lit ces deux valeurs dans `infra/coolify/env-manifest.tf` (clé dans le
-secret `grist-api-key`, identifiant du document en clair).
-
-La synchronisation manuelle utilise séparément la clé `GRIST_API_KEY` et la
-variable `ELECTRIFICATION_LAUREATS_GRIST_DOCUMENT_ID` configurées dans GitHub.
+les erreurs et comparer les changements. La préparation utilise la
+[configuration Grist du backend](#configurer-le-backend).
 
 ```sh
 node "$electrification_cli" prepare \
@@ -407,6 +407,20 @@ Conserver une source identifiable et des références lauréat/collectivité
 uniques. `validUntil: null` signifie que la liste n'expire pas automatiquement.
 La publication d'une liste ne modifie pas le feature flag de création.
 
+### Tester sur une preview de PR
+
+Pour tester en mode super-admin sur une [preview](../../infra/README.md#previews)
+sans catalogue actif, utiliser les commandes ci-dessus avec une session
+distincte par environnement.
+
+1. Exporter le catalogue actif de préprod (`https://api.preprod.territoiresentransitions.fr`)
+   avec `export --kind catalogue`. Conserver sa version et son contenu.
+2. Cibler le backend de la preview (`https://<numéro de PR>-api.preview.territoiresentransitions.fr`)
+   et son fichier de session. Exécuter `verify`, puis `publish` si la vérification
+   réussit. Ne pas copier la liste des lauréats.
+3. Vérifier la disponibilité du type Électrification dans le formulaire d'import
+   de la preview. Rétablir ensuite les droits initiaux dans chaque environnement.
+
 ## Source faisant autorité pour chaque donnée
 
 | Donnée                                                                                                                              | Source de maintenance                                                                                                                                         |
@@ -439,8 +453,8 @@ sont conservés depuis le catalogue actif.
 ## Configuration dans le code
 
 Les [paramètres backend](../../apps/backend/src/plans/plans/electrification/config/)
-regroupent les noms des tables Grist et des espaces de références, les noms
-de stockage et le contrat de lecture du canevas. Les
+regroupent les noms des tables Grist et des espaces de références
+et le contrat de lecture du canevas. Les
 [contrats partagés](../../packages/domain/src/plans/plans/electrification/config/)
 et la [configuration du formulaire](../../apps/app/src/plans/plans/import-plan/electrification/config/)
 restent dans leur couche. Les données métier courantes viennent des versions
@@ -448,7 +462,7 @@ publiées ; elles ne sont pas recopiées dans ces dossiers.
 
 ## Première publication dans un environnement
 
-Le workflow construit le catalogue et ses engagements à partir de Grist.
+La synchronisation construit le catalogue et ses engagements à partir de Grist.
 Les correspondances TeT des cibles et des indicateurs viennent des références
 Sheets publiées dans la cible, dès la première publication. Aucun mapping
 d'engagement, catalogue complet ni liste de lauréats n'est embarqué dans le code.
@@ -459,30 +473,22 @@ publication. Les lauréats viennent exclusivement de l'annuaire. La démo
 `5460` peut être testée en mode super-admin, sans l'ajouter à l'annuaire ni
 publier de variante de la liste.
 
-L'import Électrification n'est pas encore activé en production. La première
-mise en service utilise le contrat courant, sans migration de catalogues ou de
-checkpoints issus des versions de recette.
-
-1. Appliquer les migrations du dépôt, puis déployer le backend, le frontend et
-   tous les workers avant d'activer `is-electrification-plan-creation-enabled`.
-2. Publier les définitions et références Sheets dans la cible.
-3. Synchroniser le catalogue et les lauréats. Exporter et vérifier les deux jeux
-   actifs avec les commandes précédentes.
-4. Activer le flag pour le périmètre de recette ou de production prévu.
-
-Sans jeux de données valides publiés, le parcours Électrification est
-indisponible. Les imports génériques et PCAET sont indépendants de ces données.
+1. [Vérifier et publier les références Sheets](#publier-les-références-dindicateurs)
+   si nécessaire. [Lancer la synchronisation Grist](#lancer-une-synchronisation)
+   pour `catalogue` puis `laureats`, en mode `verify` puis `publish` pour chaque jeu.
+2. [Exporter les deux jeux actifs](#administration-et-restauration-par-cli) et
+   vérifier leur contenu avant d'activer `is-electrification-plan-creation-enabled`.
+   Le prochain export de prod alimente la préprod et les nouvelles previews
+   `preview-db-prod-anon`.
 
 ## Revenir à une version antérieure
 
-Les versions sont des fichiers immuables dans Storage ; la sélection active et
-son audit sont dans la table PostgreSQL `electrification_data_selection`.
-Sauvegarder les deux supports.
-Un échec d'activation laisse la sélection précédente intacte, même si le fichier
-candidat est déjà enregistré. Une erreur `PUBLICATION_CONFLICT` indique qu'une
-publication concurrente a changé la sélection, même si une restauration a
-réactivé la version initiale : relire l'état actif et préparer
-de nouveau la synchronisation avant de la relancer.
+Les [trois tables du programme](../adr/0024-publier-donnees-electrification-sans-deploiement.md#stockage-des-publications-dans-postgresql---16-décembre-2026)
+sont sauvegardées ensemble dans PostgreSQL. La CLI exporte les lauréats dans
+l'ordre de publication et les dates en UTC à la milliseconde.
+
+En cas de `PUBLICATION_CONFLICT`, relire l'état actif et préparer de nouveau
+la synchronisation, même si la version initiale a été réactivée.
 
 La restauration d'un contenu métier utilise le contrat courant. Elle ne
 nécessite ni rollback du backend ni revert de migration.

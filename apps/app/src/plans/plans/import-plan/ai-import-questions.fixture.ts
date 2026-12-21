@@ -62,3 +62,45 @@ export const actionsWithoutFicheDoubt: DoubtOf<'actions-without-fiche'> = {
   tablePages: [49, 48],
   proposed: 'all',
 };
+
+/** Des rubriques de fiche prises pour des axes, que les numéros contredisent. */
+export const planStructureDoubt: DoubtOf<'plan-structure'> = {
+  kind: 'plan-structure',
+  actions: {
+    exampleTitle: '1.1.1 Organiser le territoire',
+    examplePage: 9,
+    count: 234,
+  },
+  readings: {
+    numbering: {
+      axes: {
+        exampleTitle: '1 Développer les mobilités durables',
+        examplePage: 7,
+        count: 9,
+      },
+      sousAxes: {
+        exampleTitle: '1.1 Réduire la dépendance à la voiture',
+        examplePage: 9,
+        count: 61,
+      },
+    },
+    headings: {
+      axes: {
+        exampleTitle: 'PROGRAMMATION 2027–2032',
+        examplePage: 8,
+        count: 1,
+      },
+      sousAxes: null,
+    },
+  },
+  numbering: {
+    axes: [
+      { number: '1', label: '1 Développer les mobilités durables' },
+      { number: '2', label: '2 Rénover les logements' },
+    ],
+    sousAxes: [
+      { number: '1.1', label: '1.1 Réduire la dépendance à la voiture' },
+    ],
+  },
+  proposed: 'numbering',
+};

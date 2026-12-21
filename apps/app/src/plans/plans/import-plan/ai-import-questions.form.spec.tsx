@@ -5,6 +5,7 @@ import { AiImportQuestionsForm } from './ai-import-questions.form';
 import {
   actionLevelDoubt,
   actionsWithoutFicheDoubt,
+  planStructureDoubt,
   themeGroupingDoubt,
 } from './ai-import-questions.fixture';
 import type { ImportDoubt } from './ai-import-questions.model';
@@ -294,5 +295,94 @@ describe('AiImportQuestionsForm, plusieurs questions', () => {
         ({ disabled }) => disabled
       )
     ).toBe(true);
+  });
+});
+
+describe('AiImportQuestionsForm, la structure du plan', () => {
+  it('montre un exemple de chaque niveau et envoie la lecture choisie', () => {
+    const onSubmit = renderForm([planStructureDoubt]);
+    const { numbering, headings } = planStructureDoubt.readings;
+
+    expect(screen.getByText(numbering.axes?.exampleTitle ?? '')).toBeTruthy();
+    expect(
+      screen.getByText(numbering.sousAxes?.exampleTitle ?? '')
+    ).toBeTruthy();
+    expect(screen.getByText(headings.axes?.exampleTitle ?? '')).toBeTruthy();
+    expect(checkedOf(appLabels.importPlanIaQuestionStructureTitre)).toEqual([
+      true,
+      false,
+    ]);
+    expect(
+      screen.getByText(
+        'Votre plan aura environ 9 axes, 61 sous-axes et 234 actions.'
+      )
+    ).toBeTruthy();
+
+    fireEvent.click(radiosOf(appLabels.importPlanIaQuestionStructureTitre)[1]);
+    submit();
+
+    expect(onSubmit).toHaveBeenCalledWith([
+      { kind: 'plan-structure', structure: 'headings' },
+    ]);
+  });
+});
+
+describe('Corrections du document', () => {
+  it('attend une correction explicite, permet de reporter les dates et conserve les autres réponses', () => {
+    const onSubmit = renderForm([
+      {
+        kind: 'document-corrections',
+        items: [
+          {
+            kind: 'dates',
+            id: 'a',
+            label: 'Bornes',
+            start: '2027-02-01',
+            end: '2026-12-31',
+          },
+          { kind: 'unit', id: 'b', label: 'Consommation' },
+          {
+            kind: 'selection',
+            id: 'c',
+            label: 'Engagement',
+            options: [{ value: 'code', label: 'Cible proposée' }],
+          },
+        ],
+      },
+    ]);
+    fireEvent.change(screen.getByLabelText(appLabels.importPlanIaUnite), {
+      target: { value: 'MWh' },
+    });
+    fireEvent.click(screen.getByRole('radio'));
+    submit();
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(appLabels.importPlanIaDateFin), {
+      target: { value: '2030-12-31' },
+    });
+    submit();
+    expect(onSubmit).toHaveBeenCalledWith([
+      {
+        kind: 'document-corrections',
+        answers: expect.arrayContaining([
+          {
+            id: 'a',
+            kind: 'dates',
+            dates: { start: '2027-02-01', end: '2030-12-31' },
+          },
+        ]),
+      },
+    ]);
+    fireEvent.click(screen.getByRole('checkbox'));
+    submit();
+    expect(onSubmit).toHaveBeenLastCalledWith([
+      {
+        kind: 'document-corrections',
+        answers: expect.arrayContaining([
+          { id: 'a', kind: 'dates', dates: null },
+          { id: 'b', kind: 'unit', value: 'MWh' },
+          { id: 'c', kind: 'selection', value: 'code' },
+        ]),
+      },
+    ]);
   });
 });

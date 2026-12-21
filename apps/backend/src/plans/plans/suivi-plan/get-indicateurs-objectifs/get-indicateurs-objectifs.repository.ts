@@ -4,6 +4,7 @@ import { demarchePlanActionTable } from '@tet/backend/demarches/shared/models/de
 import { demarcheTable } from '@tet/backend/demarches/shared/models/demarche.table';
 import { indicateurCollectiviteTable } from '@tet/backend/indicateurs/indicateur/indicateur-collectivite.table';
 import { indicateurDefinitionTable } from '@tet/backend/indicateurs/indicateur/indicateur-definition.table';
+import { indicateurPiloteTable } from '@tet/backend/indicateurs/shared/models/indicateur-pilote.table';
 import { indicateurSourceMetadonneeTable } from '@tet/backend/indicateurs/shared/models/indicateur-source-metadonnee.table';
 import { indicateurSourceTable } from '@tet/backend/indicateurs/shared/models/indicateur-source.table';
 import { indicateurValeurTable } from '@tet/backend/indicateurs/valeurs/indicateur-valeur.table';
@@ -122,6 +123,39 @@ export class GetIndicateursObjectifsRepository {
         confidentiel: row.confidentiel ?? false,
         favori: row.favori ?? false,
       }));
+    });
+  }
+
+  /** Les comptes pilotes des indicateurs dans la collectivité. */
+  async listPiloteUserIds(
+    indicateurIds: number[],
+    collectiviteId: number,
+    tx?: Transaction
+  ): Promise<
+    Result<Array<{ indicateurId: number; userId: string }>, GetPlanError>
+  > {
+    if (!indicateurIds.length) {
+      return success([]);
+    }
+    return this.run(async () => {
+      const rows = await (tx ?? this.databaseService.db)
+        .select({
+          indicateurId: indicateurPiloteTable.indicateurId,
+          userId: indicateurPiloteTable.userId,
+        })
+        .from(indicateurPiloteTable)
+        .where(
+          and(
+            inArray(indicateurPiloteTable.indicateurId, indicateurIds),
+            eq(indicateurPiloteTable.collectiviteId, collectiviteId),
+            isNotNull(indicateurPiloteTable.userId)
+          )
+        );
+      return rows.flatMap(({ indicateurId, userId }) =>
+        indicateurId !== null && userId !== null
+          ? [{ indicateurId, userId }]
+          : []
+      );
     });
   }
 

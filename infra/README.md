@@ -372,8 +372,9 @@ sans shell. Le plan refuse une clé présente dans les deux listes.
 Retirer un opérateur : supprimer son entrée de `vpn_peers` et, s'il administrait la
 passerelle, sa clé de `vpn_ssh_authorized_keys` et toute IP de secours qui lui est propre
 dans `vpn_ssh_allowed_ips`. Appliquer `platform`. Retirer aussi sa clé de
-`server_ssh_authorized_keys` (et `server_ssh_db_tunnel_keys` en prod) dans chaque tier,
-puis appliquer ces stacks, VPN monté : la clé est révoquée sur le serveur.
+`server_ssh_authorized_keys` (et `server_ssh_db_tunnel_keys` en prod) et son nom de
+`pg_personal_users` dans chaque tier, puis appliquer ces stacks, VPN monté : la clé est
+révoquée sur le serveur, son utilisateur Postgres supprimé.
 
 ### Se connecter
 
@@ -431,8 +432,8 @@ accès Scaleway.
 
 Prérequis : VPN monté sans restriction de `tiers`, clé SSH publique dans
 `server_ssh_db_tunnel_keys` (ou `server_ssh_authorized_keys` pour un opérateur) de
-`prod/terraform.tfvars`, stack appliqué pour qu'elle arrive sur le serveur, mot de passe de
-`tet_admin` (ci-dessous).
+`prod/terraform.tfvars`, stack appliqué pour qu'elle arrive sur le serveur, utilisateur
+Postgres personnel (ci-dessous).
 
 | Paramètre              | Prod                              | Preprod                 |
 | ---------------------- | --------------------------------- | ----------------------- |
@@ -440,8 +441,8 @@ Prérequis : VPN monté sans restriction de `tiers`, clé SSH publique dans
 | Hôte                   | `10.0.3.2`                        | `10.0.1.2`              |
 | Port                   | `5432`                            | `5432`                  |
 | Base                   | `tet`                             | `tet`                   |
-| Utilisateur            | `tet_admin`                       | `tet_admin`             |
-| Mot de passe           | output `pg_admin_password` de `infra/prod` | output `pg_admin_password` de `infra/nonprod` |
+| Utilisateur            | le sien, `prenom_nom`             | le sien, `prenom_nom`   |
+| Mot de passe           | le sien (ci-dessous)              | le sien (ci-dessous)    |
 | SSL                    | activé, mode `require`            | activé, mode `require`  |
 | Tunnel SSH             | **oui**                           | non                     |
 | Hôte SSH / port        | `78.232.33.4` / `22`              | —                       |
@@ -449,7 +450,7 @@ Prérequis : VPN monté sans restriction de `tiers`, clé SSH publique dans
 | Authentification SSH   | clé publique : sa clé privée (ed25519) | —                  |
 
 Valeurs à jour : `terraform -chdir=infra/<prod|nonprod> output` (`pg_private_endpoint_ip`,
-`pg_private_endpoint_port`, `pg_database_name`, `pg_admin_user`, `server_ssh_host`).
+`pg_private_endpoint_port`, `pg_database_name`, `pg_personal_users`, `server_ssh_host`).
 
 - **Hôte** : avec le tunnel, c'est le serveur de prod qui le joint, et seule `10.0.3.2`
   répond. L'ancienne IP publique `51.15.251.25` (encore dans le certificat) ou une IP de
@@ -470,14 +471,53 @@ un second terminal ; `psql` demande le mot de passe.
 # Terminal 1
 ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:15432:10.0.3.2:5432 tet-ops@78.232.33.4
 # Terminal 2
-psql "postgres://tet_admin@localhost:15432/tet?sslmode=require"
+psql "postgres://<prenom_nom>@localhost:15432/tet?sslmode=require"
 ```
 
-**Mot de passe** : un opérateur qui a accès au state le lit avec
-`terraform -chdir=infra/<prod|nonprod> output -raw pg_admin_password` et le transmet par un
-canal chiffré, jamais dans Slack ou un ticket. Il n'existe pas de rôle en lecture seule :
-c'est le compte admin, en écriture. Ouvrir la connexion en lecture seule dans le client,
-sauf besoin d'écrire. La preprod porte une copie des données de prod.
+**Utilisateur personnel** : chacun a le sien, `prenom_nom`, listé dans `pg_personal_users`
+du `terraform.tfvars` de chaque tier. Il lit et écrit les données de l'application, sans
+DDL (`CREATE`, `ALTER`, `DROP`, `TRUNCATE`) ni droits d'admin, et son nom figure dans les
+logs Postgres (`user=`). Les schémas `auth` (GoTrue : hachés de mots de passe, jetons,
+secrets MFA) et `storage` lui restent fermés, lecture comprise : y écrire permettrait de
+prendre n'importe quel compte. Même règle pour les tables à secrets hors `auth` (clés
+d'API, identités OIDC et leurs invitations, invitations, jetons de service, secrets de
+webhook) : liste `tables_fermees` du script. Une table qui ajoute une colonne au nom de
+secret (`secret`, `token`, `password`, `hash`…) fait échouer `make team-access` jusqu'à
+ce qu'on la ferme ou qu'on la juge sans danger (`colonnes_sans_secret`). Nom, prénom et
+e-mail des utilisateurs sont dans `public.dcp`.
+
+Limite : ce contrôle attrape les erreurs (table, vue ou fonction qui ouvrirait un secret),
+pas un membre décidé à le contourner. Il ne suit ni une vue posée sur une autre vue, ni une
+fonction appelée par une vue, et il juge les fonctions `SECURITY DEFINER` sur leur texte.
+L'utilisateur personnel sert à tracer et à révoquer chacun, pas à cloisonner l'équipe :
+il lit et écrit les données de l'application, droits des collectivités compris. Ouvrir la connexion en lecture seule dans le client, sauf besoin
+d'écrire : la preprod porte une copie des données de prod. `tet_admin` reste le compte des
+opérateurs. Pourquoi un rôle de groupe `tet_team` et une politique RLS par table plutôt
+que `pg_read_all_data` ou `BYPASSRLS` : en-tête de
+[`modules/postgres/team-access.sql`](modules/postgres/team-access.sql).
+
+1. Le membre ouvre une PR qui ajoute `prenom_nom` à `pg_personal_users` dans
+   `nonprod/terraform.tfvars` et `prod/terraform.tfvars`, selon ses besoins.
+2. L'admin la merge, applique chaque tier concerné, puis lui donne ses droits sur les
+   données : `make -C infra/nonprod team-access` (VPN monté) ;
+   `PGHOST=localhost PGPORT=15432 make -C infra/prod team-access` (tunnel ouvert,
+   ci-dessus).
+3. L'admin lit son mot de passe, qu'il transmet par un canal chiffré, jamais dans Slack ou
+   un ticket :
+   `terraform -chdir=infra/<prod|nonprod> output -json pg_personal_user_passwords | jq -r .<prenom_nom>`.
+
+`make team-access` est à rejouer après chaque migration qui crée une table : d'ici là,
+elle reste fermée à l'équipe (`permission denied`). La passe vérifie qu'elle ne porte pas
+de secret avant de l'ouvrir. Même chose après une migration qui active la RLS sur une
+table existante : sans la politique de `tet_team`, l'équipe n'y voit aucune ligne et ses
+`UPDATE` n'en modifient aucune, sans erreur. Et après une migration qui ajoute une colonne
+à une table déjà ouverte : le droit porte sur la table, donc l'équipe lit la colonne dès
+la migration. Si son nom évoque un secret, la passe échoue sans retirer les droits déjà
+posés : fermer la table ou ajouter la colonne à `colonnes_sans_secret`, puis rejouer.
+`restore-db.sh` le rejoue de lui-même, membres compris.
+
+Retirer un membre : supprimer son nom de `pg_personal_users`, appliquer le tier. Son
+utilisateur est supprimé, les autres gardent leur mot de passe.
 
 ## Coolify
 
@@ -782,14 +822,30 @@ GRANT SELECT ON ALL TABLES IN SCHEMA public TO mcp_reader, backend_reader;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO stats_writer;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO stats_writer;
 
--- En stats_writer (stats_writer_private_connection_uri) : les tables qu'il créera
--- seront lisibles par le MCP et les backends.
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO mcp_reader, backend_reader;
 ```
 
+Ces `GRANT` rendent aux rôles leurs droits sur toutes les tables restaurées, qui reviennent
+à `tet_admin`. Puis, dans cet ordre, `make -C infra/data stats-writer-access` (VPN monté),
+à rejouer après chaque restauration : les deux étapes sont nécessaires.
+
+Les scripts de calcul recréent leurs tables à chaque passage (DROP puis CREATE), ce que
+seul le propriétaire peut faire :
+[`data/stats-writer-access.sql`](data/stats-writer-access.sql) donne à `stats_writer` la
+propriété des seules tables de sa liste, et rend `SELECT` au MCP et aux backends sur celles
+qu'il recréera. Une table de plus à recalculer s'ajoute à cette liste. Les autres restent à
+`tet_admin`. `CREATE` sur `public` vient de son privilège RDB `all` : le schéma appartient
+à `_rdb_superadmin`, `tet_admin` ne peut pas l'accorder.
+
+Contrepartie : `stats_writer` peut créer des objets dans `public`, et des schémas. Le script
+réduit donc à `pg_catalog` le `search_path` de `tet_admin` sur la base `stats`, pour
+qu'aucun nom non qualifié ne se résolve vers un objet posé par `stats_writer`. En admin sur
+cette base, préfixer chaque nom (`public.collectivite`, `\dt public.*`), et ne ni lire ni
+écrire dans une table de `stats_writer` : son propriétaire peut y poser un trigger ou une
+politique RLS, ou la remplacer par une vue, dont le code s'exécuterait avec les droits de
+l'admin. Pour consulter ces tables, se connecter en `mcp_reader`.
+
 Le rôle `metabase` n'a accès qu'à la base `metabase` : comme source de données, Metabase
-lit `stats` en `mcp_reader`. Vérifier avec `\dp`. Si les scripts doivent créer des tables et que `stats_writer` ne le
-peut pas, le dire avant de lui donner plus : c'est un choix de droits, pas un oubli.
+lit `stats` en `mcp_reader`. Vérifier avec `\dp`.
 
 ### Previews
 
@@ -826,6 +882,23 @@ backend et site au commit de tête (images taguées du SHA complet), puis
 (webhook de la GitHub App) ; retirer les labels la laisse en place jusqu'à la fermeture.
 Coolify lit le compose sur `main`, pas sur la branche de la PR : une modification de
 `preview/docker-compose.yml` ne vaut pour les previews qu'une fois mergée.
+
+**Rafraîchir une preview sur base anonymisée**
+
+Un redéploiement conserve le volume existant, même si on retire puis remet le seul
+label `preview-db-prod-anon`. Pour repartir du dernier export anonymisé disponible,
+lancer **Base de preview issue de la prod** sur `main` avec le numéro de la PR dans
+`refresh_pr`. **La réinitialisation supprime la base et les fichiers locaux de cette
+preview.**
+
+```sh
+gh workflow run preview-db-prod.yml --ref main -f refresh_pr="${PR_NUMBER:?Définir le numéro de PR}"
+```
+
+Le workflow reconstruit l'image à partir de `prod-anon.dump`. Il vérifie ensuite
+que la PR est ouverte, hors brouillon, porte le label `preview-db-prod-anon` et que
+les images de son dernier commit sont disponibles avant de recréer la preview.
+Sans `refresh_pr`, y compris la nuit, seule l'image est mise à jour.
 
 **Accès à la base d'une preview** (opérateurs, VPN actif) : `make preview-db-tunnel pr=<n>`
 ouvre un tunnel SSH (`tet-ops`) vers son conteneur `db`, qui ne publie aucun port, sur
@@ -953,6 +1026,12 @@ applications Git et les flags de métriques Traefik de chaque serveur.
 Pas de S3 storage de backups dans notre Team : preprod et prod sont sur des RDB managées,
 et les bases des previews sont jetables.
 
+## Synchronisation Grist Électrification
+
+La [commande de vérification et de publication](../doc/development/publish-electrification-data.md#lancer-une-synchronisation)
+se lance à la demande dans le terminal Coolify du backend de préprod ou de prod.
+Chaque environnement utilise son propre secret `grist-api-key`.
+
 ## Backups de la BDD de prod
 
 Les RDB n'ont pas d'endpoint public : le backup et la restauration tournent dans Coolify, sur
@@ -1067,6 +1146,29 @@ Mise en place, une fois :
 Le rafraîchissement échoue sans rien changer si l'export manque, s'il perd plus de 10 % des
 tables, ou si une vue dépend de l'ancien miroir : une vue sur `prod_anon.*` se
 recrée après chaque bascule.
+
+## Analyse des fiches
+
+Le passage quotidien d'analyse des fiches (priorisation des actions) est une tâche planifiée
+Coolify du backend de prod ([`coolify/applications.tf`](coolify/applications.tf),
+`analyze-fiches`), à 23:00 UTC, 6 h au plus. Elle s'exécute dans le conteneur du backend,
+avec ses variables : la RDB n'est pas joignable depuis un runner GitHub. Le modèle est
+Mistral (`MISTRAL_API_KEY`, secret `mistral-api-key`).
+
+Passage ponctuel, depuis le **Terminal** du backend de prod dans Coolify :
+
+```sh
+node dist/collectivites/analysis/analyze-fiches/analyze-fiches.script.js --collectivites=12,45
+node dist/collectivites/analysis/analyze-fiches/analyze-fiches.script.js --collectivites=all
+```
+
+Chaque passage appelle une API payante : à lancer par un humain, jamais par un agent. Ne pas
+en lancer deux à la fois, rien ne l'empêche. Un redéploiement du backend interrompt le
+passage en cours. Résultat et erreurs : onglet **Scheduled Tasks** du backend, ou les logs
+du terminal pour un passage ponctuel.
+
+Suspendre la tâche se fait dans le HCL (`enabled = false`) : désactivée dans l'UI, le
+prochain apply la réactive.
 
 ## DNS
 

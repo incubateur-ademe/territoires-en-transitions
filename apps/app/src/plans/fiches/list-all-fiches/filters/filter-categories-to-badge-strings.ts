@@ -12,6 +12,10 @@ export const filterCategoriesToBadgeStrings = (
       return [];
     }
 
-    return [`${category.title} : ${category.selectedFilters.join(', ')}`];
+    return [
+      `${category.title} : ${category.selectedFilters
+        .map(({ label }) => label)
+        .join(', ')}`,
+    ];
   });
 };

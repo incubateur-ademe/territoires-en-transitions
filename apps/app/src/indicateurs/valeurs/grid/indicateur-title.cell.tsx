@@ -3,6 +3,12 @@
 import { appLabels } from '@/app/labels/catalog';
 import { Checkbox, cn, TableHeaderCell, Tooltip } from '@tet/ui';
 import { JSX } from 'react';
+import {
+  activateGridStop,
+  findAdjacentGridStop,
+  GRID_TOGGLE_ATTRIBUTE,
+  toGridTabDirection,
+} from './grid-keyboard-navigation';
 import { STICKY_LEFT_SHADOW_CLASSNAME } from './scroll-shadow';
 
 type Props = {
@@ -69,6 +75,18 @@ export const IndicateurTitleCell = ({
               // ouvert : sans `aria-label`, l'interrupteur n'a pas de nom.
               aria-label={basculeLabel}
               data-test="indicateurs.grid.toggle-applicable"
+              {...{ [GRID_TOGGLE_ATTRIBUTE]: '' }}
+              onKeyDown={(event) => {
+                const direction = toGridTabDirection(event);
+                if (direction === null) return;
+                const stop = findAdjacentGridStop(
+                  event.currentTarget,
+                  direction
+                );
+                if (stop === null) return;
+                event.preventDefault();
+                activateGridStop(stop);
+              }}
               className={cn(
                 'transition-opacity',
                 isApplicable

@@ -1,4 +1,5 @@
 import { appLabels } from '@/app/labels/catalog';
+import { SECTEUR_OPTIONS } from '@/app/plans/plans/components/filter-options';
 import { NOTES_OPTIONS } from './options';
 import { FilterKeys } from './types';
 
@@ -13,6 +14,7 @@ type LookupItems = LookupConfig['items'];
 
 type LookupSources = {
   plans: LookupItems;
+  axes: LookupItems;
   personneOptions: LookupItems;
   services: LookupItems;
   thematiques: LookupItems;
@@ -32,6 +34,7 @@ const toPersonneLookup = (personneOptions: LookupItems): LookupConfig => ({
 
 export const buildLookupConfig = ({
   plans,
+  axes,
   personneOptions,
   services,
   thematiques,
@@ -46,6 +49,17 @@ export const buildLookupConfig = ({
     key: 'id',
     valueKey: 'nom',
     fallbackLabel: appLabels.sansTitre,
+  },
+  axesId: {
+    items: axes,
+    key: 'id',
+    valueKey: 'nom',
+    fallbackLabel: appLabels.sansTitre,
+  },
+  secteursReglementaires: {
+    items: SECTEUR_OPTIONS,
+    key: 'value',
+    valueKey: 'label',
   },
   utilisateurPiloteIds: toPersonneLookup(personneOptions),
   utilisateurReferentIds: toPersonneLookup(personneOptions),

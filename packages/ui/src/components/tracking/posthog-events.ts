@@ -196,7 +196,9 @@ export const Event = {
     viewReferentiel: 'collectivites_onglet_referentiels:cartes_click',
   },
   surveys: {
+    shown: 'survey shown',
     sent: 'survey sent',
+    dismissed: 'survey dismissed',
   },
   referentiels: {
     exportScore: 'export_score',

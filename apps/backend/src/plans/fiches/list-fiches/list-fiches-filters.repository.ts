@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { annexeTable } from '@tet/backend/collectivites/documents/models/annexe.table';
+import { bibliothequeFichierTable } from '@tet/backend/collectivites/documents/models/bibliotheque-fichier.table';
+import { getVisibleAnnexesCondition } from '@tet/backend/plans/fiches/fiche-annexes/fiche-annexes.repository';
 import { ficheActionBudgetTable } from '@tet/backend/plans/fiches/fiche-action-budget/fiche-action-budget.table';
 import { ficheActionNoteTable } from '@tet/backend/plans/fiches/fiche-action-note/fiche-action-note.table';
+import { ficheActionSecteurAttributionTable } from '@tet/backend/plans/fiches/fiche-secteurs/fiche-action-secteur-attribution.table';
 import { ficheActionSharingTable } from '@tet/backend/plans/fiches/share-fiches/fiche-action-sharing.table';
 import { axeTable } from '@tet/backend/plans/fiches/shared/models/axe.table';
 import { ficheActionFinanceurTagTable } from '@tet/backend/plans/fiches/shared/models/fiche-action-financeur-tag.table';
@@ -50,7 +54,10 @@ import { ficheActionActionTable } from '../shared/models/fiche-action-action.tab
 import { ficheActionAxeTable } from '../shared/models/fiche-action-axe.table';
 import { ficheActionInstanceGouvernanceTableTag } from '../shared/models/fiche-action-instance-gouvernance';
 import { ficheActionPiloteTable } from '../shared/models/fiche-action-pilote.table';
-import { DescriptionSearchScope } from './fiches-restreintes.rules';
+import {
+  DescriptionSearchScope,
+  FichesReadScope,
+} from './fiches-restreintes.rules';
 import {
   isSousActionsMatchingEnabled,
   SousActionFieldFilters,
@@ -264,10 +271,24 @@ export class ListFichesFiltersRepository {
             ficheActionAxeTable.ficheId,
             isIncludingSousActions(filters)
           ),
-          inArray(ficheActionAxeTable.axeId, filters.axesId)
+          filters.withSousAxes
+            ? this.getAxeOrSousAxeCondition(filters.axesId)
+            : inArray(ficheActionAxeTable.axeId, filters.axesId)
         )
       );
     return exists(axeQuery);
+  }
+
+  /** L'axe de la fiche est l'un des axes donnés ou l'un de leurs sous-axes, à tous les niveaux */
+  private getAxeOrSousAxeCondition(axeIds: number[]): SQL {
+    return sql`${ficheActionAxeTable.axeId} IN (
+      WITH RECURSIVE sous_axes(id) AS (
+        SELECT id FROM ${axeTable} WHERE ${inArray(axeTable.id, axeIds)}
+        UNION
+        SELECT a.id FROM ${axeTable} a JOIN sous_axes ON a.parent = sous_axes.id
+      )
+      SELECT id FROM sous_axes
+    )`;
   }
 
   private getPlanFilterCondition(
@@ -342,19 +363,59 @@ export class ListFichesFiltersRepository {
     ficheIdColumn: T['columns'][keyof T['columns']],
     fiche: FicheTable = ficheActionTable
   ): SQLWrapper | undefined {
-    if (isNil(hasLinkedEntity)) {
+    return this.getExistsOrNotExistsCondition(hasLinkedEntity, () =>
+      this.databaseService.db
+        .select({ ficheId: ficheIdColumn })
+        .from(linkedTable)
+        .where(eq(ficheIdColumn, fiche.id))
+    );
+  }
+
+  /**
+   * `exists` (true) ou `not exists` (false) sur la sous-requête, rien si le
+   * filtre n'est pas renseigné.
+   */
+  private getExistsOrNotExistsCondition(
+    hasAny: boolean | undefined,
+    buildQuery: () => SQLWrapper
+  ): SQLWrapper | undefined {
+    if (isNil(hasAny)) {
       return;
     }
-    const linkedEntityQuery = this.databaseService.db
-      .select({
-        ficheId: ficheIdColumn,
-      })
-      .from(linkedTable)
-      .where(eq(ficheIdColumn, fiche.id));
+    const query = buildQuery();
+    return hasAny ? exists(query) : notExists(query);
+  }
 
-    return hasLinkedEntity
-      ? exists(linkedEntityQuery)
-      : notExists(linkedEntityQuery);
+  /**
+   * Présence (ou absence) d'au moins un document lié à la fiche, en ne
+   * comptant que les documents que l'utilisateur voit dans l'onglet Documents
+   * de la fiche (même condition de visibilité).
+   */
+  private getHasDocumentsLiesCondition(
+    hasDocumentsLies: boolean | undefined,
+    collectiviteId: number | null,
+    {
+      canReadDocuments,
+      canReadConfidentiel,
+    }: Pick<FichesReadScope, 'canReadDocuments' | 'canReadConfidentiel'>
+  ): SQLWrapper | undefined {
+    return this.getExistsOrNotExistsCondition(hasDocumentsLies, () =>
+      this.databaseService.db
+        .select({ ficheId: annexeTable.ficheId })
+        .from(annexeTable)
+        .leftJoin(
+          bibliothequeFichierTable,
+          eq(annexeTable.fichierId, bibliothequeFichierTable.id)
+        )
+        .where(
+          and(
+            eq(annexeTable.ficheId, ficheActionTable.id),
+            // sans droit de lecture, aucun document n'est visible
+            canReadDocuments ? undefined : sql`false`,
+            getVisibleAnnexesCondition({ collectiviteId, canReadConfidentiel })
+          )
+        )
+    );
   }
 
   private getNotesCondition(
@@ -686,12 +747,13 @@ export class ListFichesFiltersRepository {
   getConditions({
     collectiviteId,
     filters = {},
-    descriptionSearch,
+    readScope,
   }: {
     collectiviteId: number | null;
     filters?: ListFichesRequestFilters;
-    descriptionSearch: DescriptionSearchScope;
+    readScope: FichesReadScope;
   }): (SQLWrapper | SQL | undefined)[] {
+    const { descriptionSearch } = readScope;
     const { actionFilters, sousActionFieldFilters } =
       splitFiltersBySousActionScope(filters);
     const conditions: (SQLWrapper | SQL | undefined)[] = [];
@@ -748,6 +810,27 @@ export class ListFichesFiltersRepository {
 
     if (filters.cibles?.length) {
       conditions.push(arrayOverlaps(ficheActionTable.cibles, filters.cibles));
+    }
+    if (filters.secteursReglementaires?.length) {
+      conditions.push(
+        exists(
+          this.databaseService.db
+            .select({ ficheId: ficheActionSecteurAttributionTable.ficheId })
+            .from(ficheActionSecteurAttributionTable)
+            .where(
+              and(
+                eq(
+                  ficheActionSecteurAttributionTable.ficheId,
+                  ficheActionTable.id
+                ),
+                arrayOverlaps(
+                  ficheActionSecteurAttributionTable.secteurs,
+                  filters.secteursReglementaires
+                )
+              )
+            )
+        )
+      );
     }
     if (filters.enCoursSansAvancement) {
       const historiqueJauge = aliasedTable(
@@ -826,6 +909,14 @@ export class ListFichesFiltersRepository {
         filters.hasMesuresLiees,
         ficheActionActionTable,
         ficheActionActionTable.ficheId
+      )
+    );
+
+    conditions.push(
+      this.getHasDocumentsLiesCondition(
+        filters.hasDocumentsLies,
+        collectiviteId,
+        readScope
       )
     );
 

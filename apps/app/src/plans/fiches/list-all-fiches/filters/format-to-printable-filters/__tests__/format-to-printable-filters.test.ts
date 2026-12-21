@@ -1,7 +1,19 @@
+import { FilterCategory } from '@tet/ui';
 import { formatToPrintableFilters } from '..';
 import { filterLabels } from '../../labels';
 import type { FilterKeys, FormFilters } from '../../types';
 import { createDateFilterLabel } from '../create-date-filter-label';
+
+/** Résolution factice : chaque valeur est son propre libellé */
+const identityValues = (_key: FilterKeys, values: unknown[]) =>
+  values.map((v) => ({ value: String(v), label: String(v) }));
+
+/** Libellés affichés, pour comparer les catégories plus lisiblement */
+const toLabels = (categories: FilterCategory<FilterKeys>[]) =>
+  categories.map((category) => ({
+    ...category,
+    selectedFilters: category.selectedFilters.map(({ label }) => label),
+  }));
 
 describe('formatToPrintableFilters', () => {
   it('formats filters to printable categories with date filter (deep equal)', () => {
@@ -22,6 +34,7 @@ describe('formatToPrintableFilters', () => {
       hasIndicateurLies: 'WITH',
       notes: 'WITH_RECENT',
       hasMesuresLiees: 'WITH',
+      hasDocumentsLies: 'WITHOUT',
       hasAtLeastBeginningOrEndDate: false,
       hasDateDeFinPrevisionnelle: 'WITHOUT',
       planActionIds: [1],
@@ -41,13 +54,9 @@ describe('formatToPrintableFilters', () => {
       sort: 'modified_at',
       instanceGouvernanceIds: [1],
     };
-    const getFilterValuesLabels = (
-      key: FilterKeys,
-      values: any[]
-    ): string[] => {
-      return values.map((v) => v.toString());
-    };
-    const result = formatToPrintableFilters(filters, {}, getFilterValuesLabels);
+    const result = toLabels(
+      formatToPrintableFilters(filters, {}, identityValues)
+    );
     expect(result).toEqual([
       {
         key: 'restreint',
@@ -119,6 +128,12 @@ describe('formatToPrintableFilters', () => {
         key: 'hasMesuresLiees',
         title: filterLabels['hasMesuresLiees'],
         selectedFilters: ['Avec mesures liées'],
+        onlyShowCategory: false,
+      },
+      {
+        key: 'hasDocumentsLies',
+        title: filterLabels['hasDocumentsLies'],
+        selectedFilters: ['Sans documents liés'],
         onlyShowCategory: false,
       },
       {
@@ -248,15 +263,13 @@ describe('formatToPrintableFilters', () => {
       sort: 'modified_at',
     } as unknown as FormFilters;
 
-    const result = formatToPrintableFilters(filters, {}, (key, values) =>
-      values.map((v) => v.toString())
-    );
+    const result = formatToPrintableFilters(filters, {}, identityValues);
 
     expect(result).toEqual([
       {
         key: ['utilisateurPiloteIds', 'personnePiloteIds'],
         title: filterLabels.utilisateurPiloteIds,
-        selectedFilters: ['user-1'],
+        selectedFilters: [{ value: 'user-1', label: 'user-1' }],
         onlyShowCategory: false,
       },
     ]);
@@ -287,9 +300,9 @@ describe('formatToPrintableFilters', () => {
       sort: 'titre',
     } as FormFilters;
 
-    const keys = formatToPrintableFilters(filters, {}, (key, values) =>
-      values.map((v) => v.toString())
-    ).map((category) => category.key);
+    const keys = formatToPrintableFilters(filters, {}, identityValues).map(
+      (category) => category.key
+    );
 
     expect(keys).toEqual([
       'statuts',
@@ -297,5 +310,13 @@ describe('formatToPrintableFilters', () => {
       ['typePeriode', 'debutPeriode', 'finPeriode'],
       'withSousActionsMatches',
     ]);
+  });
+
+  it('transmet la valeur d’un filtre « avec ou sans », pas seulement son libellé', () => {
+    const filters = { hasIndicateurLies: 'WITH', sort: 'titre' } as FormFilters;
+
+    expect(
+      formatToPrintableFilters(filters, {}, identityValues)[0].selectedFilters
+    ).toEqual([{ value: 'WITH', label: 'Actions avec indicateurs liés' }]);
   });
 });

@@ -56,8 +56,6 @@ type Unread = {
   values: Set<string>;
 };
 
-const PILOTE_UNDEFINED =
-  /^(?:[àa] d[ée]finir|nc|n\/a|-|\?|aucun|non d[ée]fini)$/i;
 const BUDGET_TOLERANCE = 0.5;
 const MAX_LISTED_VALUES = 10;
 
@@ -640,13 +638,13 @@ export const shortenTitle = (
   return { titre: cut, rest: text };
 };
 
-/** « Région / Interco » donne deux structures ; « à définir », aucune. */
+/** Conserve les sigles avec une barre oblique et laisse le texte libre à la relecture. */
 export const joinPilotes = (values: string[]): string | null => {
   const names = uniq(
     values
-      .flatMap((value) => value.split('/'))
+      .flatMap((value) => value.split(/(?<!\b\p{L})\/|\/(?!\p{L}\b)/u))
       .map(collapseSpaces)
-      .filter((name) => name !== '' && !PILOTE_UNDEFINED.test(name))
+      .filter((name) => /[\p{L}\p{N}]/u.test(name))
   );
   return names.length > 0 ? names.join(', ') : null;
 };

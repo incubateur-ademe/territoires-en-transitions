@@ -1,5 +1,6 @@
 import { appLabels } from '@/app/labels/catalog';
 import {
+  INDICATEURS_OBJECTIFS_HORIZONS,
   IndicateurObjectifHorizon,
   IndicateurResultat,
   IndicateurResultatsSource,
@@ -33,6 +34,96 @@ export const getLibelleSourceResultat = (
 
 const isOpenData = (point: Point) => point.source?.type === 'open-data';
 
+/** La valeur projetée à l'échéance si le rythme récent se poursuit */
+export type TendanceProjetee = IndicateurObjectifHorizon & {
+  rythmeAnnuel: number;
+};
+
+// détache une valeur des pointillés qui passent dessous
+const CONTOUR_VALEUR = {
+  stroke: 'white',
+  strokeWidth: 3,
+  paintOrder: 'stroke',
+} as const;
+
+// plus l'horizon est lointain, plus la projection est théorique : les
+// pointillés s'espacent et s'estompent à chaque horizon franchi
+const TENDANCE_TIRET = 4;
+const TENDANCE_STYLES = [
+  { espace: 4, opacite: 1 },
+  { espace: 5.5, opacite: 0.7 },
+  { espace: 7, opacite: 0.45 },
+];
+
+const getTendanceStyle = (debut: number) => {
+  const nbHorizonsFranchis = INDICATEURS_OBJECTIFS_HORIZONS.filter(
+    (horizon) => horizon <= debut
+  ).length;
+  return TENDANCE_STYLES[
+    Math.min(nbHorizonsFranchis, TENDANCE_STYLES.length - 1)
+  ];
+};
+
+const getLongueur = (points: { x: number; y: number }[]): number =>
+  points
+    .slice(1)
+    .reduce(
+      (total, { x, y }, index) =>
+        total + Math.hypot(x - points[index].x, y - points[index].y),
+      0
+    );
+
+/**
+ * Les pointillés de chaque segment. Le décalage reprend le motif là où le
+ * segment précédent l'a laissé : pas de raccord visible à l'horizon.
+ */
+const getTendanceTraits = (
+  segments: { debut: number; points: { x: number; y: number }[] }[]
+) => {
+  let decalage = 0;
+  return segments.map(({ debut, points }) => {
+    const { espace, opacite } = getTendanceStyle(debut);
+    const trait = { debut, points, espace, opacite, decalage };
+    decalage = (decalage + getLongueur(points)) % (TENDANCE_TIRET + espace);
+    return trait;
+  });
+};
+
+/**
+ * La projection découpée aux horizons. Elle suit le rythme récent et non la
+ * droite vers la valeur finale : une baisse arrêtée à zéro avant l'échéance
+ * garde sa pente, puis reste à plat.
+ */
+const splitTendanceParHorizon = (
+  dernier: Point,
+  { annee, valeur, rythmeAnnuel }: TendanceProjetee
+): Point[][] => {
+  const palier =
+    rythmeAnnuel === 0
+      ? annee
+      : Math.min(annee, dernier.x + (valeur - dernier.valeur) / rythmeAnnuel);
+  const toPoint = (x: number): Point => ({
+    x,
+    valeur:
+      x >= palier ? valeur : dernier.valeur + rythmeAnnuel * (x - dernier.x),
+  });
+  const bornes = [
+    dernier.x,
+    ...INDICATEURS_OBJECTIFS_HORIZONS.filter(
+      (horizon) => horizon > dernier.x && horizon < annee
+    ),
+    annee,
+  ];
+  return bornes.slice(1).map((fin, index) => {
+    const debut = bornes[index];
+    return [
+      debut,
+      ...(palier > debut && palier < fin ? [palier] : []),
+      fin,
+    ].map(toPoint);
+  });
+};
+
 type TickKind = 'cible' | 'depart' | 'resultat';
 
 const TICK_CLASSNAMES: Record<TickKind, string> = {
@@ -42,7 +133,7 @@ const TICK_CLASSNAMES: Record<TickKind, string> = {
 };
 
 // les séries dans l'ordre de l'infobulle ; le premier présent guide le survol
-const SERIES = ['resultat', 'depart', 'objectif'] as const;
+const SERIES = ['resultat', 'depart', 'objectif', 'tendance'] as const;
 type Serie = (typeof SERIES)[number];
 
 // Une date de valeur en année décimale : les périodicités infra-annuelles se
@@ -65,12 +156,15 @@ const toPath = (points: { x: number; y: number }[]) =>
  * source (info pour une donnée open data) ; les objectifs en orange, en trait plein jusqu'à
  * l'année en cours puis en pointillés ; l'année de référence en point blanc
  * cerclé. Le survol désigne une année et liste chaque série qui y a un point.
+ * Une `tendance` prolonge la courbe en pointillés jusqu'à sa valeur projetée,
+ * de plus en plus espacés et pâles à mesure que l'horizon s'éloigne.
  */
 export const IndicateurObjectifSparkline = ({
   resultats,
   objectifs,
   cible,
   depart = null,
+  tendance = null,
   formatValeur,
   anneeCourante = new Date().getFullYear(),
 }: {
@@ -78,6 +172,7 @@ export const IndicateurObjectifSparkline = ({
   objectifs: IndicateurObjectifHorizon[];
   cible: IndicateurObjectifHorizon | null;
   depart?: IndicateurValeurAnnee | null;
+  tendance?: TendanceProjetee | null;
   formatValeur: (valeur: number) => string;
   /** Les objectifs jusqu'à cette année sont reliés en trait plein */
   anneeCourante?: number;
@@ -101,7 +196,15 @@ export const IndicateurObjectifSparkline = ({
           Math.floor(x) === depart.annee && valeur === depart.valeur
       ) ?? { x: depart.annee, valeur: depart.valeur }
     : null;
-  const tous = [...serie, ...projection, ...(departPoint ? [departPoint] : [])];
+  const tendancePoint: Point | null = tendance
+    ? { x: tendance.annee, valeur: tendance.valeur }
+    : null;
+  const tous = [
+    ...serie,
+    ...projection,
+    ...(departPoint ? [departPoint] : []),
+    ...(tendancePoint ? [tendancePoint] : []),
+  ];
   if (!serie.length) {
     return null;
   }
@@ -170,6 +273,21 @@ export const IndicateurObjectifSparkline = ({
   addTick(dernier.x, 'resultat');
 
   const cibleXY = cible ? toXY({ x: cible.annee, valeur: cible.valeur }) : null;
+  const tendanceXY = tendancePoint ? toXY(tendancePoint) : null;
+  // la valeur projetée s'écrit du côté opposé à celle de l'objectif
+  const isTendanceAuDessus =
+    !!tendanceXY && (!cibleXY || tendanceXY.y <= cibleXY.y);
+  // Sous un point proche de l'axe, la valeur recouvrirait l'année : elle passe
+  // alors à sa gauche.
+  const placerValeur = (
+    { x, y }: { x: number; y: number },
+    auDessus: boolean
+  ) =>
+    auDessus
+      ? { x, y: y - 8, textAnchor: 'middle' as const }
+      : y + 16 > baseline - 4
+      ? { x: x - 10, y: y + 3, textAnchor: 'end' as const }
+      : { x, y: y + 16, textAnchor: 'middle' as const };
   const departXY = departPoint ? toXY(departPoint) : null;
 
   // un résultat qui est aussi l'année de référence se survole comme référence
@@ -177,6 +295,7 @@ export const IndicateurObjectifSparkline = ({
     resultat: serie.filter((point) => point !== departPoint),
     depart: departPoint ? [departPoint] : [],
     objectif: projection,
+    tendance: tendancePoint ? [tendancePoint] : [],
   };
 
   // le point le plus proche du curseur, toutes séries confondues, en
@@ -223,7 +342,9 @@ export const IndicateurObjectifSparkline = ({
 
   // un résultat qui sert de référence garde sa provenance
   const getLibelle = (kind: Serie, point: Point) =>
-    kind === 'objectif'
+    kind === 'tendance'
+      ? appLabels.indicateursObjectifsSurvolTendance
+      : kind === 'objectif'
       ? appLabels.indicateursObjectifsSurvolObjectif
       : kind === 'depart'
       ? point.source
@@ -237,6 +358,8 @@ export const IndicateurObjectifSparkline = ({
   const getPastille = (kind: Serie, point: Point) =>
     kind === 'objectif'
       ? 'bg-orange-1'
+      : kind === 'tendance'
+      ? 'bg-white border-2 border-dashed border-primary-9'
       : kind === 'depart'
       ? cn(
           'bg-white border-2',
@@ -296,6 +419,25 @@ export const IndicateurObjectifSparkline = ({
             data-test="plans.suivi.indicateurs-objectifs.objectifs-a-venir"
           />
         )}
+        {tendance &&
+          getTendanceTraits(
+            splitTendanceParHorizon(dernier, tendance).map((segment) => ({
+              debut: segment[0].x,
+              points: segment.map(toXY),
+            }))
+          ).map(({ debut, points, espace, opacite, decalage }) => (
+            <path
+              key={debut}
+              d={toPath(points)}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.5}
+              strokeOpacity={opacite}
+              strokeDasharray={`${TENDANCE_TIRET} ${espace}`}
+              strokeDashoffset={decalage.toFixed(2)}
+              data-test="plans.suivi.indicateurs-objectifs.tendance-ligne"
+            />
+          ))}
         {serie.map((point, index) => {
           const { x, y } = toXY(point);
           return (
@@ -336,11 +478,36 @@ export const IndicateurObjectifSparkline = ({
             data-test="plans.suivi.indicateurs-objectifs.depart"
           />
         )}
+        {tendance && tendanceXY && (
+          <>
+            <circle
+              cx={tendanceXY.x}
+              cy={tendanceXY.y}
+              r={3.5}
+              className="fill-white"
+              stroke="currentColor"
+              strokeWidth={1.5}
+              data-test="plans.suivi.indicateurs-objectifs.tendance-point"
+            />
+            <text
+              {...placerValeur(tendanceXY, isTendanceAuDessus)}
+              {...CONTOUR_VALEUR}
+              className="fill-current text-[10px]"
+            >
+              {formatValeur(tendance.valeur)}
+            </text>
+          </>
+        )}
         {cible && cibleXY && (
           <text
-            x={cibleXY.x}
-            y={cibleXY.y > HEIGHT / 2 ? cibleXY.y - 8 : cibleXY.y + 16}
-            textAnchor="middle"
+            {...(tendanceXY
+              ? placerValeur(cibleXY, !isTendanceAuDessus)
+              : {
+                  x: cibleXY.x,
+                  y: cibleXY.y > HEIGHT / 2 ? cibleXY.y - 8 : cibleXY.y + 16,
+                  textAnchor: 'middle' as const,
+                })}
+            {...CONTOUR_VALEUR}
             className="fill-current text-[10px] font-bold"
           >
             {formatValeur(cible.valeur)}
@@ -396,10 +563,14 @@ export const IndicateurObjectifSparkline = ({
                   kind === 'resultat' && 'stroke-white',
                   kind === 'resultat' &&
                     (isOpenData(point) ? 'fill-info-1' : 'fill-current'),
-                  kind === 'depart' && 'fill-white',
+                  (kind === 'depart' || kind === 'tendance') && 'fill-white',
                   kind === 'objectif' && 'fill-white stroke-orange-1'
                 )}
-                stroke={kind === 'depart' ? 'currentColor' : undefined}
+                stroke={
+                  kind === 'depart' || kind === 'tendance'
+                    ? 'currentColor'
+                    : undefined
+                }
                 strokeWidth={2}
                 data-test={`plans.suivi.indicateurs-objectifs.survol-${kind}`}
               />

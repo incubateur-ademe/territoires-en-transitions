@@ -72,7 +72,7 @@ export const FilteredResults = ({
   const {
     filters,
     isLoading,
-    getFilterValuesLabels,
+    getFilterValuesWithLabels,
     getFilterLabel,
     resetFilters,
     onDeleteFilterValue,
@@ -89,6 +89,8 @@ export const FilteredResults = ({
     priorites: filters.priorites,
     pilotes: filters.pilotes,
     suivi: filters.suivi,
+    axeIds: filters.axeIds?.map(String),
+    secteursReglementaires: filters.secteursReglementaires,
   };
   const hasFilteredContent = filteredResults.length > 0;
   // Sans résultat et sans les sous-actions, l'état vide suffit.
@@ -101,7 +103,7 @@ export const FilteredResults = ({
     .filter(([, value]) => Array.isArray(value) === true && value.length > 0)
     .map(([key, value]) => {
       const currentKey: CurrentFiltersKeys = key as CurrentFiltersKeys;
-      const filterValueLabels = getFilterValuesLabels(
+      const selectedFilters = getFilterValuesWithLabels(
         currentKey,
         value as string[]
       );
@@ -109,7 +111,7 @@ export const FilteredResults = ({
       return {
         key: key as CurrentFiltersKeys,
         title: getFilterLabel(currentKey),
-        selectedFilters: filterValueLabels,
+        selectedFilters,
       } as FilterCategory<CurrentFiltersKeys>;
     })
     .concat(

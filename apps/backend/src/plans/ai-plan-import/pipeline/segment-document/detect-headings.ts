@@ -14,6 +14,7 @@ import {
   matchHeading,
   SECTION_LEVEL,
 } from './heading-patterns';
+import { settleHierarchy } from './settle-hierarchy';
 
 export type DetectedHeading = {
   pageIndex: number;
@@ -43,6 +44,10 @@ const MAX_JOINED_EXPLICIT_LENGTH = 250;
 // deçà, deux colonnes s'entrelacent.
 const MIN_WRAPPED_LINE_GAP_RATIO = 1;
 const MAX_WRAPPED_LINE_GAP_RATIO = 1.5;
+// En grande police et en minuscule, la ligne du dessous ne peut être que la
+// suite : certains PDF y donnent des interlignes irréguliers.
+const MIN_LARGE_LOWERCASE_GAP_RATIO = 0.6;
+const MAX_LARGE_LOWERCASE_GAP_RATIO = 2;
 // Une page qui aligne des lignes « 2.1.3 Titre » presque sans texte entre
 // elles est un tableau récapitulatif : ce sont des lignes de tableau, pas des
 // fiches. Un plan compact donne au moins deux lignes de texte par action.
@@ -65,6 +70,7 @@ const SYMBOL_BULLET = /^[o•●▪◦■□*\-–—]\s/u;
 // En dessous, « Action 1 » et « Fiche action 1 » sont deux façons de titrer
 // une fiche, pas deux niveaux.
 const MIN_NAMED_FICHES = 3;
+const DOT_LEADERS = /(?:\s?\.){5,}/u;
 const MARKDOWN_MARK = /^#{1,4}\s+/u;
 // « Fiche action n°1.2 », ou « Titre de l'action 1.2 » dans un cartouche.
 const NAMED_FICHE = /^(?:fiche|(?:titre|intitul[ée]|nom)\s+d)/iu;
@@ -99,7 +105,7 @@ export const detectHeadings = (
   pages: DocumentPage[],
   { actionLevel = 'fiche' }: DetectHeadingsOptions = {}
 ): DetectedHeading[] => {
-  const { detected, isLargeLine } = scanHeadings(pages);
+  const { detected, isRubric, isLargeLine } = scanHeadings(pages);
   const named = classifyNamedFicheActions(detected, pages);
   const byEtape = actionLevel === 'etape' && named.nested.size > 0;
   const kept = detected.filter(
@@ -114,7 +120,9 @@ export const detectHeadings = (
       dropIntertitleSections(
         demoteCapitalsBelowExplicitAxes(
           dropSummaryRows(
-            demoteBannersAboveFiches(addThemesAboveFiches(withActions, pages)),
+            demoteBannersAboveFiches(
+              addThemesAboveFiches(withActions, pages, isRubric)
+            ),
             pages
           )
         ),
@@ -268,6 +276,8 @@ const scanHeadings = (
   pages: DocumentPage[]
 ): {
   detected: DetectedHeading[];
+  /** Une ligne du gabarit des fiches : ni un axe, ni un thème. */
+  isRubric: (title: string) => boolean;
   isLargeLine: (line: PageLine) => boolean;
 } => {
   const bodyFontSize = estimateBodyFontSize(pages);
@@ -294,7 +304,10 @@ const scanHeadings = (
         alone !== null &&
         (isExplicit(alone, 'fiche') ||
           isExplicit(alone, 'orientation') ||
-          isExplicit(alone, 'axe'));
+          isExplicit(alone, 'axe') ||
+          // « 1.1 Réduire la dépendance à la voiture » en grand : le numéro
+          // dit le niveau aussi sûrement qu'un nom.
+          (isLarge && /^\d+\.\d/u.test(alone.number ?? '')));
       // Le titre coupé par une colonne collée (« … etAction 3.1 ») ne se
       // prolonge pas : la ligne du dessous mêle les deux colonnes.
       const endsLine =
@@ -324,7 +337,8 @@ const scanHeadings = (
               })
             );
       const found = joined ?? alone;
-      if (!found) {
+      // « Fiche 1.1 – … . . . . 8 » : la fiche annoncée au sommaire.
+      if (!found || (found.kind === 'fiche' && DOT_LEADERS.test(found.title))) {
         return;
       }
       const headEnd = joined ? continuation.lastLineIndex : lineIndex;
@@ -358,7 +372,12 @@ const scanHeadings = (
     return headings;
   });
 
-  return { detected, isLargeLine: (line) => sizeOf(line) === 'large' };
+  const { headings, isRubric } = settleHierarchy(detected);
+  return {
+    detected: headings,
+    isRubric,
+    isLargeLine: (line) => sizeOf(line) === 'large',
+  };
 };
 
 const isExplicit = (match: HeadingMatch, kind: HeadingMatch['kind']) =>
@@ -836,7 +855,8 @@ const demoteBannersAboveFiches = (
  */
 const addThemesAboveFiches = (
   headings: DetectedHeading[],
-  pages: DocumentPage[]
+  pages: DocumentPage[],
+  isRubric: (title: string) => boolean
 ): DetectedHeading[] => {
   const pageByIndex = new Map(pages.map((page) => [page.index, page]));
   const headingAt = new Map(
@@ -881,6 +901,7 @@ const addThemesAboveFiches = (
       text.length <= MAX_THEME_LENGTH &&
       !/[.:;]$/u.test(text) &&
       !opensField(text) &&
+      !isRubric(text) &&
       (ficheFont === undefined ||
         line.fontSize === undefined ||
         line.fontSize >= ficheFont - SAME_FONT_TOLERANCE)
@@ -1061,7 +1082,12 @@ const continuationOf = (
       !hasSameRowNeighbour(lines, index) &&
       (isLarge ||
         (continuation.length === 0 && (capitals || startsLowercase(text)))) &&
-      wrapsTo(lines[lastLineIndex], line, text) &&
+      wrapsTo(
+        lines[lastLineIndex],
+        line,
+        text,
+        isLarge && startsLowercase(text)
+      ) &&
       fitsWrap(
         lines[lastLineIndex].text.trim(),
         text,
@@ -1086,12 +1112,25 @@ const continuationOf = (
 };
 
 /** La ligne du dessous, à l'interligne, d'un texte qui ne s'est pas arrêté. */
-const wrapsTo = (previous: PageLine, line: PageLine, text: string): boolean =>
+const wrapsTo = (
+  previous: PageLine,
+  line: PageLine,
+  text: string,
+  isLargeLowercase: boolean
+): boolean =>
   previous.y !== undefined &&
   line.y !== undefined &&
   line.fontSize !== undefined &&
-  line.y - previous.y >= MIN_WRAPPED_LINE_GAP_RATIO * line.fontSize &&
-  line.y - previous.y <= MAX_WRAPPED_LINE_GAP_RATIO * line.fontSize &&
+  line.y - previous.y >=
+    line.fontSize *
+      (isLargeLowercase
+        ? MIN_LARGE_LOWERCASE_GAP_RATIO
+        : MIN_WRAPPED_LINE_GAP_RATIO) &&
+  line.y - previous.y <=
+    line.fontSize *
+      (isLargeLowercase
+        ? MAX_LARGE_LOWERCASE_GAP_RATIO
+        : MAX_WRAPPED_LINE_GAP_RATIO) &&
   !/[.:;!?]$/u.test(previous.text.trim()) &&
   !/[:：]$/u.test(text) &&
   !MARKDOWN_MARK.test(text) &&

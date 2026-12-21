@@ -32,8 +32,8 @@ export type DoubtFacts = {
   /** Un lot du tri en échec : ses unités n'ont pas été vues. */
   sortingFailed: boolean;
   readingStats?: ReadingStats;
-  /** L'utilisateur a dit comment ranger les thèmes : la grille est tranchée. */
-  themeGroupingAnswered: boolean;
+  /** L'utilisateur a dit comment ranger les thèmes ou les axes : la grille est tranchée. */
+  gridAnswered: boolean;
   /** Les actions d'un tableur que le code a lues lui-même. */
   actionsReadByCode: number;
 };
@@ -118,7 +118,7 @@ const confirmsDoubt = (
     case 'plusieurs-plans':
       return true;
     case 'grilles-concurrentes':
-      return !facts.themeGroupingAnswered;
+      return !facts.gridAnswered;
   }
 };
 

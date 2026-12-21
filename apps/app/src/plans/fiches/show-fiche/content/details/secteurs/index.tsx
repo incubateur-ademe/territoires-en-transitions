@@ -1,23 +1,16 @@
 import { appLabels } from '@/app/labels/catalog';
-import { useIsFeatureFlagEnabled } from '@/app/utils/posthog/use-is-feature-flag-enabled';
 import {
-  SecteurReglementaire,
-  secteurReglementaireEnumValues,
-} from '@tet/domain/plans';
+  SECTEUR_OPTIONS,
+  toSecteursOrdonnes,
+} from '@/app/plans/plans/components/filter-options';
+import { useIsFeatureFlagEnabled } from '@/app/utils/posthog/use-is-feature-flag-enabled';
+import { SecteurReglementaire } from '@tet/domain/plans';
 import { Icon, SelectMultiple, Tooltip } from '@tet/ui';
 import { useFicheContext } from '../../../context/fiche-context';
 import { useGetFicheSecteurs } from '../../../data/use-get-fiche-secteurs';
 import { useUpsertFicheSecteurs } from '../../../data/use-upsert-fiche-secteurs';
 import { InlineEditableItem } from '../editable-item';
 import { FicheSecteursList, isARenseigner } from './fiche-secteurs.list';
-
-const secteurOptions = secteurReglementaireEnumValues.map((secteur) => ({
-  value: secteur,
-  label: appLabels.ficheSecteurReglementaireLabels[secteur],
-}));
-
-const toSecteursOrdonnes = (values: unknown[] | undefined) =>
-  secteurReglementaireEnumValues.filter((secteur) => values?.includes(secteur));
 
 export const Secteurs = () => {
   const isEnabled = useIsFeatureFlagEnabled('is-fiche-secteurs-enabled');
@@ -66,7 +59,7 @@ const SecteursItem = () => {
         <SelectMultiple
           inlineEdit
           openState={openState}
-          options={secteurOptions}
+          options={SECTEUR_OPTIONS}
           values={selectedSecteurs}
           onChange={({ values }) => {
             upsertSecteurs({

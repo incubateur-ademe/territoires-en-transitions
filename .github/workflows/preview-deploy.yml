@@ -1,10 +1,8 @@
 # Déploie la preview d'une pull request une fois ses images construites
-# (preview-build.yml), au commit de ces images.
+# (preview-build.yml), ou après un refresh manuel (preview-db-prod.yml).
 #
-# workflow_run : ce workflow tourne depuis main, jamais depuis la branche de la
-# PR, et c'est ce qui lui ouvre l'environnement preview-scaleway (restreint à
-# main) et son token Coolify. Il n'exécute aucun code de la PR : il lit le
-# numéro de PR et le SHA, puis appelle l'API Coolify.
+# Seule main a accès à l'environnement preview-scaleway et à son token Coolify.
+# Ce workflow lit le numéro de PR et le SHA sans exécuter le code de la PR.
 #
 # Base de départ : la base seedée de la CI (label `preview-db-seed`), ou la
 # copie anonymisée de la prod (label `preview-db-prod-anon`, qui l'emporte si
@@ -24,6 +22,16 @@ on:
   workflow_run:
     workflows: [Previews]
     types: [completed]
+  workflow_call:
+    inputs:
+      refresh_pr:
+        type: string
+        required: true
+    secrets:
+      SCW_REGISTRY_SECRET_KEY:
+        required: true
+      COOLIFY_TOKEN:
+        required: true
 
 permissions: {}
 
@@ -38,18 +46,23 @@ jobs:
     # Branche du dépôt seulement : une PR de fork peut faire tourner sa propre
     # version du workflow Previews, qui finirait en succès sans rien construire.
     if: >
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.path == '.github/workflows/preview-build.yml' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.pull_requests[0].number
+      github.ref == 'refs/heads/main' && (
+        (github.event_name == 'workflow_dispatch' && inputs.refresh_pr != '') ||
+        (github.event_name == 'workflow_run' &&
+         github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'pull_request' &&
+         github.event.workflow_run.path == '.github/workflows/preview-build.yml' &&
+         github.event.workflow_run.head_repository.full_name == github.repository &&
+         github.event.workflow_run.pull_requests[0].number))
+    env:
+      PR_ID: ${{ inputs.refresh_pr || github.event.workflow_run.pull_requests[0].number }}
     environment:
       name: preview-scaleway
-      url: https://${{ github.event.workflow_run.pull_requests[0].number }}-app.preview.territoiresentransitions.fr
+      url: https://${{ env.PR_ID }}-app.preview.territoiresentransitions.fr
     # Un déploiement à la fois par PR, sans annuler celui en cours : Coolify
     # le finirait sans que personne n'en lise l'issue.
     concurrency:
-      group: preview-deploy-${{ github.event.workflow_run.pull_requests[0].number }}
+      group: preview-deploy-${{ inputs.refresh_pr || github.event.workflow_run.pull_requests[0].number }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -76,35 +89,42 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_ID: ${{ github.event.workflow_run.pull_requests[0].number }}
           COMMIT: ${{ github.event.workflow_run.head_sha }}
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
-          built="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" \
-            --jq '[.jobs[] | select(.conclusion == "success")] | length')"
-          if [ "$built" -eq 0 ]; then
-            echo "Aucun build dans ce run de Previews : rien à déployer."
-            exit 0
+          if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+            built="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" \
+              --jq '[.jobs[] | select(.conclusion == "success")] | length')"
+            if [ "$built" -eq 0 ]; then
+              echo "Aucun build dans ce run de Previews : rien à déployer."
+              exit 0
+            fi
           fi
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_ID" >pr.json
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            COMMIT="$(jq -er .head.sha pr.json)"
+          fi
           jq -e --arg sha "$COMMIT" --arg repo "$GITHUB_REPOSITORY" '.state == "open"
             and .draft == false and .head.sha == $sha and .head.repo.full_name == $repo
             and any(.labels[]; .name == "preview-db-seed" or .name == "preview-db-prod-anon")' pr.json >/dev/null || {
             echo "::error::PR #$PR_ID : fermée, brouillon, de fork, sans label de preview, ou $COMMIT n'est plus sa tête."
             exit 1
           }
-          echo "deploy=true" >>"$GITHUB_OUTPUT"
           if jq -e 'any(.labels[]; .name == "preview-db-prod-anon")' pr.json >/dev/null; then
             echo "db=prod" >>"$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "::error::PR #$PR_ID : le refresh exige le label preview-db-prod-anon."
+            exit 1
           else
             echo "db=seed" >>"$GITHUB_OUTPUT"
           fi
+          echo "COMMIT=$COMMIT" >>"$GITHUB_ENV"
+          echo "deploy=true" >>"$GITHUB_OUTPUT"
 
       - name: Statut Preview en cours
         if: steps.check.outputs.deploy == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          COMMIT: ${{ github.event.workflow_run.head_sha }}
           DB: ${{ steps.check.outputs.db == 'prod' && 'base issue de la prod' || 'base seedée' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
@@ -116,6 +136,15 @@ jobs:
         with:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Le refresh ne passe pas par preview-build.yml. Ne pas supprimer la
+      # preview si les images du commit courant ne sont pas disponibles.
+      - name: Vérifie les images de la PR avant le refresh
+        if: steps.check.outputs.deploy == 'true' && inputs.refresh_pr != ''
+        run: |
+          for app in app backend site; do
+            docker buildx imagetools inspect "ghcr.io/incubateur-ademe/tet-$app:$COMMIT" >/dev/null
+          done
 
       - uses: ./.github/actions/docker/login
         if: steps.check.outputs.deploy == 'true'
@@ -135,8 +164,6 @@ jobs:
         env:
           SEED_TAG: ${{ vars.PREVIEW_DB_SEED_TAG }}
           DB: ${{ steps.check.outputs.db }}
-          PR_ID: ${{ github.event.workflow_run.pull_requests[0].number }}
-          COMMIT: ${{ github.event.workflow_run.head_sha }}
         run: |
           # Tag absent : « absente ». Toute autre erreur du registre arrête
           # le job, plutôt que de prendre la base en place pour le seed.
@@ -164,7 +191,9 @@ jobs:
           [ "$current" = absente ] && current=seed
           echo "Base voulue : $DB ; en place : $current."
           docker buildx imagetools create -t "$REGISTRY/db:$COMMIT" "$src"
-          [ "$current" = "$DB" ] || echo "reset=true" >>"$GITHUB_OUTPUT"
+          if [ "$current" != "$DB" ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "reset=true" >>"$GITHUB_OUTPUT"
+          fi
 
       - name: Déploie sur Coolify
         id: deploy
@@ -173,8 +202,6 @@ jobs:
           COOLIFY_ENDPOINT: ${{ vars.COOLIFY_ENDPOINT }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           APP_ID: preview/stack
-          PR_ID: ${{ github.event.workflow_run.pull_requests[0].number }}
-          COMMIT: ${{ github.event.workflow_run.head_sha }}
           ENV_NAME: preview
           RESET_PREVIEW: ${{ steps.db.outputs.reset }}
           # Pull et copie de la base de la prod (plusieurs Go) au premier
@@ -192,9 +219,6 @@ jobs:
         if: >
           !cancelled() && steps.check.outputs.deploy == 'true' &&
           (steps.deploy.outcome == 'success' || steps.deploy.outputs.reset == 'done')
-        env:
-          PR_ID: ${{ github.event.workflow_run.pull_requests[0].number }}
-          COMMIT: ${{ github.event.workflow_run.head_sha }}
         run: |
           for _ in 1 2 3; do
             docker buildx imagetools create -t "$REGISTRY/db:pr-$PR_ID" "$REGISTRY/db:$COMMIT" && exit 0
@@ -208,9 +232,8 @@ jobs:
         if: always() && steps.check.outputs.deploy == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          COMMIT: ${{ github.event.workflow_run.head_sha }}
           JOB_STATUS: ${{ job.status }}
-          PREVIEW_URL: https://${{ github.event.workflow_run.pull_requests[0].number }}-app.preview.territoiresentransitions.fr
+          PREVIEW_URL: https://${{ env.PR_ID }}-app.preview.territoiresentransitions.fr
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           case "$JOB_STATUS" in

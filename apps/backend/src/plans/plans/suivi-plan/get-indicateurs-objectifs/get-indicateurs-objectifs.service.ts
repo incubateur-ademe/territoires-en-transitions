@@ -19,7 +19,7 @@ import {
 import { groupBy } from 'es-toolkit';
 import { GetPlanError } from '../../get-plan/get-plan.errors';
 import { ListSuiviPlanFichesService } from '../list-suivi-plan-fiches.service';
-import { withSousAxes } from '../with-sous-axes';
+import { expandSousAxeIds } from '../expand-sous-axe-ids';
 import { GetIndicateursObjectifsInput } from './get-indicateurs-objectifs.input';
 import {
   DepotDuPlan,
@@ -61,7 +61,7 @@ export class GetIndicateursObjectifsService {
     // seuls les axes de ce plan comptent : un identifiant d'un autre plan est ignoré
     const axeIdsDuPlan = new Set([plan.id, ...plan.axes.map((axe) => axe.id)]);
     const axeIdsScope = input.axeIds?.length
-      ? withSousAxes(
+      ? expandSousAxeIds(
           plan,
           input.axeIds.filter((id) => axeIdsDuPlan.has(id))
         )
@@ -156,6 +156,19 @@ export class GetIndicateursObjectifsService {
       return definitionsResult;
     }
 
+    const pilotesResult = await this.repository.listPiloteUserIds(
+      indicateurIds,
+      collectiviteId,
+      tx
+    );
+    if (!pilotesResult.success) {
+      return pilotesResult;
+    }
+    const pilotesParIndicateur = groupBy(
+      pilotesResult.data,
+      (pilote) => pilote.indicateurId
+    );
+
     const valeursResult = canReadValeurs
       ? await this.repository.listValeurs(indicateurIds, collectiviteId, tx)
       : success([]);
@@ -195,6 +208,9 @@ export class GetIndicateursObjectifsService {
               sources,
               departDepot: depotIndicateur?.departDepot ?? null,
               hasTrajectoireSnbc: hasTrajectoireSnbc(valeurs),
+              piloteUserIds: (pilotesParIndicateur[definition.id] ?? []).map(
+                ({ userId }) => userId
+              ),
             };
           }),
         ordrePlanResult.data

@@ -4,7 +4,10 @@ import {
   type DemarchePcaetStatus,
 } from '../../demarche-pcaet-status.enum.schema';
 import type { DemarchePcaetGuardId } from '../guards/demarche-pcaet-guard.types';
-import { DemarchePcaetTransitionEnum } from './demarche-pcaet-transition.enum';
+import {
+  DemarchePcaetTransitionEnum,
+  type DemarchePcaetTransition,
+} from './demarche-pcaet-transition.enum';
 
 type DemarchePcaetTransitionDef = WorkflowTransitionDef<
   DemarchePcaetStatus,
@@ -18,8 +21,13 @@ type DemarchePcaetTransitionDef = WorkflowTransitionDef<
  * de la plateforme, et `instruit_hors_plateforme`, où la démarche démarre quand
  * l'instruction a eu lieu ailleurs. Une seule suite, `publier`, qui les rejoint.
  *
- * Aucune étape ne se reprend. Un dossier transmis est entre les mains des
- * instances consultatives : le rouvrir déferait sous leurs yeux le dossier même
+ * Une exception, réservée au super admin : corriger un dossier créé dans le
+ * circuit de la plateforme alors qu'il est instruit ailleurs, ou l'inverse,
+ * entre `en_elaboration` et `instruit_hors_plateforme`. Un dossier transmis
+ * n'est jamais concerné : ses services ont été saisis par la plateforme.
+ *
+ * Hors cette correction, aucune étape ne se reprend. Un dossier transmis est
+ * entre les mains des instances consultatives : le rouvrir déferait sous leurs yeux le dossier même
  * sur lequel elles se prononcent (son contenu ne se rouvre qu'après les avis,
  * sans changer de statut), et la clôture de l'instruction recalculerait
  * une échéance sur un dossier déjà instruit. Un dossier publié vaut adopté :
@@ -80,4 +88,23 @@ export const DEMARCHE_PCAET_TRANSITIONS = {
     to: DemarchePcaetStatusEnum.ARCHIVE,
     guards: ['pcaetSuivantAdopte'],
   },
+  [DemarchePcaetTransitionEnum.DECLARER_INSTRUIT_HORS_PLATEFORME]: {
+    from: [DemarchePcaetStatusEnum.EN_ELABORATION],
+    to: DemarchePcaetStatusEnum.INSTRUIT_HORS_PLATEFORME,
+    guards: ['estSuperAdmin'],
+  },
+  [DemarchePcaetTransitionEnum.REMETTRE_EN_ELABORATION]: {
+    from: [DemarchePcaetStatusEnum.INSTRUIT_HORS_PLATEFORME],
+    to: DemarchePcaetStatusEnum.EN_ELABORATION,
+    guards: ['estSuperAdmin'],
+  },
 } as const satisfies Record<string, DemarchePcaetTransitionDef>;
+
+/** Correction de super admin, et non étape du cycle. */
+export const isDemarchePcaetTransitionSuperAdmin = (
+  transition: DemarchePcaetTransition
+): boolean => {
+  const { guards }: DemarchePcaetTransitionDef =
+    DEMARCHE_PCAET_TRANSITIONS[transition];
+  return guards?.includes('estSuperAdmin') ?? false;
+};

@@ -30,9 +30,10 @@ export const formatActionFiltersToCategories = (
     categories.push({
       key: 'pilotes',
       title: appLabels.personnePilote(),
-      selectedFilters: pilotes.map(
-        (id) => lookupLabels.piloteIds?.(id) ?? id.toString()
-      ),
+      selectedFilters: pilotes.map((id) => ({
+        value: String(id),
+        label: lookupLabels.piloteIds?.(id) ?? String(id),
+      })),
     });
   }
 
@@ -40,9 +41,10 @@ export const formatActionFiltersToCategories = (
     categories.push({
       key: 'referentielIds',
       title: capitalize(appLabels.referentiel()),
-      selectedFilters: filters.referentielIds.map(
-        (referentiel) => referentielToName[referentiel as ReferentielId]
-      ),
+      selectedFilters: filters.referentielIds.map((referentiel) => ({
+        value: referentiel,
+        label: referentielToName[referentiel as ReferentielId],
+      })),
       readonly: true,
     });
   }
@@ -51,9 +53,10 @@ export const formatActionFiltersToCategories = (
     categories.push({
       key: 'servicePiloteIds',
       title: appLabels.directionOuServicePilote(),
-      selectedFilters: filters.servicePiloteIds.map(
-        (id) => lookupLabels.serviceIds?.(id) ?? id.toString()
-      ),
+      selectedFilters: filters.servicePiloteIds.map((id) => ({
+        value: String(id),
+        label: lookupLabels.serviceIds?.(id) ?? String(id),
+      })),
     });
   }
 

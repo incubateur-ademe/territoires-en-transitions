@@ -24,6 +24,19 @@ describe('listBlocagesDossier', () => {
   });
 });
 
+describe('listBlocagesDossier, corrections de super admin', () => {
+  it('ne les compte ni comme étapes atteignables ni comme blocages', () => {
+    expect(listBlocagesDossier('en_elaboration', {})).toEqual({
+      transitionsAtteignables: ['transmettre_pour_avis'],
+      bloquePar: ['dossierComplet'],
+    });
+    expect(listBlocagesDossier('instruit_hors_plateforme', {})).toEqual({
+      transitionsAtteignables: ['publier'],
+      bloquePar: ['documentsAvalComplets', 'dossierComplet'],
+    });
+  });
+});
+
 describe('countAvis', () => {
   it('compte les avis attendus et rendus de chaque saisine', () => {
     expect(

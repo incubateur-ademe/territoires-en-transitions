@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { addTestCollectiviteAndUser } from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
+import { ficheActionSecteurAttributionTable } from '@tet/backend/plans/fiches/fiche-secteurs/fiche-action-secteur-attribution.table';
 import {
   getAuthUserFromUserCredentials,
   getTestApp,
@@ -8,7 +9,7 @@ import {
 } from '@tet/backend/test';
 import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
 import { TrpcRouter } from '@tet/backend/utils/trpc/trpc.router';
-import { Statut, StatutEnum } from '@tet/domain/plans';
+import { OrigineSecteursEnum, Statut, StatutEnum } from '@tet/domain/plans';
 import { CollectiviteRole } from '@tet/domain/users';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -110,6 +111,11 @@ describe('Suivi du plan : avancement par axe', () => {
       parentId: ficheEnCours,
       statuts: [StatutEnum.REALISE],
     });
+    await db.db.insert(ficheActionSecteurAttributionTable).values({
+      ficheId: ficheEnCours,
+      secteurs: ['agriculture'],
+      origine: OrigineSecteursEnum.MANUELLE,
+    });
 
     return async () => {
       await app.close();
@@ -162,6 +168,18 @@ describe('Suivi du plan : avancement par axe', () => {
       { total: 1, avancement: 100 },
       { total: 1, avancement: 100 },
     ]);
+    expect(axeB).toMatchObject({ total: 0, realisees: 0, avancement: 0 });
+  });
+
+  it('ne retient que les fiches portant un des secteurs réglementaires choisis', async () => {
+    const [axeA, axeB] = await router
+      .createCaller({ user: admin })
+      .plans.suivi.getAvancementParAxe({
+        planId,
+        filters: { secteursReglementaires: ['agriculture'] },
+      });
+
+    expect(axeA).toMatchObject({ total: 1, realisees: 0, avancement: 40 });
     expect(axeB).toMatchObject({ total: 0, realisees: 0, avancement: 0 });
   });
 

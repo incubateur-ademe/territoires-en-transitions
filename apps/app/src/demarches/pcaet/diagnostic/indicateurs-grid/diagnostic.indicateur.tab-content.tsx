@@ -1,6 +1,7 @@
 'use client';
 
 import { appLabels } from '@/app/labels/catalog';
+import { Snbc3ObjectifsAlert } from './snbc3-objectifs.alert';
 import {
   buildPcaetDiagnosticIndicateurTables,
   type PcaetDiagnostic,
@@ -48,6 +49,7 @@ export const DiagnosticIndicateurTabContent = ({
       {showDescription && description !== undefined && (
         <p className="text-sm text-primary-9 m-0">{description}</p>
       )}
+      {!isReadonly && <Snbc3ObjectifsAlert code={config.code} />}
       {tables.map((table, index) => (
         <Fragment key={table.id}>
           {table.section !== null &&

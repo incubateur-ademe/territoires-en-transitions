@@ -120,6 +120,35 @@ describe('buildSearchSuggestions', () => {
     expect(optionsPour('bâtiment')).toEqual(['thematique:5']);
   });
 
+  it('propose tous les raccourcis sans saisie, puis ceux qui répondent à la saisie', () => {
+    const avecRaccourcis = buildSearchSuggestions({
+      ...sources,
+      raccourcis: [
+        {
+          id: 'en-retard',
+          nom: 'En retard ou en recul',
+          description: 'Ne tiennent pas le rythme',
+        },
+        {
+          id: 'mes-indicateurs',
+          nom: 'Mes indicateurs',
+          description: 'Indicateurs dont je suis pilote',
+        },
+      ],
+    });
+    const ids = (query: string) =>
+      avecRaccourcis(query).flatMap((group) =>
+        group.options.map((option) => option.id)
+      );
+
+    expect(ids('')).toEqual([
+      'raccourci:en-retard',
+      'raccourci:mes-indicateurs',
+    ]);
+    expect(ids('recul')).toEqual(['raccourci:en-retard']);
+    expect(ids('pilote')).toEqual(['raccourci:mes-indicateurs']);
+  });
+
   it('lit le préfixe et la valeur d’une suggestion de filtre', () => {
     expect(parseSuggestionFiltre('axe:7')).toEqual({
       prefixe: 'axe',

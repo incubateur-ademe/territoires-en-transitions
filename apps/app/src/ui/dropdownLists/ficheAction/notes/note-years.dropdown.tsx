@@ -6,9 +6,10 @@ type Props = Omit<SelectProps, 'values' | 'onChange' | 'options'> & {
   onChange: (value: string[]) => void;
 };
 
-export const NoteYearsDropdown = ({ onChange, values }: Props) => {
+export const NoteYearsDropdown = ({ onChange, values, ...props }: Props) => {
   return (
     <SelectFilter
+      {...props}
       values={values ?? undefined}
       dataTest={'anneesNote'}
       options={getYearsOptions(1).yearsOptions}

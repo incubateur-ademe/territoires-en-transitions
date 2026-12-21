@@ -22,6 +22,8 @@ export const referentielsLabels = {
   referentielPreferenceModeWrite: 'Écriture',
   referentielPreferenceModeReadonly: 'Lecture seule',
   referentielPreferenceModeArchived: 'Archivé',
+  erreurReferentielNonModifiable:
+    'Ce référentiel est en lecture seule ou archivé. Vous ne pouvez pas le modifier.',
   referentielPreferenceDisplay: 'Visible',
   referentielPreferenceAlerteTitle:
     'Ces réglages s’appliquent immédiatement et sans contrôle',
@@ -95,8 +97,8 @@ export const referentielsLabels = {
   referentielTableColonneLabels: 'Volets',
   referentielTableColonneAdaptation: 'Adaptation',
   referentielTableColonnePointsPotentiels: 'Points potentiels',
-  referentielTableAdaptationExpositionForte: 'Exposition forte',
-  referentielTableAdaptationExpositionPartielle: 'Exposition partielle',
+  referentielTableAdaptationExpositionForte: 'Enjeu fort',
+  referentielTableAdaptationExpositionPartielle: 'Enjeu partiel',
   referentielTableColonneLabellisationGold: 'Labellisation Gold',
   referentielTableLabellisationGoldAvec: 'Avec',
   referentielTableLabellisationGoldSans: 'Sans',
@@ -210,8 +212,7 @@ export const referentielsLabels = {
   scoreIndicatifCible: (valeur: string, annee: string): string =>
     `Cible : ${valeur} (${annee})`,
   scoreIndicatifCibleSelonResultat: 'Cible : selon le résultat sélectionné',
-  scoreIndicatifAnneeSnbc: (annee: number): string =>
-    `SNBC3 ${annee}`,
+  scoreIndicatifAnneeSnbc: (annee: number): string => `SNBC3 ${annee}`,
   scoreIndicatifReductionCible: (reduction: string, annee: number): string =>
     `Objectif de réduction : -${reduction} % en ${annee}`,
   scoreIndicatifResultatsAnterieursNonPrisEnCompte: (annee: number): string =>

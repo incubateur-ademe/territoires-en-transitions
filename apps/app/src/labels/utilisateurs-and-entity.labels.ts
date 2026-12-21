@@ -52,8 +52,8 @@ export const utilisateursAndEntityLabels = {
     one: 'Personne élue',
     other: 'Personnes élues',
   }),
-  personneElueSelectOrCreatePlaceholder:
-    'Sélectionner ou créer une personne élue',
+  personneElueSelectOrCreatePlaceholder: (isEditionAllowed: boolean) =>
+    `Sélectionner ${isEditionAllowed ? 'ou créer ' : ''}une personne élue`,
   personneElueSelectPlaceholder: 'Sélectionner une personne élue',
   personneElueEditer: 'Éditer la personne élue',
   personneElueAjouter: 'Ajouter une personne élue',

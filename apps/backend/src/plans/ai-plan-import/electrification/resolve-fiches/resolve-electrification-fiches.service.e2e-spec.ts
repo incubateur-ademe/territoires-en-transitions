@@ -1747,11 +1747,19 @@ describe('Résolution des fiches actions Électrification', () => {
       const axeRow = rows.find((row) => row[0].text === 'Axe');
       assert(axeRow);
       axeRow[0].text = 'Axe 7 & 8';
-      expectedInterpretationCalls = 2;
+      expectedInterpretationCalls = 3;
       for (const value of ['Axe', 'Structure pilote (facultatif)'])
         generate.mockResolvedValueOnce(
           success({ data: { value }, tokens: emptyTokenUsage() })
         );
+      generate.mockResolvedValueOnce(
+        success({
+          data: {
+            fields: [{ id: 0, items: [{ quote: 'Commune', status: 'name' }] }],
+          },
+          tokens: emptyTokenUsage(),
+        })
+      );
       rows[17][0].text = 'ous-actions (facultatif)';
       rows[19][0].text = 'Étude';
       rows[19][1].text = 'S1 2027';
@@ -1784,6 +1792,15 @@ describe('Résolution des fiches actions Électrification', () => {
         { user: context.user }
       );
       expect(resumed).toEqual(success(result));
+      const tampered = structuredClone(result.checkpoint);
+      const names = tampered.fieldInterpretations.find(
+        (item) => item.kind === 'names'
+      );
+      assert(names?.items);
+      names.items[0].quote = 'Autre structure';
+      expect(
+        electrificationExtractionCheckpointSchema.safeParse(tampered).success
+      ).toBe(false);
     });
 
     test.each([true, false])(
@@ -2319,7 +2336,7 @@ describe('Résolution des fiches actions Électrification', () => {
     });
 
     test.each(['provider', 'response'] as const)(
-      'conserve les erreurs de statut si le rapprochement échoue : %s',
+      "conserve les erreurs d'axe si le rapprochement échoue : %s",
       async (failureKind) => {
         const engagements = structuredClone(template.sections[0].rows);
         engagements[5][1].text = 'Engagement à rapprocher';
@@ -2328,7 +2345,7 @@ describe('Résolution des fiches actions Électrification', () => {
           engagements,
           fiches: [
             actionRows({
-              "État d'avancement au moment de la signature": 'Statut inconnu',
+              Axe: '1.2',
             }),
           ],
         });
@@ -2347,7 +2364,7 @@ describe('Résolution des fiches actions Électrification', () => {
               })
         );
         const issues = await expectExtractionIssue(
-          'INVALID_ELECTRIFICATION_STATUS'
+          'INVALID_ELECTRIFICATION_AXIS'
         );
         expect(issues).toContainEqual(
           expect.objectContaining({
@@ -2456,17 +2473,111 @@ describe('Résolution des fiches actions Électrification', () => {
       field(filled, "État d'avancement au moment de la signature").text =
         'Statut invalide';
       await useForm({ fiches: [empty, filled] });
-      await expectExtractionIssue('INVALID_ELECTRIFICATION_STATUS');
+      const unrecognized = await prepared();
+      expect(
+        unrecognized.checkpoint.response.fiches[0].champs.statut
+      ).toBeNull();
+      expect(unrecognized.checkpoint.warnings).toContainEqual(
+        expect.objectContaining({
+          kind: 'warning',
+          code: 'OMITTED_ELECTRIFICATION_STATUS',
+          message: expect.stringContaining('Statut invalide'),
+          location: expect.stringContaining("État d'avancement"),
+        })
+      );
     });
 
-    test('copie les champs, noms composés et paragraphes sans interprétation ni budget', async () => {
+    test.each(['indisponible', 'nom inventé', 'nom oublié'] as const)(
+      'conserve les partenaires et signale une lecture incertaine : %s',
+      async (kind) => {
+        const text = 'ADEME, Communes';
+        await useForm({
+          fiches: [
+            actionRows({
+              'Partenaire(s) (parties prenantes) (facultatif)': text,
+            }),
+          ],
+        });
+        expectedInterpretationCalls = 1;
+        generate.mockResolvedValueOnce(
+          kind === 'indisponible'
+            ? failure({ kind: 'api_error', httpStatus: 503 })
+            : success({
+                data: {
+                  fields: [
+                    {
+                      id: 0,
+                      items: [
+                        {
+                          quote: kind === 'nom inventé' ? 'Région' : 'ADEME',
+                          status: 'name',
+                        },
+                      ],
+                    },
+                  ],
+                },
+                tokens: emptyTokenUsage(),
+              })
+        );
+        const { checkpoint } = await prepared();
+        expect(checkpoint.response.fiches[0].champs.partenaires).toEqual([
+          'ADEME',
+          'Communes',
+        ]);
+        expect(checkpoint.warnings).toContainEqual(
+          expect.objectContaining({
+            kind: 'warning',
+            message: expect.stringContaining(text),
+            location: expect.stringContaining('Partenaire'),
+          })
+        );
+      }
+    );
+
+    test('lit ensemble les organismes et les absences sans réécrire leurs noms', async () => {
+      expectedInterpretationCalls = 1;
+      generate.mockResolvedValueOnce(
+        success({
+          data: {
+            fields: [
+              {
+                id: 0,
+                items: [
+                  {
+                    quote: 'Direction du patrimoine, bâtiments / énergie',
+                    status: 'name',
+                  },
+                  { quote: 'Service énergie', status: 'name' },
+                  { quote: 'Pôle climat', status: 'name' },
+                ],
+              },
+              {
+                id: 1,
+                items: [
+                  { quote: "Agence locale de l'énergie", status: 'name' },
+                  { quote: 'communes membres', status: 'name' },
+                  { quote: 'ADEME', status: 'name' },
+                  { quote: 'Ademe', status: 'name' },
+                  { quote: 'DDT (eau, forêt)', status: 'name' },
+                  {
+                    quote: 'Aucun autre partenaire identifié à ce jour',
+                    status: 'absent',
+                  },
+                ],
+              },
+            ],
+          },
+          tokens: emptyTokenUsage(),
+        })
+      );
       const rows = actionRows({
         "Description de l'action":
           'Première partie.\nDeuxième partie avec un montant de 123 euros.',
         "Objectif(s) de l'action": 'Réduire les émissions de 25 %.',
         'Structure pilote (facultatif)':
           'Direction du patrimoine, bâtiments / énergie; Service énergie\nPôle climat',
-        'Partenaire(s) (parties prenantes) (facultatif)': 'Agence locale',
+        'Partenaire(s) (parties prenantes) (facultatif)':
+          "Agence locale de l'énergie, communes membres / ADEME; Ademe\n• DDT (eau, forêt)\n• Aucun autre partenaire identifié à ce jour",
         'Date de début prévisionnelle': '01/01/2026',
         'Date de fin prévisionnelle': '31/12/2030',
         "État d'avancement au moment de la signature": 'En cours',
@@ -2486,7 +2597,12 @@ describe('Résolution des fiches actions Électrification', () => {
           'Service énergie',
           'Pôle climat',
         ],
-        partenaires: ['Agence locale'],
+        partenaires: [
+          "Agence locale de l'énergie",
+          'communes membres',
+          'ADEME',
+          'DDT (eau, forêt)',
+        ],
         dateDebut: '2026-01-01',
         dateFin: '2030-12-31',
         statut: StatutEnum.EN_COURS,
@@ -2959,7 +3075,7 @@ describe('Résolution des fiches actions Électrification', () => {
       }
     );
 
-    test.each(['csv', 'xlsx', 'pdf'] as const)(
+    test.each(['csv', 'xlsx'] as const)(
       'refuse le format %s pour ce profil',
       async (format) => {
         // La préparation refuse le type avant de consulter le contenu du document.
@@ -2968,13 +3084,7 @@ describe('Résolution des fiches actions Électrification', () => {
       }
     );
 
-    test.each([
-      [
-        "État d'avancement au moment de la signature",
-        'Statut inconnu',
-        'INVALID_ELECTRIFICATION_STATUS',
-      ],
-    ])(
+    test.each([['Axe', '1.2', 'INVALID_ELECTRIFICATION_AXIS']])(
       'refuse un champ invalide même pour une fiche référencée par URL : %s',
       async (label, value, code) => {
         const [existing] = await db.db
@@ -3520,6 +3630,13 @@ describe('Résolution des fiches actions Électrification', () => {
       'ne rapproche pas automatiquement E05 avec %s',
       async (_name, changeLabel, axe, action, objectives) => {
         const label = changeLabel(template.sections[0].rows[4][1].text);
+        if (axe === 2) {
+          const local = config.engagements.find(
+            (item) => item.axeNumero === axe
+          );
+          assert(local);
+          local.libellesAnnexe = [label];
+        }
         await useEngagement(label, '25 %', axe);
         if (axe === 3) {
           expectedInterpretationCalls = 1;
@@ -4183,13 +4300,7 @@ describe('Résolution des fiches actions Électrification', () => {
         await expectExtractionIssue('INVALID_ELECTRIFICATION_DATES');
       });
 
-      test.each([
-        [
-          "État d'avancement au moment de la signature",
-          'Statut inconnu',
-          'INVALID_ELECTRIFICATION_STATUS',
-        ],
-      ])(
+      test.each([['Axe', '1.2', 'INVALID_ELECTRIFICATION_AXIS']])(
         'valide une fiche liée avant toute interprétation des cibles : %s',
         async (label, value, code) => {
           const [existing] = await db.db

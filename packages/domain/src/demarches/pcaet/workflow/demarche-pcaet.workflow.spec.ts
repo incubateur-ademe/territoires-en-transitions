@@ -45,17 +45,24 @@ describe('définition du cycle de vie', () => {
       'delai_avis_echu',
       'pcaet_suivant_adopte',
     ];
+    const SUPER_ADMIN = [
+      'declarer_instruit_hors_plateforme',
+      'remettre_en_elaboration',
+    ];
 
     for (const [nom, def] of Object.entries(DEMARCHE_PCAET_TRANSITIONS)) {
       if (SANS_ACTEUR.includes(nom)) {
         expect(def.guards).not.toContain('estPilote');
+        expect(def.guards).not.toContain('estSuperAdmin');
+      } else if (SUPER_ADMIN.includes(nom)) {
+        expect(def.guards).toContain('estSuperAdmin');
       } else {
         expect(def.guards).toContain('estPilote');
       }
     }
   });
 
-  it('le cycle est linéaire, sans retour en arrière', () => {
+  it('le cycle est linéaire, hors correction d’un super admin', () => {
     const chemin = (status: DemarchePcaetStatus) =>
       demarchePcaetWorkflow
         .getReachableTransitions(status)
@@ -67,8 +74,10 @@ describe('définition du cycle de vie', () => {
         )
         .sort();
 
-    // L'élaboration n'a qu'une sortie, et rien n'y ramène.
+    // L'élaboration n'a qu'une sortie dans le cycle ; seul un super admin la
+    // bascule hors plateforme.
     expect(chemin('en_elaboration')).toEqual([
+      'declarer_instruit_hors_plateforme → instruit_hors_plateforme',
       'transmettre_pour_avis → transmis_pour_avis',
     ]);
     // Deux chemins vers `instruit` : les avis rendus, ou le délai échu.
@@ -78,9 +87,12 @@ describe('définition du cycle de vie', () => {
     ]);
     // L'instruction close ne se défait pas : pas de retour à l'élaboration.
     expect(chemin('instruit')).toEqual(['publier → publie']);
-    // L'autre entrée de la finalisation rejoint la même suite, et une seule :
-    // rien ne ramène un dépôt hors plateforme dans le circuit d'avis.
-    expect(chemin('instruit_hors_plateforme')).toEqual(['publier → publie']);
+    // L'autre entrée de la finalisation rejoint la même suite ; seul un super
+    // admin ramène un dépôt hors plateforme à l'élaboration.
+    expect(chemin('instruit_hors_plateforme')).toEqual([
+      'publier → publie',
+      'remettre_en_elaboration → en_elaboration',
+    ]);
     // Un dossier publié vaut adopté : il ne se reprend pas, seul le suivant
     // l'archive.
     expect(chemin('publie')).toEqual(['pcaet_suivant_adopte → archive']);

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { modifiedSinceSchema } from '../utils/modified-since.enum';
 import { cibleEnumSchema } from './fiches/cible.enum.schema';
 import { prioriteEnumSchema } from './fiches/priorite.enum.schema';
+import { secteurReglementaireEnumValues } from './fiches/secteur-reglementaire.enum.schema';
 import { statutEnumSchema } from './fiches/statut.enum.schema';
 
 export const typePeriodeEnumValues = [
@@ -42,6 +43,10 @@ export const listFichesRequestFiltersObjectSchema = z.object({
     .boolean()
     .optional()
     .describe(`A mesure(s) des référentiels associée(s)`),
+  hasDocumentsLies: z.coerce
+    .boolean()
+    .optional()
+    .describe(`A des document(s) associé(s)`),
   hasBudget: z.coerce.boolean().optional().describe(`A un budget renseigné`),
   doesBelongToSeveralPlans: z.coerce
     .boolean()
@@ -88,6 +93,10 @@ export const listFichesRequestFiltersObjectSchema = z.object({
     .array(cibleEnumSchema)
     .optional()
     .describe('Liste des cibles séparées par des virgules'),
+  secteursReglementaires: z
+    .array(z.enum(secteurReglementaireEnumValues))
+    .optional()
+    .describe('Liste des secteurs réglementaires séparés par des virgules'),
 
   notes: z
     .enum(notesOptionValues)
@@ -203,6 +212,12 @@ export const listFichesRequestFiltersObjectSchema = z.object({
     ),
   texteNomOuDescription: z.string().optional(),
   axesId: z.array(z.coerce.number()).optional(),
+  withSousAxes: z.coerce
+    .boolean()
+    .optional()
+    .describe(
+      'Étend `axesId` à tous les sous-axes des axes listés, à tous les niveaux. Par défaut, seuls les axes listés sont pris en compte.'
+    ),
   hasAtLeastBeginningOrEndDate: z.coerce.boolean().optional(),
   noTitre: z.coerce.boolean().optional().describe(`Aucun titre`),
   noDescription: z.coerce.boolean().optional().describe(`Aucune description`),

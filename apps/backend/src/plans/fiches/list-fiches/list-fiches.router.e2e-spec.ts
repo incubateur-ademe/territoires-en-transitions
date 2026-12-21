@@ -1,5 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { addTestCollectivite } from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
+import { seedTestDocument } from '@tet/backend/collectivites/documents/documents.test-fixture';
+import { annexeTable } from '@tet/backend/collectivites/documents/models/annexe.table';
 import { financeurTagTable } from '@tet/backend/collectivites/tags/financeur-tag.table';
 import { libreTagTable } from '@tet/backend/collectivites/tags/libre-tag.table';
 import { partenaireTagTable } from '@tet/backend/collectivites/tags/partenaire-tag.table';
@@ -45,7 +47,13 @@ import { CollectiviteRole } from '@tet/domain/users';
 import { subMonths } from 'date-fns';
 import { eq, inArray } from 'drizzle-orm';
 import { uniq } from 'es-toolkit';
-import { createFiche, createFiches } from '../fiches.test-fixture';
+import { ficheActionSecteurAttributionTable } from '../fiche-secteurs/fiche-action-secteur-attribution.table';
+import {
+  createAxe,
+  createFiche,
+  createFiches,
+  createPlan,
+} from '../fiches.test-fixture';
 import { createListFichesScenario } from './list-fiches.test-fixture';
 
 describe('ListFichesRouter', () => {
@@ -963,6 +971,162 @@ describe('ListFichesRouter', () => {
             id: testFicheId,
           })
         );
+      });
+
+      const listIdsByDocumentsLies = async (
+        user: AuthenticatedUser,
+        hasDocumentsLies: boolean,
+        collectiviteId = testCollectiviteId
+      ) => {
+        const { data } = await router
+          .createCaller({ user })
+          .plans.fiches.listFiches({
+            collectiviteId,
+            filters: { hasDocumentsLies },
+          });
+        return data.map((f) => f.id);
+      };
+
+      /** Crée une fiche par élément, avec l'annexe donnée (ou sans annexe) */
+      const createFichesWithAnnexes = async (
+        annexes: (
+          | { url: string; titre: string }
+          | { fichierId: number }
+          | null
+        )[]
+      ) => {
+        // les annexes sont supprimées en cascade avec les fiches
+        const { ficheIds } = await withOnTestFinished(createFiches)({
+          caller: router.createCaller({ user: testUser }),
+          ficheInputs: annexes.map(() => ({
+            collectiviteId: testCollectiviteId,
+          })),
+        });
+        const annexeRows = annexes.flatMap((annexe, index) =>
+          annexe
+            ? [
+                {
+                  ...annexe,
+                  collectiviteId: testCollectiviteId,
+                  ficheId: ficheIds[index],
+                  modifiedBy: testUser.id,
+                },
+              ]
+            : []
+        );
+        if (annexeRows.length > 0) {
+          await db.db.insert(annexeTable).values(annexeRows);
+        }
+        return ficheIds;
+      };
+
+      test("Fetch avec filtre sur le fait d'avoir au moins un document lié", async () => {
+        const [ficheAvecDocument, ficheSansDocument] =
+          await createFichesWithAnnexes([
+            { url: 'https://example.com/document', titre: 'Document de test' },
+            null,
+          ]);
+
+        const idsAvecDocuments = await listIdsByDocumentsLies(testUser, true);
+        expect(idsAvecDocuments).toContain(ficheAvecDocument);
+        expect(idsAvecDocuments).not.toContain(ficheSansDocument);
+
+        const idsSansDocuments = await listIdsByDocumentsLies(testUser, false);
+        expect(idsSansDocuments).toContain(ficheSansDocument);
+        expect(idsSansDocuments).not.toContain(ficheAvecDocument);
+      });
+
+      test('Le filtre documents liés ignore les fichiers confidentiels sans le droit de les lire', async () => {
+        const confidentiel = await seedTestDocument({
+          databaseService: db,
+          collectiviteId: testCollectiviteId,
+          filename: 'confidentiel.pdf',
+          confidentiel: true,
+        });
+        const [ficheAvecConfidentiel] = await createFichesWithAnnexes([
+          { fichierId: confidentiel.id },
+        ]);
+
+        // l'admin lit les documents confidentiels
+        expect(await listIdsByDocumentsLies(testUser, true)).toContain(
+          ficheAvecConfidentiel
+        );
+
+        // un visiteur vérifié non membre ne les voit pas dans la fiche
+        const { user: visiteur } = await addTestUser(db, {
+          collectiviteId: null,
+          role: CollectiviteRole.LECTURE,
+        });
+        const visiteurUser = getAuthUserFromUserCredentials(visiteur);
+        expect(await listIdsByDocumentsLies(visiteurUser, true)).not.toContain(
+          ficheAvecConfidentiel
+        );
+        expect(await listIdsByDocumentsLies(visiteurUser, false)).toContain(
+          ficheAvecConfidentiel
+        );
+      });
+
+      test("Le filtre documents liés ne compte aucun document d'une fiche partagée depuis la collectivité avec qui elle est partagée", async () => {
+        const [fichePartagee] = await createFichesWithAnnexes([
+          { url: 'https://example.com/document', titre: 'Document de test' },
+        ]);
+        const { collectivite: autreCollectivite } = await addTestCollectivite(
+          db
+        );
+        await setUserCollectiviteRole(db, {
+          userId: testUserId,
+          collectiviteId: autreCollectivite.id,
+          role: CollectiviteRole.ADMIN,
+        });
+        // le partage est supprimé en cascade avec la fiche
+        await db.db.insert(ficheActionSharingTable).values({
+          ficheId: fichePartagee,
+          collectiviteId: autreCollectivite.id,
+        });
+        // document joint à la fiche partagée par l'autre collectivité
+        await db.db.insert(annexeTable).values({
+          url: 'https://example.com/document-autre-collectivite',
+          titre: "Document de l'autre collectivité",
+          collectiviteId: autreCollectivite.id,
+          ficheId: fichePartagee,
+          modifiedBy: testUser.id,
+        });
+
+        // la collectivité propriétaire voit son document
+        expect(await listIdsByDocumentsLies(testUser, true)).toContain(
+          fichePartagee
+        );
+
+        // l'onglet Documents de l'autre collectivité ne montre aucun document
+        // d'une fiche dont elle n'est pas propriétaire, pas même le sien
+        expect(
+          await listIdsByDocumentsLies(testUser, true, autreCollectivite.id)
+        ).not.toContain(fichePartagee);
+        expect(
+          await listIdsByDocumentsLies(testUser, false, autreCollectivite.id)
+        ).toContain(fichePartagee);
+      });
+
+      test('Le filtre documents liés ne voit aucun document sans le droit de lire les documents', async () => {
+        const [ficheAvecDocument] = await createFichesWithAnnexes([
+          { url: 'https://example.com/document', titre: 'Document de test' },
+        ]);
+
+        // clé d'API limitée à la lecture des plans, sans les documents
+        const cleApiSansDocuments: AuthenticatedUser = {
+          ...testUser,
+          jwtPayload: {
+            ...testUser.jwtPayload,
+            client_id: 'cle-api-test',
+            permissions: ['plans.read', 'plans.fiches.read'],
+          },
+        };
+        expect(
+          await listIdsByDocumentsLies(cleApiSansDocuments, true)
+        ).not.toContain(ficheAvecDocument);
+        expect(
+          await listIdsByDocumentsLies(cleApiSansDocuments, false)
+        ).toContain(ficheAvecDocument);
       });
     });
 
@@ -2267,6 +2431,142 @@ describe('ListFichesRouter', () => {
     );
 
     expect(planNotFound).toBeUndefined();
+  });
+
+  describe('Filtre sur les axes et leurs sous-axes', () => {
+    // plan > axe A > sous-axe A1 > sous-axe A11, plus un axe B à côté
+    const createArborescence = async () => {
+      const caller = router.createCaller({ user: testUser });
+      const plan = await createPlan({
+        caller,
+        planData: { nom: 'Plan sous-axes', collectiviteId: testCollectiviteId },
+      });
+      const createAxeSous = (nom: string, parent: number) =>
+        createAxe({
+          caller,
+          axeData: {
+            collectiviteId: testCollectiviteId,
+            nom,
+            planId: plan.id,
+            parent,
+          },
+        });
+      const axeA = await createAxeSous('A', plan.id);
+      const axeA1 = await createAxeSous('A1', axeA.id);
+      const axeA11 = await createAxeSous('A11', axeA1.id);
+      const axeB = await createAxeSous('B', plan.id);
+
+      const createFicheInAxe = (titre: string, axeId: number) =>
+        createFiche({
+          caller,
+          ficheInput: { collectiviteId: testCollectiviteId, titre, axeId },
+        });
+      const ficheIds = {
+        A: await createFicheInAxe('Fiche A', axeA.id),
+        A1: await createFicheInAxe('Fiche A1', axeA1.id),
+        A11: await createFicheInAxe('Fiche A11', axeA11.id),
+        B: await createFicheInAxe('Fiche B', axeB.id),
+      };
+      return { caller, axes: { axeA, axeA1, axeB }, ficheIds };
+    };
+
+    test('sans withSousAxes, seules les fiches des axes listés remontent', async () => {
+      const { caller, axes, ficheIds } = await createArborescence();
+
+      const { data } = await caller.plans.fiches.listFiches({
+        collectiviteId: testCollectiviteId,
+        filters: { axesId: [axes.axeA.id] },
+      });
+
+      expect(data.map((fiche) => fiche.id)).toEqual([ficheIds.A]);
+    });
+
+    test('avec withSousAxes, les fiches des sous-axes remontent à tous les niveaux', async () => {
+      const { caller, axes, ficheIds } = await createArborescence();
+
+      const { data } = await caller.plans.fiches.listFiches({
+        collectiviteId: testCollectiviteId,
+        filters: { axesId: [axes.axeA.id], withSousAxes: true },
+      });
+
+      expect(data.map((fiche) => fiche.id).sort()).toEqual(
+        [ficheIds.A, ficheIds.A1, ficheIds.A11].sort()
+      );
+    });
+
+    test('avec withSousAxes sur un sous-axe, ni son parent ni un axe voisin ne remontent', async () => {
+      const { caller, axes, ficheIds } = await createArborescence();
+
+      const { data } = await caller.plans.fiches.listFiches({
+        collectiviteId: testCollectiviteId,
+        filters: { axesId: [axes.axeA1.id, axes.axeB.id], withSousAxes: true },
+      });
+
+      expect(data.map((fiche) => fiche.id).sort()).toEqual(
+        [ficheIds.A1, ficheIds.A11, ficheIds.B].sort()
+      );
+    });
+  });
+
+  test('Fetch avec filtre sur les secteurs réglementaires', async () => {
+    const caller = router.createCaller({ user: testUser });
+    const plan = await createPlan({
+      caller,
+      planData: { nom: 'Plan secteurs', collectiviteId: testCollectiviteId },
+    });
+    const createFicheInPlan = (titre: string) =>
+      createFiche({
+        caller,
+        ficheInput: {
+          collectiviteId: testCollectiviteId,
+          titre,
+          axeId: plan.id,
+        },
+      });
+    const ficheDechets = await createFicheInPlan('Fiche déchets');
+    const ficheDechetsEtEau = await createFicheInPlan('Fiche déchets et eau');
+    const ficheAgriculture = await createFicheInPlan('Fiche agriculture');
+    const ficheNonAttribuable = await createFicheInPlan(
+      'Fiche non attribuable'
+    );
+    await createFicheInPlan('Fiche sans attribution');
+
+    await db.db.insert(ficheActionSecteurAttributionTable).values([
+      { ficheId: ficheDechets, secteurs: ['dechets'], origine: 'manuelle' },
+      {
+        ficheId: ficheDechetsEtEau,
+        secteurs: ['dechets', 'eau'],
+        origine: 'automatique',
+      },
+      {
+        ficheId: ficheAgriculture,
+        secteurs: ['agriculture'],
+        origine: 'manuelle',
+      },
+      { ficheId: ficheNonAttribuable, secteurs: [], origine: 'automatique' },
+    ]);
+
+    const listIds = async (filters: ListFichesRequestFilters) => {
+      const { data } = await caller.plans.fiches.listFiches({
+        collectiviteId: testCollectiviteId,
+        filters: { planActionIds: [plan.id], ...filters },
+      });
+      return data.map((fiche) => fiche.id).sort();
+    };
+
+    expect(await listIds({ secteursReglementaires: ['dechets'] })).toEqual(
+      [ficheDechets, ficheDechetsEtEau].sort()
+    );
+    // plusieurs secteurs : OU
+    expect(
+      await listIds({ secteursReglementaires: ['eau', 'agriculture'] })
+    ).toEqual([ficheDechetsEtEau, ficheAgriculture].sort());
+    // tableau vide : pas de filtre
+    expect(await listIds({ secteursReglementaires: [] })).toHaveLength(5);
+    // secteur porté par aucune fiche : aucun résultat
+    expect(
+      await listIds({ secteursReglementaires: ['transport_routier'] })
+    ).toEqual([]);
   });
 
   test('Fetch avec noPlan false et planActionIds ne retourne que les fiches du plan sélectionné', async () => {

@@ -574,10 +574,8 @@ describe('buildColumns', () => {
     });
 
     it("affiche le niveau d'exposition sauf l'exposition faible", () => {
-      expect(getValue('Adaptation', sousMesureForte)).toBe('Exposition forte');
-      expect(getValue('Adaptation', sousMesurePartielle)).toBe(
-        'Exposition partielle'
-      );
+      expect(getValue('Adaptation', sousMesureForte)).toBe('Enjeu fort');
+      expect(getValue('Adaptation', sousMesurePartielle)).toBe('Enjeu partiel');
       expect(getValue('Adaptation', sousMesureFaible)).toBeUndefined();
       expect(getValue('Adaptation', mesure)).toBeUndefined();
     });
