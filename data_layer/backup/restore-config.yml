@@ -294,6 +294,7 @@ excluded_tables:
   - utilisateur_identite_oidc               # identités de connexion
   - utilisateur_identite_oidc_invitation    # jetons d'invitation
   - utilisateur.export_connect              # synchronisation avec le CRM
+  - utilisateur.user_deletion_log           # journal des effacements de comptes, propre à la prod
   - webhooks.webhook_configuration          # secrets des webhooks
   - webhooks.webhook_message                # file d'envoi des webhooks
 
