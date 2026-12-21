@@ -391,6 +391,28 @@ describe('Se connecter en tant que', () => {
     expect(openSessions).toEqual([{ targetUserId: otherTarget.id }]);
   });
 
+  test("chaque session de connexion de l'admin a sa propre session « en tant que »", async () => {
+    const otherLogin = {
+      ...admin,
+      jwtPayload: { ...admin.jwtPayload, session_id: randomUUID() },
+    };
+    await start(admin, target.email);
+    await start(otherLogin, otherTarget.email);
+
+    expect(await resolveService.resolve(admin)).toMatchObject({
+      id: target.id,
+    });
+    expect(await resolveService.resolve(otherLogin)).toMatchObject({
+      id: otherTarget.id,
+    });
+
+    await callerFor(admin).users.impersonations.stop();
+    expect(await resolveService.resolve(admin)).toBe(admin);
+    expect(await resolveService.resolve(otherLogin)).toMatchObject({
+      id: otherTarget.id,
+    });
+  });
+
   test("quitter ferme la session même quand sa lecture n'a rien donné", async () => {
     await start(admin, target.email);
 

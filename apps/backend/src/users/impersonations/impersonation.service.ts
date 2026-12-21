@@ -77,12 +77,16 @@ export class ImpersonationService {
       { id: string; expiresAt: string },
       ImpersonationError
     >(async (tx) => {
+      // Une usurpation par session de connexion, comme le veut l'index unique
+      // `impersonation_session_active_idx` : il fait aussi échouer le second
+      // de deux démarrages concurrents.
       await tx
         .update(impersonationSessionTable)
         .set({ endedAt: sql`now()` })
         .where(
           and(
             eq(impersonationSessionTable.adminUserId, user.id),
+            eq(impersonationSessionTable.adminSessionId, adminSessionId),
             isNull(impersonationSessionTable.endedAt)
           )
         );
