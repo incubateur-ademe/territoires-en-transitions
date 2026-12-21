@@ -40,6 +40,7 @@ describe('listAllowedBackofficeTools', () => {
       'banniere',
       'actions-de-reference',
       'labellisations',
+      'se-connecter-en-tant-que',
     ]);
   });
 
@@ -67,6 +68,7 @@ describe('listAllowedBackofficeTools', () => {
       'ajouter-collectivite',
       'banniere',
       'labellisations',
+      'se-connecter-en-tant-que',
     ]);
   });
 
@@ -95,6 +97,18 @@ describe('isBackofficeToolAllowed', () => {
 
   it('ouvre la bannière au super admin', () => {
     expect(isBackofficeToolAllowed(superAdmin, 'banniere')).toBe(true);
+  });
+
+  it('réserve « se connecter en tant que » au mode super-admin, pas au rôle support seul', () => {
+    expect(
+      isBackofficeToolAllowed(superAdmin, 'se-connecter-en-tant-que')
+    ).toBe(true);
+    expect(
+      isBackofficeToolAllowed(
+        toUser([PlatformRole.SUPPORT]),
+        'se-connecter-en-tant-que'
+      )
+    ).toBe(false);
   });
 
   it("n'ouvre aucun outil sans compte", () => {

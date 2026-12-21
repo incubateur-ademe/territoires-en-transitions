@@ -3,6 +3,7 @@ import {
   bannerInfoUrl,
   importerPlanUrl,
   labellisationsAdminUrl,
+  seConnecterEnTantQueUrl,
   makeCollectiviteActionsDeReferenceUrl,
   makeCollectiviteAffichageReferentielsUrl,
   makeCollectiviteModifierUrl,
@@ -23,7 +24,8 @@ export type BackofficeToolId =
   | 'affichage-referentiels'
   | 'banniere'
   | 'actions-de-reference'
-  | 'labellisations';
+  | 'labellisations'
+  | 'se-connecter-en-tant-que';
 
 export type BackofficeTool = {
   id: BackofficeToolId;
@@ -112,6 +114,14 @@ const backofficeTools: (
     icon: 'award-line',
     href: labellisationsAdminUrl,
     permission: 'labellisations.admin',
+  },
+  {
+    id: 'se-connecter-en-tant-que',
+    label: appLabels.enTantQueTitre,
+    description: appLabels.enTantQueDescription,
+    icon: 'user-shared-line',
+    href: seConnecterEnTantQueUrl,
+    permission: 'users.impersonations.start',
   },
 ];
 
