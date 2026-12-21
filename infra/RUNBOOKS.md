@@ -3,6 +3,7 @@
 Procédures ponctuelles, sorties du [README](README.md) pour qu'il reste lisible.
 
 - [Restauration complète de la base et bascule](#restauration-complète-de-la-base-et-bascule)
+- [Retrait du bucket Électrification](#retrait-du-bucket-électrification)
 - [Lock Terraform fantôme](#lock-terraform-fantôme)
 
 ## Restauration complète de la base et bascule
@@ -136,6 +137,206 @@ Les objets supprimés entre-temps restent dans le bucket Scaleway, orphelins et 
 conséquence. Ils faussent aussi le contrôle final : `rclone size` doit compter **au moins**
 autant d'objets que `select count(*) from storage.objects`. Sinon, relancer la boucle de
 la passe 2 (`copyto` saute les objets déjà identiques).
+
+## Retrait du bucket Électrification
+
+Intervention unique après [#6207](https://github.com/incubateur-ademe/territoires-en-transitions/pull/6207).
+Le bucket privé Supabase `plans-electrification-data` peut laisser des métadonnées
+d'audit dans les exports et des fichiers dans les buckets Scaleway partagés.
+**Inventorier les deux environnements avant toute suppression**, même si l'un des
+buckets logiques a déjà disparu. Ne publier ni clés, ni exports, ni sorties brutes.
+
+### Préparer la fenêtre
+
+- Vérifier le déploiement du backend et des workers sur les deux cibles et le
+  dernier backup de prod. Un dump PostgreSQL ne sauvegarde pas les fichiers.
+  Tester les accès aux terminaux Coolify et aux deux buckets avant le gel.
+- Geler les publications et les nouveaux imports Électrification. Attendre la fin
+  des imports existants, y compris ceux en attente d'une réponse.
+- Intervenir entre deux [cycles de sauvegarde et de restauration](README.md#backups-de-la-bdd-de-prod).
+  Bloquer les resets et les restaurations de l'ancien export (préprod, previews,
+  stats). Garder la tâche `backup-and-export-prod-anon` active pour les backups
+  de prod. Si elle démarre pendant le retrait, écarter son export et refaire un
+  cycle complet après le nettoyage.
+
+### 1. Inventorier dans chaque backend
+
+Dans `/app` du conteneur **backend**, exécuter ce bloc avec `preprod`, puis
+`prod` dans le conteneur de prod. Sans confirmation, il ne fait que lire.
+Conserver les résultats localement pour les rapprocher de Scaleway.
+
+```sh
+node --input-type=module - preprod <<'JS'
+import { createHash } from 'node:crypto';
+import pg from 'pg';
+import { createClient } from '@supabase/supabase-js';
+import { buildDatabaseSsl } from './dist/utils/database/build-database-ssl.js';
+
+const [target, confirmation, ...extra] = process.argv.slice(2);
+const { ENV_NAME, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_DATABASE_URL: url,
+  SUPABASE_DATABASE_SSL_ROOT_CERT: ca } = process.env;
+const bucket = 'plans-electrification-data';
+const host = target === 'prod' ? 'supabase-api' : 'supabase-api.preprod';
+if (!['preprod', 'prod'].includes(target) || ENV_NAME !== target || extra.length ||
+    SUPABASE_URL !== `https://${host}.territoiresentransitions.fr` || !url || !ca)
+  throw Error('Vérifier la cible et la configuration du backend');
+
+const db = new pg.Client({ connectionString: url, ssl: buildDatabaseSsl({ url, ca }) });
+await db.connect();
+try {
+  await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  // Échouer si une politique RLS risque de masquer des lignes.
+  await db.query('SET LOCAL row_security = off');
+  const { rows: [state] } = await db.query(`
+    SELECT EXISTS (SELECT FROM storage.buckets WHERE id = $1 OR name = $1) AS present,
+      EXISTS (SELECT FROM storage.buckets WHERE id = $1 AND name = $1 AND public IS FALSE) AS private,
+      EXISTS (SELECT FROM public.collectivite_bucket WHERE bucket_id = $1) AS linked,
+      EXISTS (SELECT FROM storage.s3_multipart_uploads WHERE bucket_id = $1) AS uploading,
+      EXISTS (SELECT FROM public.ai_plan_import_job WHERE options->>'profile' = 'annexe-3-electrification'
+              AND status IN ('pending', 'running', 'awaiting_answer')) AS importing,
+      (SELECT json_build_array(version, revision) FROM public.plan_programme_catalogue
+       WHERE reference_programme = 'electrification' AND active) AS catalogue,
+      (SELECT json_build_array(version, revision) FROM public.plan_programme_liste_laureats
+       WHERE reference_programme = 'electrification' AND active) AS laureats`, [bucket]);
+  const { rows } = await db.query(
+    'SELECT name, version FROM storage.objects WHERE bucket_id = $1 ORDER BY name', [bucket]);
+  await db.query('COMMIT');
+
+  console.log(target, bucket, state, rows.length, 'objets');
+  console.table(rows);
+  const expected = /^(catalogue|laureats)\/(active|versions\/[a-f0-9]{64})\.json$/;
+  if (state.linked || state.importing || state.uploading || !state.catalogue ||
+      (state.present ? !state.private : rows.length > 0) ||
+      rows.some(({ name, version }) => !expected.test(name) ||
+        (version !== null && !/^[a-zA-Z0-9_-]+$/.test(version))) ||
+      (!state.laureats && rows.some(({ name }) => name.startsWith('laureats/'))))
+    throw Error('Arrêt. Vérifier les contrôles ci-dessus avant de reprendre.');
+
+  if (!state.present) {
+    console.log('Bucket absent de Storage. Contrôler aussi Scaleway.');
+  } else {
+    const hash = createHash('sha256').update(JSON.stringify([target, bucket, state, rows])).digest('hex');
+    const action = state.laureats ? 'supprimer' : 'supprimer-sans-laureats';
+    if (!confirmation) {
+      console.log('Inventaire seul. Empreinte', hash);
+    } else {
+      if (confirmation !== `${action}-${target}-${hash}` || !SUPABASE_SERVICE_ROLE_KEY)
+        throw Error('Confirmation incorrecte, inventaire modifié ou clé Storage absente');
+      const { storage } = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+      for (let i = 0; i < rows.length; i += 1000) {
+        const names = rows.slice(i, i + 1000).map(row => row.name);
+        const { data, error } = await storage.from(bucket).remove(names);
+        if (error || data?.length !== names.length) throw Error("Suppression incomplète, refaire l'inventaire");
+      }
+      if ((await storage.deleteBucket(bucket)).error) throw Error('Retrait du bucket à vérifier');
+    }
+  }
+} finally {
+  await db.end();
+}
+JS
+```
+
+Exiger `linked`, `importing` et `uploading` à `false`. Si `present` vaut `true`,
+`private` doit aussi valoir `true`. En cas d'erreur, ne rien supprimer.
+`catalogue` et `laureats` indiquent la version active et sa révision, ou `null`.
+Contrôler les [exports des versions actives](../doc/development/publish-electrification-data.md#administration-et-restauration-par-cli)
+avec un compte `SUPER_ADMIN`. Vérifier le contenu et la version du catalogue,
+ainsi que la liste et ses dates si elle est active. Un échec de lecture ne prouve
+pas l'absence d'une publication.
+
+### 2. Rapprocher les fichiers et les métadonnées
+
+Sur le poste opérateur, sélectionner dans AWS CLI v2 le profil Scaleway du
+projet. En prod, la [bucket policy](README.md#buckets-de-tet-prod--une-bucket-policy-par-bucket)
+doit autoriser l'opérateur (`tet-admin`). Un 403, une erreur ou une liste
+partielle **bloque les deux retraits**. Ne pas utiliser les clés de l'application.
+
+| Cible | Projet | Bucket partagé | Préfixe exact |
+| --- | --- | --- | --- |
+| `preprod` | `tet` | `tet-preprod-storage` | `tet-preprod/plans-electrification-data/` |
+| `prod` | `tet-prod` | `tet-prod-storage` | `tet-prod/plans-electrification-data/` |
+
+Exécuter pour chaque cible en adaptant `target`. Garder la pagination automatique.
+Les quatre résultats donnent le statut du versioning, les clés visibles, les
+versions et marqueurs, puis les uploads multipart en cours.
+
+```sh
+(
+  set -eu
+  target=preprod
+  case "$target" in preprod|prod) ;; *) exit 1 ;; esac
+  prefix="tet-$target/plans-electrification-data/"
+  tet_inventory() {
+    aws --region fr-par --endpoint-url https://s3.fr-par.scw.cloud --output json \
+      --no-cli-pager s3api "$@" --bucket "tet-$target-storage"
+  }
+  tet_inventory get-bucket-versioning --query '[Status]'
+  tet_inventory list-objects-v2 --prefix "$prefix" --query 'Contents[].Key || `[]`'
+  tet_inventory list-object-versions --prefix "$prefix" \
+    --query '{versions: Versions[].[Key, VersionId, IsLatest] || `[]`, marqueurs: DeleteMarkers[].[Key, VersionId] || `[]`}'
+  tet_inventory list-multipart-uploads --prefix "$prefix" --query 'Uploads[].Key || `[]`'
+)
+```
+
+- Pour chaque ligne Storage, chercher `<préfixe><name>/<version>` (omettre
+  `/<version>` si `version` est nulle). Si la ligne a une version, Storage API
+  cible aussi la même clé suffixée par `.info` lors de la suppression. Rattacher
+  chaque suffixe à une clé identifiée dans l'inventaire initial.
+- Le `VersionId` S3 identifie une version physique de la clé. La [configuration
+  de prod](modules/bucket/main.tf) active le versioning. Avec `Enabled` ou
+  `Suspended`, un marqueur peut masquer des versions encore présentes.
+- Une restauration en préprod peut laisser des lignes sans fichier. Faire
+  confirmer chaque écart par l'équipe infra, y compris les fichiers sans ligne.
+  Arrêter en cas d'upload en cours, de chemin inconnu ou d'écart inexpliqué.
+  Seuls `catalogue/` et `laureats/` avec `active.json` ou
+  `versions/<64 caractères hexadécimaux minuscules>.json` sont attendus.
+
+**Si la liste des lauréats manque sur au moins une cible, arrêter.** La seule
+exception exige l'accord explicite du responsable pour différer la publication
+et l'absence de toute trace `laureats/` dans les deux inventaires Storage et
+les deux préfixes Scaleway, versions et marqueurs compris. Ne pas créer de liste
+vide. Cette exception ne rétablit pas l'accès des lauréats.
+
+### 3. Retirer le bucket logique, puis les reliquats
+
+Faire valider l'abandon définitif des anciennes versions sur la base des quatre
+inventaires. Le script ne vérifie pas Scaleway ni l'autre environnement.
+Traiter la préprod jusqu'au contrôle final, puis la prod. En cas d'échec ou de
+changement imprévu, arrêter et refaire les inventaires avant toute reprise.
+Après un retrait partiel, garder les restaurations bloquées.
+
+1. Refaire les lectures juste avant le retrait. Si le bucket logique est présent,
+   relancer le bloc de l'étape 1 en ajoutant **un seul argument** après la cible,
+   avant `<<'JS'`. Remplacer `<cible>` et `<empreinte>` par les valeurs de cette
+   cible. Utiliser `supprimer-<cible>-<empreinte>` avec deux publications actives,
+   ou `supprimer-sans-laureats-<cible>-<empreinte>` uniquement pour l'exception
+   validée sur une cible sans liste active. Le bloc utilise l'[API Storage](https://supabase.com/docs/guides/storage/management/delete-objects).
+   Ne jamais modifier les tables `storage` en SQL.
+2. Relancer sans confirmation. Exiger `Bucket absent de Storage`, zéro objet et
+   des publications inchangées. Refaire l'étape 2 même si le bucket était déjà absent.
+3. Faire valider chaque reliquat avant sa suppression irréversible. Ne jamais
+   vider le bucket partagé ni lancer de suppression récursive. Sur un bucket
+   versionné ou suspendu, suivre la [procédure Scaleway](https://www.scaleway.com/en/docs/object-storage/troubleshooting/deletion-and-billing/)
+   avec `s3api delete-object`, le même endpoint, le même bucket, la clé complète
+   (`--key`) et le `VersionId` exact (`--version-id`) de chaque version validée.
+   Supprimer les anciennes versions avant la courante. Ne retirer les marqueurs
+   qu'après avoir vérifié qu'aucune version de la clé ne peut réapparaître.
+   Sur un bucket jamais versionné (`[null]`), supprimer uniquement la clé exacte
+   validée, sans `--version-id`.
+4. Rejouer l'étape 2. Exiger zéro objet, zéro version, zéro marqueur et zéro
+   upload sur le préfixe. Vérifier de nouveau les exports actifs.
+
+### 4. Reprendre les restaurations
+
+Une fois les deux retraits vérifiés, attendre ou lancer dans `db-backup` de
+prod `tet-db backup-and-export-prod-anon`. Vérifier le succès du dump **pris
+après le retrait** et de son export `tet-prod-anon/prod-anon.dump`. Autoriser
+les [restaurations](README.md#backups-de-la-bdd-de-prod) depuis ce nouvel export
+uniquement. Après `tet-db restore-prod-anon` en préprod, refaire les étapes 1
+et 2 en lecture seule et comparer les publications à celles de prod.
+Vérifier que le bucket reste absent et le préfixe vide. Lever le gel et
+consigner les résultats et les horaires sans données sensibles.
 
 ## Montée de version de Storage API
 
