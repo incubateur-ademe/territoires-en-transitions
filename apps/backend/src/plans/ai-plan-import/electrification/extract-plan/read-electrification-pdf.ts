@@ -20,7 +20,7 @@ import { ElectrificationDocumentRules } from './electrification-document.rules';
 import { linesFromPositionedItems } from '../../pipeline/read-document/reconstruct-page-lines';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 
-// Le délai englobe les éventuelles relances du fournisseur.
+// Deux délais successifs de même durée, d'abord la file puis l'appel et ses relances.
 const LAYOUT_TIMEOUT_MS = 60_000;
 const { sousActions } = electrificationFichesDocument;
 const sousActionsHeading = DocumentLabels.normalize(sousActions.heading);
@@ -70,22 +70,38 @@ export class ReadElectrificationPdf {
   }): Promise<
     Result<{ document: ReadDocument; tokens: TokenUsage }, ImportIssue[]>
   > {
-    // Un OCR partiel ne doit pas produire un plan incomplet.
-    if (
-      document.ocrFailures.length ||
-      document.pages.some((page) => page.source === 'empty')
-    )
-      return failure([Errors.issue('INCOMPLETE_ELECTRIFICATION_PDF')]);
-    const pages = document.pages.map((page) => {
-      const fragments = this.pageFragments(page, document.pages.length);
-      const rows =
-        page.source === 'ocr'
-          ? this.ocrRows(page, fragments)
-          : readGridRows(page.cellRectangles ?? [], fragments)?.map(
-              (row) => row.cells
-            );
-      return { page, fragments, rows: rows ?? [] };
-    });
+    if (document.ocrFailures.length)
+      return failure([
+        Errors.fromDocument({
+          kind: 'ocr_failed',
+          failedPages: document.ocrFailures.map(({ pageIndex }) => pageIndex),
+          reasons: document.ocrFailures.map(({ reason }) => reason),
+        }),
+      ]);
+    const unreadable = document.pages.filter(
+      (page) => page.source === 'empty' && !page.isBlank
+    );
+    if (unreadable.length)
+      return failure(
+        unreadable.map((page) =>
+          Errors.issue(
+            'INCOMPLETE_ELECTRIFICATION_PDF',
+            `Page ${page.index + 1}`
+          )
+        )
+      );
+    const pages = document.pages
+      .filter((page) => !page.isBlank)
+      .map((page) => {
+        const fragments = this.pageFragments(page, document.pages.length);
+        const rows =
+          page.source === 'ocr'
+            ? this.ocrRows(page, fragments)
+            : readGridRows(page.cellRectangles ?? [], fragments)?.map(
+                (row) => row.cells
+              );
+        return { page, fragments, rows: rows ?? [] };
+      });
     const empty = pages.find(({ fragments }) => !fragments.length);
     if (empty)
       return failure([
@@ -100,12 +116,22 @@ export class ReadElectrificationPdf {
     const blocks: DocumentBlock[] = [];
     let inFiches = false;
     const tokens: TokenUsage[] = [];
-    const timeout = AbortSignal.timeout(LAYOUT_TIMEOUT_MS);
-    for (let i = 0; i < pages.length; i++) {
+    // La convention peut précéder l'annexe de plusieurs pages. Ne les
+    // écarter que si le premier titre identifiable ouvre explicitement A.
+    let start = 0;
+    for (const [index, { fragments }] of pages.entries()) {
+      const heading = fragments
+        .map(({ text }) => ElectrificationDocumentRules.section(text))
+        .find(Boolean);
+      if (!heading) continue;
+      if (heading.explicit && heading.name === 'A') start = index;
+      break;
+    }
+    for (const part of pages.slice(start)) {
       signal?.throwIfAborted();
-      const { page, fragments } = pages[i];
+      const { page, fragments } = part;
       const previous = blocks.at(-1);
-      const layout = this.readLayout(pages[i], previous);
+      const layout = this.readLayout(part, previous);
       let joined;
       if (layout) {
         const result = this.buildBlocks(layout, fragments, new Set());
@@ -119,17 +145,8 @@ export class ReadElectrificationPdf {
         joined = this.joinPage(previous, inFiches, result.data);
       }
       if (!joined || joined.ambiguous) {
-        // Une fiche peut franchir un saut de page. Garder ensemble deux
-        // pages incertaines consécutives, sans renvoyer les pages déjà lues.
-        const group = [pages[i]];
-        if (pages[i + 1] && !this.readLayout(pages[i + 1]))
-          group.push(pages[++i]);
-        const reconstructed = await this.reconstruct(
-          group,
-          llm,
-          timeout,
-          signal
-        );
+        // Raccorder les tableaux ensuite, comme pour les pages lues localement.
+        const reconstructed = await this.reconstruct(part, llm, signal);
         if (!reconstructed.success) return reconstructed;
         tokens.push(reconstructed.data.tokens);
         joined = this.joinPage(previous, inFiches, reconstructed.data.blocks);
@@ -137,6 +154,14 @@ export class ReadElectrificationPdf {
       if (joined.continued) blocks.pop();
       blocks.push(...joined.blocks);
       inFiches = joined.inFiches;
+      if (
+        joined.blocks.some((block) => {
+          if (block.type !== 'paragraph') return false;
+          const section = ElectrificationDocumentRules.section(block.text);
+          return section?.explicit && section.name === 'excluded';
+        })
+      )
+        break;
     }
 
     // Numéroter les cellules seulement après le raccordement des pages.
@@ -317,34 +342,33 @@ export class ReadElectrificationPdf {
   }
 
   private static async reconstruct(
-    group: { page: DocumentPage; fragments: DocumentTableCell[] }[],
+    { page, fragments }: { page: DocumentPage; fragments: DocumentTableCell[] },
     llm: Pick<LlmService, 'generateStructured'>,
-    timeout: AbortSignal,
     signal?: AbortSignal
   ): Promise<
     Result<{ blocks: DocumentBlock[]; tokens: TokenUsage }, ImportIssue[]>
   > {
-    const { page } = group[0];
-    const location =
-      group.length === 1
-        ? `Page ${page.index + 1}`
-        : `Pages ${page.index + 1} à ${page.index + 2}`;
-    const merged = group.flatMap((part) => part.fragments);
+    const location = `Page ${page.index + 1}`;
+    const controller = new AbortController();
+    const timeout = controller.signal;
+    const timer = setTimeout(() => controller.abort(), LAYOUT_TIMEOUT_MS);
     try {
-      timeout.throwIfAborted();
       const completion = await llm.generateStructured({
         schema: layoutSchema,
         systemInstruction,
         prompt: JSON.stringify({
-          fragments: merged.map((cell, id) => ({
+          fragments: fragments.map(({ text, location, links }, id) => ({
             id,
-            text: cell.text,
-            ...cell.location,
-            hasLink: cell.links.length > 0,
+            text,
+            rect: location.rect?.map(Math.round),
+            lineIndex: location.rect ? undefined : location.lineIndex,
+            col: location.col,
+            hasLink: links.length > 0 || undefined,
           })),
         }),
         temperature: 0,
         reasoningEffort: 'low',
+        onFirstAttempt: () => timer.refresh(),
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       });
       signal?.throwIfAborted();
@@ -360,12 +384,8 @@ export class ReadElectrificationPdf {
         ]);
       const result = this.buildBlocks(
         completion.data.data,
-        merged,
-        new Set(
-          group
-            .filter((part) => part.page.source === 'ocr')
-            .map((part) => part.page.index)
-        )
+        fragments,
+        page.source === 'ocr' ? new Set([page.index]) : new Set()
       );
       return result.success
         ? success({ blocks: result.data, tokens: completion.data.tokens })
@@ -375,6 +395,8 @@ export class ReadElectrificationPdf {
       return failure([
         Errors.issue('ELECTRIFICATION_PDF_LAYOUT_TIMEOUT', location),
       ]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 

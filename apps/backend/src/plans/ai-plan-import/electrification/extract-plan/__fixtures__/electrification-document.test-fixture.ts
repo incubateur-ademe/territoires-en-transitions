@@ -141,7 +141,7 @@ export function buildElectrificationPdfFixture(
         if (index < 0) throw new Error(`Fragment de test absent : ${text}`);
         return [available.splice(index, 1)[0].id];
       };
-      if (layout === 'mixte') {
+      if (fragments[0]?.text === 'Indicateurs de suivi') {
         return {
           blocks: [
             {
@@ -154,7 +154,13 @@ export function buildElectrificationPdfFixture(
       return {
         blocks: sections.flatMap((section) => [
           { type: 'paragraph', fragments: ids(section.heading) },
-          { type: 'table', rows: section.rows.map((row) => row.map(ids)) },
+          {
+            type: 'table',
+            rows: (section === sections[1]
+              ? section.rows.slice(0, -3)
+              : section.rows
+            ).map((row) => row.map(ids)),
+          },
         ]),
       };
     },

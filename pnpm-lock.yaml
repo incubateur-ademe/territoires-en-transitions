@@ -617,8 +617,8 @@ importers:
         specifier: 4.3.1
         version: 4.3.1
       unpdf:
-        specifier: ^1.8.1
-        version: 1.8.1(@napi-rs/canvas@0.1.98)
+        specifier: ^3.1.0
+        version: 3.1.0(@napi-rs/canvas@0.1.98)(pdfjs-dist@6.2.108)
       use-debounce:
         specifier: 10.0.6
         version: 10.0.6(react@19.3.1)
@@ -13917,13 +13917,15 @@ packages:
     resolution: {integrity: sha512-gptHNQghINnc/vTGIk0SOFGFNXw7JVrlRUtConJRlvaw6DuX0wO5Jeko9sWrMBhh+PsYAZ7oXAiOnf/UKogyiw==}
     engines: {node: '>= 10.0.0'}
 
-  unpdf@1.8.1:
-    resolution: {integrity: sha512-xkURhy2SoGpOIH0a1gLHNkASPIQYonadDJs2AQwPEfUakafeD9EA1WTWWsaR++gfTCXJpV27W7tU1nXuk82UKQ==}
-    engines: {node: '>=22'}
+  unpdf@3.1.0:
+    resolution: {integrity: sha512-QR8UEfSvfKoj6dJ94p9Ao91ozcyGQlUHwYs3/ev0fYXW++WMBo7KFQYQ9VAvnDzbx+WHeaf/ZsacUaUqnWfhYg==}
     peerDependencies:
       '@napi-rs/canvas': ^0.1.69 || ^1.0.0
+      pdfjs-dist: '*'
     peerDependenciesMeta:
       '@napi-rs/canvas':
+        optional: true
+      pdfjs-dist:
         optional: true
 
   unpipe@1.0.0:
@@ -29370,9 +29372,10 @@ snapshots:
 
   universalify@2.0.1: {}
 
-  unpdf@1.8.1(@napi-rs/canvas@0.1.98):
+  unpdf@3.1.0(@napi-rs/canvas@0.1.98)(pdfjs-dist@6.2.108):
     optionalDependencies:
       '@napi-rs/canvas': 0.1.98
+      pdfjs-dist: 6.2.108
 
   unpipe@1.0.0: {}
 

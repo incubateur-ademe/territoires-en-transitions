@@ -128,7 +128,7 @@ describe('Évaluation CLI par profil', () => {
       if (kind === 'échec OCR') {
         repository.capabilities.ocr = true;
         const jpeg = await sharp({
-          create: { width: 10, height: 10, channels: 3, background: 'white' },
+          create: { width: 10, height: 10, channels: 3, background: 'black' },
         })
           .jpeg()
           .toBuffer();
@@ -153,7 +153,7 @@ describe('Évaluation CLI par profil', () => {
               },
             })
           )
-          .mockResolvedValueOnce(failure({ kind: 'truncated' }));
+          .mockResolvedValue(failure({ kind: 'truncated' }));
       } else {
         vi.spyOn(repository, 'complete').mockImplementation(async (request) =>
           success({
@@ -190,13 +190,13 @@ describe('Évaluation CLI par profil', () => {
         referencesResolved: false,
         stage: kind === 'échec OCR' ? 'document' : 'extraction',
         status: kind === 'échec OCR' ? 'failed' : 'done',
-        metrics: { calls: kind === 'docx' ? 0 : kind === 'pdf' ? 1 : 2 },
+        metrics: { calls: kind === 'docx' ? 0 : kind === 'pdf' ? 2 : 3 },
       });
       if (kind === 'échec OCR') {
         expect(report).toMatchObject({
           checkpoint: null,
           report: { issues: [{ code: 'ELECTRIFICATION_DOCUMENT_OCR_FAILED' }] },
-          metrics: { failedCalls: 1, tokens: { totalTokens: 15 } },
+          metrics: { failedCalls: 2, tokens: { totalTokens: 15 } },
         });
       } else {
         expect(report.checkpoint).toMatchObject({
@@ -682,40 +682,37 @@ describe(
           kind !== 'scan'
             ? pdf.buffer
             : buildTestPdf([
+                { kind: 'text', blocks: [] },
+                // Carré synthétique en CCITT groupe 4. Sans décodeur, la page semble blanche.
                 {
-                  kind: 'image',
-                  width: 10,
-                  height: 10,
-                  jpeg: await sharp({
-                    create: {
-                      width: 10,
-                      height: 10,
-                      channels: 3,
-                      background: 'white',
-                    },
-                  })
-                    .jpeg()
-                    .toBuffer(),
+                  kind: 'ccitt',
+                  width: 32,
+                  height: 32,
+                  data: Buffer.from(
+                    '26a0d5fffc8b57ffffffffffffffe3fffc004004',
+                    'hex'
+                  ),
                 },
               ]);
-        const complete = vi
-          .mocked(llm.complete)
-          .mockImplementation(async (request) =>
-            success({
-              completed: true,
-              text: request.images?.length
-                ? `${pdf.transcription}\n1/1`
-                : JSON.stringify(
-                    pdf.layout(JSON.parse(request.prompt).fragments)
-                  ),
-              usage: {
-                ...emptyTokenUsage(),
-                promptTokens: 10,
-                candidatesTokens: 2,
-                totalTokens: 12,
-              },
-            })
-          );
+        const complete = vi.mocked(llm.complete);
+        if (kind === 'scan')
+          complete.mockResolvedValueOnce(failure({ kind: 'truncated' }));
+        complete.mockImplementation(async (request) =>
+          success({
+            completed: true,
+            text: request.images?.length
+              ? `${pdf.transcription}\n2/2`
+              : JSON.stringify(
+                  pdf.layout(JSON.parse(request.prompt).fragments)
+                ),
+            usage: {
+              ...emptyTokenUsage(),
+              promptTokens: 10,
+              candidatesTokens: 2,
+              totalTokens: 12,
+            },
+          })
+        );
         if (kind === 'texte')
           vi.spyOn(repository, 'markDone').mockResolvedValueOnce(
             failure(AiPlanImportErrorEnum.UPDATE_JOB_ERROR)
@@ -736,7 +733,7 @@ describe(
           const job = await readJob(jobId);
           expect(job.checkpoint).toMatchObject({
             documentKind: 'pdf',
-            tokens: { totalTokens: 12 },
+            tokens: { totalTokens: 24 },
             response: {
               fiches: [
                 expect.objectContaining({
@@ -825,11 +822,12 @@ describe(
             ])
           );
         }
+        const calls = { grille: 0, mixte: 1, texte: 2, scan: 2 }[kind];
         expect((await readJob(jobId)).stats).toMatchObject({
           document: { kind: 'pdf', ocrPages: kind === 'scan' ? 1 : 0 },
-          llm: { calls: kind === 'grille' ? 0 : 1 },
+          llm: { calls },
         });
-        expect(complete).toHaveBeenCalledTimes(kind === 'grille' ? 0 : 1);
+        expect(complete).toHaveBeenCalledTimes(calls);
         if (kind === 'grille') {
           const suite = fiches.find(
             (fiche) => fiche.titre === 'Suite sur la même page'
@@ -864,9 +862,7 @@ describe(
           ]);
         if (kind === 'mixte') {
           const { fragments } = JSON.parse(complete.mock.calls[0][0].prompt);
-          expect(
-            fragments.every((f: { pageIndex: number }) => f.pageIndex === 1)
-          ).toBe(true);
+          expect(fragments[0].text).toBe('Indicateurs de suivi');
         }
         if (!existing) {
           const indicateurs = await db.db
@@ -894,7 +890,7 @@ describe(
           failure({ kind: 'truncated' })
         );
         const jpeg = await sharp({
-          create: { width: 10, height: 10, channels: 3, background: 'white' },
+          create: { width: 10, height: 10, channels: 3, background: 'black' },
         })
           .jpeg()
           .toBuffer();
@@ -930,7 +926,7 @@ describe(
         expect(await readAxes()).toEqual([]);
         expect(await readFiches()).toEqual([]);
         expect(llm.complete).toHaveBeenCalledTimes(
-          kind === 'ocr_failed' ? 1 : 0
+          kind === 'ocr_failed' ? 2 : 0
         );
       }
     );

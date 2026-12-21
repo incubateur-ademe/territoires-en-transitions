@@ -212,9 +212,15 @@ flowchart LR
   pdf.js les a lues. Un délai dépassé ou une réponse tronquée vient de la page,
   le modèle bouclant sur une photo : il ne compte pas, sans remettre le compte
   à zéro.
-- La réponse de l'OCR est plafonnée à 3 500 tokens par page, au-delà desquels
-  le modèle répète en boucle ce qu'il voit sur une photo. Une page presque
-  vide d'un document qui a du texte a 30 secondes pour être transcrite, une
+- Une page sans texte ni lien dont le rendu est blanc est dispensée d'OCR.
+  Elle ne compte pas comme illisible. Le rapport donne les numéros des pages
+  en échec, y compris après une reprise. Le générique et le PCAET signalent
+  les échecs partiels tolérés. Électrification exige la lecture de toutes
+  les pages utiles du canevas.
+  Une transcription tronquée à 3 500 tokens a droit à une seule relance à
+  7 000 tokens dans le délai de la page. Si elle reste tronquée, le lecteur
+  écarte la transcription partielle et applique les mêmes seuils d'échec.
+  Une page presque vide d'un document qui a du texte a 30 secondes, une
   page d'un scan intégral 90 secondes. Le délai dépassé annule l'appel et ses
   relances, qui libèrent leur place auprès du modèle.
 - Gemini n'a pas d'OCR branché : un scan intégral y aboutit à « document sans

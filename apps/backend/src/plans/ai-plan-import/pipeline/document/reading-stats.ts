@@ -34,8 +34,8 @@ export const isGarbledText = (text: string): boolean => {
 };
 
 /**
- * Les pages sans texte exploitable : vides, en échec d'OCR ou brouillées. Un
- * onglet de tableur court n'est pas illisible : rien à compter.
+ * Les pages sans texte exploitable : vides sans confirmation du rendu,
+ * en échec d'OCR ou brouillées. Les tableurs ne sont pas concernés.
  */
 export const measureReadingStats = (
   document: ReadDocument
@@ -51,8 +51,7 @@ export const measureReadingStats = (
     unreadablePages: document.pages.filter(
       (page) =>
         failed.has(page.index) ||
-        page.source === 'empty' ||
-        isGarbledText(page.text)
+        (!page.isBlank && (page.source === 'empty' || isGarbledText(page.text)))
     ).length,
   };
 };

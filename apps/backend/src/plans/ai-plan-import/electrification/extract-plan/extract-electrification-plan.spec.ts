@@ -5,6 +5,7 @@ import { LlmService } from '@tet/backend/utils/llm/llm.service';
 import { FakeLlmRepository } from '@tet/backend/utils/llm/repositories/fake/fake-llm.repository';
 import { emptyTokenUsage } from '@tet/backend/utils/llm/token-usage';
 import { success } from '@tet/backend/utils/result.type';
+import { sleep } from '@tet/backend/utils/sleep.utils';
 import { readDocument } from '../../pipeline/read-document/read-document';
 import {
   buildElectrificationDocument,
@@ -22,13 +23,17 @@ import { DocumentLinksRules } from '../../pipeline/document/document-links.rules
 
 async function readPdf(document: ReadDocument, blocks: unknown[]) {
   const repository = new FakeLlmRepository();
-  const complete = vi.spyOn(repository, 'complete').mockResolvedValue(
-    success({
-      completed: true,
-      text: JSON.stringify({ blocks }),
-      usage: emptyTokenUsage(),
-    })
-  );
+  const complete = vi
+    .spyOn(repository, 'complete')
+    .mockImplementation(async () =>
+      success({
+        completed: true,
+        text: JSON.stringify({
+          blocks: Array.isArray(blocks[0]) ? blocks.shift() : blocks,
+        }),
+        usage: emptyTokenUsage(),
+      })
+    );
   const result = await ReadElectrificationPdf.run({
     document,
     llm: new LlmService(repository),
@@ -57,6 +62,56 @@ function ocrPage(pageIndex: number, rows: string[][]) {
 }
 
 describe('ExtractElectrificationPlan', () => {
+  it.each([
+    { waitMs: 40_000, readMs: 40_000, succeeds: true, calls: 2 },
+    { waitMs: 61_000, readMs: 0, succeeds: false, calls: 1 },
+    { waitMs: 0, readMs: 61_000, succeeds: false, calls: 2 },
+  ])(
+    'borne séparément la file ($waitMs ms) et la reconstruction PDF ($readMs ms)',
+    async ({ waitMs, readMs, succeeds, calls }) => {
+      vi.useFakeTimers();
+      try {
+        const repository = Object.assign(new FakeLlmRepository(), {
+          maxConcurrentCalls: 1,
+        });
+        const complete = vi
+          .spyOn(repository, 'complete')
+          .mockImplementation(async ({ prompt, signal }) => {
+            await sleep(prompt === 'autre import' ? waitMs : readMs, signal);
+            return success({
+              completed: true,
+              text: JSON.stringify({
+                blocks: [{ type: 'paragraph', fragments: [0] }],
+              }),
+              usage: emptyTokenUsage(),
+            });
+          });
+        const llm = new LlmService(repository);
+        const other = llm.generateText({ prompt: 'autre import' });
+        const reading = ReadElectrificationPdf.run({
+          document: buildDocument('pdf', [ocrPage(0, [['A. Engagements']])]),
+          llm,
+        });
+        await vi.advanceTimersByTimeAsync(waitMs + readMs + 1);
+        await other;
+        const result = await reading;
+        expect(complete).toHaveBeenCalledTimes(calls);
+        expect(result.success).toBe(succeeds);
+        if (!succeeds)
+          expect(result).toMatchObject({
+            error: [
+              {
+                code: 'ELECTRIFICATION_PDF_LAYOUT_TIMEOUT',
+                location: 'Page 1',
+              },
+            ],
+          });
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+  );
+
   it.each([
     ['A. Engagements', 'paragraph', 0],
     ['C. Exemples', 'paragraph', 0],
@@ -214,9 +269,9 @@ describe('ExtractElectrificationPlan', () => {
       const target =
         'https://app.territoiresentransitions.fr/collectivite/1/plans/fiches/123';
       const document = buildDocument('pdf', [
-        buildPage(0, [{ text: 'Fiche existante\nC. Exemples' }], {
+        buildPage(0, [{ text: 'Fiche existante\nB. Fiches' }], {
           source: 'ocr',
-          fragments: ['Fiche existante', 'C. Exemples'].map(
+          fragments: ['Fiche existante', 'B. Fiches'].map(
             (text, lineIndex) => ({
               text,
               links: [],
@@ -244,9 +299,11 @@ describe('ExtractElectrificationPlan', () => {
         }),
       ]);
       const { result } = await readPdf(document, [
-        { type: 'table', rows: [[moveToAnotherPage ? [0] : [0, 2]]] },
-        { type: 'paragraph', fragments: [1] },
-        { type: 'table', rows: [[[], moveToAnotherPage ? [3, 2] : [3]]] },
+        [
+          { type: 'table', rows: [[moveToAnotherPage ? [0] : [0, 2]]] },
+          { type: 'paragraph', fragments: [1] },
+        ],
+        [{ type: 'table', rows: [[[], [0]]] }],
       ]);
       if (moveToAnotherPage) {
         expect(result).toMatchObject({
@@ -363,9 +420,9 @@ describe('ExtractElectrificationPlan', () => {
         .spyOn(repository, 'complete')
         .mockImplementation(async (request) => {
           const layout = pdf.layout(JSON.parse(request.prompt).fragments);
-          const table = layout.blocks.at(-1);
+          const table = layout.blocks[1];
           assert(table?.rows);
-          const last = table.rows.at(-1);
+          const last = table.rows[0];
           assert(last);
           if (kind === 'omis') last[3] = [];
           if (kind === 'inventé') last[3] = [999999];
@@ -443,7 +500,13 @@ describe('ExtractElectrificationPlan', () => {
                 code: 'ELECTRIFICATION_PDF_PAGE_NUMBER_ONLY',
                 location: 'Page 2',
               }
-            : { code: 'INCOMPLETE_ELECTRIFICATION_PDF' },
+            : kind === 'échec OCR'
+            ? {
+                code: 'ELECTRIFICATION_DOCUMENT_OCR_FAILED',
+                kind: 'processing-error',
+                location: 'Page 2',
+              }
+            : { code: 'INCOMPLETE_ELECTRIFICATION_PDF', location: 'Page 2' },
         ],
       });
       expect(complete).not.toHaveBeenCalled();

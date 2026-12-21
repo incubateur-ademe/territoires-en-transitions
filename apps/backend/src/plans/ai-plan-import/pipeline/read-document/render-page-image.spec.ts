@@ -21,6 +21,20 @@ const scannedPageJpeg = () =>
     .toBuffer();
 
 describe('renderPageImage', () => {
+  it('conserve un trait court en marge même sur une page sans texte', async () => {
+    const jpeg = await sharp(
+      Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="849"><rect width="100%" height="100%" fill="white"/><rect x="4" y="200" width="2" height="7"/></svg>'
+      )
+    )
+      .jpeg()
+      .toBuffer();
+    const pdf = buildTestPdf([
+      { kind: 'image', jpeg, width: 600, height: 849 },
+    ]);
+    expect((await renderPageImage(new Uint8Array(pdf), 0)).isBlank).toBe(false);
+  });
+
   it('rend une page en JPEG, au plus 1 400 px de large', async () => {
     const pdf = buildTestPdf([
       {

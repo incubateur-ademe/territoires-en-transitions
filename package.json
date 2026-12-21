@@ -153,7 +153,7 @@
     "ts-pattern": "5.9.0",
     "tslib": "2.8.1",
     "tus-js-client": "4.3.1",
-    "unpdf": "^1.8.1",
+    "unpdf": "^3.1.0",
     "use-debounce": "10.0.6",
     "uuid": "11.1.1",
     "xlsx-template": "1.4.4",

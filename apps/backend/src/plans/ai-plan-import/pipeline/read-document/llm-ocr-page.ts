@@ -5,8 +5,8 @@ import { Result, success } from '@tet/backend/utils/result.type';
 import { OCR_PROMPT } from '../../prompts/ocr.prompt';
 import { PageImage } from './render-page-image';
 
-// Une page dense fait 1 500 à 2 500 tokens de texte. Au-delà, le modèle
-// répète en boucle ce qu'il voit sur une photo ou un intercalaire.
+// Une page ordinaire tient dans cette limite. Une seule relance pour les
+// tableaux denses, dans le délai de la page, limite les boucles sur une photo.
 const OCR_MAX_OUTPUT_TOKENS = 3_500;
 
 export type OcrPageFn = (
@@ -22,16 +22,25 @@ export const buildLlmOcrPage = (
     return undefined;
   }
   return async (image, signal) => {
-    const result = await llm.generateText({
-      tier: 'ocr',
-      prompt: generatePrompt(OCR_PROMPT, {}),
-      images: [
-        { mimeType: image.mimeType, base64: image.data.toString('base64') },
-      ],
-      temperature: 0,
-      maxOutputTokens: OCR_MAX_OUTPUT_TOKENS,
-      signal,
-    });
+    const transcribe = (maxOutputTokens: number) =>
+      llm.generateText({
+        tier: 'ocr',
+        prompt: generatePrompt(OCR_PROMPT, {}),
+        images: [
+          { mimeType: image.mimeType, base64: image.data.toString('base64') },
+        ],
+        temperature: 0,
+        maxOutputTokens,
+        signal,
+      });
+    let result = await transcribe(OCR_MAX_OUTPUT_TOKENS);
+    if (
+      !result.success &&
+      result.error.kind === 'truncated' &&
+      !signal?.aborted
+    ) {
+      result = await transcribe(2 * OCR_MAX_OUTPUT_TOKENS);
+    }
     return result.success ? success(result.data.text) : result;
   };
 };
