@@ -1,10 +1,10 @@
 'use client';
 
-import { homePath } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
+import { useQuery } from '@tanstack/react-query';
+import { useTRPC } from '@tet/api';
 import { UserWithRolesAndPermissions } from '@tet/domain/users';
 import { Alert, Button } from '@tet/ui';
-import { useEffect } from 'react';
 import { useStopImpersonation } from './data/use-impersonation';
 
 /**
@@ -16,19 +16,19 @@ export function ImpersonationAlert({
 }: {
   user: UserWithRolesAndPermissions;
 }) {
+  const trpc = useTRPC();
   const { mutate: stopImpersonation, isPending } = useStopImpersonation();
   const expiresAt = user.impersonation?.expiresAt;
 
-  // À l'expiration, le serveur rend son identité à l'admin : la page affichée
-  // ne doit pas continuer à se présenter comme celle de la cible.
-  useEffect(() => {
-    if (!expiresAt) return;
-    const timer = setTimeout(
-      () => window.location.assign(homePath),
-      Math.max(Date.parse(expiresAt) - Date.now(), 0)
-    );
-    return () => clearTimeout(timer);
-  }, [expiresAt]);
+  // Sans horloge locale, qui peut dériver : une fois la session finie, le
+  // backend refuse cette requête et la page est rechargée avec l'identité de
+  // l'admin (cf. `impersonationStateChangedLink`).
+  useQuery(
+    trpc.users.users.get.queryOptions(undefined, {
+      enabled: !!expiresAt,
+      refetchInterval: 60_000,
+    })
+  );
 
   if (!expiresAt) {
     return null;
