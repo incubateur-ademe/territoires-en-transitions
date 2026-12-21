@@ -60,6 +60,8 @@ export type DocumentPage = {
   source: 'text' | 'ocr' | 'empty';
   /** Caractères hors espaces : ce qui départage une page vide d'une page lue. */
   charCount: number;
+  /** Page sans texte dont le rendu a confirmé l'absence de contenu. */
+  isBlank?: boolean;
   /** Nom de la feuille pour un tableur. */
   label?: string;
   width?: number;

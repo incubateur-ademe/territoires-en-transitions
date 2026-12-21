@@ -32,7 +32,7 @@ describe('measureReadingStats', () => {
     });
   });
 
-  it('lit un diaporama à couverture et intercalaires courts : aucune page illisible', () => {
+  it('lit un diaporama avec couverture, intercalaires courts et pages blanches confirmées : aucune page illisible', () => {
     const fiche = (index: number) =>
       buildPage(index, [
         {
@@ -43,13 +43,13 @@ describe('measureReadingStats', () => {
     const document = buildDocument('pdf', [
       buildPage(0, [{ text: 'PLAN MOBILITÉ 2025' }]),
       buildPage(1, [{ text: 'AXE 1 : S’adapter aux enjeux du futur' }]),
-      fiche(2),
+      { ...buildPage(2, []), isBlank: true },
       fiche(3),
       buildPage(4, [{ text: 'AXE 2 : Se déplacer autrement' }]),
-      fiche(5),
+      { ...buildPage(5, []), isBlank: true },
       fiche(6),
       buildPage(7, [{ text: 'AXE 3 : Partager la voirie' }]),
-      fiche(8),
+      { ...buildPage(8, []), isBlank: true },
       buildPage(9, [{ text: 'Merci de votre attention' }]),
     ]);
 

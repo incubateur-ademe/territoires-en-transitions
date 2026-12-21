@@ -76,9 +76,11 @@ DOCX. Pour un PDF, le lecteur exploite en priorité la grille de l'export ou
 les colonnes transcrites par l'OCR. Seules les pages sans grille fiable sont
 envoyées au modèle pour reconstruire les tableaux. Le texte et les destinations des liens restent
 ceux du document. Les pages scannées passent par l'OCR commun, si le fournisseur
-le permet, avec son plafond de pages. Un PDF partiellement illisible, avec des
-pages vides ou une disposition non reconnue est refusé. Fournis alors un PDF
-lisible sans pages vides ou le fichier Word d'origine.
+le permet, avec son plafond de pages. Une page sans texte ni lien est ignorée
+si son rendu confirme qu'elle est blanche. Une transcription encore tronquée
+après relance ou une grille impossible à reconstruire bloque l'extraction.
+Vérifier les pages indiquées dans `report.issues` ou utiliser le fichier Word
+d'origine.
 Aucun plan ni indicateur n'est créé. La CLI ne répond pas aux questions du
 formulaire. Les calendriers inversés, les engagements non résolus et les unités
 manquantes y restent signalés comme erreurs.

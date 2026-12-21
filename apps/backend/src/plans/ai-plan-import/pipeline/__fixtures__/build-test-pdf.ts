@@ -11,6 +11,7 @@ export type TestPdfPage = (
       blocks: { text: string; x?: number; y?: number; size?: number }[];
     }
   | { kind: 'image'; jpeg: Buffer; width: number; height: number }
+  | { kind: 'ccitt'; data: Buffer; width: number; height: number }
 ) & {
   /** Coordonnées PDF natives, depuis le coin inférieur gauche. */
   annotations?: { target: string; rect: [number, number, number, number] }[];
@@ -62,13 +63,18 @@ export const buildTestPdf = (pages: TestPdfPage[]): Buffer => {
         `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 ${fontId} 0 R >> >> /Contents ${contentId} 0 R ${annotationReferences} >>`
       );
     }
+    const data = page.kind === 'image' ? page.jpeg : page.data;
+    const encoding =
+      page.kind === 'image'
+        ? '/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode'
+        : `/ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /CCITTFaxDecode /DecodeParms << /K -1 /Columns ${page.width} /Rows ${page.height} >>`;
     const imageId = add(
       Buffer.concat([
         Buffer.from(
-          `<< /Type /XObject /Subtype /Image /Width ${page.width} /Height ${page.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${page.jpeg.length} >>\nstream\n`,
+          `<< /Type /XObject /Subtype /Image /Width ${page.width} /Height ${page.height} ${encoding} /Length ${data.length} >>\nstream\n`,
           'latin1'
         ),
-        page.jpeg,
+        data,
         Buffer.from('\nendstream', 'latin1'),
       ])
     );

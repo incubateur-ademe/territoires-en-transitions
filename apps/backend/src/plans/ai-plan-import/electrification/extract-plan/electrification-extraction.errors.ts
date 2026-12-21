@@ -136,17 +136,17 @@ export const electrificationExtractionErrors = {
   INCOMPLETE_ELECTRIFICATION_PDF: {
     kind: 'document-error',
     message:
-      "Certaines pages du PDF sont vides ou n'ont pas pu être lues. Fournissez un PDF lisible sans pages vides, ou le document Word d'origine.",
+      "Le contenu de cette page est illisible. Vérifiez le scan ou utilisez le document Word d'origine.",
   },
   AI_ELECTRIFICATION_PDF_LAYOUT_FAILED: {
     kind: 'processing-error',
     message:
-      "La lecture des tableaux du PDF n'a pas abouti. Réessayez l'import ou utilisez le document Word d'origine.",
+      "Le service d'IA n'a pas pu reconstituer le tableau. Réessayez l'import dans quelques minutes.",
   },
   ELECTRIFICATION_PDF_LAYOUT_TIMEOUT: {
     kind: 'processing-error',
     message:
-      'La lecture du tableau a dépassé le délai prévu. Réessayez avec un PDF plus lisible ou le fichier Word.',
+      'Le service de lecture du tableau a dépassé le délai prévu. Réessayez plus tard ou utilisez le fichier Word.',
   },
   ELECTRIFICATION_PDF_LAYOUT_TRUNCATED: {
     kind: 'processing-error',
@@ -320,15 +320,14 @@ export class ElectrificationExtractionErrors {
   static issue = createIssueFactory(electrificationExtractionErrors);
 
   static fromDocument(error: ReadDocumentError): ImportIssue {
+    const issue = ImportGenerationErrors.fromDocument(error);
     return {
-      code: `ELECTRIFICATION_DOCUMENT_${error.kind.toUpperCase()}`,
-      kind:
-        error.kind === 'ocr_failed' || error.kind === 'timeout'
-          ? 'processing-error'
-          : 'document-error',
-      message: `${ImportGenerationErrors.fromDocument(
-        error
-      )}. Réessayez avec un PDF lisible ou le document Word d'origine.`,
+      ...issue,
+      code: `ELECTRIFICATION_${issue.code}`,
+      message:
+        issue.kind === 'document-error'
+          ? `${issue.message}. Réessayez avec un PDF lisible ou le document Word d'origine.`
+          : issue.message,
     };
   }
 

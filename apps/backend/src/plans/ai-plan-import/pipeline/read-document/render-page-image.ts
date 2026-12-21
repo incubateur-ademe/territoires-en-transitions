@@ -13,6 +13,7 @@ export type PageImage = {
   pageIndex: number;
   mimeType: 'image/jpeg';
   data: Buffer;
+  isBlank?: boolean;
   width: number;
   height: number;
 };
@@ -33,7 +34,27 @@ export const renderPageImage = async (
     .resize({ width: maxWidthPx, withoutEnlargement: true })
     .jpeg({ quality: JPEG_QUALITY, mozjpeg: true })
     .toBuffer({ resolveWithObject: true });
+  // Une moyenne de luminosité effacerait les fins de tableau très peu remplies.
+  // Tolérer quelques poussières de scanner. Un trait sombre dans la zone
+  // utile ou une petite zone de texte clair suffit pour demander l'OCR.
+  const { data: pixels, info: preview } = await sharp(data)
+    .resize({ width: 600, withoutEnlargement: true })
+    .greyscale()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  let marks = 0;
+  const isBlank = pixels.every((value, index) => {
+    if (value >= 230) return true;
+    const x = index % preview.width;
+    const margin = x < preview.width * 0.02 || x > preview.width * 0.98;
+    if (++marks >= 50 || (!margin && value < 140)) return false;
+    // Un trait de quatre pixels contigus peut être un caractère, même en marge.
+    const stroke = (step: number) =>
+      [1, 2, 3].every((offset) => pixels[index - offset * step] < 230);
+    return !(x >= 3 && stroke(1)) && !stroke(preview.width);
+  });
   return {
+    isBlank,
     pageIndex,
     mimeType: 'image/jpeg',
     data,
@@ -50,9 +71,8 @@ export type PdfPageRenderer = {
 /** Charge le PDF au premier rendu et le garde pour les pages suivantes. */
 export const openPdfPageRenderer = (
   buffer: Buffer,
-  loadDocument: (
-    pdf: Uint8Array
-  ) => Promise<PdfDocumentProxy> = getDocumentProxy
+  loadDocument: (pdf: Uint8Array) => Promise<PdfDocumentProxy> = (pdf) =>
+    getDocumentProxy(pdf, { stopAtErrors: true })
 ): PdfPageRenderer => {
   let loading: Promise<PdfDocumentProxy> | undefined;
   const load = () => {
@@ -80,7 +100,6 @@ export const openPdfPageRenderer = (
     },
     close: async () => {
       const document = await loading?.catch(() => undefined);
-      // Le PDFDocumentProxy d'unpdf 1.8 n'a plus de destroy() : seule la tâche de chargement libère le worker.
       await document?.loadingTask.destroy();
     },
   };
