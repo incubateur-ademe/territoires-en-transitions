@@ -304,11 +304,17 @@ Dans l'annexe 3, le lecteur reconnaît les différences typographiques et un
 deux-points final. Pour les autres variantes, l'IA ne peut choisir que parmi
 les libellés du canevas proposés pour la section.
 
-Pour les pilotes et partenaires, les puces et les points-virgules séparent les
-entrées. Dans un PDF, une ligne qui commence par une minuscule prolonge le nom
-précédent. L'IA lit ces groupes par lots pour distinguer les noms composés,
-les listes et les absences déclarées. Ses citations doivent couvrir toute la
-saisie dans l'ordre. Seul un groupe entier peut être déclaré absent.
+Tous les profils IA nettoient les listes de pilotes et partenaires. Les puces
+et points-virgules séparent les entrées hors parenthèses et guillemets. Les
+points de suspension en fin de liste et la mention "(à confirmer)" sont retirés.
+Un sigle seul reste tel quel. Les listes du moteur générique et du PCAET sont
+séparées par des virgules. Dans un tableur, la barre oblique peut aussi séparer
+deux noms sans couper "N/A".
+
+Dans le PDF Électrification, une ligne qui commence par une minuscule prolonge
+le nom précédent. L'IA lit les groupes ambigus par lots pour distinguer les noms
+composés, les listes et les absences déclarées. Ses citations doivent couvrir
+toute la saisie dans l'ordre. Seul un groupe entier peut être déclaré absent.
 
 En cas de doute, l'import conserve la saisie et signale le champ à vérifier.
 Sans réponse exploitable, il sépare aussi les noms sur une virgule ou une
@@ -739,6 +745,8 @@ terminée.
   l'import » de la page du plan en échec ou de l'écran d'échec de l'import. Le
   job repasse `pending` et son plan `importing`. Un échec à la création du
   plan se reprend sans aucun appel au modèle.
+  Si le rapport contient une erreur de document, la reprise est indisponible.
+  L'utilisateur peut corriger son document et utiliser "Réessayer".
 - **Contrat incompatible** : le worker refuse un profil, une version ou un
   JSON de checkpoint qu'il ne sait pas traiter, sans repli générique. Il garde
   la source et le checkpoint ; l'API de suivi n'annonce pas ce job comme reprenable.

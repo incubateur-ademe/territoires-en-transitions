@@ -3,8 +3,8 @@ import {
   ImportActionInput,
   ImportActionOrSousAction,
   ImportSousActionInput,
-  LIST_ITEM_SEPARATOR,
 } from '@tet/backend/plans/plans/import-plan-aggregate/schemas/import-action.input';
+import { DocumentValues } from '../pipeline/document/document-values.rules';
 import { uniqBy } from 'es-toolkit';
 import {
   axisPathOf,
@@ -170,17 +170,8 @@ const toAxisPath = (action: ExtractedAction): string[] | undefined => {
   return segments.length > 0 ? segments : undefined;
 };
 
-// Même convention que l'import Excel (listSchema) : une liste séparée par des
-// virgules, sans couper « DDT (unité eau, forêt) » ni un nom entre guillemets.
-const toList = (value: string | null): string[] => {
-  if (!value) {
-    return [];
-  }
-  return value
-    .split(LIST_ITEM_SEPARATOR)
-    .map((item) => item.trim())
-    .filter((item) => item.length > 0);
-};
+const toList = (value: string | null): string[] =>
+  value ? DocumentValues.listNames([value]) : [];
 
 const toDate = (value: string | null): Date | undefined =>
   value === null ? undefined : new Date(value);

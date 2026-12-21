@@ -59,7 +59,9 @@ describe('extractedActionToImportActions', () => {
         statut: 'A discuter',
         budget: 24000,
         personnePilote: 'Jean Dupont',
-        structurePilote: 'DDT',
+        structurePilote: 'DDT (à confirmer), ddt, ...',
+        partenaires:
+          'CCLGV; • Région (eau, forêt), "Agence, antenne Nord", région (eau, forêt)',
         directionServicePilote: 'Service mobilité',
       })
     );
@@ -72,6 +74,7 @@ describe('extractedActionToImportActions', () => {
       budget: 24000,
       pilotes: ['Jean Dupont'],
       structures: ['DDT'],
+      partenaires: ['CCLGV', 'Région (eau, forêt)', '"Agence, antenne Nord"'],
       services: ['Service mobilité'],
     });
   });
@@ -80,7 +83,11 @@ describe('extractedActionToImportActions', () => {
     const [, sousAction] = extractedActionToImportActions(
       toAction({
         sousActions: [
-          toSousAction({ dateDebut: '2025-01-01', statut: 'En cours' }),
+          toSousAction({
+            dateDebut: '2025-01-01',
+            statut: 'En cours',
+            personnePilote: 'Jean Dupont (à confirmer); JEAN DUPONT',
+          }),
         ],
       })
     );
@@ -93,6 +100,7 @@ describe('extractedActionToImportActions', () => {
         titre: 'Déployer des lignes de covoiturage',
         status: 'En cours',
         dateDebut: new Date('2025-01-01'),
+        pilotes: ['Jean Dupont'],
       });
     }
   });
