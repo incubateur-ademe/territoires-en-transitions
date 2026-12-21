@@ -4,8 +4,9 @@ export const electrificationEngagementMatching = {
   allowInterpretedEngagements: true,
 };
 
-/** En-têtes et ligne de socle commun des canevas Word officiels. */
+/** Repères du tableau des engagements des canevas officiels. */
 export const electrificationEngagementsDocument = {
+  note: 'Important',
   socleCommun: {
     axe: 'Aucun axe dédié',
     selection: 'Oui (socle commun)',

@@ -32,6 +32,24 @@ sans étendre ce profil à des feuilles de route de structure arbitraire.
 
 ## Conséquences
 
+### Convention signée et tableau des engagements
+
+Le 21 décembre 2026, la lecture du scan DRAGA en préprod a atteint la
+reconstruction du tableau de la page 9. L'appel a dépassé 60 secondes.
+La page contient aussi la fin de l'annexe précédente. La transcription OCR
+de cet essai n'est pas disponible pour confirmer la forme des colonnes.
+
+Le lecteur PDF reconnaît aussi le titre "Annexe 3 - Engagements" sans lettre A.
+Si les quatre colonnes du canevas suivent ce titre ou le titre A dans le scan,
+il isole le tableau du texte qui le précède. Il conserve les cellules vides et
+les numéros de page d'origine. Après la ligne de socle commun, il peut écarter
+la note finale "Important" et les feuilles portant uniquement le même pied de
+page déjà détecté par le normaliseur. Une nouvelle section, une valeur isolée
+ou un lien restent à traiter. Les limites de temps de la reconstruction des
+pages ambiguës restent inchangées.
+
+### Limites de la lecture
+
 La recette du 17 décembre a montré des échecs de reconstruction du document
 complet, y compris après un OCR réussi. Une grille exploitable évite cet appel.
 Les scans nécessitent toujours un OCR. Les contrôles techniques empêchent l'invention de texte

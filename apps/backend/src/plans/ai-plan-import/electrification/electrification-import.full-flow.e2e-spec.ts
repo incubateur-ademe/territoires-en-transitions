@@ -701,7 +701,7 @@ describe(
           success({
             completed: true,
             text: request.images?.length
-              ? `${pdf.transcription}\n2/2`
+              ? `Fin de la convention\n${pdf.transcription}\n2/2`
               : JSON.stringify(
                   pdf.layout(JSON.parse(request.prompt).fragments)
                 ),

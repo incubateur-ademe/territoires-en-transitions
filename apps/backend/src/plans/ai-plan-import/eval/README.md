@@ -73,7 +73,10 @@ les tableaux et leurs libellés, conserve les sources et références
 documentaires, les homonymes et les sous-actions. Nest et le fournisseur de
 modèle sont initialisés uniquement si une interprétation est nécessaire pour un
 DOCX. Pour un PDF, le lecteur exploite en priorité la grille de l'export ou
-les colonnes transcrites par l'OCR. Seules les pages sans grille fiable sont
+les colonnes transcrites par l'OCR. Dans une convention signée, le titre
+"Annexe 3 - Engagements" peut remplacer le titre A. Les quatre colonnes du
+canevas permettent de lire le tableau même s'il commence au milieu d'une
+page scannée. Seules les pages sans grille fiable sont
 envoyées au modèle pour reconstruire les tableaux. Le texte et les destinations des liens restent
 ceux du document. Les pages scannées passent par l'OCR commun, si le fournisseur
 le permet, avec son plafond de pages. Une page sans texte ni lien est ignorée
