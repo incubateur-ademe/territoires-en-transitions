@@ -26,18 +26,25 @@ export function captureException(
   extraProperties?: ExtraProperties
 ) {
   redactErrorChain(exception);
+  // Sous « se connecter en tant que », l'erreur revient à l'admin qui agit,
+  // pas à la cible.
   getErrorTrackingClient()
-    ?.captureExceptionImmediate(exception, context.userId, {
-      ...context.scope,
-      ...extraProperties,
-      source: context.source,
-      service: context.service,
-      version: context.version,
-      environment: context.environment,
-      correlation_id: context.correlationId,
-      trace_id: trace.getActiveSpan()?.spanContext().traceId,
-      $request_path: context.requestPath,
-    })
+    ?.captureExceptionImmediate(
+      exception,
+      context.impersonatorId ?? context.userId,
+      {
+        ...context.scope,
+        ...extraProperties,
+        ...(context.impersonatorId && { impersonated_user_id: context.userId }),
+        source: context.source,
+        service: context.service,
+        version: context.version,
+        environment: context.environment,
+        correlation_id: context.correlationId,
+        trace_id: trace.getActiveSpan()?.spanContext().traceId,
+        $request_path: context.requestPath,
+      }
+    )
     .catch((error) =>
       logger.warn(
         `Échec de l'envoi de l'erreur à PostHog : ${getErrorMessage(error)}`
