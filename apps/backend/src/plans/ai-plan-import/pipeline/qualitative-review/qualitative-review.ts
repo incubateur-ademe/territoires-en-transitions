@@ -99,7 +99,9 @@ const mapPilotes = (
   actions.map((action, index) => {
     if (index >= count || !isPinnedAction(action)) return action;
     const read = (key: string, value: string | null) =>
-      value ? transform(`${index}.${key}`, value) : value;
+      value && !DocumentValues.isAcronym(value)
+        ? transform(`${index}.${key}`, value)
+        : value;
     return {
       ...action,
       structurePilote: read('structurePilote', action.structurePilote),

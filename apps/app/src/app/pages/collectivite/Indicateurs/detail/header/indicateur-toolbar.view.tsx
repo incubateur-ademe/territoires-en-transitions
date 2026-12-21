@@ -2,7 +2,7 @@ import { appLabels } from '@/app/labels/catalog';
 import { ActivityLogModal } from '@/app/ui/shared/activity-log.modal';
 import { PermissionOperation } from '@tet/domain/users';
 import { Button, ButtonMenu, cn, MenuAction, Tooltip } from '@tet/ui';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { DeleteIndicateurConfirmationModal } from '@/app/indicateurs/indicateurs/delete-indicateur-confirmation.modal';
 import { IndicateurChartPngExport } from '../../chart/indicateur-chart.png-export';
 import { IndicateurChartInfo } from '../../data/use-indicateur-chart';
@@ -14,13 +14,15 @@ type ModalType = 'activityLog' | 'deleting' | 'none';
 type Props = {
   chartInfo?: IndicateurChartInfo;
   hasCollectivitePermission: (permission: PermissionOperation) => boolean;
-  isPerso: boolean;
+  canDelete: boolean;
+  renderPngExport?: (params: { onDone: () => void }) => ReactNode;
 };
 
 const IndicateurToolbar = ({
   chartInfo,
   hasCollectivitePermission,
-  isPerso,
+  canDelete,
+  renderPngExport,
 }: Props) => {
   const [currentModal, setCurrentModal] = useState<ModalType>('none');
   const [isExportingPng, setIsExportingPng] = useState(false);
@@ -39,7 +41,7 @@ const IndicateurToolbar = ({
       onClick: exportIndicateur,
     },
     {
-      isVisible: !!chartInfo?.hasValeur,
+      isVisible: renderPngExport !== undefined || !!chartInfo?.hasValeur,
       icon: 'image-line',
       label: appLabels.telechargerLeGraphiquePng,
       onClick: () => setIsExportingPng(true),
@@ -52,7 +54,8 @@ const IndicateurToolbar = ({
     },
     {
       isVisible:
-        isPerso && hasCollectivitePermission('indicateurs.indicateurs.delete'),
+        canDelete &&
+        hasCollectivitePermission('indicateurs.indicateurs.delete'),
       icon: 'delete-bin-6-line',
       label: appLabels.supprimerIndicateur,
       variant: 'destructive',
@@ -101,12 +104,16 @@ const IndicateurToolbar = ({
       {currentModal === 'deleting' && (
         <DeleteIndicateurConfirmationModal
           titre={indicateur.titre}
+          enfantsCount={indicateur.enfants.length}
           openState={{ isOpen: true, setIsOpen: closeModal }}
           onConfirm={deleteIndicateur}
         />
       )}
 
-      {isExportingPng && chartInfo && (
+      {isExportingPng &&
+        renderPngExport?.({ onDone: () => setIsExportingPng(false) })}
+
+      {isExportingPng && renderPngExport === undefined && chartInfo && (
         <IndicateurChartPngExport
           chartInfo={chartInfo}
           title={indicateur.titre}

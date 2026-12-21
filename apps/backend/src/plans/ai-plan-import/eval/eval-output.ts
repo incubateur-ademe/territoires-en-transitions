@@ -170,10 +170,8 @@ export const buildEvalOutput = ({
       : { actions: [], qualitativeReview: null };
   // La référence manuelle juge le plan normalisé tel qu'il sera créé ; les
   // métriques et les comparaisons entre runs portent sur le brouillon brut.
-  const plan = {
-    ...draft,
-    actions: normalizeExtractedActions(draft.actions).actions,
-  };
+  const { actions, dateWarnings } = normalizeExtractedActions(draft.actions);
+  const plan = { ...draft, actions };
   const metrics = computeEvalMetrics({ draft, events, durationMs });
   const { reference } = input;
   const diff =
@@ -212,7 +210,10 @@ export const buildEvalOutput = ({
         : null,
     stepStates: outcome.stepStates,
     trace,
-    warnings: outcome.warnings,
+    warnings: [
+      ...outcome.warnings,
+      ...dateWarnings.map((issue) => `${issue.location} - ${issue.message}`),
+    ],
     metrics,
     draft,
     plan,

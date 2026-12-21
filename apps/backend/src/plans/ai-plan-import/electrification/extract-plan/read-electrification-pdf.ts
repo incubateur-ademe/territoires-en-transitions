@@ -20,7 +20,7 @@ import { ElectrificationDocumentRules } from './electrification-document.rules';
 import { linesFromPositionedItems } from '../../pipeline/read-document/reconstruct-page-lines';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 
-// Le délai englobe les éventuelles relances du fournisseur.
+// Deux délais successifs de même durée, d'abord la file puis l'appel et ses relances.
 const LAYOUT_TIMEOUT_MS = 60_000;
 const { sousActions } = electrificationFichesDocument;
 const sousActionsHeading = DocumentLabels.normalize(sousActions.heading);
@@ -55,7 +55,8 @@ Respecte l'ordre du document. Les titres A (engagements), B (fiches actions), pu
 Reconstitue les lignes visibles des tableaux, y compris les suites de la page précédente sans en-tête. En section B, un tableau regroupe TOUS les champs, sous-actions et indicateurs d'une seule fiche. Les coordonnées PDF partent du bas de la page ; pour l'OCR, lineIndex indique la ligne et col la position originale, y compris les décalages dus aux cellules vides.
 Les annotations sans texte d'une page OCR sont fournies après le texte, sans ordre relatif fiable. Rattache-les à un bloc textuel de la même page, selon leurs coordonnées.
 rows contient des lignes, puis des cellules, puis les identifiants des fragments de chaque cellule dans l'ordre de lecture. Une cellule vide est []. Pour une cellule fusionnée, répète exactement la même liste d'identifiants dans chaque case couverte. Ne duplique jamais un fragment dans des cellules différentes. Conserve les en-têtes, les champs facultatifs, les valeurs zéro, les cases non cochées et les cellules sans texte portant un lien.
-Les champs des fiches sont des lignes à deux cellules (libellé, valeur), leurs titres de section des lignes à une seule cellule. Conserve les colonnes d'origine des tableaux d'engagements, de sous-actions et d'indicateurs. Ne reformule pas les libellés, ne corrige pas les données et ne complète pas les blancs.`;
+Les champs des fiches sont des lignes à deux cellules (libellé, valeur), leurs titres de section des lignes à une seule cellule. Si une valeur se poursuit en haut de page sans libellé, garde la première cellule vide et la suite dans la deuxième cellule.
+Conserve les colonnes d'origine des tableaux d'engagements, de sous-actions et d'indicateurs. Ne reformule pas les libellés, ne corrige pas les données et ne complète pas les blancs.`;
 
 /** La grille native ou OCR prime. Le modèle ne classe que les fragments des pages incertaines. */
 export class ReadElectrificationPdf {
@@ -70,22 +71,38 @@ export class ReadElectrificationPdf {
   }): Promise<
     Result<{ document: ReadDocument; tokens: TokenUsage }, ImportIssue[]>
   > {
-    // Un OCR partiel ne doit pas produire un plan incomplet.
-    if (
-      document.ocrFailures.length ||
-      document.pages.some((page) => page.source === 'empty')
-    )
-      return failure([Errors.issue('INCOMPLETE_ELECTRIFICATION_PDF')]);
-    const pages = document.pages.map((page) => {
-      const fragments = this.pageFragments(page, document.pages.length);
-      const rows =
-        page.source === 'ocr'
-          ? this.ocrRows(page, fragments)
-          : readGridRows(page.cellRectangles ?? [], fragments)?.map(
-              (row) => row.cells
-            );
-      return { page, fragments, rows: rows ?? [] };
-    });
+    if (document.ocrFailures.length)
+      return failure([
+        Errors.fromDocument({
+          kind: 'ocr_failed',
+          failedPages: document.ocrFailures.map(({ pageIndex }) => pageIndex),
+          reasons: document.ocrFailures.map(({ reason }) => reason),
+        }),
+      ]);
+    const unreadable = document.pages.filter(
+      (page) => page.source === 'empty' && !page.isBlank
+    );
+    if (unreadable.length)
+      return failure(
+        unreadable.map((page) =>
+          Errors.issue(
+            'INCOMPLETE_ELECTRIFICATION_PDF',
+            `Page ${page.index + 1}`
+          )
+        )
+      );
+    const pages = document.pages
+      .filter((page) => !page.isBlank)
+      .map((page) => {
+        const fragments = this.pageFragments(page, document.pages.length);
+        const rows =
+          page.source === 'ocr'
+            ? this.ocrRows(page, fragments)
+            : readGridRows(page.cellRectangles ?? [], fragments)?.map(
+                (row) => row.cells
+              );
+        return { page, fragments, rows: rows ?? [] };
+      });
     const empty = pages.find(({ fragments }) => !fragments.length);
     if (empty)
       return failure([
@@ -100,12 +117,22 @@ export class ReadElectrificationPdf {
     const blocks: DocumentBlock[] = [];
     let inFiches = false;
     const tokens: TokenUsage[] = [];
-    const timeout = AbortSignal.timeout(LAYOUT_TIMEOUT_MS);
-    for (let i = 0; i < pages.length; i++) {
+    // La convention peut précéder l'annexe de plusieurs pages. Ne les
+    // écarter que si le premier titre identifiable ouvre explicitement A.
+    let start = 0;
+    for (const [index, { fragments }] of pages.entries()) {
+      const heading = fragments
+        .map(({ text }) => ElectrificationDocumentRules.section(text))
+        .find(Boolean);
+      if (!heading) continue;
+      if (heading.explicit && heading.name === 'A') start = index;
+      break;
+    }
+    for (const part of pages.slice(start)) {
       signal?.throwIfAborted();
-      const { page, fragments } = pages[i];
+      const { page, fragments } = part;
       const previous = blocks.at(-1);
-      const layout = this.readLayout(pages[i], previous);
+      const layout = this.readLayout(part, previous);
       let joined;
       if (layout) {
         const result = this.buildBlocks(layout, fragments, new Set());
@@ -119,17 +146,8 @@ export class ReadElectrificationPdf {
         joined = this.joinPage(previous, inFiches, result.data);
       }
       if (!joined || joined.ambiguous) {
-        // Une fiche peut franchir un saut de page. Garder ensemble deux
-        // pages incertaines consécutives, sans renvoyer les pages déjà lues.
-        const group = [pages[i]];
-        if (pages[i + 1] && !this.readLayout(pages[i + 1]))
-          group.push(pages[++i]);
-        const reconstructed = await this.reconstruct(
-          group,
-          llm,
-          timeout,
-          signal
-        );
+        // Raccorder les tableaux ensuite, comme pour les pages lues localement.
+        const reconstructed = await this.reconstruct(part, llm, signal);
         if (!reconstructed.success) return reconstructed;
         tokens.push(reconstructed.data.tokens);
         joined = this.joinPage(previous, inFiches, reconstructed.data.blocks);
@@ -137,6 +155,14 @@ export class ReadElectrificationPdf {
       if (joined.continued) blocks.pop();
       blocks.push(...joined.blocks);
       inFiches = joined.inFiches;
+      if (
+        joined.blocks.some((block) => {
+          if (block.type !== 'paragraph') return false;
+          const section = ElectrificationDocumentRules.section(block.text);
+          return section?.explicit && section.name === 'excluded';
+        })
+      )
+        break;
     }
 
     // Numéroter les cellules seulement après le raccordement des pages.
@@ -240,6 +266,8 @@ export class ReadElectrificationPdf {
         continue;
       }
       if (cells.length !== 2 || (label !== axe && label !== titre)) continue;
+      if (!inSousActions && label === titre && index + 1 === previousRowCount)
+        this.joinSplitTitle(rows, index);
       // Un titre de sous-action peut reprendre un libellé de fiche. La
       // deuxième colonne contient alors une échéance ou reste vide.
       if (inSousActions) {
@@ -280,6 +308,30 @@ export class ReadElectrificationPdf {
     };
   }
 
+  private static joinSplitTitle(rows: DocumentTableCell[][], index: number) {
+    const [label, start] = rows[index];
+    const next = rows[index + 1];
+    if (
+      rows[index].length !== 2 ||
+      next.length !== 2 ||
+      next[0].text.trim() ||
+      next[0].links.length ||
+      !next[1].text.trim()
+    )
+      return;
+    // Remplacer les deux lignes dans la copie assemblée, sans modifier la
+    // page précédente si le modèle doit encore reconstruire la suivante.
+    const end = next[1];
+    rows.splice(index, 2, [
+      label,
+      {
+        ...start,
+        text: [start.text.trim(), end.text.trim()].filter(Boolean).join(' '),
+        links: [...start.links, ...end.links],
+      },
+    ]);
+  }
+
   private static pageFragments(
     page: DocumentPage,
     pageCount: number
@@ -317,34 +369,33 @@ export class ReadElectrificationPdf {
   }
 
   private static async reconstruct(
-    group: { page: DocumentPage; fragments: DocumentTableCell[] }[],
+    { page, fragments }: { page: DocumentPage; fragments: DocumentTableCell[] },
     llm: Pick<LlmService, 'generateStructured'>,
-    timeout: AbortSignal,
     signal?: AbortSignal
   ): Promise<
     Result<{ blocks: DocumentBlock[]; tokens: TokenUsage }, ImportIssue[]>
   > {
-    const { page } = group[0];
-    const location =
-      group.length === 1
-        ? `Page ${page.index + 1}`
-        : `Pages ${page.index + 1} à ${page.index + 2}`;
-    const merged = group.flatMap((part) => part.fragments);
+    const location = `Page ${page.index + 1}`;
+    const controller = new AbortController();
+    const timeout = controller.signal;
+    const timer = setTimeout(() => controller.abort(), LAYOUT_TIMEOUT_MS);
     try {
-      timeout.throwIfAborted();
       const completion = await llm.generateStructured({
         schema: layoutSchema,
         systemInstruction,
         prompt: JSON.stringify({
-          fragments: merged.map((cell, id) => ({
+          fragments: fragments.map(({ text, location, links }, id) => ({
             id,
-            text: cell.text,
-            ...cell.location,
-            hasLink: cell.links.length > 0,
+            text,
+            rect: location.rect?.map(Math.round),
+            lineIndex: location.rect ? undefined : location.lineIndex,
+            col: location.col,
+            hasLink: links.length > 0 || undefined,
           })),
         }),
         temperature: 0,
         reasoningEffort: 'low',
+        onFirstAttempt: () => timer.refresh(),
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       });
       signal?.throwIfAborted();
@@ -360,12 +411,8 @@ export class ReadElectrificationPdf {
         ]);
       const result = this.buildBlocks(
         completion.data.data,
-        merged,
-        new Set(
-          group
-            .filter((part) => part.page.source === 'ocr')
-            .map((part) => part.page.index)
-        )
+        fragments,
+        page.source === 'ocr' ? new Set([page.index]) : new Set()
       );
       return result.success
         ? success({ blocks: result.data, tokens: completion.data.tokens })
@@ -375,6 +422,8 @@ export class ReadElectrificationPdf {
       return failure([
         Errors.issue('ELECTRIFICATION_PDF_LAYOUT_TIMEOUT', location),
       ]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 

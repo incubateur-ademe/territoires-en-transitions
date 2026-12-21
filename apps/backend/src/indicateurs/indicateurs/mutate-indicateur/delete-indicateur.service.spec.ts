@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { AuthRole } from '@tet/backend/users/models/auth.models';
 import { describe, expect, it, vi } from 'vitest';
 import { DeleteIndicateurService } from './delete-indicateur.service';
@@ -48,6 +49,101 @@ describe('DeleteIndicateurService', () => {
       { indicateurId: 42, collectiviteId: 1 },
       tx
     );
+  });
+
+  it('supprime les descendants avant le parent quand on demande de tout supprimer', async () => {
+    const events: string[] = [];
+    const tx = { name: 'tx' };
+    const transactionManager = {
+      executeSingle: vi.fn(
+        (operation: (transaction: typeof tx) => Promise<unknown>) =>
+          operation(tx)
+      ),
+    };
+    const repository = {
+      deleteDescendantsPerso: vi.fn(async () => {
+        events.push('delete-descendants');
+      }),
+      deleteIndicateurPerso: vi.fn(async () => {
+        events.push('delete-indicateur');
+        return true;
+      }),
+    };
+    const service = new DeleteIndicateurService(
+      transactionManager as never,
+      repository as never,
+      { assertAllowed: vi.fn().mockResolvedValue(undefined) } as never,
+      { lockForIndicateurMutation: vi.fn() } as never
+    );
+
+    await service.deleteIndicateurPerso(
+      { indicateurId: 42, collectiviteId: 1, sousIndicateurs: 'supprimer' },
+      { id: '00000000-0000-0000-0000-000000000001' } as never
+    );
+
+    expect(events).toEqual(['delete-descendants', 'delete-indicateur']);
+    expect(repository.deleteDescendantsPerso).toHaveBeenCalledWith(
+      { indicateurId: 42, collectiviteId: 1 },
+      tx
+    );
+  });
+
+  it("annule la transaction, donc la suppression des descendants, quand le parent n'est pas supprimable", async () => {
+    const tx = {};
+    const operationResults: unknown[] = [];
+    const transactionManager = {
+      executeSingle: vi.fn(
+        async (operation: (t: typeof tx) => Promise<unknown>) => {
+          const result = await operation(tx);
+          operationResults.push(result);
+          return result;
+        }
+      ),
+    };
+    const repository = {
+      deleteDescendantsPerso: vi.fn().mockResolvedValue(undefined),
+      deleteIndicateurPerso: vi.fn().mockResolvedValue(false),
+    };
+    const service = new DeleteIndicateurService(
+      transactionManager as never,
+      repository as never,
+      { assertAllowed: vi.fn().mockResolvedValue(undefined) } as never,
+      { lockForIndicateurMutation: vi.fn() } as never
+    );
+
+    await expect(
+      service.deleteIndicateurPerso(
+        { indicateurId: 42, collectiviteId: 1, sousIndicateurs: 'supprimer' },
+        { id: '00000000-0000-0000-0000-000000000001' } as never
+      )
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(operationResults).toEqual([{ success: false, error: 'NOT_FOUND' }]);
+  });
+
+  it('conserve les descendants par défaut', async () => {
+    const tx = {};
+    const repository = {
+      deleteDescendantsPerso: vi.fn(),
+      deleteIndicateurPerso: vi.fn().mockResolvedValue(true),
+    };
+    const service = new DeleteIndicateurService(
+      {
+        executeSingle: vi.fn((operation: (t: typeof tx) => Promise<unknown>) =>
+          operation(tx)
+        ),
+      } as never,
+      repository as never,
+      { assertAllowed: vi.fn().mockResolvedValue(undefined) } as never,
+      { lockForIndicateurMutation: vi.fn() } as never
+    );
+
+    await service.deleteIndicateurPerso(
+      { indicateurId: 42, collectiviteId: 1, sousIndicateurs: 'conserver' },
+      { id: '00000000-0000-0000-0000-000000000001' } as never
+    );
+
+    expect(repository.deleteDescendantsPerso).not.toHaveBeenCalled();
   });
 
   describe('listSousIndicateursBecomingAutonomous', () => {

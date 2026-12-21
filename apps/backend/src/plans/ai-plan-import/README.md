@@ -60,8 +60,7 @@ sequenceDiagram
     W-->>U: e-mail « plan importé »
 ```
 
-Pour Électrification, le formulaire regroupe les calendriers inversés, les
-unités manquantes et les engagements à confirmer. La réponse reprend l'extraction
+Pour Électrification, le formulaire regroupe les engagements à confirmer. La réponse reprend l'extraction
 enregistrée sans redéposer le fichier. Voir les [règles de correction](../../../../../doc/adr/0026-tolerances-lecture-import-electrification.md#corrections-dans-le-formulaire)
 et la [lecture des PDF](../../../../../doc/adr/0027-import-electrification-pdf.md).
 
@@ -212,9 +211,15 @@ flowchart LR
   pdf.js les a lues. Un délai dépassé ou une réponse tronquée vient de la page,
   le modèle bouclant sur une photo : il ne compte pas, sans remettre le compte
   à zéro.
-- La réponse de l'OCR est plafonnée à 3 500 tokens par page, au-delà desquels
-  le modèle répète en boucle ce qu'il voit sur une photo. Une page presque
-  vide d'un document qui a du texte a 30 secondes pour être transcrite, une
+- Une page sans texte ni lien dont le rendu est blanc est dispensée d'OCR.
+  Elle ne compte pas comme illisible. Le rapport donne les numéros des pages
+  en échec, y compris après une reprise. Le générique et le PCAET signalent
+  les échecs partiels tolérés. Électrification exige la lecture de toutes
+  les pages utiles du canevas.
+  Une transcription tronquée à 3 500 tokens a droit à une seule relance à
+  7 000 tokens dans le délai de la page. Si elle reste tronquée, le lecteur
+  écarte la transcription partielle et applique les mêmes seuils d'échec.
+  Une page presque vide d'un document qui a du texte a 30 secondes, une
   page d'un scan intégral 90 secondes. Le délai dépassé annule l'appel et ses
   relances, qui libèrent leur place auprès du modèle.
 - Gemini n'a pas d'OCR branché : un scan intégral y aboutit à « document sans
@@ -298,11 +303,17 @@ Dans l'annexe 3, le lecteur reconnaît les différences typographiques et un
 deux-points final. Pour les autres variantes, l'IA ne peut choisir que parmi
 les libellés du canevas proposés pour la section.
 
-Pour les pilotes et partenaires, les puces et les points-virgules séparent les
-entrées. Dans un PDF, une ligne qui commence par une minuscule prolonge le nom
-précédent. L'IA lit ces groupes par lots pour distinguer les noms composés,
-les listes et les absences déclarées. Ses citations doivent couvrir toute la
-saisie dans l'ordre. Seul un groupe entier peut être déclaré absent.
+Tous les profils IA nettoient les listes de pilotes et partenaires. Les puces
+et points-virgules séparent les entrées hors parenthèses et guillemets. Les
+points de suspension en fin de liste et la mention "(à confirmer)" sont retirés.
+Un sigle seul reste tel quel. Les listes du moteur générique et du PCAET sont
+séparées par des virgules. Dans un tableur, la barre oblique peut aussi séparer
+deux noms sans couper "N/A".
+
+Dans le PDF Électrification, une ligne qui commence par une minuscule prolonge
+le nom précédent. L'IA lit les groupes ambigus par lots pour distinguer les noms
+composés, les listes et les absences déclarées. Ses citations doivent couvrir
+toute la saisie dans l'ordre. Seul un groupe entier peut être déclaré absent.
 
 En cas de doute, l'import conserve la saisie et signale le champ à vérifier.
 Sans réponse exploitable, il sépare aussi les noms sur une virgule ou une
@@ -318,12 +329,24 @@ relu sont conservés.
 Le compte rendu signale les libellés rapprochés, les pourcentages convertis en
 statut et les statuts non reconnus. Dans ce dernier cas, il reprend la saisie
 d'origine. Une nouvelle fiche sans statut peut recevoir celui par défaut.
-Une date de fin antérieure à la date de début bloque toujours la création.
+Pour tous les profils IA, une fin antérieure au début déclenche un
+avertissement qui cite les deux dates de la fiche ou sous-action. Si seule
+l'année de fin précède l'année courante moins dix ans, le début est conservé.
+Sinon les deux dates restent à compléter. Une date ancienne cohérente est
+importée et signalée. Ces règles concernent les dates issues du document.
+La validation après application du catalogue et l'import Excel classique
+restent stricts.
 
 Les [valeurs et leurs preuves](pipeline/document/document-values.rules.ts)
 partagent aussi un [contrat de réponse](pipeline/document/document-value.schema.ts).
 Chaque quantité doit citer son occurrence exacte, son unité et son année si
-elles sont renseignées, sans omettre d'autre nombre de la cellule. Pour les
+elles sont renseignées. Les cibles d'engagement exigent une lecture exhaustive.
+Pour un indicateur de fiche, le résultat nécessite une année, la colonne
+d'objectif impose la sienne. L'import signale une valeur incertaine et laisse
+sa cellule vide. Un pourcentage peut être accompagné du détail du ratio.
+Un résultat sans année reste vide, mais son unité explicite peut servir à
+l'objectif. Un indicateur libre sans unité explicite est créé sans unité.
+Pour les
 indicateurs et engagements, une absence doit citer toute la cellule et ne peut
 pas effacer un nombre ou Oui/Non. Les
 [références](resolve-import-reference/import-reference-evidence.rules.ts)
@@ -733,6 +756,8 @@ terminée.
   l'import » de la page du plan en échec ou de l'écran d'échec de l'import. Le
   job repasse `pending` et son plan `importing`. Un échec à la création du
   plan se reprend sans aucun appel au modèle.
+  Si le rapport contient une erreur de document, la reprise est indisponible.
+  L'utilisateur peut corriger son document et utiliser "Réessayer".
 - **Contrat incompatible** : le worker refuse un profil, une version ou un
   JSON de checkpoint qu'il ne sait pas traiter, sans repli générique. Il garde
   la source et le checkpoint ; l'API de suivi n'annonce pas ce job comme reprenable.

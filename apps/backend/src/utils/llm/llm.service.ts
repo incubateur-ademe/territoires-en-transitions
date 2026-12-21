@@ -62,6 +62,8 @@ type CommonArgs = {
 
 export type GenerateStructuredArgs<Schema extends ZodType> = CommonArgs & {
   schema: Schema;
+  /** Une seule fois, après acquisition de la place et du quota du modèle. */
+  onFirstAttempt?: () => void;
 };
 
 export type GenerateTextArgs = CommonArgs;
@@ -119,7 +121,8 @@ export class LlmService {
   ): Promise<Result<StructuredCompletion<Schema>, LlmError>> {
     return this.complete(
       { ...toRequest(args), jsonSchema: z.toJSONSchema(args.schema) },
-      (completion) => toStructuredCompletion(completion, args.schema)
+      (completion) => toStructuredCompletion(completion, args.schema),
+      args.onFirstAttempt
     );
   }
 
@@ -162,7 +165,8 @@ export class LlmService {
    */
   private complete<T>(
     request: LlmCompletionRequest,
-    toResult: (completion: LlmRawCompletion) => Result<T, LlmError>
+    toResult: (completion: LlmRawCompletion) => Result<T, LlmError>,
+    onFirstAttempt?: () => void
   ): Promise<Result<T, LlmError>> {
     return this.callModel(
       {
@@ -172,7 +176,10 @@ export class LlmService {
         estimatedTokens: estimateRequestTokens(request),
         signal: request.signal,
       },
-      () => this.llmRepository.complete(request),
+      (attempt) => {
+        if (attempt === 1) onFirstAttempt?.();
+        return this.llmRepository.complete(request);
+      },
       toResult
     );
   }
@@ -189,7 +196,7 @@ export class LlmService {
       estimatedTokens: number;
       signal?: AbortSignal;
     },
-    call: () => Promise<Result<Raw, LlmError>>,
+    call: (attempt: number) => Promise<Result<Raw, LlmError>>,
     toResult: (raw: Raw) => Result<T, LlmError>
   ): Promise<Result<T, LlmError>> {
     const model = this.llmRepository.modelFor(tier) ?? tier;
@@ -205,7 +212,7 @@ export class LlmService {
             signal
           );
           const startedAt = Date.now();
-          const completion = await call();
+          const completion = await call(attempt);
           settle(
             completion.success ? completion.data.usage.promptTokens : undefined
           );

@@ -3,7 +3,6 @@ const objectifYear = 2030;
 /** Champs normalisés des indicateurs ; leur disposition dépend du format Word. */
 export const electrificationIndicateursDocument = {
   heading: 'Indicateurs de suivi',
-  uniteComptage: 'Nombre',
   fields: {
     reference: {
       label: "Code ou URL de l'indicateur (facultatif)",

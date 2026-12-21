@@ -10,6 +10,9 @@ export function buildElectrificationPdfFixture(
   referenceTarget?: string,
   layout: 'texte' | 'grille' | 'mixte' | 'scan' = 'texte'
 ) {
+  const titleEnd = ['', 'synthétique'];
+  const indicators = ['Indicateurs de suivi'];
+  const pageBreak = layout === 'texte' ? titleEnd : indicators;
   const sections = [
     {
       heading: template.sections[0].heading,
@@ -23,7 +26,11 @@ export function buildElectrificationPdfFixture(
       rows: [
         ['Rattachement'],
         ['Axe', '1'],
-        ["Intitulé de l'action", 'Action PDF synthétique'],
+        [
+          "Intitulé de l'action",
+          layout === 'texte' ? 'Action PDF' : 'Action PDF synthétique',
+        ],
+        ...(layout === 'texte' ? [titleEnd] : []),
         ["Description de l'action", 'Rénover les bâtiments du territoire'],
         ['Date de début prévisionnelle', '2026-01-01'],
         ...(referenceTarget
@@ -37,7 +44,7 @@ export function buildElectrificationPdfFixture(
         ['Sous-actions (facultatif)'],
         ['Intitulé de la sous-action', 'Date de fin'],
         ['Préparer les travaux', '2028-06-30'],
-        ['Indicateurs de suivi'],
+        indicators,
         [
           "Code ou URL de l'indicateur (facultatif)",
           "Intitulé de l'indicateur",
@@ -101,7 +108,7 @@ export function buildElectrificationPdfFixture(
     draw(section.heading);
     y -= 25;
     for (const row of section.rows) {
-      if (row[0] === 'Indicateurs de suivi' || row === thirdFiche) {
+      if (row === pageBreak || row === thirdFiche) {
         pages.push({ kind: 'text', blocks: [] });
         y = 780;
       }
@@ -141,12 +148,13 @@ export function buildElectrificationPdfFixture(
         if (index < 0) throw new Error(`Fragment de test absent : ${text}`);
         return [available.splice(index, 1)[0].id];
       };
-      if (layout === 'mixte') {
+      const split = sections[1].rows.indexOf(pageBreak);
+      if (fragments[0]?.text === pageBreak.find(Boolean)) {
         return {
           blocks: [
             {
               type: 'table',
-              rows: sections[1].rows.slice(-3).map((row) => row.map(ids)),
+              rows: sections[1].rows.slice(split).map((row) => row.map(ids)),
             },
           ],
         };
@@ -154,7 +162,13 @@ export function buildElectrificationPdfFixture(
       return {
         blocks: sections.flatMap((section) => [
           { type: 'paragraph', fragments: ids(section.heading) },
-          { type: 'table', rows: section.rows.map((row) => row.map(ids)) },
+          {
+            type: 'table',
+            rows: (section === sections[1]
+              ? section.rows.slice(0, split)
+              : section.rows
+            ).map((row) => row.map(ids)),
+          },
         ]),
       };
     },

@@ -159,12 +159,14 @@ const transcribePage = async ({
   try {
     return await withTimeout(async (): Promise<PageOutcome> => {
       const image = await renderPage(page.index);
+      if (image.isBlank && page.source === 'empty' && !page.links?.length) {
+        return { kind: 'transcribed', page: { ...page, isBlank: true } };
+      }
       const result = await ocrPage(image, callSignal);
       if (!result.success) {
         return {
           kind: 'failed',
           reason: describeLlmError(result.error),
-          // Une réponse tronquée est la boucle sur une photo, comme le délai.
           fromProvider: result.error.kind !== 'truncated',
         };
       }

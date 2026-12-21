@@ -111,7 +111,7 @@ export const aiPlanImportErrorConfig: TrpcErrorHandlerConfig<AiPlanImportSpecifi
       JOB_NOT_RESUMABLE: {
         code: 'CONFLICT',
         message:
-          "Cet import ne peut pas être repris : il n'est pas en échec, ou son point de reprise a expiré",
+          'La reprise de cet import est indisponible. Consultez le compte rendu avant de réessayer.',
       },
       UNAUTHORIZED: {
         code: 'FORBIDDEN',

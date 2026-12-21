@@ -1,0 +1,47 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useTRPC } from '@tet/api';
+import { useCollectiviteId } from '@tet/api/collectivites';
+import { COLLECTIVITE_SOURCE_ID } from '@tet/domain/indicateurs';
+import { useMemo } from 'react';
+import { useListIndicateurValeurs } from '../../valeurs/use-list-indicateur-valeurs';
+import {
+  toOpenDataByIndicateurId,
+  type SousIndicateurMoyenne,
+  type SousIndicateurOpenData,
+} from '../sous-indicateurs-open-data.rules';
+
+const EXCLUDED_SOURCE_IDS: readonly string[] = [COLLECTIVITE_SOURCE_ID];
+
+const NO_MOYENNES: readonly SousIndicateurMoyenne[] = [];
+
+export const useSousIndicateursOpenData = (
+  indicateurIds: readonly number[]
+): ReadonlyMap<number, SousIndicateurOpenData> => {
+  const collectiviteId = useCollectiviteId();
+  const trpc = useTRPC();
+  const valeursQuery = useListIndicateurValeurs(
+    {
+      indicateurIds: [...indicateurIds],
+      excludedSources: [...EXCLUDED_SOURCE_IDS],
+    },
+    { enabled: indicateurIds.length > 0, keepPreviousData: true }
+  );
+  const moyennesQuery = useQuery(
+    trpc.indicateurs.valeurs.averages.queryOptions(
+      { collectiviteId, indicateurIds: [...indicateurIds] },
+      { enabled: indicateurIds.length > 0, placeholderData: keepPreviousData }
+    )
+  );
+  const moyennes = moyennesQuery.data ?? NO_MOYENNES;
+  const indicateurs = valeursQuery.data?.indicateurs;
+
+  return useMemo(
+    () =>
+      toOpenDataByIndicateurId({
+        indicateurs: indicateurs ?? [],
+        moyennes,
+        excludedSourceIds: EXCLUDED_SOURCE_IDS,
+      }),
+    [indicateurs, moyennes]
+  );
+};

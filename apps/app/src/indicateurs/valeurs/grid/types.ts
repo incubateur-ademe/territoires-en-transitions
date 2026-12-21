@@ -39,3 +39,22 @@ export type IndicateurTableRow = {
  * d'en-tête collant.
  */
 export type GridMaxHeight = 'compact' | 'viewport' | 'none';
+
+export const INDICATEUR_VALEUR_FIELDS = [
+  'resultat',
+  'objectif',
+] as const satisfies readonly IndicateurValeurField[];
+
+export type IndicateurValeurWarning = Readonly<{
+  message: string;
+  sumLabel: string;
+  revertLabel?: string;
+}>;
+
+export type IndicateurValeurWarnings = Readonly<
+  Partial<Record<IndicateurValeurField, IndicateurValeurWarning>>
+>;
+
+export type IndicateurValeurIncompleteLabels = Readonly<
+  Partial<Record<IndicateurValeurField, string>>
+>;

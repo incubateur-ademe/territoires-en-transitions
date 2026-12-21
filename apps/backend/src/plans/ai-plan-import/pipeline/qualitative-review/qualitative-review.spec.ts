@@ -55,6 +55,7 @@ describe('reviewQuality', () => {
       sourceTableur,
       partenaires: 'Région, Interco',
       structurePilote: 'NC',
+      directionServicePilote: 'CCLGV',
       personnePilote: pending,
     };
     const omitted = {
@@ -64,6 +65,7 @@ describe('reviewQuality', () => {
     const absencesPilotes = [
       { id: '0.partenaires', quote: 'Région' },
       { id: '0.structurePilote', quote: 'NC' },
+      { id: '0.directionServicePilote', quote: 'CCLGV' },
       { id: '0.personnePilote', quote: pending },
       { id: '1.personnePilote', quote: pending },
     ];

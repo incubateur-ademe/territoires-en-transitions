@@ -1,14 +1,16 @@
 import { useListIndicateurs } from '@/app/indicateurs/indicateurs/use-list-indicateurs';
 import { useListIndicateurValeurs } from '@/app/indicateurs/valeurs/use-list-indicateur-valeurs';
-import { PALETTE_LIGHT } from '@/app/ui/charts/echarts/constants';
 import { useCollectiviteId } from '@tet/api/collectivites';
 import {
   getPeriodicitesAvecVersionsEnConflit,
   IndicateurPeriodes,
+  listSegmentationsOfEnfants,
+  SEGMENTATION_AUTRE,
+  SEGMENTATIONS,
   type IndicateurPeriodicite,
   IndicateurDetaille,
+  type Segmentation,
 } from '@tet/domain/indicateurs';
-import { intersection } from 'es-toolkit';
 import {
   type Dispatch,
   type SetStateAction,
@@ -22,23 +24,18 @@ import {
   prepareData,
   PreparedData,
 } from './prepare-data';
+import {
+  listSourcesWithValeurs,
+  pickSourceBySegmentation,
+} from './choose-segments-source';
 import { IndicateurMoyenneOutput } from './use-indicateur-moyenne';
 import {
   type GetColorBySourceId,
-  isSourceTrajectoire,
   useGetColorBySourceId,
 } from './use-indicateur-sources';
 import { type SourceFilter, useSourceFilter } from './use-source-filter';
 import { type GetSourceLabel, getSourceLabel } from './get-source-label';
-
-export const SEGMENTATIONS = [
-  'vecteur_filiere',
-  'secteur',
-  'vecteur',
-  'filiere',
-  'autre',
-] as const;
-const SEGMENTATION_PAR_DEFAUT = 'autre';
+import { type SegmentItem, toSegmentItemById } from './to-segment-item-by-id';
 
 type PreparedSegment = {
   definition: IndicateurDetaille;
@@ -46,7 +43,7 @@ type PreparedSegment = {
 };
 
 type PreparedSegmentation = {
-  segmentation: string;
+  segmentation: Segmentation;
   indicateurs: PreparedSegment[];
 };
 
@@ -62,10 +59,10 @@ type IndicateurChartData = {
 
 export type IndicateurChartInfo = {
   definition: IndicateurDetaille | undefined;
-  typesSegmentation: string[];
-  segmentation: string | undefined;
-  setSegmentation: Dispatch<SetStateAction<string | undefined>>;
-  segmentItemParId: Map<number, { id: number; name: string; color: string }>;
+  typesSegmentation: Segmentation[];
+  segmentation: Segmentation | undefined;
+  setSegmentation: Dispatch<SetStateAction<Segmentation | undefined>>;
+  segmentItemParId: Map<number, SegmentItem>;
   sourceFilter: SourceFilter;
   getColorBySourceId: GetColorBySourceId;
   getSourceLabel: GetSourceLabel;
@@ -151,7 +148,7 @@ export const useIndicateurChartInfo = ({
 
   // conserve le type de segmentation sélectionné
   const [selectedSegmentation, setSegmentation] = useState<
-    string | undefined
+    Segmentation | undefined
   >();
 
   const preparedChart = useMemo(() => {
@@ -196,25 +193,7 @@ export const useIndicateurChartInfo = ({
         ({ segmentation: candidate }) => candidate === segmentation
       )?.indicateurs ?? [];
 
-    const segmentItemParId = new Map<
-      number,
-      { id: number; name: string; color: string }
-    >();
-    indicateurEnfants
-      ?.toSorted((left, right) =>
-        left.identifiantReferentiel && right.identifiantReferentiel
-          ? left.identifiantReferentiel.localeCompare(
-              right.identifiantReferentiel
-            )
-          : 0
-      )
-      .forEach(({ id, titreCourt, titre }, index) =>
-        segmentItemParId.set(id, {
-          id,
-          name: titreCourt ?? titre,
-          color: PALETTE_LIGHT[index % PALETTE_LIGHT.length],
-        })
-      );
+    const segmentItemParId = toSegmentItemById(indicateurEnfants ?? []);
 
     const moyenne = periodicite
       ? prepareMoyenne(sourceFilter.moyenne, periodicite)
@@ -346,6 +325,11 @@ function prepareMoyenne(
   };
 }
 
+const segmentationsDe = (enfant: IndicateurDetaille): Segmentation[] =>
+  listSegmentationsOfEnfants([
+    { categoryNames: enfant.categories?.map(({ nom }) => nom) ?? [] },
+  ]);
+
 // groupe les indicateurs enfants par type de segmentation
 function prepareEnfantsParSegmentation(
   enfants: IndicateurDetaille[] | undefined,
@@ -353,12 +337,11 @@ function prepareEnfantsParSegmentation(
   type: 'objectif' | 'resultat',
   avecSecteursSNBC: boolean
 ): PreparedSegmentation[] {
-  const enfantsParSegmentation: Record<string, PreparedSegment[]> = {
-    [SEGMENTATION_PAR_DEFAUT]: [],
+  const enfantsParSegmentation: Partial<
+    Record<Segmentation, PreparedSegment[]>
+  > = {
+    [SEGMENTATION_AUTRE]: [],
   };
-
-  const dataParId: Record<number, PreparedData> = {};
-  const sources: Array<{ source: string; ordreAffichage: number | null }> = [];
 
   // Les segments s'empilent : une version n'est séparée que si elle est en
   // conflit dans au moins un segment, et l'est alors dans tous (comme le back).
@@ -374,90 +357,60 @@ function prepareEnfantsParSegmentation(
     }
   }
 
-  // recherche la source la plus appropriée pour chaque sous-indicateur
-  enfants?.forEach((enfant) => {
-    // valeurs associées à l'indicateur
+  const preparedEnfants = (enfants ?? []).flatMap((enfant) => {
     const valeursEnfant = valeursSegments?.indicateurs.find(
       (ind) => ind.definition.id === enfant.id
     );
-
-    if (!valeursEnfant) {
-      return;
-    }
-
-    // et transformées pour l'affichage
-    const data = prepareData(
-      valeursEnfant,
-      type,
-      false,
-      [],
-      periodicitesEnConflitParSource
-    );
-    dataParId[enfant.id] = data;
-
-    // sélectionne la source la plus appropriée
-    const sourceValeursEnfant = data.sources
-      // tri les sources par ordre d'affichage (si disponible)
-      .sort(({ ordreAffichage: a }, { ordreAffichage: b }) =>
-        a === null ? 1 : b === null ? -1 : a - b
-      )
-      .find(
-        (s) =>
-          s.valeurs.some((value) => value.valeur != null) &&
-          // et on n'affiche les objectifs d'une trajectoire SNBC que si son
-          // filtre est le seul sélectionné
-          (!isSourceTrajectoire(s.source) || avecSecteursSNBC)
-      );
-
-    if (sourceValeursEnfant) {
-      const { source, ordreAffichage } = sourceValeursEnfant;
-      sources.push({ source, ordreAffichage });
-    }
+    if (!valeursEnfant) return [];
+    return [
+      {
+        enfant,
+        data: prepareData(
+          valeursEnfant,
+          type,
+          false,
+          [],
+          periodicitesEnConflitParSource
+        ),
+      },
+    ];
   });
 
-  // puis sélectionne la meilleure source par ordre d'affichage
-  const bestSource = sources.sort(parOrdreAffichage)[0]?.source;
-  if (!bestSource) return [];
+  const sourceBySegmentation = pickSourceBySegmentation(
+    preparedEnfants.map(({ enfant, data }) => ({
+      segmentations: segmentationsDe(enfant),
+      sources: listSourcesWithValeurs({
+        sources: data.sources,
+        avecSecteursSNBC,
+      }),
+    }))
+  );
 
   // ventile les données par segmentation pour chaque indicateur
-  enfants?.forEach((enfant) => {
-    const data = dataParId[enfant.id];
-
-    // sélectionne les données pour la source voulue
-    const sourcesValeursEnfant =
-      data?.sources.filter(
+  preparedEnfants.forEach(({ enfant, data }) => {
+    for (const segmentation of segmentationsDe(enfant)) {
+      const bestSource = sourceBySegmentation.get(segmentation);
+      const sourcesValeursEnfant = data.sources.filter(
         (source) =>
           source.source === bestSource &&
           source.valeurs.some((value) => value.valeur != null)
-      ) ?? [];
+      );
 
-    for (const sourceValeursEnfant of sourcesValeursEnfant) {
-      // segmentations auxquelles est rattaché l'indicateur
-      const categorieNames = enfant.categories?.map((c) => c.nom) ?? [];
-      const segmentations = intersection(categorieNames, SEGMENTATIONS);
-
-      // assigne l'indicateur au(x) segmentation(s) appropriée(s)
-      const source = { definition: enfant, source: sourceValeursEnfant };
-      if (segmentations.length) {
-        segmentations.forEach((segmentation) => {
-          if (!enfantsParSegmentation[segmentation])
-            enfantsParSegmentation[segmentation] = [];
-          enfantsParSegmentation[segmentation].push(source);
+      for (const sourceValeursEnfant of sourcesValeursEnfant) {
+        const segmentsOfSegmentation =
+          enfantsParSegmentation[segmentation] ?? [];
+        enfantsParSegmentation[segmentation] = segmentsOfSegmentation;
+        segmentsOfSegmentation.push({
+          definition: enfant,
+          source: sourceValeursEnfant,
         });
-      } else {
-        enfantsParSegmentation[SEGMENTATION_PAR_DEFAUT].push(source);
       }
     }
   });
 
   // renvoi le résultat sous forme de tableau
-  return Object.entries(enfantsParSegmentation)
-    .filter(([, indicateurs]) => indicateurs?.length)
-    .map(([segmentation, indicateurs]) => ({ segmentation, indicateurs }));
+  return SEGMENTATIONS.flatMap((segmentation) => {
+    const indicateurs = enfantsParSegmentation[segmentation];
+    return indicateurs?.length ? [{ segmentation, indicateurs }] : [];
+  });
 }
-
-type ItemSource = { ordreAffichage: number | null };
-const parOrdreAffichage = (
-  { ordreAffichage: a }: ItemSource,
-  { ordreAffichage: b }: ItemSource
-) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : a - b);

@@ -10,9 +10,13 @@ import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { TrpcRouter } from '@tet/backend/utils/trpc/trpc.router';
 import { Collectivite } from '@tet/domain/collectivites';
 import { CollectiviteRole } from '@tet/domain/users';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { describe, expect, onTestFinished, test } from 'vitest';
+import { categorieTagTable } from '@tet/backend/collectivites/tags/categorie-tag.table';
+import { indicateurCategorieTagTable } from '../../indicateur/indicateur-categorie-tag.table';
+import { indicateurCollectiviteTable } from '../../indicateur/indicateur-collectivite.table';
 import { indicateurDefinitionTable } from '../../indicateur/indicateur-definition.table';
+import { indicateurGroupeTable } from '../../shared/models/indicateur-groupe.table';
 
 type Caller = ReturnType<TrpcRouter['createCaller']>;
 
@@ -145,6 +149,21 @@ describe('Totaux des sous-indicateurs', () => {
       indicateurId,
     });
 
+  const getIdOfIndicateur = async (
+    identifiantReferentiel: string
+  ): Promise<number> => {
+    const [indicateur] = await databaseService.db
+      .select({ id: indicateurDefinitionTable.id })
+      .from(indicateurDefinitionTable)
+      .where(
+        eq(
+          indicateurDefinitionTable.identifiantReferentiel,
+          identifiantReferentiel
+        )
+      );
+    return indicateur.id;
+  };
+
   test('somme les résultats et les objectifs des sous-indicateurs par date pour un membre', async () => {
     const { caller, parentId, firstSousIndicateurId, secondSousIndicateurId } =
       await createParentWithTwoSousIndicateurs();
@@ -157,48 +176,6 @@ describe('Totaux des sous-indicateurs', () => {
       caller,
       indicateurId: secondSousIndicateurId,
       valeurs: { '2023-01-01': { resultat: 5.5, objectif: 50 } },
-    });
-
-    await expect(getTotals(caller, parentId)).resolves.toEqual([
-      {
-        dateValeur: '2023-01-01',
-        resultat: complete(15.5),
-        objectif: complete(150),
-      },
-    ]);
-  });
-
-  test('ne calcule aucun total quand le parent décoche le cumul de ses sous-indicateurs', async () => {
-    const { caller, parentId, firstSousIndicateurId, secondSousIndicateurId } =
-      await createParentWithTwoSousIndicateurs();
-    await saveValeurs({
-      caller,
-      indicateurId: firstSousIndicateurId,
-      valeurs: { '2023-01-01': { resultat: 10, objectif: 100 } },
-    });
-    await saveValeurs({
-      caller,
-      indicateurId: secondSousIndicateurId,
-      valeurs: { '2023-01-01': { resultat: 5.5, objectif: 50 } },
-    });
-    await caller.indicateurs.indicateurs.update({
-      collectiviteId: collectivite.id,
-      indicateurId: parentId,
-      indicateurFields: { totalEstCumulDesSousIndicateurs: false },
-    });
-
-    await expect(getTotals(caller, parentId)).resolves.toEqual([
-      {
-        dateValeur: '2023-01-01',
-        resultat: { status: 'not-additive' },
-        objectif: { status: 'not-additive' },
-      },
-    ]);
-
-    await caller.indicateurs.indicateurs.update({
-      collectiviteId: collectivite.id,
-      indicateurId: parentId,
-      indicateurFields: { totalEstCumulDesSousIndicateurs: true },
     });
 
     await expect(getTotals(caller, parentId)).resolves.toEqual([
@@ -375,11 +352,6 @@ describe('Totaux des sous-indicateurs', () => {
         estConfidentiel: mairieIsConfidentiel,
       });
       const ecoleId = await createSousIndicateur('École', communauxId);
-      await caller.indicateurs.indicateurs.update({
-        collectiviteId: collectivite.id,
-        indicateurId: communauxId,
-        indicateurFields: { totalEstCumulDesSousIndicateurs: false },
-      });
 
       const saveResultat = (indicateurId: number, resultat: number) =>
         saveValeurs({
@@ -403,18 +375,6 @@ describe('Totaux des sous-indicateurs', () => {
       expectedCount: 3,
     });
 
-    test('somme les sous-indicateurs de bas niveau d’un sous-indicateur intermédiaire qui décoche son cumul', async () => {
-      const { caller, parentId } = await createTree({ tertiaireResultat: 80 });
-
-      await expect(getTotals(caller, parentId)).resolves.toEqual([
-        {
-          dateValeur: '2022-01-01',
-          resultat: complete(208),
-          objectif: incompleteOfThree(0),
-        },
-      ]);
-    });
-
     test('compte les sous-indicateurs directs du parent pour signaler un total incomplet', async () => {
       const { caller, parentId } = await createTree();
 
@@ -423,20 +383,6 @@ describe('Totaux des sous-indicateurs', () => {
           dateValeur: '2022-01-01',
           resultat: incompleteOfThree(2),
           objectif: incompleteOfThree(0),
-        },
-      ]);
-    });
-
-    test('ne calcule aucun total sur la page du sous-indicateur qui décoche son cumul', async () => {
-      const { caller, communauxId } = await createTree({
-        tertiaireResultat: 80,
-      });
-
-      await expect(getTotals(caller, communauxId)).resolves.toEqual([
-        {
-          dateValeur: '2022-01-01',
-          resultat: { status: 'not-additive' },
-          objectif: { status: 'not-additive' },
         },
       ]);
     });
@@ -469,6 +415,266 @@ describe('Totaux des sous-indicateurs', () => {
           dateValeur: '2022-01-01',
           resultat: hidden,
           objectif: incompleteOfThree(0),
+        },
+      ]);
+    });
+  });
+
+  describe('indicateur prédéfini', () => {
+    test('indique le nombre de sous-indicateurs renseignés par la collectivité', async () => {
+      const parentId = await getIdOfIndicateur('cae_1.a');
+      const dechetsId = await getIdOfIndicateur('cae_1.h');
+      const sousIndicateurs = await databaseService.db
+        .select({ id: indicateurGroupeTable.enfant })
+        .from(indicateurGroupeTable)
+        .where(eq(indicateurGroupeTable.parent, parentId));
+      const caller = router.createCaller({ user: authenticatedUser });
+      await saveValeurs({
+        caller,
+        indicateurId: dechetsId,
+        valeurs: { '2022-01-01': { resultat: 10 } },
+      });
+
+      await expect(getTotals(caller, parentId)).resolves.toEqual([
+        {
+          dateValeur: '2022-01-01',
+          resultat: {
+            status: 'incomplete',
+            filledCount: 1,
+            expectedCount: sousIndicateurs.length,
+          },
+          objectif: {
+            status: 'incomplete',
+            filledCount: 0,
+            expectedCount: sousIndicateurs.length,
+          },
+        },
+      ]);
+    });
+  });
+
+  describe('segmentation d’un indicateur prédéfini', () => {
+    const setupProductionEnr = async (): Promise<{
+      caller: Caller;
+      parentId: number;
+    }> => {
+      const parentId = await getIdOfIndicateur('cae_3.a');
+      const chaleurId = await getIdOfIndicateur('cae_24.a');
+      const methanisationId = await getIdOfIndicateur('cae_3.aa');
+      const caller = router.createCaller({ user: authenticatedUser });
+      await saveValeurs({
+        caller,
+        indicateurId: chaleurId,
+        valeurs: { '2022-01-01': { resultat: 10 } },
+      });
+      await saveValeurs({
+        caller,
+        indicateurId: methanisationId,
+        valeurs: { '2022-01-01': { resultat: 4 } },
+      });
+      return { caller, parentId };
+    };
+
+    test('compte les sous-indicateurs de la segmentation par défaut vecteur_filiere quand aucune n’est demandée', async () => {
+      const { caller, parentId } = await setupProductionEnr();
+
+      await expect(getTotals(caller, parentId)).resolves.toEqual([
+        {
+          dateValeur: '2022-01-01',
+          resultat: { status: 'incomplete', filledCount: 1, expectedCount: 21 },
+          objectif: { status: 'incomplete', filledCount: 0, expectedCount: 21 },
+        },
+      ]);
+    });
+
+    test('somme les deux sous-indicateurs de la segmentation vecteur demandée, dont l’électricité calculée depuis la méthanisation', async () => {
+      const { caller, parentId } = await setupProductionEnr();
+
+      await expect(
+        caller.indicateurs.valeurs.totals({
+          collectiviteId: collectivite.id,
+          indicateurId: parentId,
+          segmentation: 'vecteur',
+        })
+      ).resolves.toEqual([
+        {
+          dateValeur: '2022-01-01',
+          resultat: complete(14),
+          objectif: { status: 'incomplete', filledCount: 0, expectedCount: 2 },
+        },
+      ]);
+    });
+  });
+
+  describe('confidentialité héritée d’un indicateur prédéfini', () => {
+    const setupWithConfidentialAncestor = async () => {
+      const ancestorId = await getIdOfIndicateur('cae_1.a');
+      const parentId = await getIdOfIndicateur('cae_1.c');
+      const [sousIndicateur] = await databaseService.db
+        .select({ id: indicateurGroupeTable.enfant })
+        .from(indicateurGroupeTable)
+        .where(eq(indicateurGroupeTable.parent, parentId))
+        .limit(1);
+      await databaseService.db.insert(indicateurCollectiviteTable).values({
+        collectiviteId: collectivite.id,
+        indicateurId: ancestorId,
+        confidentiel: true,
+      });
+      onTestFinished(async () => {
+        await databaseService.db
+          .delete(indicateurCollectiviteTable)
+          .where(
+            and(
+              eq(indicateurCollectiviteTable.collectiviteId, collectivite.id),
+              eq(indicateurCollectiviteTable.indicateurId, ancestorId)
+            )
+          );
+      });
+      const caller = router.createCaller({ user: authenticatedUser });
+      await saveValeurs({
+        caller,
+        indicateurId: sousIndicateur.id,
+        valeurs: {
+          '2022-01-01': { resultat: 1 },
+          '2023-01-01': { resultat: 2 },
+        },
+      });
+      return { caller, parentId };
+    };
+
+    test('masque au visiteur le dernier résultat quand un ancêtre du parent est confidentiel', async () => {
+      const { parentId } = await setupWithConfidentialAncestor();
+      const visitorCaller = await createVisitorCaller();
+
+      const totals = await getTotals(visitorCaller, parentId);
+
+      expect(totals.map(({ resultat }) => resultat.status)).toEqual([
+        'incomplete',
+        'hidden',
+      ]);
+    });
+
+    test('montre au membre le dernier résultat quand un ancêtre du parent est confidentiel', async () => {
+      const { caller, parentId } = await setupWithConfidentialAncestor();
+
+      const totals = await getTotals(caller, parentId);
+
+      expect(totals.map(({ resultat }) => resultat.status)).toEqual([
+        'incomplete',
+        'incomplete',
+      ]);
+    });
+  });
+
+  describe('segmentation d’un indicateur perso', () => {
+    test('somme tous les sous-indicateurs quand la segmentation autre est demandée', async () => {
+      const {
+        caller,
+        parentId,
+        firstSousIndicateurId,
+        secondSousIndicateurId,
+      } = await createParentWithTwoSousIndicateurs();
+      await saveValeurs({
+        caller,
+        indicateurId: firstSousIndicateurId,
+        valeurs: { '2023-01-01': { resultat: 1 } },
+      });
+      await saveValeurs({
+        caller,
+        indicateurId: secondSousIndicateurId,
+        valeurs: { '2023-01-01': { resultat: 10 } },
+      });
+
+      await expect(
+        caller.indicateurs.valeurs.totals({
+          collectiviteId: collectivite.id,
+          indicateurId: parentId,
+          segmentation: 'autre',
+        })
+      ).resolves.toEqual([
+        {
+          dateValeur: '2023-01-01',
+          resultat: complete(11),
+          objectif: filledOfTwo(0),
+        },
+      ]);
+    });
+
+    test('refuse une segmentation que le parent n’a pas', async () => {
+      const { caller, parentId } = await createParentWithTwoSousIndicateurs();
+
+      await expect(
+        caller.indicateurs.valeurs.totals({
+          collectiviteId: collectivite.id,
+          indicateurId: parentId,
+          segmentation: 'secteur',
+        })
+      ).rejects.toThrow(/segmentation n'existe pas/);
+    });
+  });
+
+  describe('catégorie privée portant le nom d’une segmentation', () => {
+    const setupWithPrivateSecteur = async (categorieCollectiviteId: number) => {
+      const {
+        caller,
+        parentId,
+        firstSousIndicateurId,
+        secondSousIndicateurId,
+      } = await createParentWithTwoSousIndicateurs();
+      const [privateCategorie] = await databaseService.db
+        .insert(categorieTagTable)
+        .values({ nom: 'secteur', collectiviteId: categorieCollectiviteId })
+        .returning({ id: categorieTagTable.id });
+      onTestFinished(async () => {
+        await databaseService.db
+          .delete(categorieTagTable)
+          .where(eq(categorieTagTable.id, privateCategorie.id));
+      });
+      await databaseService.db.insert(indicateurCategorieTagTable).values({
+        categorieTagId: privateCategorie.id,
+        indicateurId: firstSousIndicateurId,
+      });
+      await saveValeurs({
+        caller,
+        indicateurId: firstSousIndicateurId,
+        valeurs: { '2023-01-01': { resultat: 1 } },
+      });
+      await saveValeurs({
+        caller,
+        indicateurId: secondSousIndicateurId,
+        valeurs: { '2023-01-01': { resultat: 10 } },
+      });
+      return { caller, parentId };
+    };
+
+    test('ignore la catégorie privée d’une autre collectivité', async () => {
+      const other = await addTestCollectiviteAndUser(databaseService, {
+        user: { role: CollectiviteRole.ADMIN },
+      });
+      onTestFinished(other.cleanup);
+      const { caller, parentId } = await setupWithPrivateSecteur(
+        other.collectivite.id
+      );
+
+      await expect(getTotals(caller, parentId)).resolves.toEqual([
+        {
+          dateValeur: '2023-01-01',
+          resultat: complete(11),
+          objectif: filledOfTwo(0),
+        },
+      ]);
+    });
+
+    test('compte la catégorie privée de la collectivité, comme la liste des indicateurs', async () => {
+      const { caller, parentId } = await setupWithPrivateSecteur(
+        collectivite.id
+      );
+
+      await expect(getTotals(caller, parentId)).resolves.toEqual([
+        {
+          dateValeur: '2023-01-01',
+          resultat: complete(1),
+          objectif: { status: 'incomplete', filledCount: 0, expectedCount: 1 },
         },
       ]);
     });

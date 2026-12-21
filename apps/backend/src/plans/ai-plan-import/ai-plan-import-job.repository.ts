@@ -93,9 +93,15 @@ const { checkpoint: _checkpoint, ...jobColumns } =
 
 /**
  * Préfiltre SQL : le profil et le contenu du checkpoint sont aussi validés
- * avant d'annoncer ou d'effectuer une reprise.
+ * avant d'annoncer ou d'effectuer une reprise. Un document à corriger
+ * nécessite un nouveau dépôt, y compris pour les échecs déjà enregistrés.
  */
-const isResumable = sql<boolean>`${aiPlanImportJobTable.status} = ${AiPlanImportJobStatusEnum.FAILED} AND ${aiPlanImportJobTable.checkpoint} IS NOT NULL AND ${aiPlanImportJobTable.modifiedAt} > now() - make_interval(days => ${AI_PLAN_IMPORT_CHECKPOINT_RETENTION_DAYS})`;
+const isResumable = sql<boolean>`
+  ${aiPlanImportJobTable.status} = ${AiPlanImportJobStatusEnum.FAILED}
+  AND ${aiPlanImportJobTable.checkpoint} IS NOT NULL
+  AND ${aiPlanImportJobTable.modifiedAt} > now() - make_interval(days => ${AI_PLAN_IMPORT_CHECKPOINT_RETENTION_DAYS})
+  AND (${aiPlanImportJobTable.draft} -> 'report' -> 'issues' @> '[{"kind":"document-error"}]'::jsonb) IS NOT TRUE
+`;
 
 const statusViewProjection = {
   id: aiPlanImportJobTable.id,

@@ -59,7 +59,9 @@ describe('extractedActionToImportActions', () => {
         statut: 'A discuter',
         budget: 24000,
         personnePilote: 'Jean Dupont',
-        structurePilote: 'DDT',
+        structurePilote: 'DDT (à confirmer), ddt, ...',
+        partenaires:
+          'CCLGV; • Région (eau, forêt), "Agence, antenne Nord", région (eau, forêt)',
         directionServicePilote: 'Service mobilité',
       })
     );
@@ -72,6 +74,7 @@ describe('extractedActionToImportActions', () => {
       budget: 24000,
       pilotes: ['Jean Dupont'],
       structures: ['DDT'],
+      partenaires: ['CCLGV', 'Région (eau, forêt)', '"Agence, antenne Nord"'],
       services: ['Service mobilité'],
     });
   });
@@ -80,7 +83,11 @@ describe('extractedActionToImportActions', () => {
     const [, sousAction] = extractedActionToImportActions(
       toAction({
         sousActions: [
-          toSousAction({ dateDebut: '2025-01-01', statut: 'En cours' }),
+          toSousAction({
+            dateDebut: '2025-01-01',
+            statut: 'En cours',
+            personnePilote: 'Jean Dupont (à confirmer); JEAN DUPONT',
+          }),
         ],
       })
     );
@@ -93,6 +100,7 @@ describe('extractedActionToImportActions', () => {
         titre: 'Déployer des lignes de covoiturage',
         status: 'En cours',
         dateDebut: new Date('2025-01-01'),
+        pilotes: ['Jean Dupont'],
       });
     }
   });
@@ -361,6 +369,40 @@ describe('normalizeExtractedActions', () => {
       removedDescriptionLines: 2,
       removedObjectifSousActions: 1,
     });
+  });
+
+  it('isole le calendrier de chaque sous-action et signale les dates anciennes conservées', () => {
+    const { actions, dateWarnings } = normalizeExtractedActions([
+      toAction({
+        titre: 'Mobilités',
+        dateFin: '2029-01-01',
+        sousActions: [
+          toSousAction({
+            titre: 'Étude',
+            dateDebut: '2027-01-01',
+            dateFin: '2026-03-31',
+          }),
+          toSousAction({ titre: 'Piste cyclable', dateFin: '2007-01-01' }),
+        ],
+      }),
+    ]);
+    expect(actions[0]).toMatchObject({
+      dateFin: '2029-01-01',
+      sousActions: [
+        { dateDebut: null, dateFin: null },
+        { dateFin: '2007-01-01' },
+      ],
+    });
+    expect(dateWarnings).toMatchObject([
+      {
+        code: 'INVALID_FICHE_DATES',
+        location: expect.stringContaining('Mobilités / Étude'),
+      },
+      {
+        code: 'REVIEW_FICHE_DATE',
+        message: expect.stringContaining('01/01/2007'),
+      },
+    ]);
   });
 
   it('ne signale ni doublon ni troncature sur des actions propres', () => {

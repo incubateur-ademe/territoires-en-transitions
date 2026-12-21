@@ -78,10 +78,6 @@ export const electrificationFichesErrors = {
     message:
       'L\'année de référence de cette valeur est absente. Ajoutez-la après la valeur, par exemple "12 (2025)" ou "Oui (2025)".',
   },
-  MISSING_INDICATEUR_UNIT: {
-    kind: 'document-error',
-    message: "L'unité de l'indicateur ou de sa valeur doit être renseignée.",
-  },
   MISSING_FICHE_INDICATEUR: {
     kind: 'configuration-error',
     message:

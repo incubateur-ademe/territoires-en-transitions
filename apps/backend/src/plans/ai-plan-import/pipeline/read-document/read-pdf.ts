@@ -140,7 +140,6 @@ export const readPdfPages = async (
     }
     return pages;
   } finally {
-    // Le PDFDocumentProxy d'unpdf 1.8 n'a plus de destroy() : seule la tâche de chargement libère le worker.
     await document.loadingTask.destroy();
   }
 };

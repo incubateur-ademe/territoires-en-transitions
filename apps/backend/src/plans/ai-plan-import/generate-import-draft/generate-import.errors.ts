@@ -8,6 +8,7 @@ import type {
   AnalysisAbandonedError,
   ModelDoubtMotif,
 } from '../models/model-doubt';
+import type { ImportIssue } from '../models/import-issue';
 import type { ImportReport } from '../models/import-report';
 import type { ReadDocumentError } from '../pipeline/read-document/read-document';
 import {
@@ -55,22 +56,56 @@ const ABANDON_LABELS = {
 
 /** Messages des échecs conservés dans le job et affichés à l'utilisateur. */
 export class ImportGenerationErrors {
-  static fromDocument(error: ReadDocumentError): string {
+  static ocrIssue(
+    failedPages: number[],
+    kind: 'processing-error' | 'warning'
+  ): ImportIssue {
+    const pages = failedPages.map((index) => index + 1);
+    return {
+      code: 'DOCUMENT_OCR_FAILED',
+      kind,
+      location: (pages.length > 1 ? 'Pages ' : 'Page ') + pages.join(', '),
+      message:
+        kind === 'warning'
+          ? "La reconnaissance de texte n'a pas abouti sur ces pages. Vérifiez que toutes les actions ont été importées."
+          : "Lecture des pages scannées impossible. Réessayez plus tard ou utilisez le document d'origine avec du texte sélectionnable.",
+    };
+  }
+
+  static fromDocument(error: ReadDocumentError): ImportIssue {
+    const code = 'DOCUMENT_' + error.kind.toUpperCase();
+    const kind = 'document-error';
     switch (error.kind) {
-      case 'unsupported_mime':
-        return `Type de fichier non supporté (${error.mimeType})`;
-      case 'empty_text':
-        return 'Document vide ou probablement scanné (aucun texte extractible)';
-      case 'parse_failed':
-        return 'Lecture du document impossible';
-      case 'timeout':
-        return 'Lecture du document trop longue';
-      case 'scanned_too_long':
-        return `Document scanné de ${error.scannedPages} pages : l'import en lit au plus ${error.maxOcrPages}, exportez le programme d'actions seul`;
       case 'ocr_failed':
-        return `Lecture des pages scannées impossible (${
-          error.failedPages.length
-        } page(s) en échec : ${error.reasons.join(', ')})`;
+        return this.ocrIssue(error.failedPages, 'processing-error');
+      case 'timeout':
+        return {
+          code,
+          kind: 'processing-error',
+          message:
+            'Le délai de lecture du document est dépassé. Réessayez plus tard.',
+        };
+      case 'unsupported_mime':
+        return {
+          code,
+          kind,
+          message: `Type de fichier non supporté (${error.mimeType})`,
+        };
+      case 'empty_text':
+        return {
+          code,
+          kind,
+          message:
+            'Document vide ou probablement scanné (aucun texte extractible)',
+        };
+      case 'parse_failed':
+        return { code, kind, message: 'Lecture du document impossible' };
+      case 'scanned_too_long':
+        return {
+          code,
+          kind,
+          message: `Document scanné de ${error.scannedPages} pages : l'import en lit au plus ${error.maxOcrPages}, exportez le programme d'actions seul`,
+        };
     }
   }
 

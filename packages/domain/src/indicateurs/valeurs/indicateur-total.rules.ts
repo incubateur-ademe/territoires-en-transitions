@@ -9,7 +9,6 @@ export type SousIndicateurValeur = Readonly<{
 export type IndicateurTotalReader = 'member' | 'visitor';
 
 export type IndicateurTotal =
-  | Readonly<{ status: 'not-additive' }>
   | Readonly<{ status: 'no-sous-indicateur' }>
   | Readonly<{ status: 'hidden' }>
   | Readonly<{
@@ -23,19 +22,14 @@ const listFilledNumbers = (valeurs: readonly (number | null)[]): number[] =>
   valeurs.flatMap((valeur) => (valeur === null ? [] : [valeur]));
 
 export const calculateIndicateurTotal = ({
-  totalEstCumulDesSousIndicateurs,
   reader,
   precision,
   sousIndicateurs,
 }: {
-  totalEstCumulDesSousIndicateurs: boolean;
   reader: IndicateurTotalReader;
   precision: number;
   sousIndicateurs: readonly SousIndicateurValeur[];
 }): IndicateurTotal => {
-  if (!totalEstCumulDesSousIndicateurs) {
-    return { status: 'not-additive' };
-  }
   if (sousIndicateurs.length === 0) {
     return { status: 'no-sous-indicateur' };
   }
@@ -65,6 +59,7 @@ export type SousIndicateurSerie = Readonly<{
     dateValeur: string;
     resultat: number | null;
     objectif: number | null;
+    calculAuto: boolean;
   }>[];
   sousIndicateurs: readonly SousIndicateurSerie[];
 }>;
@@ -80,6 +75,7 @@ type ValeurKind = 'resultat' | 'objectif';
 type FilledSousIndicateur = Readonly<{
   confidentiel: boolean;
   latestDate: string | null;
+  latestOwnResultatDate: string | null;
   ownValeurByDate: ReadonlyMap<string, number>;
   sousIndicateurs: readonly FilledSousIndicateur[];
 }>;
@@ -91,7 +87,6 @@ type SousIndicateurContribution = Readonly<{
 }>;
 
 type TotalAtDateParams = Readonly<{
-  totalEstCumulDesSousIndicateurs: boolean;
   reader: IndicateurTotalReader;
   precision: number;
   sousIndicateurs: readonly FilledSousIndicateur[];
@@ -121,14 +116,16 @@ const listOwnValeurByDate = ({
   serie: SousIndicateurSerie;
   kind: ValeurKind;
 }): Map<string, number> => {
-  if (serie.sousIndicateurs.length > 0) {
-    return new Map();
-  }
+  const hasSousIndicateurs = serie.sousIndicateurs.length > 0;
+  const isOwnValeurRetained = ({ calculAuto }: { calculAuto: boolean }) =>
+    !hasSousIndicateurs || !calculAuto;
   return new Map(
-    serie.valeurs.flatMap(({ dateValeur, ...valeurs }) => {
-      const valeur = valeurs[kind];
-      return valeur === null ? [] : [[dateValeur, valeur] as const];
-    })
+    serie.valeurs
+      .filter(isOwnValeurRetained)
+      .flatMap(({ dateValeur, ...valeurs }) => {
+        const valeur = valeurs[kind];
+        return valeur === null ? [] : [[dateValeur, valeur] as const];
+      })
   );
 };
 
@@ -157,6 +154,11 @@ const toFilledSousIndicateur = ({
       ...ownValeurByDate.keys(),
       ...listDates(sousIndicateurs),
     ]),
+    latestOwnResultatDate: findLatestDate(
+      serie.valeurs
+        .filter(({ resultat }) => resultat !== null)
+        .map(({ dateValeur }) => dateValeur)
+    ),
     ownValeurByDate,
     sousIndicateurs,
   };
@@ -170,10 +172,12 @@ const isLatestConfidentialValeur = ({
   sousIndicateur: FilledSousIndicateur;
   dateValeur: string;
   hasValeur: boolean;
-}): boolean =>
-  sousIndicateur.confidentiel &&
-  hasValeur &&
-  dateValeur === sousIndicateur.latestDate;
+}): boolean => {
+  const isLatestDate =
+    dateValeur === sousIndicateur.latestDate ||
+    dateValeur === sousIndicateur.latestOwnResultatDate;
+  return sousIndicateur.confidentiel && hasValeur && isLatestDate;
+};
 
 const calculateOwnContribution = ({
   sousIndicateur,
@@ -214,7 +218,9 @@ const calculateContribution = ({
   dateValeur: string;
 }): SousIndicateurContribution => {
   const hasSousIndicateurs = sousIndicateur.sousIndicateurs.length > 0;
-  if (!hasSousIndicateurs) {
+  const hasOwnValeur = sousIndicateur.ownValeurByDate.has(dateValeur);
+  const isOwnValeurUsed = !hasSousIndicateurs || hasOwnValeur;
+  if (isOwnValeurUsed) {
     return calculateOwnContribution({ sousIndicateur, dateValeur });
   }
 
@@ -246,13 +252,11 @@ const calculateContribution = ({
 
 const calculateTotalAtDate = ({
   dateValeur,
-  totalEstCumulDesSousIndicateurs,
   reader,
   precision,
   sousIndicateurs,
 }: TotalAtDateParams & Readonly<{ dateValeur: string }>): IndicateurTotal =>
   calculateIndicateurTotal({
-    totalEstCumulDesSousIndicateurs,
     reader,
     precision,
     sousIndicateurs: sousIndicateurs.map((sousIndicateur) => {
@@ -265,13 +269,11 @@ const calculateTotalAtDate = ({
   });
 
 export const calculateIndicateurTotalsByDate = ({
-  totalEstCumulDesSousIndicateurs,
   reader,
   precision,
   parentConfidentiel,
   sousIndicateurs,
 }: {
-  totalEstCumulDesSousIndicateurs: boolean;
   reader: IndicateurTotalReader;
   precision: number;
   parentConfidentiel: boolean;
@@ -308,14 +310,12 @@ export const calculateIndicateurTotalsByDate = ({
         ? HIDDEN_TOTAL
         : calculateTotalAtDate({
             dateValeur,
-            totalEstCumulDesSousIndicateurs,
             reader,
             precision,
             sousIndicateurs: resultatSousIndicateurs,
           }),
       objectif: calculateTotalAtDate({
         dateValeur,
-        totalEstCumulDesSousIndicateurs,
         reader,
         precision,
         sousIndicateurs: objectifSousIndicateurs,

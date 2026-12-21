@@ -1,3 +1,5 @@
+import { createNameSeparator } from '@tet/backend/plans/plans/import-plan-aggregate/schemas/import-action.input';
+import { DocumentValues } from '../document/document-values.rules';
 import { DocumentDates } from '../document/document-dates.rules';
 import { DocumentLabels } from '../document/document-labels.rules';
 import { Priorite, PrioriteEnum, Statut } from '@tet/domain/plans';
@@ -638,14 +640,14 @@ export const shortenTitle = (
   return { titre: cut, rest: text };
 };
 
-/** Conserve les sigles avec une barre oblique et laisse le texte libre à la relecture. */
+/** Les tableurs utilisent aussi la barre oblique comme séparateur, sauf dans un sigle. */
+const piloteSeparator = createNameSeparator(/(?<!\b\p{L})\/|\/(?!\p{L}\b)/u);
+
 export const joinPilotes = (values: string[]): string | null => {
-  const names = uniq(
-    values
-      .flatMap((value) => value.split(/(?<!\b\p{L})\/|\/(?!\p{L}\b)/u))
-      .map(collapseSpaces)
-      .filter((name) => /[\p{L}\p{N}]/u.test(name))
-  );
+  const names = DocumentValues.listNames(
+    values.map(collapseSpaces),
+    piloteSeparator
+  ).filter((name) => /[\p{L}\p{N}]/u.test(name));
   return names.length > 0 ? names.join(', ') : null;
 };
 

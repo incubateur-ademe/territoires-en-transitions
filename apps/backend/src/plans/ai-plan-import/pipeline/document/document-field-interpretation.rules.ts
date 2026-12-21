@@ -49,20 +49,22 @@ export class DocumentFieldInterpretationRules {
     Request extends Extract<DocumentFieldRequest, { kind: 'names' }>
   >(request: Request, context?: DocumentFieldContext<Request>) {
     const { source, groups } = request;
+    // Un sigle seul ne nécessite ni découpage ni développement du nom.
+    const labels = groups.map(DocumentValues.cleanName).filter(Boolean);
+    if (labels.every((group) => DocumentValues.isAcronym(group)))
+      return { names: DocumentValues.names(groups), uncertain: false };
     const interpretation = this.find(source, 'names', context);
-    if (
-      !interpretation &&
-      groups.length &&
-      !source.links.length &&
-      source.text.length <= 1000
-    )
+    if (!interpretation && !source.links.length && source.text.length <= 1000)
       context?.onUnparsedField?.(request);
     const items = interpretation?.items;
     return {
       names: DocumentValues.names(groups, items),
       uncertain:
-        groups.length > 0 &&
-        (!items || items.some((item) => item.status === 'unresolved')),
+        !items ||
+        items.some(
+          (item) =>
+            item.status === 'unresolved' && DocumentValues.cleanName(item.quote)
+        ),
     };
   }
 
@@ -101,17 +103,6 @@ export class DocumentFieldInterpretationRules {
     )
       context?.onUnparsedField?.(request);
     return { status: 'unresolved', value: null };
-  }
-
-  static readUnit<
-    Request extends Extract<DocumentFieldRequest, { kind: 'unit' }>
-  >(
-    request: Request,
-    context?: DocumentFieldContext<Request>
-  ): Extract<DocumentFieldInterpretation, { kind: 'unit' }> | undefined {
-    const interpretation = this.find(request.source, 'unit', context);
-    if (!interpretation) context?.onUnparsedField?.(request);
-    return interpretation;
   }
 
   /** Vérifie les sources et les preuves conservées avant une reprise. */

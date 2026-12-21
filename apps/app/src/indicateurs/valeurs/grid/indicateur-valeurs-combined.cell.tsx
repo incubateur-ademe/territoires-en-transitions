@@ -4,7 +4,13 @@ import { appLabels } from '@/app/labels/catalog';
 import { Button, cn, Icon } from '@tet/ui';
 import { useRef, useState } from 'react';
 import { IndicateurValeurSlot } from './indicateur-valeur.slot';
-import type { IndicateurValeurField } from './types';
+import { IndicateurValeurSommeHint } from './indicateur-valeur-somme.hint';
+import {
+  INDICATEUR_VALEUR_FIELDS,
+  type IndicateurValeurField,
+  type IndicateurValeurIncompleteLabels,
+  type IndicateurValeurWarnings,
+} from './types';
 import { useCellEdit } from './use-cell-edit';
 
 type FieldState = 'closed' | 'focused' | 'awaiting-focus';
@@ -21,6 +27,8 @@ export const IndicateurValeursCombinedCell = ({
   readonly,
   isFuture,
   emptyLabel = appLabels.indicateurValeurAbsente,
+  warnings,
+  incompleteLabels,
   onSave,
 }: {
   periodeLabel: string;
@@ -29,6 +37,8 @@ export const IndicateurValeursCombinedCell = ({
   readonly?: boolean;
   isFuture: boolean;
   emptyLabel?: string;
+  warnings?: IndicateurValeurWarnings;
+  incompleteLabels?: IndicateurValeurIncompleteLabels;
   onSave: (
     type: IndicateurValeurField,
     value: number | null
@@ -84,51 +94,53 @@ export const IndicateurValeursCombinedCell = ({
     );
   };
   const isEditing = editingFields.resultat || editingFields.objectif;
-  const empty = resultat === null && objectif === null;
+  const editOf = (type: IndicateurValeurField) =>
+    type === 'resultat' ? resultatEdit : objectifEdit;
+  const hasSommeHint = (type: IndicateurValeurField) =>
+    editingFields[type] &&
+    warnings?.[type] !== undefined &&
+    editOf(type).status === 'idle';
+  const fieldWithSommeHint = INDICATEUR_VALEUR_FIELDS.find(hasSommeHint);
+  const revertToDetailSum = (type: IndicateurValeurField) => {
+    editOf(type).cancel();
+    closeField(type);
+    void onSave(type, null);
+  };
+  const hasIncompleteLabel =
+    incompleteLabels?.resultat !== undefined ||
+    incompleteLabels?.objectif !== undefined;
+  const empty = resultat === null && objectif === null && !hasIncompleteLabel;
   if (empty && readonly)
     return <div className="text-center text-sm text-grey-7">{emptyLabel}</div>;
   const showAddButton = empty && !isEditing;
-  const addDonneeLabel = appLabels.indicateurChampValeur(
-    appLabels.indicateurAjouterDonnee,
+  const addLabel = appLabels.indicateurChampValeur(
+    isFuture
+      ? appLabels.indicateurAjouterObjectif
+      : appLabels.indicateurAjouterDonnee,
     periodeLabel
   );
   const addButton = showAddButton ? (
     <div className="absolute inset-0 flex items-center justify-center gap-1">
-      {isFuture ? (
-        <Button
-          className="whitespace-nowrap"
-          size="xs"
-          variant="white"
-          title={appLabels.indicateurChampValeur(
-            appLabels.indicateurAjouterObjectif,
-            periodeLabel
-          )}
-          aria-label={appLabels.indicateurChampValeur(
-            appLabels.indicateurAjouterObjectif,
-            periodeLabel
-          )}
-          onClick={() => openField('objectif')}
-        >
-          {appLabels.indicateurAjouterObjectif}
-        </Button>
-      ) : (
-        <Button
-          className="h-10 w-full justify-center whitespace-nowrap border-transparent"
-          size="xs"
-          variant="white"
-          title={addDonneeLabel}
-          onClick={openBoth}
-        >
-          <Icon icon="add-line" size="xs" aria-hidden />
-          <span className="sr-only">{addDonneeLabel}</span>
-        </Button>
-      )}
+      <Button
+        className="h-8 w-full justify-center whitespace-nowrap border-transparent"
+        size="xs"
+        variant="white"
+        title={addLabel}
+        onClick={isFuture ? () => openField('objectif') : openBoth}
+      >
+        <Icon icon="add-line" size="xs" aria-hidden />
+        <span className="sr-only">{addLabel}</span>
+      </Button>
     </div>
   ) : null;
-  const visibleTypes = (['resultat', 'objectif'] as const).filter((type) => {
+  const visibleTypes = INDICATEUR_VALEUR_FIELDS.filter((type) => {
     const value = type === 'resultat' ? resultat : objectif;
     const isReadonly = readonly || (isFuture && type === 'resultat');
-    return !(isReadonly && value === null);
+    return !(
+      isReadonly &&
+      value === null &&
+      incompleteLabels?.[type] === undefined
+    );
   });
   return (
     <div ref={rootRef} className="relative">
@@ -159,6 +171,8 @@ export const IndicateurValeursCombinedCell = ({
                 periodeLabel={periodeLabel}
                 value={value}
                 readonly={isReadonly}
+                warning={warnings?.[type]}
+                incompleteLabel={incompleteLabels?.[type]}
                 shouldFocus={fieldStates[type] === 'focused'}
                 onInputFocus={() => markFocused(type)}
                 onInputBlur={(nextFocused) =>
@@ -168,12 +182,18 @@ export const IndicateurValeursCombinedCell = ({
                 onEditingChange={(isEditing) =>
                   isEditing ? openField(type) : closeField(type)
                 }
-                edit={type === 'resultat' ? resultatEdit : objectifEdit}
+                edit={editOf(type)}
               />
             </div>
           );
         })}
       </div>
+      {fieldWithSommeHint && warnings?.[fieldWithSommeHint] && (
+        <IndicateurValeurSommeHint
+          warning={warnings[fieldWithSommeHint]}
+          onUse={() => revertToDetailSum(fieldWithSommeHint)}
+        />
+      )}
     </div>
   );
 };

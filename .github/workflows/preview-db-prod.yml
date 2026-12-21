@@ -9,9 +9,10 @@
 # L'image contient des données de production : elle va dans le registre
 # Scaleway privé du tier preview (infra/preview), jamais sur GHCR.
 #
-# Les previews déjà sur cette base la gardent : pour la rafraîchir, retirer
-# puis remettre le label `preview-db-prod-anon` (deux redéploiements).
+# Les previews conservent leurs volumes. Seul un lancement manuel avec un
+# numéro de PR recrée la preview ciblée après la publication de l'image.
 name: Base de preview issue de la prod
+run-name: "${{ inputs.refresh_pr && format('Réinitialisation de la preview #{0}', inputs.refresh_pr) || github.workflow }}"
 
 on:
   # Chaque nuit après l'export anonymisé (tâche de la prod de 22 h UTC,
@@ -20,6 +21,11 @@ on:
   schedule:
     - cron: '0 2 * * *'
   workflow_dispatch:
+    inputs:
+      refresh_pr:
+        description: "PR à réinitialiser après le build (supprime sa base et ses fichiers). Laisser vide pour construire l'image seule."
+        type: string
+        required: false
 
 permissions: {}
 
@@ -45,6 +51,16 @@ jobs:
       packages: read
 
     steps:
+      - name: Vérifie la demande de refresh avant le build
+        if: inputs.refresh_pr != ''
+        env:
+          PR_ID: ${{ inputs.refresh_pr }}
+        run: |
+          [[ "$GITHUB_REF" = refs/heads/main && "$PR_ID" =~ ^[1-9][0-9]{0,9}$ ]] || {
+            echo "::error::Le refresh exige un numéro de PR et un lancement sur main."
+            exit 1
+          }
+
       # restore.sh exige des migrations Sqitch identiques entre le backup et la
       # cible : on part de la base seedée de la version en prod (dernière
       # release, cf. cd-prod.yml), pas de main. Le backend de la preview
@@ -222,3 +238,20 @@ jobs:
       # registre si son stockage se met à coûter.
       - name: Pousse l'image
         run: docker push "$REGISTRY/db:prod"
+
+  refresh:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.refresh_pr != ''
+    permissions:
+      actions: read
+      contents: read
+      packages: read
+      pull-requests: read
+      statuses: write
+    uses: ./.github/workflows/preview-deploy.yml
+    with:
+      refresh_pr: ${{ inputs.refresh_pr }}
+    # GitHub exige de transmettre aussi les secrets de l'environnement preview-scaleway.
+    secrets:
+      SCW_REGISTRY_SECRET_KEY: ${{ secrets.SCW_REGISTRY_SECRET_KEY }}
+      COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}

@@ -1,4 +1,7 @@
-import { DateBoundary } from '../../pipeline/document/document-dates.rules';
+import {
+  DateBoundary,
+  DocumentDates,
+} from '../../pipeline/document/document-dates.rules';
 import { DocumentFieldInterpretationRules } from '../../pipeline/document/document-field-interpretation.rules';
 import { ElectrificationDocumentSource as Source } from './electrification-extraction.schema';
 import { ElectrificationValueContext } from './electrification-value-interpretation.schema';
@@ -18,7 +21,10 @@ export class ElectrificationDocumentDates {
     if (reading.status === 'absent') return null;
     if (reading.status === 'unresolved') {
       context?.onWarning?.(
-        Errors.valueIssue('OMITTED_ELECTRIFICATION_DATE', source)
+        Errors.valueIssue('OMITTED_ELECTRIFICATION_DATE', {
+          ...source,
+          text: DocumentDates.display(source.text),
+        })
       );
       return null;
     }
@@ -27,12 +33,8 @@ export class ElectrificationDocumentDates {
       context?.onWarning?.(
         Errors.valueIssue('INTERPRETED_ELECTRIFICATION_DATE', {
           ...source,
-          text: source.text + ' → ' + date,
+          text: DocumentDates.display(source.text + ' → ' + date),
         })
-      );
-    if (Number(date.slice(0, 4)) < new Date().getUTCFullYear() - 10)
-      context?.onWarning?.(
-        Errors.valueIssue('REVIEW_ELECTRIFICATION_DATE', source)
       );
     return date;
   }

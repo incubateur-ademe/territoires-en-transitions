@@ -1,4 +1,3 @@
-import { electrificationIndicateursDocument } from '@tet/backend/plans/plans/electrification/config/electrification-indicateurs-document.config';
 import { LlmService } from '@tet/backend/utils/llm/llm.service';
 import {
   TokenUsage,
@@ -29,14 +28,14 @@ type InterpretationInput = {
   valueContext?: ElectrificationValueContext;
 };
 
-/** Reconnaît la structure avant les valeurs, puis complète les unités manquantes. */
+/** Reconnaît la structure avant les valeurs, puis lit les listes d'organismes. */
 export class InterpretElectrificationFields {
   static run(input: InterpretationInput) {
     return this.readStages(input, ['section', 'field', 'date']);
   }
 
   static readRemaining(input: InterpretationInput) {
-    return this.readStages(input, ['unit', 'names']);
+    return this.readStages(input, ['names']);
   }
 
   private static async readStages(
@@ -83,34 +82,11 @@ export class InterpretElectrificationFields {
       for (const request of requests) {
         if (request.kind === 'names') continue;
         const result = await InterpretDocumentField.run({
-          request:
-            request.kind === 'unit'
-              ? {
-                  ...request,
-                  countUnit: electrificationIndicateursDocument.uniteComptage,
-                }
-              : request,
+          request,
           llm: input.llm,
           signal: input.signal,
         });
         input.signal?.throwIfAborted();
-        if (
-          !result.success &&
-          input.interactive &&
-          (request.kind === 'unit' || request.kind === 'date')
-        ) {
-          const source = {
-            sourceId: request.source.id,
-            text: request.source.text,
-            value: null,
-          };
-          interpretations.push(
-            request.kind === 'unit'
-              ? { ...source, kind: 'unit' }
-              : { ...source, kind: 'date', status: 'unresolved' }
-          );
-          continue;
-        }
         if (!result.success)
           return failure([Errors.issue(result.error, request.source.location)]);
         interpretations.push(result.data.interpretation);

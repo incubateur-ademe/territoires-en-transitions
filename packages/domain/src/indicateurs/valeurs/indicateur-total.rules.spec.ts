@@ -11,33 +11,11 @@ const toSousIndicateur = (
 ): SousIndicateurValeur => ({ valeur, confidentiel });
 
 const base = {
-  totalEstCumulDesSousIndicateurs: true,
   reader: 'member',
   precision: 2,
 } as const;
 
 describe('calculateIndicateurTotal', () => {
-  it('ne calcule aucun total quand le total n’est pas le totalEstCumulDesSousIndicateurs des sous-indicateurs', () => {
-    expect(
-      calculateIndicateurTotal({
-        ...base,
-        totalEstCumulDesSousIndicateurs: false,
-        sousIndicateurs: [toSousIndicateur(1), toSousIndicateur(2)],
-      })
-    ).toEqual({ status: 'not-additive' });
-  });
-
-  it('ne révèle rien à un visiteur quand le total n’est pas le totalEstCumulDesSousIndicateurs, même avec un sous-indicateur confidentiel et un sous-indicateur non renseigné', () => {
-    expect(
-      calculateIndicateurTotal({
-        ...base,
-        reader: 'visitor',
-        totalEstCumulDesSousIndicateurs: false,
-        sousIndicateurs: [toSousIndicateur(1, true), toSousIndicateur(null)],
-      })
-    ).toEqual({ status: 'not-additive' });
-  });
-
   it('signale un groupe sans sous-indicateur', () => {
     expect(calculateIndicateurTotal({ ...base, sousIndicateurs: [] })).toEqual({
       status: 'no-sous-indicateur',
@@ -145,19 +123,18 @@ describe('calculateIndicateurTotalsByDate', () => {
         dateValeur,
         resultat,
         objectif,
+        calculAuto: false,
       })
     ),
     sousIndicateurs: [],
   });
 
   const member = {
-    totalEstCumulDesSousIndicateurs: true,
     reader: 'member',
     precision: 2,
     parentConfidentiel: false,
   } as const;
   const visitor = {
-    totalEstCumulDesSousIndicateurs: true,
     reader: 'visitor',
     precision: 2,
     parentConfidentiel: false,
@@ -177,75 +154,6 @@ describe('calculateIndicateurTotalsByDate', () => {
     expect(
       calculateIndicateurTotalsByDate({ ...member, sousIndicateurs: [] })
     ).toEqual([]);
-  });
-
-  it('ne calcule aucun total, ni de résultat ni d’objectif, quand le total n’est pas le totalEstCumulDesSousIndicateurs des sous-indicateurs', () => {
-    expect(
-      calculateIndicateurTotalsByDate({
-        ...member,
-        totalEstCumulDesSousIndicateurs: false,
-        sousIndicateurs: [
-          toSerie({ '2022-01-01': { resultat: 10, objectif: 20 } }),
-          toSerie({ '2022-01-01': { resultat: 5, objectif: 8 } }),
-        ],
-      })
-    ).toEqual([
-      {
-        dateValeur: '2022-01-01',
-        resultat: { status: 'not-additive' },
-        objectif: { status: 'not-additive' },
-      },
-    ]);
-  });
-
-  it('renvoie le statut non additif à chaque date quand le total n’est pas le totalEstCumulDesSousIndicateurs des sous-indicateurs', () => {
-    expect(
-      calculateIndicateurTotalsByDate({
-        ...member,
-        totalEstCumulDesSousIndicateurs: false,
-        sousIndicateurs: [
-          toSerie({
-            '2022-01-01': { resultat: 10 },
-            '2023-01-01': { objectif: 4 },
-          }),
-          toSerie({ '2024-01-01': { resultat: 5 } }),
-        ],
-      })
-    ).toEqual(
-      ['2022-01-01', '2023-01-01', '2024-01-01'].map((dateValeur) => ({
-        dateValeur,
-        resultat: { status: 'not-additive' },
-        objectif: { status: 'not-additive' },
-      }))
-    );
-  });
-
-  it('masque à un visiteur le résultat de la dernière date d’un parent confidentiel même quand le total n’est pas le totalEstCumulDesSousIndicateurs', () => {
-    expect(
-      calculateIndicateurTotalsByDate({
-        ...visitor,
-        totalEstCumulDesSousIndicateurs: false,
-        parentConfidentiel: true,
-        sousIndicateurs: [
-          toSerie({
-            '2022-01-01': { resultat: 10 },
-            '2023-01-01': { resultat: 12 },
-          }),
-          toSerie({ '2023-01-01': { resultat: 5 } }, true),
-        ],
-      })
-    ).toEqual([
-      {
-        dateValeur: '2022-01-01',
-        resultat: { status: 'not-additive' },
-        objectif: { status: 'not-additive' },
-      },
-      {
-        dateValeur: '2023-01-01',
-        resultat: { status: 'hidden' },
-        objectif: { status: 'not-additive' },
-      },
-    ]);
   });
 
   it('calcule le total des résultats et celui des objectifs pour chaque date triée', () => {
@@ -772,7 +680,72 @@ describe('calculateIndicateurTotalsByDate', () => {
       });
     });
 
-    it('ignore les valeurs propres d’un sous-indicateur qui a des sous-indicateurs', () => {
+    const toGroupeWithResultatAt2022 = ({
+      resultat,
+      calculAuto,
+      sousIndicateurs,
+    }: {
+      resultat: number;
+      calculAuto: boolean;
+      sousIndicateurs: readonly SousIndicateurSerie[];
+    }): SousIndicateurSerie => ({
+      confidentiel: false,
+      valeurs: [
+        { dateValeur: '2022-01-01', resultat, objectif: null, calculAuto },
+      ],
+      sousIndicateurs,
+    });
+
+    it('retient la valeur saisie à la main d’un sous-indicateur intermédiaire plutôt que la somme de ses sous-indicateurs', () => {
+      expect(
+        calculateIndicateurTotalsByDate({
+          ...member,
+          sousIndicateurs: [
+            toGroupeWithResultatAt2022({
+              resultat: 999,
+              calculAuto: false,
+              sousIndicateurs: [resultatAt2022(3), resultatAt2022(5)],
+            }),
+          ],
+        })[0].resultat
+      ).toEqual({ status: 'complete', valeur: 999 });
+    });
+
+    it('complète le total avec la valeur saisie à la main d’un sous-indicateur intermédiaire dont un sous-indicateur manque', () => {
+      expect(
+        calculateIndicateurTotalsByDate({
+          ...member,
+          sousIndicateurs: [
+            resultatAt2022(10),
+            toGroupeWithResultatAt2022({
+              resultat: 10,
+              calculAuto: false,
+              sousIndicateurs: [resultatAt2022(10), toSerie({})],
+            }),
+          ],
+        })[0].resultat
+      ).toEqual({ status: 'complete', valeur: 20 });
+    });
+
+    it('ignore la valeur calculée automatiquement d’un sous-indicateur intermédiaire et somme ses sous-indicateurs', () => {
+      expect(
+        calculateIndicateurTotalsByDate({
+          ...member,
+          sousIndicateurs: [
+            toGroupeWithResultatAt2022({
+              resultat: 999,
+              calculAuto: true,
+              sousIndicateurs: [resultatAt2022(3), resultatAt2022(5)],
+            }),
+          ],
+        })[0].resultat
+      ).toEqual({ status: 'complete', valeur: 8 });
+    });
+
+    it('retient l’objectif saisi à la main d’un sous-indicateur intermédiaire et somme l’objectif de ses sous-indicateurs quand seul le résultat est saisi', () => {
+      const objectifAt2022 = (objectif: number) =>
+        toSerie({ '2022-01-01': { objectif } });
+
       expect(
         calculateIndicateurTotalsByDate({
           ...member,
@@ -780,13 +753,91 @@ describe('calculateIndicateurTotalsByDate', () => {
             {
               confidentiel: false,
               valeurs: [
-                { dateValeur: '2022-01-01', resultat: 999, objectif: null },
+                {
+                  dateValeur: '2022-01-01',
+                  resultat: null,
+                  objectif: 99,
+                  calculAuto: false,
+                },
               ],
-              sousIndicateurs: [resultatAt2022(3), resultatAt2022(5)],
+              sousIndicateurs: [objectifAt2022(3), objectifAt2022(5)],
+            },
+            {
+              confidentiel: false,
+              valeurs: [
+                {
+                  dateValeur: '2022-01-01',
+                  resultat: 7,
+                  objectif: null,
+                  calculAuto: false,
+                },
+              ],
+              sousIndicateurs: [objectifAt2022(1), objectifAt2022(2)],
             },
           ],
-        })[0].resultat
-      ).toEqual({ status: 'complete', valeur: 8 });
+        })[0].objectif
+      ).toEqual({ status: 'complete', valeur: 102 });
+    });
+
+    it('retient la valeur saisie d’un sous-indicateur intermédiaire à sa date et la somme de ses sous-indicateurs aux autres dates', () => {
+      expect(
+        calculateIndicateurTotalsByDate({
+          ...member,
+          sousIndicateurs: [
+            toGroupeWithResultatAt2022({
+              resultat: 50,
+              calculAuto: false,
+              sousIndicateurs: [
+                toSerie({ '2023-01-01': { resultat: 3 } }),
+                toSerie({ '2023-01-01': { resultat: 5 } }),
+              ],
+            }),
+          ],
+        }).map(({ dateValeur, resultat }) => ({ dateValeur, resultat }))
+      ).toEqual([
+        {
+          dateValeur: '2022-01-01',
+          resultat: { status: 'complete', valeur: 50 },
+        },
+        {
+          dateValeur: '2023-01-01',
+          resultat: { status: 'complete', valeur: 8 },
+        },
+      ]);
+    });
+
+    it('masque à un visiteur le dernier résultat saisi d’un sous-indicateur intermédiaire confidentiel même quand ses sous-indicateurs ont une date plus récente', () => {
+      expect(
+        calculateIndicateurTotalsByDate({
+          ...visitor,
+          sousIndicateurs: [
+            {
+              confidentiel: true,
+              valeurs: [
+                {
+                  dateValeur: '2023-01-01',
+                  resultat: 50,
+                  objectif: null,
+                  calculAuto: false,
+                },
+              ],
+              sousIndicateurs: [
+                toSerie({
+                  '2023-01-01': { resultat: 20 },
+                  '2024-01-01': { resultat: 30 },
+                }),
+                toSerie({
+                  '2023-01-01': { resultat: 25 },
+                  '2024-01-01': { resultat: 30 },
+                }),
+              ],
+            },
+          ],
+        }).map(({ dateValeur, resultat }) => ({ dateValeur, resultat }))
+      ).toEqual([
+        { dateValeur: '2023-01-01', resultat: { status: 'hidden' } },
+        { dateValeur: '2024-01-01', resultat: { status: 'hidden' } },
+      ]);
     });
 
     it('montre à un visiteur la date antérieure au dernier résultat d’un sous-indicateur de bas niveau confidentiel et signale l’autre sous-indicateur manquant à la date suivante', () => {
@@ -853,25 +904,6 @@ describe('calculateIndicateurTotalsByDate', () => {
           ],
         })[0].resultat
       ).toEqual({ status: 'hidden' });
-    });
-
-    it('renvoie le statut non additif à chaque date même avec plusieurs niveaux', () => {
-      expect(
-        calculateIndicateurTotalsByDate({
-          ...member,
-          totalEstCumulDesSousIndicateurs: false,
-          sousIndicateurs: [
-            toGroupe([resultatAt2022(1), resultatAt2022(2)]),
-            resultatAt2022(10),
-          ],
-        })
-      ).toEqual([
-        {
-          dateValeur: '2022-01-01',
-          resultat: { status: 'not-additive' },
-          objectif: { status: 'not-additive' },
-        },
-      ]);
     });
 
     it('montre au membre le total malgré un sous-indicateur confidentiel profond', () => {

@@ -34,6 +34,7 @@ import {
   StoredImportCheckpoint,
   parseImportCheckpoint,
 } from '../models/import-checkpoint';
+import type { ImportIssue } from '../models/import-issue';
 import { PlanDraft } from '../models/plan-draft';
 import { AiPlanImportProfileEnum } from '../models/import-profile';
 import {
@@ -145,11 +146,12 @@ export class GenerateGenericImportService implements ImportGenerator {
         readImportSource(this.llm, source)
       );
       if (!document.success) {
-        return this.failed(
-          ImportGenerationErrors.fromDocument(document.error),
-          document.error.kind,
-          { attempt, stats: telemetry.stats() }
-        );
+        const issue = ImportGenerationErrors.fromDocument(document.error);
+        return this.failed(issue.message, document.error.kind, {
+          attempt,
+          stats: telemetry.stats(),
+          report: { issues: [issue], qualitativeReview: null },
+        });
       }
       telemetry.setDocument(source, document.data);
       start = {
@@ -158,6 +160,10 @@ export class GenerateGenericImportService implements ImportGenerator {
       };
     }
 
+    const ocrFailedPages =
+      'resumeFrom' in start
+        ? start.resumeFrom.ocrFailedPages ?? []
+        : start.document.ocrFailures.map(({ pageIndex }) => pageIndex);
     // Sans point de reprise de la lecture, une réponse ne pourrait rien reprendre.
     let readingSaved = usable !== null;
     const effetsAttendus = await this.effetAttenduService.getEffetAttendu();
@@ -188,6 +194,7 @@ export class GenerateGenericImportService implements ImportGenerator {
         const saved = await this.jobRepository.saveCheckpoint(job.id, attempt, {
           ...pipelineCheckpoint,
           documentStats: telemetry.documentStats(),
+          ...(ocrFailedPages.length && { ocrFailedPages }),
         });
         if (saved.success && pipelineCheckpoint.completedStep === 'reading') {
           readingSaved = true;
@@ -232,7 +239,8 @@ export class GenerateGenericImportService implements ImportGenerator {
       job,
       outcome.draft,
       outcome.stepStates,
-      telemetry
+      telemetry,
+      ocrFailedPages
     );
     if (!imported.success) return imported;
 
@@ -273,15 +281,18 @@ export class GenerateGenericImportService implements ImportGenerator {
     job: AiPlanImportJob,
     draft: PlanDraft,
     stepStates: StepStates,
-    telemetry: ImportJobTelemetry
+    telemetry: ImportJobTelemetry,
+    ocrFailedPages: number[]
   ): Promise<Result<GeneratedImport, ImportGenerationFailure>> {
     const {
       actions,
+      dateWarnings,
       truncatedCount,
       duplicateCount,
       removedDescriptionLines,
       removedObjectifSousActions,
     } = normalizeExtractedActions(draft.actions);
+    const issues: ImportIssue[] = [];
     if (truncatedCount > 0) {
       this.logger.warn(
         `Import ${job.id}: ${truncatedCount} title(s) truncated to ${MAX_FICHE_TITLE_LENGTH} chars before plan creation`
@@ -298,6 +309,9 @@ export class GenerateGenericImportService implements ImportGenerator {
       );
     }
 
+    if (ocrFailedPages.length) {
+      issues.push(ImportGenerationErrors.ocrIssue(ocrFailedPages, 'warning'));
+    }
     const normalizedDraft: PlanDraft = {
       actions,
       qualitativeReview: draft.qualitativeReview,
@@ -308,6 +322,7 @@ export class GenerateGenericImportService implements ImportGenerator {
       planType: job.options.planType,
     });
 
+    issues.push(...dateWarnings);
     telemetry.setContent({
       ...computeContentMetrics(actions),
       extracted: draft.actions.length,
@@ -320,6 +335,7 @@ export class GenerateGenericImportService implements ImportGenerator {
       fichesCreated: planInput.actions.length,
       hasQualitativeReview: draft.qualitativeReview !== null,
     });
+    telemetry.addWarnings(issues.length);
     const stats = telemetry.stats();
 
     const persist = () =>
@@ -335,7 +351,16 @@ export class GenerateGenericImportService implements ImportGenerator {
             await this.planVerificationRepository.markAsImporting(planId, tx);
           }
           const completed = await this.completion.complete(
-            { job, planId, draft: normalizedDraft, stepStates, stats },
+            {
+              job,
+              planId,
+              draft: normalizedDraft,
+              stepStates,
+              stats,
+              report: issues.length
+                ? { issues, qualitativeReview: draft.qualitativeReview }
+                : undefined,
+            },
             tx
           );
           return completed.success ? success(imported.data) : completed;

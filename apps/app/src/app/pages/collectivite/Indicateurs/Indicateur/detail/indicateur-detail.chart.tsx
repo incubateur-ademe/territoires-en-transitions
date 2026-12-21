@@ -1,0 +1,68 @@
+import type { IndicateurDetaille } from '@tet/domain/indicateurs';
+import { getIndicateurPeriodPresentation } from '@/app/indicateurs/valeurs/indicateur-period-presentation';
+import { appLabels } from '@/app/labels/catalog';
+import { uiLabels } from '@tet/ui/labels/catalog';
+import classNames from 'classnames';
+import IndicateurChart from '../../chart/IndicateurChart';
+import { IndicateurEmptyChartCard } from '../../chart/indicateur-empty-chart.card';
+import { IndicateurChartInfo } from '../../data/use-indicateur-chart';
+
+type Props = {
+  indicateur: IndicateurDetaille;
+  chartInfo: IndicateurChartInfo;
+  className?: string;
+  isReadonly?: boolean;
+  onAddValue?: () => void;
+};
+
+/**
+ *
+ * Utilisé dans les pages indicateurs.
+ */
+const IndicateurDetailChart = ({
+  indicateur,
+  chartInfo,
+  className,
+  isReadonly = true,
+  onAddValue,
+}: Props) => {
+  const { hasValeur, isLoading, sourceFilter } = chartInfo;
+
+  return hasValeur ? (
+    <div
+      data-test={`chart-${indicateur.id}`}
+      className={classNames('w-full', className)}
+    >
+      <IndicateurChart chartInfo={chartInfo} isLoading={isLoading} />
+    </div>
+  ) : (
+    <IndicateurEmptyChartCard
+      title={
+        sourceFilter.avecDonneesCollectivite
+          ? appLabels.aucuneValeurCollectivite
+          : appLabels.aucuneValeurTrouvee
+      }
+      actions={
+        sourceFilter.avecDonneesCollectivite
+          ? !isReadonly && onAddValue
+            ? [
+                {
+                  children: getIndicateurPeriodPresentation(
+                    indicateur.periodicite
+                  ).editor.addLabel,
+                  onClick: () => onAddValue(),
+                },
+              ]
+            : undefined
+          : [
+              {
+                children: uiLabels.supprimerTousLesFiltres,
+                onClick: () => sourceFilter.setFiltresSource([]),
+              },
+            ]
+      }
+    />
+  );
+};
+
+export default IndicateurDetailChart;

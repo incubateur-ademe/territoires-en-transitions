@@ -227,7 +227,7 @@ export class ResolveElectrificationIndicateursService {
 
     let indicateurId: number | null = null;
     let titre = input.titre;
-    let unite = input.unite;
+    let unite = input.unite ?? '';
     let periodicite: IndicateurPeriodicite = 'annuelle';
     if (mapping?.type === 'quantitatif') {
       if (
@@ -282,7 +282,6 @@ export class ResolveElectrificationIndicateursService {
       }
     }
     if (titre === null) return failure([issue('MISSING_FICHE_TITLE')]);
-    if (unite === null) return failure([issue('MISSING_INDICATEUR_UNIT')]);
     if (input.unite !== null && input.unite !== unite)
       return failure([issue('INVALID_INDICATEUR_UNIT')]);
     const suppliedPeriodicity = indicateurPeriodiciteSchema.safeParse(

@@ -13,6 +13,8 @@ import type { ImportJobStats } from './import-job-stats';
  * étape terminée, et ce que le service avait relevé du document lu.
  */
 export type ImportCheckpoint = PipelineCheckpoint & {
+  /** Index d'origine pour le rapport, même après une question ou une reprise. */
+  ocrFailedPages?: number[];
   documentStats: ImportJobStats['document'];
 };
 
@@ -24,6 +26,7 @@ const countSchema = z.number().int().nonnegative();
 
 export const importCheckpointSchema = pipelineCheckpointSchema
   .extend({
+    ocrFailedPages: z.array(countSchema).optional(),
     documentStats: z
       .object({
         kind: documentKindSchema,

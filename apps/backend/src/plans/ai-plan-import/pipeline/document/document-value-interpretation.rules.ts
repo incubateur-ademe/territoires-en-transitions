@@ -65,7 +65,7 @@ export class DocumentValueInterpretationRules {
       const units =
         request.kind === 'target'
           ? request.targets.flatMap(({ unit, units }) => [unit, ...units])
-          : [request.unit];
+          : [request.unit, '%'];
       if (result.unit === null || units.includes(result.unit))
         return this.accepts(request, result) ? [result] : null;
     }
@@ -153,7 +153,14 @@ export class DocumentValueInterpretationRules {
     request: DocumentValueRequest,
     response: InterpretedValues
   ): DocumentInterpretedValue[] | null {
-    if (!DocumentValues.hasEvidence(request.source.text, response)) return null;
+    if (
+      !DocumentValues.hasEvidence(
+        request.source.text,
+        response,
+        request.kind === 'observation' ? request.field : undefined
+      )
+    )
+      return null;
     if (response.status === 'absent') return [];
     if (response.status === 'retained')
       return request.kind === 'target' && !request.targets.length ? [] : null;
@@ -183,7 +190,9 @@ export class DocumentValueInterpretationRules {
   static hasValidSources({
     interpretations,
     sources,
+    isObservation,
   }: {
+    isObservation?: (sourceId: string) => boolean;
     interpretations: readonly DocumentValueInterpretation[];
     sources: readonly Pick<DocumentValueRequest['source'], 'id' | 'text'>[];
   }): boolean {
@@ -196,7 +205,11 @@ export class DocumentValueInterpretationRules {
           source &&
           (interpretation.status === 'unresolved'
             ? interpretation.values.length === 0
-            : DocumentValues.hasEvidence(source.text, interpretation))
+            : DocumentValues.hasEvidence(
+                source.text,
+                interpretation,
+                isObservation?.(source.id) ? 'objectif' : undefined
+              ))
         );
       })
     );
@@ -212,12 +225,7 @@ export class DocumentValueInterpretationRules {
     )
       return false;
     if (request.kind === 'observation') {
-      return (
-        value.key === 'valeur' &&
-        (value.year === null ||
-          request.year === null ||
-          value.year === request.year)
-      );
+      return value.key === 'valeur';
     }
     const target = request.targets.find(({ key }) => key === value.key);
     return (

@@ -344,6 +344,8 @@ describe("Import IA d'un plan - parcours complet", { timeout: 60_000 }, () => {
         parentId: ficheActionTable.parentId,
         statut: ficheActionTable.statut,
         jauge: ficheActionTable.jauge,
+        dateDebut: ficheActionTable.dateDebut,
+        dateFin: ficheActionTable.dateFin,
       })
       .from(ficheActionTable)
       .innerJoin(
@@ -535,10 +537,12 @@ describe("Import IA d'un plan - parcours complet", { timeout: 60_000 }, () => {
   const postImport = async ({
     fields,
     source,
+    pdf,
     asOther = false,
   }: {
     fields: Record<string, string>;
     source: Buffer;
+    pdf?: boolean;
     asOther?: boolean;
   }) => {
     let pending = request(app.getHttpServer())
@@ -555,8 +559,8 @@ describe("Import IA d'un plan - parcours complet", { timeout: 60_000 }, () => {
       pending = pending.field(name, value);
     }
     const response = await pending.attach('file', source, {
-      filename: 'plan.csv',
-      contentType: 'text/csv',
+      filename: pdf ? 'plan.pdf' : 'plan.csv',
+      contentType: pdf ? 'application/pdf' : 'text/csv',
     });
     if (response.status === 201) {
       createdJobIds.push(response.body.jobId);
@@ -569,9 +573,9 @@ describe("Import IA d'un plan - parcours complet", { timeout: 60_000 }, () => {
 
   const enqueue = async (
     fields: Record<string, string>,
-    { source, asOther }: { source: Buffer; asOther?: boolean }
+    file: { source: Buffer; asOther?: boolean; pdf?: boolean }
   ): Promise<{ jobId: string; planId: number }> => {
-    const response = await postImport({ fields, source, asOther });
+    const response = await postImport({ fields, ...file });
     expect(response.status).toBe(201);
     expect(response.body.profile).toBe(fields.profile ?? 'generic');
     // Contrat actuellement lu par le client dans use-enqueue-ai-import.ts.
@@ -1015,8 +1019,14 @@ describe("Import IA d'un plan - parcours complet", { timeout: 60_000 }, () => {
   });
 
   test.each(['generic', 'pcaet'] as const)(
-    'importe un PCAET avec le profil %s et conserve ses secteurs réglementaires',
+    'importe un PCAET avec le profil %s malgré des dates inversées et conserve ses secteurs réglementaires',
     async (profile) => {
+      const originalEnd = extractionAction['date de fin'];
+      extractionAction['date de fin'] =
+        profile === 'generic' ? '31/03/2007' : '31/03/2023';
+      onTestFinished(() => {
+        extractionAction['date de fin'] = originalEnd;
+      });
       const capture = vi
         .spyOn(app.get(TrackingService), 'capture')
         .mockImplementation(() => undefined);
@@ -1076,11 +1086,26 @@ describe("Import IA d'un plan - parcours complet", { timeout: 60_000 }, () => {
       expect(await getStatus(jobId)).toMatchObject({
         profile,
         stepStates: { secteurs: 'ok' },
+        report: {
+          issues: [
+            {
+              code: 'INVALID_FICHE_DATES',
+              kind: 'warning',
+              location: expect.stringContaining('Action 1.1.1'),
+              message: expect.stringContaining(extractionAction['date de fin']),
+            },
+          ],
+        },
       });
       const action = (await fichesByTitreInPlan(planId, 'Action 1.1.1'))[0];
       const sousAction = (
         await fichesByTitreInPlan(planId, 'Sous-action A')
       )[0];
+      expect(action).toMatchObject({
+        dateDebut:
+          profile === 'generic' ? expect.stringContaining('2024-01-01') : null,
+        dateFin: null,
+      });
       const attributions = await db.db
         .select()
         .from(ficheActionSecteurAttributionTable)
@@ -1245,9 +1270,10 @@ describe("Import IA d'un plan - parcours complet", { timeout: 60_000 }, () => {
      * Un import en échec à l'extraction, lecture faite : les étapes suivantes
      * gardent ce qu'un lot en échec n'a pas amélioré, sans échouer.
      */
-    const failAtExtraction = async (suffix: string) => {
+    const failAtExtraction = async (suffix: string, pdf?: Buffer) => {
       const enqueued = await enqueue(fields(`Plan import IA ${suffix}`), {
-        source: csvSource(suffix),
+        source: pdf ?? csvSource(suffix),
+        pdf: !!pdf,
         asOther: true,
       });
       fakeLlmControl.failing = 'extraction';
@@ -1366,7 +1392,27 @@ describe("Import IA d'un plan - parcours complet", { timeout: 60_000 }, () => {
     );
 
     test("l'équipe reprend un import en échec depuis sa dernière étape terminée", async () => {
-      const { jobId, planId } = await failAtExtraction('reprise-manuelle');
+      const llm = app.get(LlmService);
+      const ocr = vi
+        .spyOn(llm, 'generateText')
+        .mockResolvedValue(failure({ kind: 'truncated' }));
+      llm.capabilities.ocr = true;
+      onTestFinished(() => {
+        llm.capabilities.ocr = false;
+        ocr.mockRestore();
+      });
+      const { jobId, planId } = await failAtExtraction(
+        'reprise-manuelle',
+        buildTestPdf([
+          {
+            kind: 'text',
+            blocks: Array.from({ length: 10 }, (_, i) => ({
+              text: 'Renover les batiments communaux ' + i,
+            })),
+          },
+          { kind: 'text', blocks: [{ text: 'Echeancier des travaux' }] },
+        ])
+      );
 
       const failed = await readJob(jobId);
       expect(failed).toMatchObject({ status: 'failed' });
@@ -1415,6 +1461,7 @@ describe("Import IA d'un plan - parcours complet", { timeout: 60_000 }, () => {
       await generate(jobId);
 
       // La lecture est acquise : seule la suite rappelle le modèle.
+      expect(ocr).toHaveBeenCalledTimes(2);
       expect([...fakeLlmControl.calls].sort()).toEqual(
         [
           'extraction',
@@ -1427,6 +1474,12 @@ describe("Import IA d'un plan - parcours complet", { timeout: 60_000 }, () => {
       );
       const done = await readJob(jobId);
       expect(done).toMatchObject({ status: 'done', checkpoint: null });
+      expect(done.draft?.report).toMatchObject({
+        qualitativeReview: QUALITATIVE_REVIEW_TEXT,
+        issues: [
+          { kind: 'warning', code: 'DOCUMENT_OCR_FAILED', location: 'Page 2' },
+        ],
+      });
       expect(done.stats).toMatchObject({
         resumes: 1,
         llm: expect.objectContaining({ calls: 7 }),
