@@ -67,7 +67,7 @@ describe('SousIndicateurNameEditor', () => {
   });
 
   it("n'enregistre le nom qu'une fois quand le blur suit Entrée avant le rendu", () => {
-    const onRename = vi.fn();
+    const onRename = vi.fn().mockResolvedValue(undefined);
     render(
       <SousIndicateurNameEditor
         label="Verre"
@@ -88,6 +88,58 @@ describe('SousIndicateurNameEditor', () => {
 
     expect(onRename).toHaveBeenCalledTimes(1);
     expect(onRename).toHaveBeenCalledWith('Papier');
+  });
+
+  it("affiche le nouveau nom tant que le renommage est en cours, sans repasser par l'ancien", () => {
+    render(
+      <SousIndicateurNameEditor
+        label="Verre"
+        shouldEdit
+        onRename={() => new Promise<void>(() => undefined)}
+        onEditingEnd={vi.fn()}
+      />
+    );
+    const input = screen.getByRole('textbox', {
+      name: appLabels.indicateurSousIndicateurNom,
+    });
+
+    fireEvent.change(input, { target: { value: 'Papier' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(
+      screen.getByRole('button', {
+        name: appLabels.indicateurSousIndicateurRenommer({ label: 'Papier' }),
+      })
+    ).toBeDefined();
+  });
+
+  it("affiche le nom reçu du serveur une fois le renommage terminé, l'ancien si le renommage a échoué", async () => {
+    let settleRename: () => void = () => undefined;
+    render(
+      <SousIndicateurNameEditor
+        label="Verre"
+        shouldEdit
+        onRename={() =>
+          new Promise<void>((resolve) => {
+            settleRename = resolve;
+          })
+        }
+        onEditingEnd={vi.fn()}
+      />
+    );
+    const input = screen.getByRole('textbox', {
+      name: appLabels.indicateurSousIndicateurNom,
+    });
+    fireEvent.change(input, { target: { value: 'Papier' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    await act(async () => settleRename());
+
+    expect(
+      screen.getByRole('button', {
+        name: appLabels.indicateurSousIndicateurRenommer({ label: 'Verre' }),
+      })
+    ).toBeDefined();
   });
 
   it('étend la zone cliquable du nom à toute la largeur de la cellule, et pas seulement au texte', () => {
