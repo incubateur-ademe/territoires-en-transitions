@@ -38,7 +38,7 @@ export class ElectrificationDocumentRules {
     let section: Section = 'excluded';
     for (const block of document.blocks) {
       if (block.type === 'paragraph') {
-        const nextSection = this.section(block.text);
+        const nextSection = this.section(block.text, document.kind);
         // Une fois les sections utiles terminées, un exemple peut reprendre
         // leurs propres titres. Ne pas rouvrir A ou B à l'intérieur de l'exemple.
         if (
@@ -111,10 +111,20 @@ export class ElectrificationDocumentRules {
       : failure([Errors.issue('UNSUPPORTED_ELECTRIFICATION_STRUCTURE')]);
   }
 
-  static section(text: string): { name: Section; explicit: boolean } | null {
+  static section(
+    text: string,
+    kind: ReadDocument['kind']
+  ): { name: Section; explicit: boolean } | null {
     const heading = DocumentLabels.normalize(text)
       .replace(/^#{1,6}\s*/, '')
       .replace(/^\*\*(.+)\*\*$/, '$1');
+    // Certaines conventions signées présentent directement les engagements
+    // sous le titre de l'annexe, sans lettre A.
+    if (
+      kind === 'pdf' &&
+      /^annexe\s*3\s*[.):\u2013\u2014-]\s*engagements?\b/.test(heading)
+    )
+      return { name: 'A', explicit: true };
     const match = heading.match(
       /^(?:(?:section|partie|tableau)\s+)?([a-z])(?:(?:\s*[.):–—-]\s*|\s+)(engagement|fiche|action|exemple)|\s*[.):–—-]|$)/
     );

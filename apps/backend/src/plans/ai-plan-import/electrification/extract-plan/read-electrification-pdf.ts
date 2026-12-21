@@ -17,6 +17,7 @@ import {
 } from '../../pipeline/document/document-page';
 import { readGridRows } from '../../pipeline/read-document/pdf-table-grid';
 import { ElectrificationDocumentRules } from './electrification-document.rules';
+import { ElectrificationEngagementsDocumentRules as Engagements } from './electrification-engagements-document.rules';
 import { linesFromPositionedItems } from '../../pipeline/read-document/reconstruct-page-lines';
 import { ElectrificationExtractionErrors as Errors } from './electrification-extraction.errors';
 
@@ -31,6 +32,15 @@ const headings = new Set(
     electrificationIndicateursDocument.heading,
   ].map(DocumentLabels.normalize)
 );
+type PdfPart = {
+  page: DocumentPage;
+  fragments: DocumentTableCell[];
+  rows: number[][][];
+};
+
+const pdfSection = (text: string) =>
+  ElectrificationDocumentRules.section(text, 'pdf');
+
 const fragmentIds = z.array(z.number().int().nonnegative());
 const layoutSchema = z.strictObject({
   blocks: z
@@ -119,16 +129,18 @@ export class ReadElectrificationPdf {
     const tokens: TokenUsage[] = [];
     // La convention peut précéder l'annexe de plusieurs pages. Ne les
     // écarter que si le premier titre identifiable ouvre explicitement A.
-    let start = 0;
+    let selected = pages;
     for (const [index, { fragments }] of pages.entries()) {
-      const heading = fragments
-        .map(({ text }) => ElectrificationDocumentRules.section(text))
-        .find(Boolean);
+      const headings = fragments.map(({ text }) => pdfSection(text));
+      const titleId = headings.findIndex(Boolean);
+      const heading = headings[titleId];
       if (!heading) continue;
-      if (heading.explicit && heading.name === 'A') start = index;
+      if (heading.explicit && heading.name === 'A') {
+        selected = this.isolateEngagements(pages.slice(index), titleId);
+      }
       break;
     }
-    for (const part of pages.slice(start)) {
+    for (const part of selected) {
       signal?.throwIfAborted();
       const { page, fragments } = part;
       const previous = blocks.at(-1);
@@ -158,7 +170,7 @@ export class ReadElectrificationPdf {
       if (
         joined.blocks.some((block) => {
           if (block.type !== 'paragraph') return false;
-          const section = ElectrificationDocumentRules.section(block.text);
+          const section = pdfSection(block.text);
           return section?.explicit && section.name === 'excluded';
         })
       )
@@ -197,7 +209,7 @@ export class ReadElectrificationPdf {
     let ambiguous = false;
     for (const [index, block] of page.entries()) {
       if (block.type === 'paragraph') {
-        const section = ElectrificationDocumentRules.section(block.text);
+        const section = pdfSection(block.text);
         if (section) inFiches = section.name === 'B';
         blocks.push(block);
         continue;
@@ -368,6 +380,113 @@ export class ReadElectrificationPdf {
     );
   }
 
+  /** Une convention peut se terminer sur la page qui ouvre le tableau A.
+   * N'isoler la grille OCR que si les quatre colonnes sont identifiées. */
+  private static isolateEngagements(
+    pages: PdfPart[],
+    titleId: number
+  ): PdfPart[] {
+    const first = pages[0];
+    if (first.page.source !== 'ocr') return pages;
+    const title = first.rows.findIndex((row) => {
+      const ids = row.flat();
+      return ids.length === 1 && ids[0] === titleId;
+    });
+    const header = first.rows[title + 1];
+    if (
+      title < 0 ||
+      first.rows.slice(0, title).some((row) => row.length > 1) ||
+      !header ||
+      header.some((cell) => cell.length !== 1)
+    )
+      return pages;
+    const columns = Engagements.getColumns(
+      header.map(([id]) => first.fragments[id])
+    );
+    if (!columns) return pages;
+
+    const selected = pages.slice();
+    for (const [index, part] of pages.entries()) {
+      const { page, fragments, rows } = part;
+      if (page.source !== 'ocr' || !rows.length) break;
+      const start = part === first ? titleId : 0;
+      const table = part === first ? rows.slice(title + 1) : rows;
+      const other = table.findIndex((row) => row.length !== header.length);
+      const last = other < 0 ? table.at(-1) : table[other - 1];
+      if (!last) break;
+      const closed = Engagements.isSocleCommun(
+        fragments[last[columns.axe][0]]?.text ?? '',
+        fragments[last[columns.selection][0]]?.text ?? ''
+      );
+      const end = Math.max(...last.flat()) + 1;
+      const footer = this.repeatedFooter(part);
+      const contentEnd = footer ? fragments.length - 1 : fragments.length;
+      const tail = fragments.slice(end, contentEnd);
+      // Après le socle, le scan peut finir par une note puis des feuilles
+      // portant uniquement le même pied de page. Garder toute autre suite.
+      const finished =
+        closed &&
+        pages
+          .slice(index + 1)
+          .every(
+            (next) =>
+              footer &&
+              next.fragments.length === 1 &&
+              this.repeatedFooter(next) === footer
+          );
+      const note =
+        finished &&
+        tail.length > 0 &&
+        Engagements.isClosingNote(tail[0].text) &&
+        tail.every((cell) => this.isProse(cell) && !/\p{N}/u.test(cell.text));
+      if (start || footer || note) {
+        const cells = fragments.slice(start, note ? end : contentEnd);
+        selected[index] = {
+          page,
+          fragments: cells,
+          rows: this.ocrRows(page, cells) ?? [],
+        };
+      }
+      if (finished && (!tail.length || note))
+        return selected.slice(0, index + 1);
+      if (closed || tail.length) break;
+    }
+    return selected;
+  }
+
+  private static isProse({ text, links, location }: DocumentTableCell) {
+    return (
+      location.col === undefined &&
+      !links.length &&
+      !pdfSection(text) &&
+      !headings.has(DocumentLabels.normalize(text)) &&
+      DocumentValues.boolean(text) === null &&
+      /^[^\p{N}]*\p{L}{2}/u.test(text)
+    );
+  }
+
+  private static repeatedFooter({ page, fragments }: PdfPart) {
+    const last = fragments.at(-1);
+    // Le normaliseur retire les marges répétées du texte, mais les fragments
+    // OCR gardent leurs numéros de ligne et les cellules d'origine.
+    if (
+      page.source !== 'ocr' ||
+      !last ||
+      !this.isProse(last) ||
+      last.location.lineIndex === undefined ||
+      last !== page.fragments?.at(-1)
+    )
+      return;
+    if (
+      page.lines.every((line) =>
+        line.locations?.every(
+          (loc) => loc.lineIndex !== last.location.lineIndex
+        )
+      )
+    )
+      return last.text;
+  }
+
   private static async reconstruct(
     { page, fragments }: { page: DocumentPage; fragments: DocumentTableCell[] },
     llm: Pick<LlmService, 'generateStructured'>,
@@ -428,7 +547,7 @@ export class ReadElectrificationPdf {
   }
 
   private static readLayout(
-    { rows, fragments }: { rows: number[][][]; fragments: DocumentTableCell[] },
+    { rows, fragments }: PdfPart,
     previousBlock?: DocumentBlock
   ): z.infer<typeof layoutSchema> | null {
     if (!rows.some((row) => row.length > 1)) return null;
@@ -444,7 +563,7 @@ export class ReadElectrificationPdf {
       const ids = cells.flat();
       const text = ids.map((id) => fragments[id].text).join(' ');
       const occupied = cells.filter((cell) => cell.length).length;
-      const section = ElectrificationDocumentRules.section(text);
+      const section = pdfSection(text);
       const childRow =
         inSousActions && cells.length === sousActions.columns.length;
       // Un titre réparti sur plusieurs cellules ou une lettre seule dans
