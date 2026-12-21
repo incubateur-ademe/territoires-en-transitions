@@ -1488,6 +1488,40 @@ describe(
       expect(llm.chat).not.toHaveBeenCalled();
     });
 
+    test("ne propose pas de reprendre le même document quand les codes d'indicateurs sont inconnus", async () => {
+      const codes = ['8.3.1', '8.3.2', '5.4.1'];
+      const jobId = await enqueue({
+        indicateurs: codes.map((reference) => ({
+          reference,
+          titre: 'Indicateur ' + reference,
+          resultat: '0 (2025)',
+        })),
+      });
+      await worker.generate(jobId);
+      const failed = await status(jobId);
+      expect(failed).toMatchObject({
+        status: 'failed',
+        resumable: false,
+        createdPlanId: null,
+      });
+      expect(
+        failed.report.issues.filter(
+          ({ code }) => code === 'UNKNOWN_INDICATEUR_REFERENCE'
+        )
+      ).toHaveLength(codes.length);
+      expect((await readJob(jobId)).checkpoint).not.toBeNull();
+      queue.add.mockClear();
+      await expect(
+        router
+          .createCaller({ user: getAuthUserFromUserCredentials(support.user) })
+          .plans.aiImport.resumeAiImport({ jobId })
+      ).rejects.toMatchObject({ code: 'CONFLICT' });
+      expect(queue.add).not.toHaveBeenCalled();
+      expect(await readAxes()).toEqual([]);
+      expect(await readFiches()).toEqual([]);
+      expect(llm.complete).not.toHaveBeenCalled();
+    });
+
     test.each([
       {
         reference: 'complément indicateur automatique',

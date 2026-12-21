@@ -532,7 +532,7 @@ describe('Suivi des imports IA', () => {
     }
   );
 
-  test('garde le compte rendu Électrification après la purge du checkpoint et propose une reprise sans plan', async () => {
+  test('propose la reprise après une erreur technique sans plan et conserve le rapport après purge', async () => {
     const context = await createContext();
     const job = await insertJob(context, { status: 'running', error: null });
     await db.db
@@ -550,9 +550,9 @@ describe('Suivi des imports IA', () => {
       qualitativeReview: null,
       issues: [
         {
-          kind: 'document-error' as const,
-          code: 'UNKNOWN_REFERENCE',
-          message: 'Référence inconnue',
+          kind: 'processing-error' as const,
+          code: 'PERSISTENCE_FAILED',
+          message: 'Échec de la création du plan',
           location: 'Tableau A',
         },
       ],

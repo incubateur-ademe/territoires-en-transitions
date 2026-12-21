@@ -329,7 +329,18 @@ describe('joinPilotes', () => {
     expect(joinPilotes(['à définir', 'N/A', 'Néant', 'NC'])).toBe(
       'à définir, N/A, Néant, NC'
     );
+    expect(joinPilotes(['Direction de la\nmobilité'])).toBe(
+      'Direction de la mobilité'
+    );
     expect(joinPilotes([' ', '-', '?'])).toBeNull();
-    expect(joinPilotes(['Interco', 'Interco'])).toBe('Interco');
+    expect(
+      joinPilotes([
+        'Interco (à confirmer)...',
+        'INTERCO...',
+        'DDT (eau / forêt) … (à confirmer)',
+        '… (à confirmer)',
+        '"Agence / Nord"',
+      ])
+    ).toBe('Interco, DDT (eau / forêt), "Agence / Nord"');
   });
 });

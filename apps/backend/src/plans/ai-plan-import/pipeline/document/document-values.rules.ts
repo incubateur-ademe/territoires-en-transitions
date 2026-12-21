@@ -1,4 +1,8 @@
-import { ORGANIZATION_SEPARATOR } from '@tet/backend/plans/plans/import-plan-aggregate/schemas/import-action.input';
+import {
+  createNameSeparator,
+  LIST_ITEM_SEPARATOR,
+  ORGANIZATION_SEPARATOR,
+} from '@tet/backend/plans/plans/import-plan-aggregate/schemas/import-action.input';
 import { deduplicateStrings } from '@tet/backend/plans/plans/import-plan-aggregate/utils/deduplication.utils';
 import { escapeRegExp } from 'es-toolkit';
 import { DocumentLabels } from './document-labels.rules';
@@ -52,7 +56,7 @@ export class DocumentValues {
     const list =
       kind === 'pdf' ? text.replace(/\r?\n[ \t]*(?=\p{Ll})/gu, ' ') : text;
     return list
-      .split(/(?:[,/][ \t]*)?\r?\n|[;•▪●]/)
+      .split(groupSeparator)
       .map((item) =>
         item
           .trim()
@@ -60,6 +64,36 @@ export class DocumentValues {
           .replace(/\s+/g, ' ')
       )
       .filter((name) => !this.isEmpty(name));
+  }
+
+  /** Nettoyer les noms après vérification, sans altérer les citations du checkpoint. */
+  static cleanName(name: string): string {
+    return name
+      .replace(/\s*\(\s*à confirmer\s*\)(?=,|\s*(?:\.{3,}|…+)?$)/giu, '')
+      .replace(/(?:,\s*)?(?:\.{3,}|…+)$/u, '')
+      .trimEnd();
+  }
+
+  private static distinctNames(names: string[]): string[] {
+    return deduplicateStrings(
+      names.map(this.cleanName).filter((name) => !this.isEmpty(name))
+    );
+  }
+
+  /** Une liste déjà structurée par le tableur ou par le modèle ne demande aucune interprétation. */
+  static listNames(
+    values: string[],
+    separator = LIST_ITEM_SEPARATOR
+  ): string[] {
+    return this.distinctNames(
+      values
+        .flatMap((value) => value.split(separator))
+        .flatMap((item) => this.nameGroups(item))
+    );
+  }
+
+  static isAcronym(name: string): boolean {
+    return /^\p{Lu}{3,}$/u.test(name) && this.boolean(name) === null;
   }
 
   /** Chaque citation doit couvrir une entrée ou une partie délimitée, dans l'ordre. */
@@ -107,7 +141,8 @@ export class DocumentValues {
       : groups
           .flatMap((group) => group.split(fallbackNameSeparator))
           .filter(Boolean);
-    return names.length ? deduplicateStrings(names) : null;
+    const distinct = this.distinctNames(names);
+    return distinct.length ? distinct : null;
   }
 
   /** Supprime les séparateurs de milliers et uniformise la décimale en `.`. */
@@ -215,6 +250,7 @@ const numberLiteralPattern = new RegExp(
   'gu'
 );
 
+const groupSeparator = createNameSeparator(/(?:[,/][ \t]*)?\r?\n|[;•▪●]/);
 const fallbackNameSeparator = new RegExp(
   ORGANIZATION_SEPARATOR.source + /(?=[\p{Lu}"«])/u.source,
   'u'

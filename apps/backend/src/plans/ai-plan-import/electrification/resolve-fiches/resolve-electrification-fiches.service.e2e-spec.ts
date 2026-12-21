@@ -2487,6 +2487,63 @@ describe('Résolution des fiches actions Électrification', () => {
       );
     });
 
+    test('conserve un sigle et ignore les marques de fin de liste sans avertissement', async () => {
+      const partenaires =
+        'AVEM, ADEME, Concessionnaires, ...; Var Initiative (à confirmer); DDT (eau, forêt); …';
+      const rows = actionRows({
+        'Structure pilote (facultatif)': 'CCLGV',
+        'Partenaire(s) (parties prenantes) (facultatif)': partenaires,
+      });
+      const quotes = [
+        'AVEM',
+        'ADEME',
+        'Concessionnaires',
+        '...',
+        'Var Initiative (à confirmer)',
+        'DDT (eau, forêt)',
+        '…',
+      ];
+      expectedInterpretationCalls = 1;
+      generate.mockResolvedValueOnce(
+        success({
+          data: {
+            fields: [
+              {
+                id: 0,
+                items: quotes.map((quote) => ({
+                  quote,
+                  status: quote === '…' ? 'unresolved' : 'name',
+                })),
+              },
+            ],
+          },
+          tokens: emptyTokenUsage(),
+        })
+      );
+      await useForm({ fiches: [rows] });
+      const { checkpoint } = await prepared();
+      expect(checkpoint.response.fiches[0].champs).toMatchObject({
+        structures: ['CCLGV'],
+        partenaires: [
+          'AVEM',
+          'ADEME',
+          'Concessionnaires',
+          'Var Initiative',
+          'DDT (eau, forêt)',
+        ],
+      });
+      expect(checkpoint.fieldInterpretations).toMatchObject([
+        { kind: 'names', items: quotes.map((quote) => ({ quote })) },
+      ]);
+      expect(checkpoint.warnings).toEqual([]);
+      expect(checkpoint.sources).toContainEqual(
+        expect.objectContaining({ text: partenaires })
+      );
+      expect(
+        electrificationExtractionCheckpointSchema.safeParse(checkpoint).success
+      ).toBe(true);
+    });
+
     test.each(['indisponible', 'nom inventé', 'nom oublié'] as const)(
       'conserve les partenaires et signale une lecture incertaine : %s',
       async (kind) => {
