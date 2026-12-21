@@ -1,14 +1,18 @@
-import { BibliothequeFichierRepository } from '@tet/backend/collectivites/documents/bibliotheque-fichier.repository';
 import { Injectable } from '@nestjs/common';
+import type { ReferentielModeGuardError } from '@tet/backend/collectivites/collectivite-referentiel-mode/referentiel-mode-guard.errors';
+import { BibliothequeFichierRepository } from '@tet/backend/collectivites/documents/bibliotheque-fichier.repository';
 import { PermissionService } from '@tet/backend/users/authorizations/permission.service';
 import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
-import { failure, Result, success } from '@tet/backend/utils/result.type';
-import { CommonError, CommonErrorEnum } from '@tet/backend/utils/trpc/common-errors';
-import { getReferentielIdFromActionId } from '@tet/domain/referentiels';
+import { failure, Result } from '@tet/backend/utils/result.type';
+import { CommonErrorEnum } from '@tet/backend/utils/trpc/common-errors';
+import {
+  ReferentielId,
+  tryGetReferentielIdFromActionId,
+} from '@tet/domain/referentiels';
 import { PermissionOperationEnum, ResourceType } from '@tet/domain/users';
 import type {
-    AddPreuveComplementaireInput,
-    AddPreuveReglementaireInput,
+  AddPreuveComplementaireInput,
+  AddPreuveReglementaireInput,
 } from './add-preuve.input';
 import type { AddPreuveOutput } from './add-preuve.output';
 import { AddPreuveRepository } from './add-preuve.repository';
@@ -24,19 +28,12 @@ export class AddPreuveService {
   async addPreuveReglementaire(
     input: AddPreuveReglementaireInput,
     user: AuthenticatedUser
-  ): Promise<Result<AddPreuveOutput, CommonError>> {
-    const actionId =
-      await this.addPreuveRepository.getActionIdByPreuveReglementaireId(
-        input.preuveId
-      );
-
-    if (!actionId) {
-      return failure(CommonErrorEnum.NOT_FOUND);
-    }
-
+  ): Promise<Result<AddPreuveOutput, ReferentielModeGuardError>> {
+    const referentielIds =
+      await this.addPreuveRepository.listReferentielIdsForPreuve(input);
     const permissionResult = await this.assertReferentielWriteAllowed(
       input.collectiviteId,
-      actionId,
+      referentielIds,
       user
     );
     if (!permissionResult.success) {
@@ -78,10 +75,15 @@ export class AddPreuveService {
   async addPreuveComplementaire(
     input: AddPreuveComplementaireInput,
     user: AuthenticatedUser
-  ): Promise<Result<AddPreuveOutput, CommonError>> {
+  ): Promise<Result<AddPreuveOutput, ReferentielModeGuardError>> {
+    const referentielId = tryGetReferentielIdFromActionId(input.actionId);
+    if (!referentielId) {
+      return failure(CommonErrorEnum.NOT_FOUND);
+    }
+
     const permissionResult = await this.assertReferentielWriteAllowed(
       input.collectiviteId,
-      input.actionId,
+      [referentielId],
       user
     );
     if (!permissionResult.success) {
@@ -122,27 +124,27 @@ export class AddPreuveService {
 
   private async assertReferentielWriteAllowed(
     collectiviteId: number,
-    actionId: string,
+    referentielIds: ReferentielId[],
     user: AuthenticatedUser
-  ): Promise<Result<undefined, CommonError>> {
-    let referentielId;
-    try {
-      referentielId = getReferentielIdFromActionId(actionId);
-    } catch {
+  ): Promise<Result<void, ReferentielModeGuardError>> {
+    if (!referentielIds.length) {
       return failure(CommonErrorEnum.NOT_FOUND);
     }
 
-    const permissionResult = await this.permissionService.isAllowed(
-      user,
-      PermissionOperationEnum['REFERENTIELS.MUTATE'],
-      ResourceType.REFERENTIEL,
-      { collectiviteId, referentielId }
-    );
-
-    if (!permissionResult.success) {
-      return failure(CommonErrorEnum.UNAUTHORIZED);
+    // Seuls les clients sans actionId peuvent cibler plusieurs référentiels.
+    // La preuve partagée peut alors être déposée depuis l'un de ceux en écriture.
+    for (const referentielId of referentielIds) {
+      const result = await this.permissionService.isAllowed(
+        user,
+        PermissionOperationEnum['REFERENTIELS.MUTATE'],
+        ResourceType.REFERENTIEL,
+        { collectiviteId, referentielId }
+      );
+      if (result.success || result.error !== 'REFERENTIEL_NOT_WRITABLE') {
+        return result;
+      }
     }
 
-    return success(undefined);
+    return failure('REFERENTIEL_NOT_WRITABLE');
   }
 }

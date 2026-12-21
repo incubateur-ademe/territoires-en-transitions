@@ -6,9 +6,13 @@ const addPreuveBaseSchema = z.object({
   commentaire: z.string().optional(),
 });
 
+const addPreuveReglementaireBaseSchema = addPreuveBaseSchema.extend({
+  preuveId: z.string().min(1),
+  actionId: z.string().min(1).optional(),
+});
+
 export const addPreuveReglementaireWithFileInputSchema =
-  addPreuveBaseSchema.extend({
-    preuveId: z.string().min(1),
+  addPreuveReglementaireBaseSchema.extend({
     fichierId: z.number().int().positive(),
   });
 export type AddPreuveReglementaireWithFileInput = z.infer<
@@ -16,8 +20,7 @@ export type AddPreuveReglementaireWithFileInput = z.infer<
 >;
 
 export const addPreuveReglementaireWithLinkInputSchema =
-  addPreuveBaseSchema.extend({
-    preuveId: z.string().min(1),
+  addPreuveReglementaireBaseSchema.extend({
     lien: lienInputSchema,
   });
 export type AddPreuveReglementaireWithLinkInput = z.infer<

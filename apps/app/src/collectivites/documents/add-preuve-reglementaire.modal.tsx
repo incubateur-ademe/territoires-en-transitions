@@ -19,7 +19,7 @@ export const AddPreuveReglementaireModal = (
 ) => {
   const [opened, setOpened] = useState(false);
   const { preuveId, preuveNom, actionId, onDuplicatedDocumentsAdded } = props;
-  const handlers = useAddPreuveReglementaireToAction(preuveId);
+  const handlers = useAddPreuveReglementaireToAction({ preuveId, actionId });
   const referentielId = getReferentielIdFromActionId(actionId);
   const { hasReferentielPermission } = useCurrentCollectivite();
 

@@ -1,8 +1,9 @@
+import { BibliothequeFichierRepository } from '@tet/backend/collectivites/documents/bibliotheque-fichier.repository';
 import { PermissionService } from '@tet/backend/users/authorizations/permission.service';
 import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
 import { CommonErrorEnum } from '@tet/backend/utils/trpc/common-errors';
+import type { ReferentielId } from '@tet/domain/referentiels';
 import { describe, expect, it, vi } from 'vitest';
-import { BibliothequeFichierRepository } from '@tet/backend/collectivites/documents/bibliotheque-fichier.repository';
 import { AddPreuveRepository } from './add-preuve.repository';
 import { AddPreuveService } from './add-preuve.service';
 
@@ -10,27 +11,27 @@ const editorUser = { id: 'user-id' } as AuthenticatedUser;
 
 type BuildServiceParams = {
   isAllowed?: boolean;
-  actionIdByPreuve?: string | null;
+  referentielIds?: ReferentielId[];
   isFichierOwnedByCollectivite?: boolean;
 };
 
 function buildService({
   isAllowed = true,
-  actionIdByPreuve = 'cae_1.1.3.2',
+  referentielIds = ['cae'],
   isFichierOwnedByCollectivite = true,
 }: BuildServiceParams = {}) {
   const permissionService = {
-    isAllowed: vi.fn().mockResolvedValue(
-      isAllowed
-        ? { success: true, data: undefined }
-        : { success: false, error: CommonErrorEnum.UNAUTHORIZED }
-    ),
+    isAllowed: vi
+      .fn()
+      .mockResolvedValue(
+        isAllowed
+          ? { success: true, data: undefined }
+          : { success: false, error: CommonErrorEnum.UNAUTHORIZED }
+      ),
   } as unknown as PermissionService;
 
   const addPreuveRepository = {
-    getActionIdByPreuveReglementaireId: vi
-      .fn()
-      .mockResolvedValue(actionIdByPreuve),
+    listReferentielIdsForPreuve: vi.fn().mockResolvedValue(referentielIds),
     addPreuveReglementaireWithFile: vi
       .fn()
       .mockResolvedValue({ success: true, data: { id: 11 } }),
@@ -66,7 +67,7 @@ function buildService({
 describe('AddPreuveService', () => {
   it("renvoie NOT_FOUND quand la preuve réglementaire n'est reliée à aucune action", async () => {
     const { service, addPreuveRepository } = buildService({
-      actionIdByPreuve: null,
+      referentielIds: [],
     });
 
     const result = await service.addPreuveReglementaire(
@@ -110,7 +111,7 @@ describe('AddPreuveService', () => {
     ).not.toHaveBeenCalled();
   });
 
-  it("renvoie NOT_FOUND quand le fichier réglementaire appartient à une autre collectivité", async () => {
+  it('renvoie NOT_FOUND quand le fichier réglementaire appartient à une autre collectivité', async () => {
     const { service, addPreuveRepository, bibliothequeFichierRepository } =
       buildService({ isFichierOwnedByCollectivite: false });
 
@@ -159,13 +160,19 @@ describe('AddPreuveService', () => {
     });
   });
 
-  it('propage la création réglementaire lien avec le commentaire fourni', async () => {
-    const { service, addPreuveRepository } = buildService();
+  it('accepte un lien sans actionId si un des référentiels de la preuve est en écriture', async () => {
+    const { service, addPreuveRepository, permissionService } = buildService({
+      referentielIds: ['cae', 'eci'],
+    });
+    vi.mocked(permissionService.isAllowed).mockResolvedValueOnce({
+      success: false,
+      error: 'REFERENTIEL_NOT_WRITABLE',
+    });
 
     const result = await service.addPreuveReglementaire(
       {
         collectiviteId: 1,
-        preuveId: 'etude_vulnerabiliteCC',
+        preuveId: 'PLPDMA',
         lien: {
           url: 'https://example.com/reglementaire',
           titre: 'Titre réglementaire',
@@ -180,7 +187,7 @@ describe('AddPreuveService', () => {
       addPreuveRepository.addPreuveReglementaireWithLink
     ).toHaveBeenCalledWith({
       collectiviteId: 1,
-      preuveId: 'etude_vulnerabiliteCC',
+      preuveId: 'PLPDMA',
       lien: {
         url: 'https://example.com/reglementaire',
         titre: 'Titre réglementaire',
@@ -232,7 +239,7 @@ describe('AddPreuveService', () => {
     ).not.toHaveBeenCalled();
   });
 
-  it("renvoie NOT_FOUND quand le fichier complémentaire appartient à une autre collectivité", async () => {
+  it('renvoie NOT_FOUND quand le fichier complémentaire appartient à une autre collectivité', async () => {
     const { service, addPreuveRepository, bibliothequeFichierRepository } =
       buildService({ isFichierOwnedByCollectivite: false });
 
