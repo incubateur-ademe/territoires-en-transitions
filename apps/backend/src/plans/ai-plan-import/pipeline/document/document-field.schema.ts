@@ -12,7 +12,8 @@ export const documentDateInterpretationSchema = z
     ({ status, value }) => (status === 'unresolved') === (value === null)
   );
 
-export const documentUnitInterpretationSchema = z.strictObject({
+// Les checkpoints déjà en attente peuvent contenir une unité déduite du titre.
+const documentUnitInterpretationSchema = z.strictObject({
   // Une unité peut comporter plusieurs mots.
   value: z
     .string()
@@ -65,7 +66,6 @@ export type DocumentFieldRequest = {
   | { kind: 'label'; role: 'section' | 'field'; labels: readonly string[] }
   | { kind: 'date'; boundary: DateBoundary }
   | { kind: 'names'; field: string; groups: string[] }
-  | { kind: 'unit' }
 );
 
 export type DocumentFieldStage =

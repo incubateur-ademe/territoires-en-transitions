@@ -196,7 +196,8 @@ export class DocumentValues {
   /** Chaque quantité a son occurrence ; une échéance commune peut être partagée. */
   static hasEvidence(
     text: string,
-    response: DocumentValueInterpretation | DocumentValueResponse
+    response: DocumentValueInterpretation | DocumentValueResponse,
+    observation?: 'resultat' | 'objectif'
   ): boolean {
     if (response.status === 'absent')
       return this.hasAbsenceEvidence(text, response.quote);
@@ -238,9 +239,54 @@ export class DocumentValues {
       if (value.yearId !== null) years.add(value.yearId);
       keys.add(value.key);
     }
+    if ([...quantities].some((id) => years.has(id))) return false;
+    if (quantities.size + years.size === numbers.length) return true;
+    // Une observation peut citer le détail d'un ratio ou les deux bornes
+    // d'un objectif. Les cibles d'engagement restent exhaustives.
+    const [value] = response.values;
+    if (
+      !observation ||
+      response.values.length !== 1 ||
+      value.quote !== text ||
+      /\bou\b/iu.test(text)
+    )
+      return false;
+    const number = numbers[value.numberId];
+    if (observation === 'objectif' && this.isRange(text, value.yearId))
+      return true;
+    if (
+      value.unit !== '%' ||
+      text.split('%').length !== 2 ||
+      !/^\s*%/.test(text.slice(number.end))
+    )
+      return false;
+    const ratio = numbers.filter(
+      ({ id }) => !quantities.has(id) && !years.has(id)
+    );
+    if (ratio.length !== 2) return false;
+    const [numerator, denominator] = ratio;
+    const between = text.slice(numerator.end, denominator.start).trim();
+    // Les deux nombres doivent former une fraction. Ne pas prendre une
+    // année isolée d'une autre observation pour un terme du ratio.
+    if (between === '/') return !ratio.some(({ text }) => /^\d{4}$/.test(text));
+    const unit = between.match(/^([\p{L}²³]+)\s*\/$/u)?.[1];
     return (
-      [...quantities].every((id) => !years.has(id)) &&
-      quantities.size + years.size === numbers.length
+      !!unit &&
+      text
+        .slice(denominator.end)
+        .trimStart()
+        .match(/^[\p{L}²³]+/u)?.[0] === unit
+    );
+  }
+
+  static isRange(text: string, yearId: number | null): boolean {
+    const values = this.numbers(text).filter(({ id }) => id !== yearId);
+    if (values.length !== 2) return false;
+    const between = text.slice(values[0].end, values[1].start).trim();
+    return (
+      /^(?:à|[-–—])$/iu.test(between) ||
+      (/^et$/iu.test(between) &&
+        /\bentre\s*$/iu.test(text.slice(0, values[0].start)))
     );
   }
 }

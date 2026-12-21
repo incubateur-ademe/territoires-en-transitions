@@ -19,10 +19,7 @@ export class DocumentObservations {
   >(
     request: Request,
     context?: DocumentValueContext<Request>
-  ): Result<
-    DocumentObservation,
-    'invalid-value' | 'invalid-boolean' | 'missing-year'
-  > {
+  ): Result<DocumentObservation, 'invalid-value' | 'invalid-boolean'> {
     const { source, year: defaultYear, valueType } = request;
     if (Interpretation.isAbsent(source, context))
       return success({ value: null, year: defaultYear, unit: null });
@@ -32,11 +29,8 @@ export class DocumentObservations {
     const boolean = DocumentValues.boolean(value);
     if (boolean !== null) {
       const year = date ? Number(date[1]) : defaultYear;
-      if (year === 0 || (date && defaultYear !== null && year !== defaultYear))
-        return failure('invalid-value');
-      return year === null
-        ? failure('missing-year')
-        : success({ value: boolean, year, unit: null });
+      if (year === 0) return failure('invalid-value');
+      return success({ value: boolean, year, unit: null });
     }
     const declaredBoolean = valueType === 'booleen';
     if (declaredBoolean && DocumentValues.numbers(text).length > 0)
@@ -46,8 +40,6 @@ export class DocumentObservations {
     if (declaredBoolean) return failure('invalid-boolean');
     const parsed = values[0];
     const year = parsed.year ?? defaultYear;
-    return year === null
-      ? failure('missing-year')
-      : success({ value: parsed.value, year, unit: parsed.unit });
+    return success({ value: parsed.value, year, unit: parsed.unit });
   }
 }

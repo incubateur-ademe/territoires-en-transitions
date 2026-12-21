@@ -4,7 +4,8 @@ import {
 } from '../../pipeline/analyze-workbook/map-tabular-statut';
 import { ElectrificationDocumentDates as Dates } from './electrification-document-dates.rules';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
-import { ElectrificationConfig, FicheImportRules } from '@tet/domain/plans';
+import { DocumentDates } from '../../pipeline/document/document-dates.rules';
+import { ElectrificationConfig } from '@tet/domain/plans';
 import { ImportIssue } from '../../models/import-issue';
 import { electrificationFichesDocument } from '@tet/backend/plans/plans/electrification/config/electrification-fiches-document.config';
 import { DocumentFieldInterpretationRules } from '../../pipeline/document/document-field-interpretation.rules';
@@ -43,10 +44,8 @@ export class ElectrificationFichesDocumentRules {
       )
         ? axe.error
         : []),
-      ...(!champs.success ? champs.error : []),
     ];
-    if (!axe.success || !champs.success || issues.length)
-      return failure(issues);
+    if (!axe.success || issues.length) return failure(issues);
 
     const reference = form.fields.get('reference');
     return success({
@@ -60,7 +59,7 @@ export class ElectrificationFichesDocumentRules {
               text: reference.value ?? '',
             })
           : { sourceId: null, value: null },
-        champs: champs.data,
+        champs,
         sousActions: form.sousActions,
         indicateurs: form.indicateurs,
       },
@@ -116,7 +115,7 @@ export class ElectrificationFichesDocumentRules {
   private static parseFields(
     fields: ElectrificationFicheFields,
     context?: ElectrificationValueContext
-  ): Result<Fiche['champs'], ImportIssue[]> {
+  ): Fiche['champs'] {
     const get = (key: ElectrificationFicheFieldName) =>
       fields.get(key)?.value ?? null;
     const readNames = (key: 'structures' | 'partenaires') => {
@@ -145,7 +144,6 @@ export class ElectrificationFichesDocumentRules {
       structures: readNames('structures'),
       partenaires: readNames('partenaires'),
     };
-    const issues: ImportIssue[] = [];
     const status = fields.get('statut');
     const label = status?.value;
     // Seul un pourcentage explicite est un taux d'avancement.
@@ -185,29 +183,16 @@ export class ElectrificationFichesDocumentRules {
         );
       }
     }
-    if (
-      FicheImportRules.validateFields(champs).includes('INVALID_FICHE_DATES')
-    ) {
-      const source = fields.get('titre')?.source ?? fields.get('axe')?.source;
-      if (context?.review && source && champs.dateDebut && champs.dateFin) {
-        context.review.items.push({
-          id: source.id,
-          kind: 'dates',
-          label: champs.titre || source.location,
-          start: champs.dateDebut,
-          end: champs.dateFin,
-        });
-        champs.dateDebut = null;
-        champs.dateFin = null;
-      } else
-        issues.push(
-          Errors.invalidDates(
-            get('dateDebut'),
-            get('dateFin'),
-            fields.get('dateFin')?.source.location
-          )
-        );
-    }
-    return issues.length ? failure(issues) : success(champs);
+    return {
+      ...champs,
+      ...DocumentDates.review(
+        champs,
+        {
+          dateDebut: fields.get('dateDebut')?.source,
+          dateFin: fields.get('dateFin')?.source,
+        },
+        context?.onWarning
+      ),
+    };
   }
 }

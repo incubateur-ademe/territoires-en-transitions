@@ -68,6 +68,10 @@ export const electrificationExtractionCheckpointSchema = z
         DocumentValueInterpretationRules.hasValidSources({
           interpretations,
           sources,
+          isObservation: (id) =>
+            sources.some(
+              (source) => source.id === id && source.section === 'B'
+            ),
         }) &&
         (review?.candidates.every(
           ({ interpretation }) =>

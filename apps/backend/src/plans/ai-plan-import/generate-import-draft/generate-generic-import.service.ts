@@ -286,6 +286,7 @@ export class GenerateGenericImportService implements ImportGenerator {
   ): Promise<Result<GeneratedImport, ImportGenerationFailure>> {
     const {
       actions,
+      dateWarnings,
       truncatedCount,
       duplicateCount,
       removedDescriptionLines,
@@ -321,6 +322,7 @@ export class GenerateGenericImportService implements ImportGenerator {
       planType: job.options.planType,
     });
 
+    issues.push(...dateWarnings);
     telemetry.setContent({
       ...computeContentMetrics(actions),
       extracted: draft.actions.length,

@@ -56,37 +56,21 @@ export class ElectrificationIndicateursDocumentRules {
         label,
         unit: expectedUnit,
         declaredBoolean: definition?.type === 'booleen' || declaredBoolean,
+        declaredQuantitative: definition?.type === 'quantitatif' || !!titleUnit,
       },
       context
     );
-    if (!observations.success) return observations;
-    if (observations.data.type === 'booleen') {
-      if (titleUnit !== null)
-        return failure([
-          Errors.valueIssue('INVALID_ELECTRIFICATION_BOOLEAN', cells.titre),
-        ]);
-      return success({ ...identity, ...observations.data });
-    }
+    if (observations.type === 'booleen')
+      return success({ ...identity, ...observations });
 
-    const { units: observationUnits, ...quantitatif } = observations.data;
-    const unit = Metadata.resolveUnit(
-      {
-        source: cells.titre,
-        titleUnit,
-        expectedUnit,
-        observationUnits,
-        canInferFromTitle:
-          identity.reference.sourceId === null && identity.titre !== null,
-      },
-      context
-    );
+    const { units: observationUnits, ...quantitatif } = observations;
+    const unit = Metadata.resolveUnit({
+      source: cells.titre,
+      titleUnit,
+      expectedUnit,
+      observationUnits,
+    });
     if (!unit.success) return unit;
-    if (!unit.data && identity.titre && identity.reference.sourceId === null)
-      context?.review?.items.push({
-        kind: 'unit',
-        id: identity.source,
-        label: identity.titre,
-      });
     if (identity.titre && titleUnit && !identity.reference.sourceId)
       identity.titre = DocumentIndicateurMetadata.withoutUnit(
         identity.titre,

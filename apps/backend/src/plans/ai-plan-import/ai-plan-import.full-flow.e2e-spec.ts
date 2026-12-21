@@ -344,6 +344,8 @@ describe("Import IA d'un plan - parcours complet", { timeout: 60_000 }, () => {
         parentId: ficheActionTable.parentId,
         statut: ficheActionTable.statut,
         jauge: ficheActionTable.jauge,
+        dateDebut: ficheActionTable.dateDebut,
+        dateFin: ficheActionTable.dateFin,
       })
       .from(ficheActionTable)
       .innerJoin(
@@ -1017,8 +1019,14 @@ describe("Import IA d'un plan - parcours complet", { timeout: 60_000 }, () => {
   });
 
   test.each(['generic', 'pcaet'] as const)(
-    'importe un PCAET avec le profil %s et conserve ses secteurs réglementaires',
+    'importe un PCAET avec le profil %s malgré des dates inversées et conserve ses secteurs réglementaires',
     async (profile) => {
+      const originalEnd = extractionAction['date de fin'];
+      extractionAction['date de fin'] =
+        profile === 'generic' ? '31/03/2007' : '31/03/2023';
+      onTestFinished(() => {
+        extractionAction['date de fin'] = originalEnd;
+      });
       const capture = vi
         .spyOn(app.get(TrackingService), 'capture')
         .mockImplementation(() => undefined);
@@ -1078,11 +1086,26 @@ describe("Import IA d'un plan - parcours complet", { timeout: 60_000 }, () => {
       expect(await getStatus(jobId)).toMatchObject({
         profile,
         stepStates: { secteurs: 'ok' },
+        report: {
+          issues: [
+            {
+              code: 'INVALID_FICHE_DATES',
+              kind: 'warning',
+              location: expect.stringContaining('Action 1.1.1'),
+              message: expect.stringContaining(extractionAction['date de fin']),
+            },
+          ],
+        },
       });
       const action = (await fichesByTitreInPlan(planId, 'Action 1.1.1'))[0];
       const sousAction = (
         await fichesByTitreInPlan(planId, 'Sous-action A')
       )[0];
+      expect(action).toMatchObject({
+        dateDebut:
+          profile === 'generic' ? expect.stringContaining('2024-01-01') : null,
+        dateFin: null,
+      });
       const attributions = await db.db
         .select()
         .from(ficheActionSecteurAttributionTable)

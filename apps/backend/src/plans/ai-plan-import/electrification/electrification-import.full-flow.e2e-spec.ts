@@ -1005,67 +1005,31 @@ describe(
       }
     });
 
-    test.each([true, false])(
-      'reprend le calendrier inversé après correction ou report, sans relire le fichier (report %s)',
-      async (defer) => {
-        const first = catalogue.engagements[0];
-        first.libellesAnnexe = [first.libelleSource];
-        first.libelleSource = 'Formulation publiée dans le catalogue';
+    test.each([
+      ['31/03/2007', '2027-09-01'],
+      ['31/03/2027', null],
+    ])(
+      'importe sans question le calendrier inversé avec une fin au %s',
+      async (fin, debut) => {
         const jobId = await enqueue({
           fields: {
-            'Date de début prévisionnelle': '01/02/2027',
-            'Date de fin prévisionnelle': '31/12/2026',
+            'Date de début prévisionnelle': '01/09/2027',
+            'Date de fin prévisionnelle': fin,
           },
         });
         await worker.generate(jobId);
-        const paused = await status(jobId);
-        expect(paused).toMatchObject({
-          status: 'awaiting_answer',
-          createdPlanId: null,
-        });
-        expect(await readFiches()).toHaveLength(0);
-        const doubt = paused.question?.doubts[0];
-        assert(doubt?.kind === 'document-corrections');
-        expect(doubt.items).toMatchObject([
-          { kind: 'dates', start: '2027-02-01', end: '2026-12-31' },
-        ]);
-        const api = router.createCaller({ user: user() }).plans.aiImport;
-        const dates = defer ? null : { start: '2027-02-01', end: '2030-12-31' };
-        const submit = (id: string) =>
-          api.answerAiImportQuestion({
-            jobId,
-            choices: [
-              {
-                kind: 'document-corrections',
-                answers: [{ kind: 'dates', id, dates }],
-              },
-            ],
-          });
-        const download = vi.spyOn(storage, 'downloadDocument');
-        await expect(submit('autre-fiche')).rejects.toThrow();
-        await submit(doubt.items[0].id);
-        await worker.generate(jobId);
-        expect(download).not.toHaveBeenCalled();
-        expect(await status(jobId)).toMatchObject({
-          status: 'done',
-          report: {
-            issues: expect.arrayContaining([
-              expect.objectContaining({
-                code: defer
-                  ? 'DEFERRED_ELECTRIFICATION_DATES'
-                  : 'CORRECTED_ELECTRIFICATION_DATES',
-              }),
-              expect.objectContaining({
-                code: 'ANNEXE_ELECTRIFICATION_ENGAGEMENT',
-              }),
-            ]),
-          },
-        });
+        const done = await status(jobId);
+        expect(done.status).toBe('done');
+        const warning = done.report.issues.find(
+          ({ code }) => code === 'INVALID_FICHE_DATES'
+        );
+        expect(warning?.kind).toBe('warning');
+        expect(warning?.message).toContain('01/09/2027');
+        expect(warning?.message).toContain(fin);
         expect(await readFiches()).toContainEqual(
           expect.objectContaining({
-            titre: 'Action synthétique',
-            dateDebut: dates ? expect.stringContaining(dates.start) : null,
-            dateFin: dates ? expect.stringContaining(dates.end) : null,
+            dateDebut: debut ? expect.stringContaining(debut) : null,
+            dateFin: null,
           })
         );
         expect(llm.complete).not.toHaveBeenCalled();
@@ -1127,16 +1091,6 @@ describe(
               ),
               usage: emptyTokenUsage(),
             })
-          )
-          .mockResolvedValueOnce(
-            success({
-              completed: true,
-              text: JSON.stringify({
-                quote: 'Énergie économisée',
-                value: null,
-              }),
-              usage: emptyTokenUsage(),
-            })
           );
         const jobId = await enqueue({
           engagements: [{ libelle: quote, cible }],
@@ -1155,10 +1109,7 @@ describe(
           question?.kind === 'document-corrections',
           JSON.stringify(paused)
         );
-        expect(question.items.map((item) => item.kind)).toEqual([
-          'selection',
-          'unit',
-        ]);
+        expect(question.items.map((item) => item.kind)).toEqual(['selection']);
         const submit = (value: string) =>
           router
             .createCaller({ user: user() })
@@ -1169,7 +1120,6 @@ describe(
                   kind: 'document-corrections',
                   answers: [
                     { kind: 'selection', id: question.items[0].id, value },
-                    { kind: 'unit', id: question.items[1].id, value: 'MWh' },
                   ],
                 },
               ],
@@ -1203,10 +1153,10 @@ describe(
           .where(eq(indicateurValeurTable.collectiviteId, collectiviteId()));
         expect(valeurs).toContainEqual({
           titre: 'Énergie économisée',
-          unite: 'MWh',
+          unite: '',
           resultat: 32,
         });
-        expect(llm.complete).toHaveBeenCalledTimes(3);
+        expect(llm.complete).toHaveBeenCalledTimes(2);
       }
     );
 
@@ -1572,70 +1522,46 @@ describe(
       }
     );
 
-    test.each([
-      {
-        name: 'année de référence du résultat numérique',
-        document: {
-          indicateurs: [
-            { titre: 'Nombre de bâtiments rénovés', resultat: '12' },
-          ],
-        },
-        code: 'MISSING_INDICATEUR_YEAR',
-        location:
-          'Action "Action synthétique" > Axe "1" > Indicateur "Nombre de bâtiments rénovés" > Valeur de résultat (avec son année de référence)',
-      },
-      {
-        name: 'année de référence du résultat oui/non',
-        document: {
-          indicateurs: [{ titre: 'Étude réalisée (oui/non)', resultat: 'Oui' }],
-        },
-        code: 'MISSING_INDICATEUR_YEAR',
-        location:
-          'Action "Action synthétique" > Axe "1" > Indicateur "Étude réalisée (oui/non)" > Valeur de résultat (avec son année de référence)',
-      },
-    ])(
-      'identifie le champ à corriger : $name, sans création ni appel IA',
-      async ({ document, code, location }) => {
-        const jobId = await enqueue(document);
-
-        await worker.generate(jobId);
-
-        const failed = await status(jobId);
-        expect(failed).toMatchObject({
-          status: 'failed',
-          createdPlanId: null,
-          report: { issues: [{ kind: 'document-error', code, location }] },
-        });
-        const capture = vi.mocked(app.get(TrackingService).capture);
-        const failureEvents = capture.mock.calls
-          .map(([event]) => event)
-          .filter(({ event }) => event === 'plans:import-ia:failed');
-        expect(failureEvents).toHaveLength(1);
-        expect(failureEvents[0]).toMatchObject({
-          properties: {
-            jobId,
-            profile: AiPlanImportProfileEnum.ELECTRIFICATION,
-            catalogueVersion: catalogue.version,
-            issueKinds: 'document-error',
+    test('conserve les pourcentages et les indicateurs sans année ou sans unité, sans question', async () => {
+      const jobId = await enqueue({
+        indicateurs: [
+          {
+            titre: "Taux d'équipement du parc",
+            resultat: '10 % (2026)',
+            objectif: '50 %',
           },
-          groups: { collectivite: String(collectiviteId()) },
-        });
-        expect(failureEvents[0].properties).not.toHaveProperty('error');
-        expect(JSON.stringify(failureEvents)).not.toContain(
-          failed.report.issues[0].message
-        );
-        if (code === 'MISSING_INDICATEUR_YEAR') {
-          expect(failed.report.issues[0].message).toContain(
-            "L'année de référence de cette valeur est absente"
-          );
-        }
-        expect(await readAxes()).toEqual([]);
-        expect(await readFiches()).toEqual([]);
-        expect(await readValeurs()).toEqual([]);
-        expect(llm.complete).not.toHaveBeenCalled();
-        expect(llm.chat).not.toHaveBeenCalled();
-      }
-    );
+          { titre: 'Bornes', resultat: '12', objectif: '0' },
+          {
+            titre: 'Étude réalisée (oui/non)',
+            resultat: 'Oui',
+            objectif: 'Non',
+          },
+        ],
+      });
+      await worker.generate(jobId);
+      const done = await status(jobId);
+      expect(done.status).toBe('done');
+      expect(done.report.issues).toEqual(
+        expect.arrayContaining(
+          ['12', 'Oui'].map((value) =>
+            expect.objectContaining({
+              kind: 'warning',
+              code: 'OMITTED_INDICATEUR_VALUE',
+              message: expect.stringContaining(value),
+            })
+          )
+        )
+      );
+      const valeurs = await readValeurs();
+      expect(valeurs).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ resultat: 10 }),
+          expect.objectContaining({ objectif: 50 }),
+          expect.objectContaining({ objectif: 0 }),
+        ])
+      );
+      expect(llm.complete).not.toHaveBeenCalled();
+    });
 
     test.each([
       {

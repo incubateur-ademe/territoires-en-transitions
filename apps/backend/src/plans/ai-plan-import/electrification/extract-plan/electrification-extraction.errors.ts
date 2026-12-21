@@ -17,21 +17,6 @@ import { ImportGenerationErrors } from '../../generate-import-draft/generate-imp
 
 export const electrificationExtractionErrors = {
   INVALID_INDICATEUR_TYPE: electrificationFichesErrors.INVALID_INDICATEUR_TYPE,
-  INTERPRETED_ELECTRIFICATION_UNIT: {
-    kind: 'warning',
-    message:
-      "Unité déduite du titre avec l'aide de l'IA. Vérifiez l'unité retenue.",
-  },
-  MISSING_INDICATEUR_UNIT: {
-    kind: 'document-error',
-    message:
-      'L\'unité ne peut pas être déduite du titre sans ambiguïté. Précisez-la dans le titre, par exemple "Consommation (unité : kWh)", ou dans les valeurs.',
-  },
-  AI_UNIT_INTERPRETATION_FAILED: {
-    kind: 'processing-error',
-    message:
-      "L'aide à la lecture de l'unité n'a pas abouti. Réessayez l'import ou précisez l'unité dans le titre de l'indicateur.",
-  },
   REVIEW_ELECTRIFICATION_NAMES: {
     kind: 'warning',
     message:
@@ -41,10 +26,6 @@ export const electrificationExtractionErrors = {
     kind: 'warning',
     message:
       "Date non importée : aucune date unique et certaine n'a été identifiée. Vous pourrez la renseigner dans le plan.",
-  },
-  REVIEW_ELECTRIFICATION_DATE: {
-    kind: 'warning',
-    message: "Date ancienne importée. Vérifiez l'année.",
   },
   INTERPRETED_ELECTRIFICATION_DATE: {
     kind: 'warning',
@@ -104,7 +85,6 @@ export const electrificationExtractionErrors = {
     message:
       "Cette cellule ne permet pas d'identifier une valeur certaine pour chaque cible. Précisez les quantités, leurs unités et leurs échéances, sans condition ni approximation.",
   },
-  MISSING_INDICATEUR_YEAR: electrificationFichesErrors.MISSING_INDICATEUR_YEAR,
   SOURCE_UNREADABLE: {
     kind: 'processing-error',
     message: aiPlanImportJobErrorMessages.SOURCE_UNREADABLE,
@@ -226,15 +206,18 @@ export const electrificationExtractionErrors = {
     message:
       "Engagement confirmé pendant l'import. Vérifiez le périmètre et les cibles avec la convention.",
   },
-  INVALID_ELECTRIFICATION_DATES: {
-    kind: 'document-error',
+  OMITTED_INDICATEUR_VALUE: {
+    kind: 'warning',
     message:
-      'La date de fin est antérieure à la date de début. Corrigez les dates de cette action.',
+      "Valeur non importée. Vérifiez le nombre, l'unité et l'année de référence.",
   },
-  INVALID_ELECTRIFICATION_INDICATEUR: {
-    kind: 'document-error',
-    message:
-      "La valeur de l'indicateur est ambiguë. Renseignez une valeur numérique ou Oui/Non, avec l'année du résultat et une unité explicite.",
+  INDICATEUR_OBJECTIF_YEAR: {
+    kind: 'warning',
+    message: "L'année de la colonne est retenue pour cet objectif.",
+  },
+  INDICATEUR_OBJECTIF_RANGE: {
+    kind: 'warning',
+    message: "Borne la plus ambitieuse retenue. Vérifiez l'objectif.",
   },
   INVALID_ELECTRIFICATION_ENGAGEMENT_TABLE: {
     kind: 'document-error',
@@ -331,17 +314,6 @@ export class ElectrificationExtractionErrors {
     };
   }
 
-  static invalidDates(
-    debut: string | null,
-    fin: string | null,
-    location?: string
-  ): ImportIssue {
-    return this.valueIssue('INVALID_ELECTRIFICATION_DATES', {
-      text: `début : ${debut}, fin : ${fin}`,
-      location,
-    });
-  }
-
   static unexpectedLabel(
     source: ElectrificationDocumentSource,
     expected: readonly string[]
@@ -353,20 +325,6 @@ export class ElectrificationExtractionErrors {
       } : ${expected
         .map((label) => `"${label}"`)
         .join(', ')}. Rétablissez le libellé du canevas Électrification.`,
-    };
-  }
-
-  static interpretedUnit(
-    source: ElectrificationDocumentSource,
-    unit: string
-  ): ImportIssue {
-    const issue = this.issue(
-      'INTERPRETED_ELECTRIFICATION_UNIT',
-      source.location
-    );
-    return {
-      ...issue,
-      message: `${issue.message} Titre : "${source.text}". Unité retenue : "${unit}".`,
     };
   }
 

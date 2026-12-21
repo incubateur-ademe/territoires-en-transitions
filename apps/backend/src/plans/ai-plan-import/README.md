@@ -60,8 +60,7 @@ sequenceDiagram
     W-->>U: e-mail « plan importé »
 ```
 
-Pour Électrification, le formulaire regroupe les calendriers inversés, les
-unités manquantes et les engagements à confirmer. La réponse reprend l'extraction
+Pour Électrification, le formulaire regroupe les engagements à confirmer. La réponse reprend l'extraction
 enregistrée sans redéposer le fichier. Voir les [règles de correction](../../../../../doc/adr/0026-tolerances-lecture-import-electrification.md#corrections-dans-le-formulaire)
 et la [lecture des PDF](../../../../../doc/adr/0027-import-electrification-pdf.md).
 
@@ -330,12 +329,24 @@ relu sont conservés.
 Le compte rendu signale les libellés rapprochés, les pourcentages convertis en
 statut et les statuts non reconnus. Dans ce dernier cas, il reprend la saisie
 d'origine. Une nouvelle fiche sans statut peut recevoir celui par défaut.
-Une date de fin antérieure à la date de début bloque toujours la création.
+Pour tous les profils IA, une fin antérieure au début déclenche un
+avertissement qui cite les deux dates de la fiche ou sous-action. Si seule
+l'année de fin précède l'année courante moins dix ans, le début est conservé.
+Sinon les deux dates restent à compléter. Une date ancienne cohérente est
+importée et signalée. Ces règles concernent les dates issues du document.
+La validation après application du catalogue et l'import Excel classique
+restent stricts.
 
 Les [valeurs et leurs preuves](pipeline/document/document-values.rules.ts)
 partagent aussi un [contrat de réponse](pipeline/document/document-value.schema.ts).
 Chaque quantité doit citer son occurrence exacte, son unité et son année si
-elles sont renseignées, sans omettre d'autre nombre de la cellule. Pour les
+elles sont renseignées. Les cibles d'engagement exigent une lecture exhaustive.
+Pour un indicateur de fiche, le résultat nécessite une année, la colonne
+d'objectif impose la sienne. L'import signale une valeur incertaine et laisse
+sa cellule vide. Un pourcentage peut être accompagné du détail du ratio.
+Un résultat sans année reste vide, mais son unité explicite peut servir à
+l'objectif. Un indicateur libre sans unité explicite est créé sans unité.
+Pour les
 indicateurs et engagements, une absence doit citer toute la cellule et ne peut
 pas effacer un nombre ou Oui/Non. Les
 [références](resolve-import-reference/import-reference-evidence.rules.ts)
