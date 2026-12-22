@@ -14,7 +14,7 @@ import {
   ResendFunction,
   VerifyOTPData,
 } from '@/app/users/authentications/verify-otp';
-import { useSupabase } from '@tet/api';
+import { useIsImpersonating, useSupabase } from '@tet/api';
 import { Event, LoginMethod, useEventTracker } from '@tet/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -37,6 +37,7 @@ export const useLoginState = ({
   const router = useRouter();
 
   const supabase = useSupabase();
+  const isImpersonating = useIsImpersonating();
 
   const trackEvent = useEventTracker();
   const consumePendingInvitations = useConsumePendingInvitations();
@@ -225,6 +226,10 @@ export const useLoginState = ({
 
     // réinitialisation du mot de passe
     if (view === 'reset_mdp') {
+      if (isImpersonating) {
+        setError(appLabels.enTantQueErreurLectureSeule);
+        return;
+      }
       const { password } = formData as Credentials;
       setIsLoading(true);
       const { error } = await supabase.auth.updateUser({ password });

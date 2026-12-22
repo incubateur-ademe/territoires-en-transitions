@@ -62,6 +62,16 @@ export function useDisplayedImpersonationSessionId(): string | undefined {
     : undefined;
 }
 
+/**
+ * Vrai sous « se connecter en tant que ». Le navigateur garde alors la session
+ * GoTrue de l'admin : une écriture directe dans GoTrue (`supabase.auth.*`) ou
+ * une liaison d'identité modifierait son compte, pas celui affiché. Lisible
+ * aussi hors des pages authentifiées.
+ */
+export function useIsImpersonating(): boolean {
+  return !!useContext(UserContext)?.user?.impersonation;
+}
+
 export function useUserSession(): Session | null {
   const context = useContext(UserContext);
   if (!context) {
