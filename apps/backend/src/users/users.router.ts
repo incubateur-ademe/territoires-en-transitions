@@ -10,6 +10,7 @@ import { GetPreselectedCollectiviteRouter } from './authentications/oidc/get-pre
 import { GetOidcStatusRouter } from './authentications/oidc/get-oidc-status/get-oidc-status.router';
 import { UserPreferencesRouter } from './preferences/user-preferences.router';
 import { DeleteUserRouter } from './users/delete-user/delete-user.router';
+import { ListCollectivitesWithoutOtherAdminRouter } from './users/list-collectivites-without-other-admin/list-collectivites-without-other-admin.router';
 import { ListUsersRouter } from './users/list-users/list-users.router';
 import { UpdateUserRouter } from './users/update-user/update-user.router';
 @Injectable()
@@ -19,6 +20,7 @@ export class UsersRouter {
     private readonly listUsersRouter: ListUsersRouter,
     private readonly updateUserRouter: UpdateUserRouter,
     private readonly deleteUserRouter: DeleteUserRouter,
+    private readonly listCollectivitesWithoutOtherAdminRouter: ListCollectivitesWithoutOtherAdminRouter,
     private readonly preferencesRouter: UserPreferencesRouter,
     private readonly apikeysRouter: ApikeysRouter,
     private readonly updateUserRoleRouter: UpdateUserRoleRouter,
@@ -39,7 +41,8 @@ export class UsersRouter {
     users: this.trpc.mergeRouters(
       this.listUsersRouter.router,
       this.updateUserRouter.router,
-      this.deleteUserRouter.router
+      this.deleteUserRouter.router,
+      this.listCollectivitesWithoutOtherAdminRouter.router
     ),
 
     authentications: this.trpc.router({
