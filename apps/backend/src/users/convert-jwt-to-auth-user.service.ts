@@ -3,8 +3,14 @@ import { JwtService } from '@nestjs/jwt';
 import { getErrorMessage } from '@tet/domain/utils';
 import { verify } from 'jsonwebtoken';
 import ConfigurationService from '../utils/config/configuration.service';
-import { AuthJwtPayload, AuthUser, jwtToUser } from './models/auth.models';
+import {
+  AuthJwtPayload,
+  AuthUser,
+  isAuthenticatedUser,
+  jwtToUser,
+} from './models/auth.models';
 import { SupabaseSigningKeysService } from './supabase-signing-keys.service';
+import { IsUserDeletedRepository } from './users/is-user-deleted/is-user-deleted.repository';
 
 const ASYMMETRIC_ALGORITHMS = ['ES256', 'RS256'] as const;
 type AsymmetricAlgorithm = (typeof ASYMMETRIC_ALGORITHMS)[number];
@@ -19,7 +25,8 @@ export class ConvertJwtToAuthUserService {
   constructor(
     private jwtService: JwtService,
     private config: ConfigurationService,
-    private signingKeys: SupabaseSigningKeysService
+    private signingKeys: SupabaseSigningKeysService,
+    private isUserDeletedRepository: IsUserDeletedRepository
   ) {}
 
   async convertJwtToAuthUser(jwt: string) {
@@ -41,7 +48,22 @@ export class ConvertJwtToAuthUserService {
       throw new UnauthorizedException(err);
     }
 
+    if (isAuthenticatedUser(user)) {
+      await this.assertUserIsNotDeleted(user.id);
+    }
+
     return user;
+  }
+
+  private async assertUserIsNotDeleted(userId: string): Promise<void> {
+    const deletedResult = await this.isUserDeletedRepository.isUserDeleted(
+      userId
+    );
+    const isDeleted = deletedResult.success && deletedResult.data;
+    if (isDeleted) {
+      this.logger.warn(`Rejected token of deleted user ${userId}`);
+      throw new UnauthorizedException('User account is deleted');
+    }
   }
 
   /**

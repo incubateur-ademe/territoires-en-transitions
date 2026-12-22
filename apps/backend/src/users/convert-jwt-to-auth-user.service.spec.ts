@@ -2,11 +2,12 @@ import { UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { sign } from 'jsonwebtoken';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, Mock, vi } from 'vitest';
 import ConfigurationService from '../utils/config/configuration.service';
 import { ConvertJwtToAuthUserService } from './convert-jwt-to-auth-user.service';
 import { AuthRole } from './models/auth.models';
 import { SupabaseSigningKeysService } from './supabase-signing-keys.service';
+import { IsUserDeletedRepository } from './users/is-user-deleted/is-user-deleted.repository';
 
 const SECRET = 'super-secret-jwt-token-with-at-least-32-characters';
 const SUPABASE_URL = 'https://projet.supabase.co';
@@ -28,17 +29,25 @@ const config = {
 describe('ConvertJwtToAuthUserService', () => {
   let service: ConvertJwtToAuthUserService;
   let fetchMock: ReturnType<typeof vi.fn>;
+  let isUserDeleted: Mock<IsUserDeletedRepository['isUserDeleted']>;
 
   beforeEach(() => {
     fetchMock = vi.fn(
       async () => new Response(JSON.stringify({ keys: [jwk] }), { status: 200 })
     );
     vi.stubGlobal('fetch', fetchMock);
+    isUserDeleted = vi.fn<IsUserDeletedRepository['isUserDeleted']>(
+      async () => ({ success: true, data: false })
+    );
+    const isUserDeletedRepository = {
+      isUserDeleted,
+    } as unknown as IsUserDeletedRepository;
     service = new ConvertJwtToAuthUserService(
       // Même enregistrement que `UsersModule` : le secret y est global.
       new JwtService({ secret: SECRET }),
       config,
-      new SupabaseSigningKeysService(config)
+      new SupabaseSigningKeysService(config),
+      isUserDeletedRepository
     );
   });
 
@@ -128,5 +137,36 @@ describe('ConvertJwtToAuthUserService', () => {
     await expect(service.convertJwtToAuthUser(jwt)).rejects.toThrow(
       UnauthorizedException
     );
+  });
+
+  it("refuse le jeton d'un compte supprimé", async () => {
+    isUserDeleted.mockResolvedValue({ success: true, data: true });
+    const jwt = sign(claims, SECRET, { algorithm: 'HS256' });
+
+    await expect(service.convertJwtToAuthUser(jwt)).rejects.toThrow(
+      UnauthorizedException
+    );
+    expect(isUserDeleted).toHaveBeenCalledWith(userId);
+  });
+
+  it('accepte le jeton quand la suppression du compte ne peut pas être vérifiée', async () => {
+    isUserDeleted.mockResolvedValue({
+      success: false,
+      error: 'DATABASE_ERROR',
+    });
+    const jwt = sign(claims, SECRET, { algorithm: 'HS256' });
+
+    await expect(service.convertJwtToAuthUser(jwt)).resolves.toMatchObject({
+      id: userId,
+    });
+  });
+
+  it('ne consulte pas les comptes pour un jeton anonyme', async () => {
+    const jwt = sign({ role: AuthRole.ANON }, SECRET, { algorithm: 'HS256' });
+
+    await expect(service.convertJwtToAuthUser(jwt)).resolves.toMatchObject({
+      role: AuthRole.ANON,
+    });
+    expect(isUserDeleted).not.toHaveBeenCalled();
   });
 });
