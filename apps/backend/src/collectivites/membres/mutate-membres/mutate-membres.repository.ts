@@ -59,34 +59,38 @@ export class MutateMembresRepository {
 
   async setConseillersReferents(
     { collectiviteId, userIds }: UpdateConseillersReferentsInput,
-    tx?: Transaction
+    tx: Transaction
   ) {
-    const db = tx ?? this.databaseService.db;
-    return db
-      .update(membreTable)
-      .set({ estReferent: true })
+    const actifs = await tx
+      .select({ userId: utilisateurCollectiviteAccessTable.userId })
+      .from(utilisateurCollectiviteAccessTable)
       .where(
         and(
-          eq(membreTable.collectiviteId, collectiviteId),
-          eq(membreTable.fonction, 'conseiller'),
-          inArray(membreTable.userId, userIds),
-          inArray(
-            membreTable.userId,
-            db
-              .select({ userId: utilisateurCollectiviteAccessTable.userId })
-              .from(utilisateurCollectiviteAccessTable)
-              .where(
-                and(
-                  eq(
-                    utilisateurCollectiviteAccessTable.collectiviteId,
-                    collectiviteId
-                  ),
-                  eq(utilisateurCollectiviteAccessTable.isActive, true)
-                )
-              )
-          )
+          eq(utilisateurCollectiviteAccessTable.collectiviteId, collectiviteId),
+          eq(utilisateurCollectiviteAccessTable.isActive, true),
+          inArray(utilisateurCollectiviteAccessTable.userId, userIds)
         )
       )
+      // Un retrait concurrent attend la fin de la désignation, puis supprime la fiche
+      .for('share');
+    if (actifs.length === 0) {
+      return [];
+    }
+
+    // Un membre sans fonction renseignée n'a pas encore de ligne
+    return tx
+      .insert(membreTable)
+      .values(
+        actifs.map(({ userId }) => ({
+          userId,
+          collectiviteId,
+          estReferent: true,
+        }))
+      )
+      .onConflictDoUpdate({
+        target: [membreTable.collectiviteId, membreTable.userId],
+        set: { estReferent: true },
+      })
       .returning({ userId: membreTable.userId });
   }
 
@@ -100,7 +104,6 @@ export class MutateMembresRepository {
       .where(
         and(
           eq(membreTable.collectiviteId, collectiviteId),
-          eq(membreTable.fonction, 'conseiller'),
           eq(membreTable.estReferent, true),
           userIds.length > 0
             ? notInArray(membreTable.userId, userIds)
