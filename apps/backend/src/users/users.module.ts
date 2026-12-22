@@ -49,6 +49,7 @@ import { ListUsersRepository } from './users/list-users/list-users.repository';
 import { ListUsersRouter } from './users/list-users/list-users.router';
 import { ListUsersService } from './users/list-users/list-users.service';
 import { DeleteUserRepository } from './users/delete-user/delete-user.repository';
+import { DeleteUserRouter } from './users/delete-user/delete-user.router';
 import { DeleteUserService } from './users/delete-user/delete-user.service';
 import { UpdateUserRouter } from './users/update-user/update-user.router';
 import { IsUserDeletedRepository } from './users/is-user-deleted/is-user-deleted.repository';
@@ -115,6 +116,7 @@ import { TransactionModule } from '@tet/backend/utils/transaction/transaction.mo
 
     DeleteUserRepository,
     DeleteUserService,
+    DeleteUserRouter,
 
     UpdateUserService,
     UpdateUserRouter,

@@ -9,6 +9,7 @@ import { LinkOidcIdentityToUserSessionRouter } from './authentications/oidc/link
 import { GetPreselectedCollectiviteRouter } from './authentications/oidc/get-preselected-collectivite/get-preselected-collectivite.router';
 import { GetOidcStatusRouter } from './authentications/oidc/get-oidc-status/get-oidc-status.router';
 import { UserPreferencesRouter } from './preferences/user-preferences.router';
+import { DeleteUserRouter } from './users/delete-user/delete-user.router';
 import { ListUsersRouter } from './users/list-users/list-users.router';
 import { UpdateUserRouter } from './users/update-user/update-user.router';
 @Injectable()
@@ -17,6 +18,7 @@ export class UsersRouter {
     private readonly trpc: TrpcService,
     private readonly listUsersRouter: ListUsersRouter,
     private readonly updateUserRouter: UpdateUserRouter,
+    private readonly deleteUserRouter: DeleteUserRouter,
     private readonly preferencesRouter: UserPreferencesRouter,
     private readonly apikeysRouter: ApikeysRouter,
     private readonly updateUserRoleRouter: UpdateUserRoleRouter,
@@ -36,7 +38,8 @@ export class UsersRouter {
 
     users: this.trpc.mergeRouters(
       this.listUsersRouter.router,
-      this.updateUserRouter.router
+      this.updateUserRouter.router,
+      this.deleteUserRouter.router
     ),
 
     authentications: this.trpc.router({

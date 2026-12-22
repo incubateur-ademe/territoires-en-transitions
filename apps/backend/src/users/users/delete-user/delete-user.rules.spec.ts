@@ -1,5 +1,6 @@
+import { PlatformRole } from '@tet/domain/users';
 import { describe, expect, test } from 'vitest';
-import { toDeletionLogEntry } from './delete-user.rules';
+import { isSupportAccount, toDeletionLogEntry } from './delete-user.rules';
 
 const userId = '7b1d3c52-9f4e-4c1a-8f0e-2a6b5d9c8e71';
 const supportId = '0c9e8f7a-6b5d-4c3b-a291-8f7e6d5c4b3a';
@@ -29,5 +30,20 @@ describe('toDeletionLogEntry', () => {
       origin: 'inactivity',
       requestedBy: null,
     });
+  });
+});
+
+describe('isSupportAccount', () => {
+  test.each([
+    { roles: [PlatformRole.CONNECTED, PlatformRole.SUPPORT], expected: true },
+    {
+      roles: [PlatformRole.CONNECTED, PlatformRole.SUPER_ADMIN],
+      expected: true,
+    },
+    { roles: [PlatformRole.CONNECTED, PlatformRole.VERIFIED], expected: false },
+  ])('$roles → $expected', ({ roles, expected }) => {
+    expect(
+      isSupportAccount({ roles, permissions: [], collectivites: [] })
+    ).toBe(expected);
   });
 });

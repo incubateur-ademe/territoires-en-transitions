@@ -79,6 +79,7 @@ export const PermissionOperations = [
 
   // Utilisateurs
   'users.authorizations.mutate_super_admin_role',
+  'users.delete',
 
   // Labellisations (administration par le programme TETE)
   'labellisations.admin',
