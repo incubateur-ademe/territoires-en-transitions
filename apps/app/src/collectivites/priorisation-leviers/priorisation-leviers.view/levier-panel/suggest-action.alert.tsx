@@ -1,3 +1,4 @@
+import { RiAddLine, RiAlarmWarningLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { LevierId } from '@tet/domain/shared';
 import { Alert, Button } from '@tet/ui';
@@ -19,7 +20,7 @@ export const SuggestActionAlert = ({
   return (
     <Alert
       state="warning"
-      customIcon="alarm-warning-line"
+      customIcon={<RiAlarmWarningLine />}
       title={appLabels.ilManqueUneAction}
       description={appLabels.listeNonExhaustiveSignalerAction}
       footer={match(status)
@@ -27,7 +28,7 @@ export const SuggestActionAlert = ({
           <Button
             size="xs"
             variant="outlined"
-            icon="add-line"
+            icon={<RiAddLine />}
             onClick={() => setStatus('editing')}
           >
             {appLabels.suggererUneAction}

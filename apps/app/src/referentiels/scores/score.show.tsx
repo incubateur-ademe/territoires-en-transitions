@@ -1,5 +1,6 @@
+import { RiCheckDoubleLine } from '@remixicon/react';
 import { toLocaleFixed } from '@/app/utils/to-locale-fixed';
-import { Icon } from '@tet/ui';
+import { Icon, IconValue } from '@tet/ui';
 import classNames from 'classnames';
 import { JSX } from 'react';
 
@@ -7,7 +8,7 @@ type ScoreDisplayProps = {
   score: number | null;
   scoreMax?: number | null;
   percent?: boolean;
-  icon?: 'check' | string;
+  icon?: IconValue;
   iconColor?: string;
   legend?: string;
   size?: 'xs' | 'sm';
@@ -23,7 +24,7 @@ const ScoreShow = ({
   score,
   scoreMax,
   percent = false,
-  icon = 'check',
+  icon,
   legend,
   size,
   bold,
@@ -46,10 +47,10 @@ const ScoreShow = ({
         }
       )}
     >
-      {icon === 'check' ? (
-        <Icon icon="check-double-line" className="mr-1.5 text-success" />
-      ) : (
+      {icon ? (
         <Icon icon={icon} className="mr-1.5 text-primary" />
+      ) : (
+        <Icon icon={<RiCheckDoubleLine />} className="mr-1.5 text-success" />
       )}
 
       <div>

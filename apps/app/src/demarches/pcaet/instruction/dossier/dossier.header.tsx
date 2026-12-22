@@ -1,5 +1,14 @@
 'use client';
 
+import {
+  RiAwardLine,
+  RiCalendarEventLine,
+  RiCheckLine,
+  RiCommunityLine,
+  RiSendPlaneLine,
+  RiTimeLine,
+  RiUserLine,
+} from '@remixicon/react';
 import { DateModificationItem } from '@/app/demarches/pcaet/components/header/date-modification-item';
 import { DepotDateItem } from '@/app/demarches/pcaet/components/header/depot-date-item';
 import { appLabels } from '@/app/labels/catalog';
@@ -78,13 +87,13 @@ export const DossierInstructionHeader = ({
       <PageHeader.Metadata>
         <MetadataLine>
           <MetadataItem
-            icon="community-line"
+            icon={<RiCommunityLine />}
             label={appLabels.instructionDossierMetaCollectivite}
             value={dossier.collectivite.nom}
           />
           {dossier.launchedAt && (
             <MetadataItem
-              icon="calendar-event-line"
+              icon={<RiCalendarEventLine />}
               label={appLabels.demarcheHeaderDateLancement}
               value={getTextFormattedDate({ date: dossier.launchedAt })}
             />
@@ -93,7 +102,7 @@ export const DossierInstructionHeader = ({
           <DateModificationItem dateModification={dossier.modifiedAt} />
           {dossier.pilotes.length > 0 && (
             <MetadataItem
-              icon="user-line"
+              icon={<RiUserLine />}
               label={
                 dossier.pilotes.length > 1
                   ? appLabels.demarcheHeaderPilotePluriel
@@ -104,7 +113,7 @@ export const DossierInstructionHeader = ({
           )}
           {dossier.transmittedAt && (
             <MetadataItem
-              icon="send-plane-line"
+              icon={<RiSendPlaneLine />}
               label={appLabels.instructionDossierMetaTransmis}
               value={getTextFormattedDate({ date: dossier.transmittedAt })}
             />
@@ -113,7 +122,7 @@ export const DossierInstructionHeader = ({
               la date de l'avis rendu qui prend sa place. */}
           {dossier.instruitLe ? (
             <MetadataItem
-              icon="check-line"
+              icon={<RiCheckLine />}
               label={appLabels.instructionDossierMetaInstruitLe}
               hideSeparator={!dossier.adoptedAt}
               value={getTextFormattedDate({ date: dossier.instruitLe })}
@@ -121,7 +130,7 @@ export const DossierInstructionHeader = ({
           ) : (
             echeance && (
               <MetadataItem
-                icon="time-line"
+                icon={<RiTimeLine />}
                 label={appLabels.instructionDossierMetaEcheance}
                 hideSeparator={!dossier.adoptedAt}
                 tooltip={<EcheanceAvisInfo echeance={echeance} />}
@@ -148,7 +157,7 @@ export const DossierInstructionHeader = ({
           )}
           {dossier.adoptedAt && (
             <MetadataItem
-              icon="award-line"
+              icon={<RiAwardLine />}
               label={appLabels.demarcheConsultationAdopteLe}
               hideSeparator
               value={getTextFormattedDate({ date: dossier.adoptedAt })}

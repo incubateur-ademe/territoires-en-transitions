@@ -1,3 +1,4 @@
+import { RiCheckLine } from '@remixicon/react';
 import { forwardRef, Ref } from 'react';
 
 import { cn } from '../../utils/cn';
@@ -53,7 +54,7 @@ export const InputCheckbox = forwardRef(
         />
         {checked && (
           <Icon
-            icon="check-line"
+            icon={<RiCheckLine />}
             size={size === 'xs' ? 'xs' : 'sm'}
             className={cn('absolute text-white pointer-events-none', {
               'top-px left-px': size === 'xs',

@@ -1,3 +1,4 @@
+import { RiExternalLinkLine } from '@remixicon/react';
 import { MouseEventHandler } from 'react';
 import { uiLabels } from '@tet/ui/labels/catalog';
 import { cn } from '../../utils/cn';
@@ -104,7 +105,7 @@ export const ProConnectButton = ({
         >
           {uiLabels.questCeQueProConnect}
           <Icon
-            icon="external-link-line"
+            icon={<RiExternalLinkLine />}
             size="sm"
             className="ml-1 align-middle"
           />

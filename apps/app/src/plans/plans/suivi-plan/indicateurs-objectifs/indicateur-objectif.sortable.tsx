@@ -1,5 +1,6 @@
 'use client';
 
+import { RiDraggable } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -47,7 +48,7 @@ export const IndicateurObjectifSortable = ({
       {...attributes}
       {...listeners}
     >
-      <Icon icon="draggable" size="sm" />
+      <Icon icon={<RiDraggable />} size="sm" />
     </button>
   ) : null;
 

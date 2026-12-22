@@ -1,5 +1,6 @@
 'use client';
 
+import { RiDownloadLine } from '@remixicon/react';
 import { defaultColors } from '@/app/ui/charts/chartsTheme';
 import BarChartCardWithSubrows, {
   TBarChartScoreTable,
@@ -35,7 +36,7 @@ export const AuditComparaison = () => {
 
       <Button
         dataTest="export-audit-comp"
-        icon="download-line"
+        icon={<RiDownloadLine />}
         size="sm"
         disabled={isPending}
         onClick={() => {

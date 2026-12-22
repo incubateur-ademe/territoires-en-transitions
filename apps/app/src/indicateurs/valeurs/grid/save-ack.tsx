@@ -1,3 +1,4 @@
+import { RiCheckLine } from '@remixicon/react';
 import { Icon } from '@tet/ui';
 import { JSX } from 'react';
 
@@ -10,6 +11,6 @@ export const SaveAck = (): JSX.Element => (
     aria-hidden
     className="pointer-events-none absolute right-1 text-success-1"
   >
-    <Icon icon="check-line" size="sm" />
+    <Icon icon={<RiCheckLine />} size="sm" />
   </span>
 );

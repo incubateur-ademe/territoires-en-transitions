@@ -1,3 +1,4 @@
+import { RiInformationLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Fiche } from '@/app/plans/fiches/data/use-get-fiche';
 import { Scheduler } from '@/app/plans/fiches/list-all-fiches/components/fiches-list.scheduler/bryntum-scheduler/scheduler';
@@ -44,7 +45,7 @@ const MenuAide = () => (
     className={cn('absolute top-20 right-4 z-[1]')}
     variant="outlined"
     size="xs"
-    icon="information-line"
+    icon={<RiInformationLine />}
     menu={{
       placement: 'bottom-end',
       hoverConfig: { enabled: true, move: false },

@@ -1,3 +1,4 @@
+import { RiAddLine, RiArrowRightLine } from '@remixicon/react';
 import { makeCollectiviteDemarchePcaetNouveauUrl } from '@/app/app/paths';
 import { makeDemarcheSectionUrl, type DemarcheSectionKey } from '../steps';
 import { appLabels, type DemarcheTypeLabels } from '@/app/labels/catalog';
@@ -454,7 +455,7 @@ export const AvanceDemarcheSection = ({
                 <Button
                   variant={transmettre?.enabled ? 'primary' : 'grey'}
                   size="sm"
-                  icon="arrow-right-line"
+                  icon={<RiArrowRightLine />}
                   iconPosition="right"
                   onClick={onTransmettre}
                   disabled={!transmettre?.enabled}
@@ -538,7 +539,7 @@ export const AvanceDemarcheSection = ({
                         <Button
                           variant={publier?.enabled ? 'primary' : 'grey'}
                           size="sm"
-                          icon="arrow-right-line"
+                          icon={<RiArrowRightLine />}
                           iconPosition="right"
                           onClick={onPublish}
                           disabled={!publier?.enabled}
@@ -570,7 +571,7 @@ export const AvanceDemarcheSection = ({
                   })}
                   variant="primary"
                   size="xs"
-                  icon="add-line"
+                  icon={<RiAddLine />}
                 >
                   {appLabels.demarcheAvanceNouvelleDemarche}
                 </Button>

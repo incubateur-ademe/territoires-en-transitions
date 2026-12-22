@@ -1,3 +1,4 @@
+import { RiUserFollowLine } from '@remixicon/react';
 import { useCreateTag } from '@/app/collectivites/tags/use-create-tag';
 import { useDeleteTag } from '@/app/collectivites/tags/use-delete-tag';
 import { useUpdateTag } from '@/app/collectivites/tags/use-update-tag';
@@ -68,7 +69,7 @@ const PersonneTagDropdown = ({
       return { icon: SHARE_ICON, iconClassname: 'text-success-1' };
     }
     if (personne.userId) {
-      return { icon: 'user-follow-line', iconClassname: 'text-success-1' };
+      return { icon: <RiUserFollowLine />, iconClassname: 'text-success-1' };
     }
     return { icon: undefined, iconClassname: undefined };
   };

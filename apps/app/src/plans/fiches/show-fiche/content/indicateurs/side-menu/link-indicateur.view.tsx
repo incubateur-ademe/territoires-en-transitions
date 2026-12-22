@@ -1,3 +1,4 @@
+import { RiInformationLine } from '@remixicon/react';
 import {
   getFiltersForIndicateurClefs,
   getFiltersForMyIndicateurs,
@@ -104,7 +105,7 @@ export const LinkIndicateursViewBase = ({
                 setValue('estFavori', event.target.checked ? true : undefined)
               }
             />
-            <Icon icon="information-line" size="sm" className="ml-1" />
+            <Icon icon={<RiInformationLine />} size="sm" className="ml-1" />
           </div>
         </Tooltip>
         <Tooltip label={appLabels.indicateurMonTooltip}>
@@ -121,7 +122,7 @@ export const LinkIndicateursViewBase = ({
                 )
               }
             />
-            <Icon icon="information-line" size="sm" className="ml-1" />
+            <Icon icon={<RiInformationLine />} size="sm" className="ml-1" />
           </div>
         </Tooltip>
       </div>

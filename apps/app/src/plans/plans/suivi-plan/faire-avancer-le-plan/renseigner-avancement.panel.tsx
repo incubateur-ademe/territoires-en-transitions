@@ -1,3 +1,4 @@
+import { RiLoader4Line } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Icon } from '@tet/ui';
 import { useListFichesARenseigner } from '../data/use-list-fiches-a-renseigner';
@@ -22,7 +23,7 @@ export const RenseignerAvancementPanel = ({
       </p>
       {fiches === undefined ? (
         <div className="flex justify-center p-12">
-          <Icon icon="loader-4-line" className="animate-spin text-grey-6" />
+          <Icon icon={<RiLoader4Line />} className="animate-spin text-grey-6" />
         </div>
       ) : fiches.length === 0 ? (
         <p className="mb-0 text-sm text-grey-8">

@@ -1,3 +1,4 @@
+import { RiLink } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { FichesListTable } from '@/app/plans/fiches/list-all-fiches/components/fiches-list.table/fiches-list.table';
 import { useCurrentCollectivite } from '@tet/api/collectivites';
@@ -33,7 +34,7 @@ export const ActionsLieesView = () => {
         actions={[
           {
             children: appLabels.lierAction,
-            icon: 'link',
+            icon: <RiLink />,
             onClick: () => openPanel('actions-liees', fiche),
           },
         ]}
@@ -44,7 +45,7 @@ export const ActionsLieesView = () => {
         actions={
           <VisibleWhen condition={!isReadonly}>
             <Button
-              icon="link"
+              icon={<RiLink />}
               size="xs"
               dataTest="plans.fiches.actions-liees.lier-action-button"
               onClick={() => openPanel('actions-liees', fiche)}

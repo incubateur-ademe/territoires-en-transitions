@@ -1,3 +1,4 @@
+import { RiAddLine } from '@remixicon/react';
 import { getFormattedNumber } from '@tet/domain/utils';
 import {
   columnVisibilityFeature,
@@ -216,7 +217,7 @@ export const BudgetSummaryTable = ({ type }: BudgetSummaryTableProps) => {
                     {
                       onClick: () => setIsAddingBudget(true),
                       children: 'Ajouter un budget',
-                      icon: 'add-line',
+                      icon: <RiAddLine />,
                       variant: 'outlined',
                     },
                   ],

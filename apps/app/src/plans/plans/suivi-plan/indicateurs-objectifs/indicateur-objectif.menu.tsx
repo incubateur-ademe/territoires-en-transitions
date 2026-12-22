@@ -1,5 +1,6 @@
 'use client';
 
+import { RiDownloadLine, RiFileExcelLine, RiImageLine } from '@remixicon/react';
 import { useExportIndicateurs } from '@/app/app/pages/collectivite/Indicateurs/Indicateur/useExportIndicateurs';
 import { appLabels } from '@/app/labels/catalog';
 import { downloadElementAsImage } from '@/app/utils/download-element-as-image';
@@ -23,7 +24,7 @@ export const IndicateurObjectifMenu = ({
 
   return (
     <ButtonMenu
-      icon="download-line"
+      icon={<RiDownloadLine />}
       variant="grey"
       size="xs"
       title={appLabels.telecharger}
@@ -34,7 +35,7 @@ export const IndicateurObjectifMenu = ({
         actions: [
           {
             label: appLabels.telechargerLeGraphiquePng,
-            icon: 'image-line',
+            icon: <RiImageLine />,
             onClick: () => {
               if (cardRef.current) {
                 downloadElementAsImage(cardRef.current, titre, 'png');
@@ -43,7 +44,7 @@ export const IndicateurObjectifMenu = ({
           },
           {
             label: appLabels.indicateurTelechargerExcel,
-            icon: 'file-excel-line',
+            icon: <RiFileExcelLine />,
             disabled: isPending,
             onClick: () => exportExcel(),
           },

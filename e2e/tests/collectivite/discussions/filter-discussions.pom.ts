@@ -24,7 +24,10 @@ export class FilterDiscussionsPom {
       .getByText('Troisième commentaire sur la mesure')
       .first()
       .hover();
-    await this.page.getByRole('button', { name: 'Fermer' }).first().click();
+    await this.discussionPanel
+      .getByRole('button', { name: 'Fermer' })
+      .first()
+      .click();
   }
 
   async selectStatus(status: string) {

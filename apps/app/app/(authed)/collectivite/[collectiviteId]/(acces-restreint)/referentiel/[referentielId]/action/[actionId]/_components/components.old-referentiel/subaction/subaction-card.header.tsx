@@ -1,3 +1,4 @@
+import { RiArrowRightSLine } from '@remixicon/react';
 import { ActionStatutDropdownWithDetailleButton } from '@/app/referentiels/actions/action-statut-with-detaille-button.dropdown';
 import { ActionListItem } from '@/app/referentiels/actions/use-list-actions';
 import { ScoreProgressBar } from '@/app/referentiels/scores/score.progress-bar';
@@ -30,7 +31,7 @@ const ExpandCollapseButton = ({
       }
     )}
   >
-    <Icon icon="arrow-right-s-line" size="lg" />
+    <Icon icon={<RiArrowRightSLine />} size="lg" />
   </button>
 );
 

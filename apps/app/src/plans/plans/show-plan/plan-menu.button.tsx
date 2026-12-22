@@ -1,3 +1,16 @@
+import {
+  RiDeleteBin6Line,
+  RiDownloadLine,
+  RiFileCopyLine,
+  RiFileExcelLine,
+  RiFilePdfLine,
+  RiFileTextLine,
+  RiFileWordLine,
+  RiLockFill,
+  RiLockUnlockFill,
+  RiMoreLine,
+  RiSlideshowLine,
+} from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import {
   makeCollectivitePlanImportsUrl,
@@ -80,7 +93,7 @@ export const PlanMenuButton = () => {
     canMutatePlan
       ? {
           label: appLabels.rendreFichesPubliques,
-          icon: 'lock-unlock-fill',
+          icon: <RiLockUnlockFill />,
           onClick: () => {
             setRestreindreFiche('public');
           },
@@ -89,7 +102,7 @@ export const PlanMenuButton = () => {
     canMutatePlan
       ? {
           label: appLabels.rendreFichesPrivees,
-          icon: 'lock-fill',
+          icon: <RiLockFill />,
           onClick: () => {
             setRestreindreFiche('private');
           },
@@ -99,7 +112,7 @@ export const PlanMenuButton = () => {
     canExportPlan
       ? {
           label: appLabels.telechargerPlanExcel,
-          icon: 'file-excel-line',
+          icon: <RiFileExcelLine />,
           disabled: isPending,
           tooltip: isPending ? appLabels.exportEnCours : undefined,
           onClick: () => {
@@ -110,7 +123,7 @@ export const PlanMenuButton = () => {
     canExportPlan
       ? {
           label: appLabels.telechargerPlanWord,
-          icon: 'file-word-line',
+          icon: <RiFileWordLine />,
           disabled: isPending,
           tooltip: isPending ? appLabels.exportEnCours : undefined,
           onClick: () => {
@@ -121,7 +134,7 @@ export const PlanMenuButton = () => {
     canExportPlan
       ? {
           label: appLabels.telechargerPlanPdf,
-          icon: 'file-pdf-line',
+          icon: <RiFilePdfLine />,
           onClick: () => {
             setIsOpenExportPdfModal(true);
           },
@@ -130,7 +143,7 @@ export const PlanMenuButton = () => {
     canExportPlan
       ? {
           label: appLabels.genererRapportPowerpoint,
-          icon: 'slideshow-line',
+          icon: <RiSlideshowLine />,
           disabled: isPendingGenerateReport,
           tooltip: isPendingGenerateReport
             ? appLabels.generationEnCours
@@ -152,7 +165,7 @@ export const PlanMenuButton = () => {
               profile: importJob.profile,
               status: importJob.status,
             }),
-          icon: 'file-text-line',
+          icon: <RiFileTextLine />,
           href: makeCollectivitePlanImportsUrl({
             collectiviteId: plan.collectiviteId,
             importJobId: importJob.jobId,
@@ -163,7 +176,7 @@ export const PlanMenuButton = () => {
     canMutatePlan
       ? {
           label: appLabels.dupliquerPlan,
-          icon: 'file-copy-line',
+          icon: <RiFileCopyLine />,
           disabled: !!duplicateDisabledReason,
           tooltip: duplicateDisabledReason,
           onClick: () => {
@@ -174,7 +187,7 @@ export const PlanMenuButton = () => {
     canMutatePlan
       ? {
           label: appLabels.supprimerPlan,
-          icon: 'delete-bin-6-line',
+          icon: <RiDeleteBin6Line />,
           variant: 'destructive',
           disabled: isPending || isRattacheAPcaet,
           tooltip: isRattacheAPcaet
@@ -191,7 +204,7 @@ export const PlanMenuButton = () => {
     <>
       {isPending && (
         <div className="inline-flex bg-white gap-2 items-center border rounded-md h-8 px-2 text-xs text-primary-5 font-bold min-w-max">
-          <Icon icon="download-line" />
+          <Icon icon={<RiDownloadLine />} />
           {appLabels.exportEnCours}
           <SpinnerLoader />
         </div>
@@ -199,7 +212,7 @@ export const PlanMenuButton = () => {
       <ButtonMenu
         dataTest="plans.plan.menu"
         title={appLabels.editerPlan}
-        icon="more-line"
+        icon={<RiMoreLine />}
         variant="grey"
         size="xs"
         menu={{

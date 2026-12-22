@@ -1,3 +1,4 @@
+import { RiEditLine, RiUserLine } from '@remixicon/react';
 import classNames from 'classnames';
 import Link from 'next/link';
 import { useCallback, useState } from 'react';
@@ -107,7 +108,7 @@ export const FicheCardScheduler = ({
                   .map((p) => p?.nom)
                   .filter((nom) => Boolean(nom)) as string[]
               }
-              icon="user-line"
+              icon={<RiUserLine />}
               className="text-primary-8 text-sm font-normal"
             />
           )}
@@ -125,7 +126,7 @@ export const FicheCardScheduler = ({
             <Button
               data-test="EditerFicheBouton"
               id={`fiche-${fiche.id}-edit-button`}
-              icon="edit-line"
+              icon={<RiEditLine />}
               title="Modifier l'action"
               variant="grey"
               size="xs"

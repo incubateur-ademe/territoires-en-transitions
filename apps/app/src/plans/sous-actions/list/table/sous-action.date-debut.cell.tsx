@@ -1,3 +1,4 @@
+import { RiCalendarLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { format, isValid, parseISO } from 'date-fns';
 import { useState } from 'react';
@@ -62,7 +63,7 @@ export const SousActionDateDebutCell = ({ sousAction }: Props) => {
     >
       {jourDebut ? (
         <span className="flex items-baseline gap-2 text-primary-9">
-          <Icon icon="calendar-line" size="sm" />
+          <Icon icon={<RiCalendarLine />} size="sm" />
           {format(parseISO(jourDebut), 'dd/MM/yyyy')}
         </span>
       ) : (

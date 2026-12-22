@@ -1,3 +1,12 @@
+import {
+  RiDeleteBin6Line,
+  RiDragMove2Line,
+  RiEditLine,
+  RiFileTextLine,
+  RiFolderAddLine,
+  RiLineChartLine,
+  RiMoreLine,
+} from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { useSidePanel } from '@/app/ui/layout/side-panel/side-panel.context';
 import { ButtonMenu, MenuAction } from '@tet/ui';
@@ -62,14 +71,14 @@ export const AxeMenuButton = () => {
   const menuActions: MenuAction[] = [
     {
       label: appLabels.modifierTitre,
-      icon: 'edit-line',
+      icon: <RiEditLine />,
       onClick: () => {
         setIsOpenEditTitle(true);
       },
     },
     {
       label: appLabels.creerAxe,
-      icon: 'folder-add-line',
+      icon: <RiFolderAddLine />,
       onClick: () => {
         setIsOpen(true);
         createAxe();
@@ -85,7 +94,7 @@ export const AxeMenuButton = () => {
       label: hasDescription
         ? appLabels.supprimerDescription
         : appLabels.ajouterDescription,
-      icon: 'file-text-line',
+      icon: <RiFileTextLine />,
       onClick: () => {
         setIsOpen(true);
         updateAxe({ ...axe, description: hasDescription ? null : '' });
@@ -99,7 +108,7 @@ export const AxeMenuButton = () => {
             tooltip: appLabels.indicateursMasques,
           }),
       label: appLabels.lierIndicateurs,
-      icon: 'line-chart-line',
+      icon: <RiLineChartLine />,
       onClick: () => {
         setIsOpen(true);
         openIndicateursPanel();
@@ -107,14 +116,14 @@ export const AxeMenuButton = () => {
     },
     {
       label: appLabels.deplacerAxe,
-      icon: 'drag-move-2-line',
+      icon: <RiDragMove2Line />,
       onClick: () => {
         setIsOpenMoveModal(true);
       },
     },
     {
       label: appLabels.supprimerAxe,
-      icon: 'delete-bin-6-line',
+      icon: <RiDeleteBin6Line />,
       onClick: () => {
         setIsOpenDeleteModal(true);
       },
@@ -125,7 +134,7 @@ export const AxeMenuButton = () => {
     <>
       <ButtonMenu
         title={appLabels.editerAxe}
-        icon="more-line"
+        icon={<RiMoreLine />}
         variant="grey"
         size="xs"
         menu={{

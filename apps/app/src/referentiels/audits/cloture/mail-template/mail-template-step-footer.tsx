@@ -1,3 +1,4 @@
+import { RiArrowLeftLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Button, ModalFooter, ModalFooterSection } from '@tet/ui';
 import { JSX } from 'react';
@@ -20,7 +21,7 @@ export const MailTemplateStepFooter = ({
       type="button"
       variant="outlined"
       size="xs"
-      icon="arrow-left-line"
+      icon={<RiArrowLeftLine />}
       iconPosition="left"
       onClick={onBack}
       disabled={isPending}

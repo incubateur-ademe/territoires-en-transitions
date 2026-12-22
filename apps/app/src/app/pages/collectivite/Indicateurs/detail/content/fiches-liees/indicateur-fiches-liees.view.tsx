@@ -1,3 +1,4 @@
+import { RiLink } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { FichesListTable } from '@/app/plans/fiches/list-all-fiches/components/fiches-list.table/fiches-list.table';
 import { useIndicateurFichesLiees } from '../../context/indicateur-fiches-liees.context';
@@ -34,7 +35,7 @@ export const IndicateurFichesLiees = () => {
           actions={[
             {
               children: appLabels.lierAction,
-              icon: 'link',
+              icon: <RiLink />,
               onClick: () => setIsModalOpen(true),
             },
           ]}
@@ -46,7 +47,7 @@ export const IndicateurFichesLiees = () => {
             <h6 className="text-lg mb-0">{appLabels.actionsLiees}</h6>
             {canMutateIndicateur && (
               <Button
-                icon="link"
+                icon={<RiLink />}
                 size="xs"
                 className="w-fit"
                 onClick={() => setIsModalOpen(true)}

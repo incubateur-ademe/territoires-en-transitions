@@ -1,5 +1,6 @@
 'use client';
 
+import { RiMailSendLine } from '@remixicon/react';
 import { Invitation } from '@/app/collectivites/membres/list-invitations/use-list-pending-invitations';
 import { appLabels } from '@/app/labels/catalog';
 import DeleteButton from '@/app/ui/buttons/DeleteButton';
@@ -41,7 +42,7 @@ const ListInvitationsTableRow = ({
                 <Button
                   size="xs"
                   variant="grey"
-                  icon="mail-send-line"
+                  icon={<RiMailSendLine />}
                   onClick={() =>
                     sendInvitation({
                       invitationId: invitation.id,

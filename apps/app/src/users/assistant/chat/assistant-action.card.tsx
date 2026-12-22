@@ -1,4 +1,5 @@
 'use client';
+import { RiCheckLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { getErrorMessage } from '@tet/domain/utils';
 import { Button } from '@tet/ui';
@@ -73,7 +74,7 @@ export const AssistantActionCard = ({ action, canConfirm }: Props) => {
           <div className="flex gap-2">
             <Button
               size="xs"
-              icon="check-line"
+              icon={<RiCheckLine />}
               loading={isPending}
               disabled={isPending}
               onClick={() => mutate({ actionToken: action.actionToken })}

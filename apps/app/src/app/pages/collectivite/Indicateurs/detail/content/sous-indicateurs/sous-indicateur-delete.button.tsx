@@ -1,5 +1,6 @@
 'use client';
 
+import { RiDeleteBinLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import type { JSX } from 'react';
 import { SousIndicateurRowActionButton } from './sous-indicateur-row-action.button';
@@ -16,7 +17,7 @@ export const SousIndicateurDeleteButton = ({
   const actionLabel = appLabels.indicateurSousIndicateurSupprimer({ label });
   return (
     <SousIndicateurRowActionButton
-      icon="delete-bin-line"
+      icon={<RiDeleteBinLine />}
       label={actionLabel}
       tooltip={actionLabel}
       onClick={onDelete}

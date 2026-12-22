@@ -1,3 +1,5 @@
+import { RiInformationLine } from '@remixicon/react';
+import { queryRemixIcon } from '@/app/utils/test/query-remix-icon';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { IndicateurChartProvider } from '../detail/context/indicateur-chart.context';
@@ -79,7 +81,7 @@ describe('CellSourceName', () => {
         toSource({ metadonnees: [METADONNEE] as Source['metadonnees'] })
       );
 
-      const icon = document.querySelector('[class*="information-line"]');
+      const icon = queryRemixIcon(document, RiInformationLine)?.parentElement;
 
       expect(icon?.className).toContain('shrink-0');
     });

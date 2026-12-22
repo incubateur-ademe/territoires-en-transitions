@@ -1,3 +1,4 @@
+import { RiShoppingBasket2Line } from '@remixicon/react';
 import { useIsPlanSuiviEnabled } from '@/app/plans/plans/suivi-plan/use-is-plan-suivi-enabled';
 import {
   Completion,
@@ -168,7 +169,7 @@ export const FicheCard = ({
                     variant="outlined"
                     size="xs"
                     className="bg-primary-2 text-center border-none !p-1"
-                    icon="shopping-basket-2-line"
+                    icon={<RiShoppingBasket2Line />}
                   />
                 </Tooltip>
               )}

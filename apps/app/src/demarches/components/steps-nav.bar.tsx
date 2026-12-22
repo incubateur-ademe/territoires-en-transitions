@@ -1,3 +1,4 @@
+import { RiArrowLeftLine, RiArrowRightLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Button } from '@tet/ui';
 import type { ReactNode } from 'react';
@@ -44,7 +45,7 @@ export const StepsNavPreviousButton = ({
     dataTest={dataTest}
     variant="outlined"
     size="sm"
-    icon="arrow-left-line"
+    icon={<RiArrowLeftLine />}
     iconPosition="left"
     href={href}
     onClick={onClick}
@@ -62,7 +63,7 @@ export const StepsNavNextButton = ({
     dataTest={dataTest}
     variant="primary"
     size="sm"
-    icon="arrow-right-line"
+    icon={<RiArrowRightLine />}
     iconPosition="right"
     href={href}
     onClick={onClick}

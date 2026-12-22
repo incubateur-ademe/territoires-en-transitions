@@ -1,5 +1,6 @@
 'use client';
 
+import { RiArrowRightSLine } from '@remixicon/react';
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu';
 import * as React from 'react';
 
@@ -25,14 +26,14 @@ const DropdownMenuSubTrigger = React.forwardRef<
   <DropdownMenuPrimitive.SubTrigger
     ref={ref}
     className={cn(
-      'flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-grey-8 outline-none focus:bg-accent data-[state=open]:text-primary data-[state=open]:bg-accent [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+      'flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-grey-8 outline-none focus:bg-accent data-[state=open]:text-primary data-[state=open]:bg-accent [&_svg:not(.remixicon)]:pointer-events-none [&_svg:not(.remixicon)]:size-4 [&_svg:not(.remixicon)]:shrink-0',
       inset && 'pl-8',
       className
     )}
     {...props}
   >
     {children}
-    <Icon icon="arrow-right-s-line" className="ml-auto" />
+    <Icon icon={<RiArrowRightSLine />} className="ml-auto" />
   </DropdownMenuPrimitive.SubTrigger>
 ));
 DropdownMenuSubTrigger.displayName =

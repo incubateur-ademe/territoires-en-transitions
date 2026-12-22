@@ -1,3 +1,4 @@
+import { RiLeafFill } from '@remixicon/react';
 import { Icon } from '@tet/ui';
 import { DonutData } from './DonutChart';
 
@@ -11,7 +12,7 @@ export const fakeSimpleDonutData: DonutData[] = [
   {
     id: 'dodo',
     value: 200,
-    symbole: (color) => <Icon icon="leaf-fill" style={{ color }} />,
+    symbole: (color) => <Icon icon={<RiLeafFill />} style={{ color }} />,
   },
 ];
 

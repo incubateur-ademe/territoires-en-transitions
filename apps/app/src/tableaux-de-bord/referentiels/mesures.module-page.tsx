@@ -1,3 +1,4 @@
+import { RiEqualizerLine } from '@remixicon/react';
 import { PERSONAL_MODULE_TITRES } from '@/app/tableaux-de-bord/modules/personal-module-titres';
 import { appLabels } from '@/app/labels/catalog';
 import { ActionCard } from '@/app/referentiels/actions/action.card';
@@ -62,7 +63,7 @@ export const MesuresModulePage = ({
               className="ml-auto"
               variant="outlined"
               size="sm"
-              icon="equalizer-line"
+              icon={<RiEqualizerLine />}
               onClick={() => setIsOpen(true)}
             >
               {appLabels.filtrer}

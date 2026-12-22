@@ -1,5 +1,11 @@
 'use client';
 
+import {
+  RiArrowLeftSLine,
+  RiArrowRightSLine,
+  RiLineChartLine,
+  RiRefreshLine,
+} from '@remixicon/react';
 import { Icon } from '@tet/ui';
 import classNames from 'classnames';
 import { CSSProperties, ReactNode, useEffect, useRef, useState } from 'react';
@@ -199,7 +205,7 @@ const PilotageCard = ({ className, style }: CardProps) => (
             )}
             style={delay(3.7)}
           >
-            <Icon icon="line-chart-line" size="2xs" />
+            <Icon icon={<RiLineChartLine />} size="2xs" />
             GES
           </span>
         </div>
@@ -322,7 +328,7 @@ const DesktopDiagram = () => (
       )}
       style={delay(6.6)}
     >
-      <Icon icon="refresh-line" size="2xs" />
+      <Icon icon={<RiRefreshLine />} size="2xs" />
       renouvellement
     </div>
 
@@ -421,7 +427,7 @@ const MobileCarousel = () => {
             )}
             style={delay(6.6)}
           >
-            <Icon icon="refresh-line" size="2xs" />
+            <Icon icon={<RiRefreshLine />} size="2xs" />
             renouvellement : retour à l&apos;étape 1
           </button>
         </div>
@@ -434,7 +440,7 @@ const MobileCarousel = () => {
           disabled={currentSlide === 0}
           className="flex items-center justify-center size-11 rounded-full text-primary-9 disabled:opacity-30"
         >
-          <Icon icon="arrow-left-s-line" />
+          <Icon icon={<RiArrowLeftSLine />} />
         </button>
         {SLIDES.map((label, index) => (
           <button
@@ -460,7 +466,7 @@ const MobileCarousel = () => {
           disabled={currentSlide === SLIDES.length - 1}
           className="flex items-center justify-center size-11 rounded-full text-primary-9 disabled:opacity-30"
         >
-          <Icon icon="arrow-right-s-line" />
+          <Icon icon={<RiArrowRightSLine />} />
         </button>
       </div>
     </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { RiDiscussLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { ActionProvider } from '@/app/referentiels/actions/action-context';
 import { ActionCommentsSidePanelContent } from '@/app/referentiels/actions/comments/action-comments-side-panel-content';
@@ -95,7 +96,7 @@ function CommentsCellContent({
       <Button
         variant="grey"
         size="xs"
-        icon="discuss-line"
+        icon={<RiDiscussLine />}
         onClick={(e: React.MouseEvent<HTMLButtonElement>) =>
           e.stopPropagation()
         }

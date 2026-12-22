@@ -1,3 +1,4 @@
+import { RiInformationFill } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { EXPECTED_FORMATS_LIST } from '@/app/collectivites/documents/upload/constants';
 import { Field, Icon, Input, Spacer, VisibleWhen } from '@tet/ui';
@@ -28,7 +29,7 @@ const ReportDropzone = ({
 const ReplacementInfoBanner = (): JSX.Element => (
   <aside className="flex items-start gap-1 rounded-md">
     <Icon
-      icon="information-fill"
+      icon={<RiInformationFill />}
       aria-hidden="true"
       size="md"
       className="text-info-1 shrink-0"

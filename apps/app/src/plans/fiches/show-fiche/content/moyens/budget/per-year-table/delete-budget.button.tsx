@@ -1,3 +1,4 @@
+import { RiDeleteBinLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { FicheWithRelations } from '@tet/domain/plans';
 import { Button, ModalFooterOKCancel } from '@tet/ui';
@@ -22,7 +23,7 @@ export const DeleteBudgetButton = ({
   return (
     <>
       <Button
-        icon="delete-bin-line"
+        icon={<RiDeleteBinLine />}
         size="xs"
         variant="white"
         className="text-grey-6"

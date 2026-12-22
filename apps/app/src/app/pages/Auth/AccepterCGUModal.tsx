@@ -1,3 +1,4 @@
+import { RiArrowRightLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { useUpdateUser } from '@/app/users/use-update-user';
 import { useMutation } from '@tanstack/react-query';
@@ -38,7 +39,7 @@ const AccepterCGUModal = () => {
           </Button>
           <Button
             data-test="AccepterCGUBtn"
-            icon="arrow-right-line"
+            icon={<RiArrowRightLine />}
             iconPosition="right"
             disabled={isPending}
             onClick={() => {

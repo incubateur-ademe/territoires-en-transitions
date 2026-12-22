@@ -1,5 +1,6 @@
 'use client';
 
+import { RiAddLine } from '@remixicon/react';
 import {
   makeCollectivitePlanActionUrl,
   makeCollectivitePlanImportsUrl,
@@ -156,7 +157,7 @@ const AiImportHistoryContent = ({ showDetails }: { showDetails: boolean }) => {
               >
                 <Button
                   size="sm"
-                  icon="add-line"
+                  icon={<RiAddLine />}
                   href={!newImportDisabledReason ? newImportUrl : undefined}
                   disabled={!!newImportDisabledReason}
                   className="disabled:pointer-events-none"

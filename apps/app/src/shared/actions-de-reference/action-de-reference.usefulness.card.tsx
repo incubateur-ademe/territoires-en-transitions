@@ -1,5 +1,6 @@
 'use client';
 
+import { RiThumbDownLine, RiThumbUpLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { DetailedAction } from '@/app/ui/detailed-action/detailed-action.layout';
 import { Button } from '@tet/ui';
@@ -29,7 +30,7 @@ const UsefulnessQuestion = ({
       <Button
         size="sm"
         variant="outlined"
-        icon="thumb-up-line"
+        icon={<RiThumbUpLine />}
         onClick={() => onAnswer('+1')}
       >
         {appLabels.actionDeReferenceUtileOui}
@@ -37,7 +38,7 @@ const UsefulnessQuestion = ({
       <Button
         size="sm"
         variant="outlined"
-        icon="thumb-down-line"
+        icon={<RiThumbDownLine />}
         onClick={() => onAnswer('-1')}
       >
         {appLabels.actionDeReferenceUtileNon}

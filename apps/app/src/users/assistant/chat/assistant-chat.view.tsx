@@ -1,4 +1,5 @@
 'use client';
+import { RiSendPlaneFill } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import Markdown from '@/app/ui/Markdown';
 import { useUser } from '@tet/api/users';
@@ -176,7 +177,7 @@ export const AssistantChat = () => {
           data-test="profil.assistant.chat.saisie"
         />
         <Button
-          icon="send-plane-fill"
+          icon={<RiSendPlaneFill />}
           title={appLabels.assistantChatEnvoyer}
           disabled={isPending || draft.trim().length === 0}
           onClick={() => send(draft)}

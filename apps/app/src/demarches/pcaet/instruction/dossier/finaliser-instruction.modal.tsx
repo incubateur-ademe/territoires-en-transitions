@@ -1,5 +1,6 @@
 'use client';
 
+import { RiArrowRightLine, RiDeleteBinLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import {
   toAcceptAttribute,
@@ -192,7 +193,7 @@ export const FinaliserInstructionModal = ({
                     <Button
                       variant="grey"
                       size="xs"
-                      icon="delete-bin-line"
+                      icon={<RiDeleteBinLine />}
                       aria-label={appLabels.instructionFinaliserRetirerFichier({
                         nom: fichier.name,
                       })}
@@ -259,7 +260,7 @@ export const FinaliserInstructionModal = ({
             btnCancelProps={{ onClick: close }}
             btnOKProps={{
               children: appLabels.instructionFinaliserValider,
-              icon: 'arrow-right-line',
+              icon: <RiArrowRightLine />,
               iconPosition: 'right',
               disabled: fichiers.length === 0 || isSubmitting,
               onClick: deposerEtValider,

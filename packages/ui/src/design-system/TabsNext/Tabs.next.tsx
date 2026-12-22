@@ -1,5 +1,6 @@
 'use client';
 
+import { RiInformationLine } from '@remixicon/react';
 import classNames from 'classnames';
 import { Route } from 'next';
 import Link from 'next/link';
@@ -322,7 +323,7 @@ export const TabsTab = (props: TabProps) => {
           className={cn(props.iconClassName)}
         />
       ) : (
-        props.tooltip && <Icon icon="information-line" size={size} />
+        props.tooltip && <Icon icon={<RiInformationLine />} size={size} />
       )}
       {props.badge && <Badge size={size} {...props.badge} />}
     </>

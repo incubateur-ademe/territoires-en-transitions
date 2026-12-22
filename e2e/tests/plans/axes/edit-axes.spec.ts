@@ -1,3 +1,5 @@
+import { RiInformationLine } from '@remixicon/react';
+import { remixIconSelector } from '../../shared/remix-icon.utils';
 import { expect, mergeTests } from '@playwright/test';
 import { indicateurSourceMetadonneeTable } from '@tet/backend/indicateurs/shared/models/indicateur-source-metadonnee.table';
 import { indicateurSourceTable } from '@tet/backend/indicateurs/shared/models/indicateur-source.table';
@@ -573,7 +575,7 @@ test('Les cartes restent compactes et les objectifs sont conservés sur la page 
       name: /Objectifs 100 territoires d’électrification/,
     });
     await expect(source.first()).toBeVisible();
-    await source.first().locator('.ri-information-line').hover();
+    await source.first().locator(remixIconSelector(RiInformationLine)).hover();
     await expect(
       page
         .getByText('Engagement pris dans votre convention', { exact: true })

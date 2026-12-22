@@ -1,3 +1,4 @@
+import { RiCloseLine, RiMoreLine } from '@remixicon/react';
 import '@blocknote/core/style.css';
 import DOMPurify from 'dompurify';
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -129,7 +130,7 @@ const RichTextPopoverContent = ({
       dataTest="table.rich-text.close"
       variant="unstyled"
       size="sm"
-      icon="close-line"
+      icon={<RiCloseLine />}
       title={uiLabels.fermer}
       aria-label={uiLabels.fermer}
       className="absolute right-1 top-1 flex h-9 w-9 items-center justify-center rounded-md text-grey-7 hover:bg-grey-2 hover:text-grey-9"
@@ -182,7 +183,7 @@ const RichTextPreview = ({ html }: { html: string }) => {
           data-test="table.rich-text.truncated-indicator"
           className="absolute bottom-0 right-0 inline-flex h-5 items-center justify-center rounded border border-solid border-primary-3 bg-primary-1 px-1 text-primary-9"
         >
-          <Icon icon="more-line" size="sm" aria-hidden />
+          <Icon icon={<RiMoreLine />} size="sm" aria-hidden />
         </span>
       )}
     </div>

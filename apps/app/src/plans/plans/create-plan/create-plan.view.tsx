@@ -1,5 +1,6 @@
 'use client';
 
+import { RiArrowLeftLine } from '@remixicon/react';
 import { makeCollectivitePlanActionUrl } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
 import { useCreatePlan } from '@/app/plans/plans/show-plan/data/use-create-plan';
@@ -86,7 +87,7 @@ export const CreatePlanView = () => {
             cancelButton={
               <Button
                 variant="outlined"
-                icon="arrow-left-line"
+                icon={<RiArrowLeftLine />}
                 onClick={handleGoBack}
                 type="button"
               >

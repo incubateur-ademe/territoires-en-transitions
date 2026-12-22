@@ -1,3 +1,5 @@
+import { RiFileTextLine } from '@remixicon/react';
+import { queryRemixIcon } from '@/app/utils/test/query-remix-icon';
 import { appLabels } from '@/app/labels/catalog';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
@@ -20,7 +22,7 @@ describe('DocumentLine', () => {
   test('un document disponible porte le glyphe de document, pas de signalement', () => {
     const { container } = renderLine({ documentTitle: 'deliberation.pdf' });
 
-    expect(container.querySelector('.ri-file-text-line')).toBeTruthy();
+    expect(queryRemixIcon(container, RiFileTextLine)).toBeTruthy();
     expect(screen.queryByText(appLabels.fichierIndisponible)).toBeNull();
   });
 
@@ -30,7 +32,7 @@ describe('DocumentLine', () => {
       isMissing: true,
     });
 
-    expect(container.querySelector('.ri-file-text-line')).toBeNull();
+    expect(queryRemixIcon(container, RiFileTextLine)).toBeNull();
     expect(screen.getByText(appLabels.fichierIndisponible)).toBeTruthy();
   });
 

@@ -1,3 +1,4 @@
+import { RiCalendarLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { toLocaleFixed } from '@/app/utils/to-locale-fixed';
 import { ParcoursLabellisation } from '@tet/domain/referentiels';
@@ -78,7 +79,7 @@ const LabellisationInfo = ({
         <ScoreShow
           score={divisionOrZero(score.programmes, score.max_personnalise)}
           percent
-          icon="calendar-line"
+          icon={<RiCalendarLine />}
           legend={appLabels.scoreProgramme}
           size="sm"
           bold="value"

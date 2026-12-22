@@ -1,3 +1,4 @@
+import { RiCheckboxCircleFill, RiStarFill, RiStarLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { numLabels } from '@/app/referentiels/labellisations/numLabels';
 import { Etoile, etoileEnumValues, EtoileEnum } from '@tet/domain/referentiels';
@@ -42,13 +43,13 @@ const EtoileIcon = ({
 }): ReactNode => (
   <span className="relative inline-flex">
     <Icon
-      icon={state === 'empty' ? 'star-line' : 'star-fill'}
+      icon={state === 'empty' ? <RiStarLine /> : <RiStarFill />}
       size="2xl"
       className={cn('text-primary-9', { 'opacity-50': state === 'hovered' })}
     />
     <VisibleWhen condition={isObtenue}>
       <Icon
-        icon="checkbox-circle-fill"
+        icon={<RiCheckboxCircleFill />}
         size="xs"
         className="absolute -bottom-0.5 -right-0.5 rounded-full bg-white text-success"
       />

@@ -1,3 +1,4 @@
+import { RiPencilLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { UserWithRolesAndPermissions } from '@tet/domain/users';
 import { Button } from '@tet/ui';
@@ -17,7 +18,7 @@ export const ProfilInfo = ({ user }: { user: UserWithRolesAndPermissions }) => {
           user={user}
           isEmailConfirmed={!isEmailChangeWaitingForConfirmation}
         >
-          <Button size="xs" variant="grey" icon="pencil-line">
+          <Button size="xs" variant="grey" icon={<RiPencilLine />}>
             {appLabels.modifier}
           </Button>
         </ModifierProfilModal>

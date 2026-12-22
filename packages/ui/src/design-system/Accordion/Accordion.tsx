@@ -1,3 +1,4 @@
+import { RiArrowRightSLine } from '@remixicon/react';
 import { forwardRef, ReactNode, useState } from 'react';
 import { Icon, IconValue } from '../../design-system/Icon';
 import { cn } from '../../utils/cn';
@@ -139,7 +140,7 @@ export const AccordionControlled = forwardRef<
           )}
         >
           <Icon
-            icon="arrow-right-s-line"
+            icon={<RiArrowRightSLine />}
             className={cn(
               'text-primary transition-transform',
               {

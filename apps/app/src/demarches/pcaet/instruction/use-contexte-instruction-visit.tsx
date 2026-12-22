@@ -1,5 +1,6 @@
 'use client';
 
+import { RiFileTextLine } from '@remixicon/react';
 import {
   makeDemandesAvisUrl,
   makeDemarcheInstructionUrl,
@@ -45,8 +46,7 @@ export const useContexteInstructionVisit = (): VisitMode | null => {
 
   const contexte = collectivite?.contexteInstruction;
   const collectiviteId = collectivite?.collectiviteId;
-  const isOnDossier =
-    extractDossierInstructionRefFromPath(pathname) !== null;
+  const isOnDossier = extractDossierInstructionRefFromPath(pathname) !== null;
 
   // Sur toute route de dossier — y compris celle d'une démarche dont le
   // contexte porte déjà une saisine —, c'est le dossier résolu qu'on mémorise.
@@ -134,7 +134,7 @@ export const useContexteInstructionVisit = (): VisitMode | null => {
       <Button
         size="xs"
         variant="white"
-        icon="file-text-line"
+        icon={<RiFileTextLine />}
         dataTest="demarches.pcaet.instruction.contexte-banniere.dossier"
         href={dossierUrl}
       >

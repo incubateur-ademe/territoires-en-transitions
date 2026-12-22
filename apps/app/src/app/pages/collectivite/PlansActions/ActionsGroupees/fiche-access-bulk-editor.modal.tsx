@@ -1,3 +1,4 @@
+import { RiLockLine } from '@remixicon/react';
 import ActionsGroupeesModale from '@/app/app/pages/collectivite/PlansActions/ActionsGroupees/ActionsGroupeesModale';
 import { BulkEditRequest } from '@/app/plans/fiches/list-all-fiches/data/use-bulk-fiches-edit';
 import { FicheShareBulkEditorFormSection } from '@/app/plans/fiches/share-fiche/fiche-share-bulk-editor.form-section';
@@ -62,7 +63,7 @@ export const FicheAccessBulkEditorModalButton = ({
     <>
       <Button
         variant="outlined"
-        icon="lock-line"
+        icon={<RiLockLine />}
         size="xs"
         onClick={() => setIsModalOpen(true)}
       >

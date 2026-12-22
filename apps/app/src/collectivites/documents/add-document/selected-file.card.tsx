@@ -1,3 +1,4 @@
+import { RiCloseLine, RiFilePdf2Line, RiFileTextLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { formatFileSize, getExtension } from '@/app/utils/file';
 import { Button, Icon } from '@tet/ui';
@@ -28,7 +29,7 @@ export const SelectedFileCard = ({
       className="flex items-center gap-3 rounded-lg border border-grey-3 bg-white px-4 py-3"
     >
       <Icon
-        icon={isPdf ? 'file-pdf-2-line' : 'file-text-line'}
+        icon={isPdf ? <RiFilePdf2Line /> : <RiFileTextLine />}
         size="lg"
         className={isPdf ? 'text-error-1' : 'text-primary-7'}
       />
@@ -68,7 +69,7 @@ export const SelectedFileCard = ({
         )}
       </div>
       <Button
-        icon="close-line"
+        icon={<RiCloseLine />}
         variant="outlined"
         size="xs"
         aria-label={appLabels.fichierRetirerSelection}

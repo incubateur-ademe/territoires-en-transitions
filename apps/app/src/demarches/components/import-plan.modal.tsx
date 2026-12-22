@@ -1,5 +1,6 @@
 'use client';
 
+import { RiArrowRightLine } from '@remixicon/react';
 import { makeCollectivitePlanActionUrl } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
 import { BetaLabel } from '@/app/ui/beta.label';
@@ -69,7 +70,7 @@ const ImportFinished = ({
           {appLabels.fermer}
         </Button>
         <Button
-          icon="arrow-right-line"
+          icon={<RiArrowRightLine />}
           iconPosition="right"
           href={makeCollectivitePlanActionUrl({
             collectiviteId,

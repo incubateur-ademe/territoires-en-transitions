@@ -1,5 +1,6 @@
 'use client';
 
+import { RiLineChartLine } from '@remixicon/react';
 import { useLeviersPlaces } from '@/app/collectivites/priorisation-leviers/priorisation-leviers.view/data/use-leviers-places';
 import { useLeviersPriorisation } from '@/app/collectivites/priorisation-leviers/priorisation-leviers.view/data/use-leviers-priorisation';
 import { appLabels } from '@/app/labels/catalog';
@@ -29,7 +30,7 @@ const ActionDeReferenceImpactInfo = ({
     <VisibleWhen condition={lines.length > 0}>
       <DetailedAction.Item
         small
-        icon="line-chart-line"
+        icon={<RiLineChartLine />}
         label={appLabels.actionDeReferenceImpactInfo}
       >
         {lines.map(({ levierId, text }) => (

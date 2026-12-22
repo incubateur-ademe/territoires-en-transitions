@@ -1,5 +1,6 @@
 'use client';
 
+import { RiArrowDownLine, RiArrowUpLine } from '@remixicon/react';
 import { DemarcheBanner } from '@/app/demarches/components/banner';
 import { useDemarcheLinkedToPlan } from '@/app/demarches/pcaet/use-demarche-linked-to-plan';
 import { useListPlanSecteursCounts } from '@/app/plans/plans/secteurs-counts/data/use-list-plan-secteurs-counts';
@@ -242,7 +243,7 @@ const PlanPilotage = () => {
                 <Button
                   size="sm"
                   variant="outlined"
-                  icon={areAllClosed ? 'arrow-down-line' : 'arrow-up-line'}
+                  icon={areAllClosed ? <RiArrowDownLine /> : <RiArrowUpLine />}
                   iconPosition="right"
                   onClick={toggleAll}
                   dataTest="ToggleAllAxes"

@@ -1,3 +1,4 @@
+import { RiSaveLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { useCurrentCollectivite } from '@tet/api/collectivites';
 import type { IndicateurVueFilters } from '@tet/domain/indicateurs';
@@ -95,7 +96,7 @@ export function IndicateurVueActions({
         <Button
           size="sm"
           variant="outlined"
-          icon="save-line"
+          icon={<RiSaveLine />}
           disabled={isMutating}
           data-test="indicateurs.vues.create"
           onClick={() => setIsCreateOpen(true)}

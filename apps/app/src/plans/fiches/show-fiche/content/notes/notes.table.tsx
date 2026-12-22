@@ -1,3 +1,4 @@
+import { RiAddLine, RiMore2Line } from '@remixicon/react';
 import {
   columnVisibilityFeature,
   createColumnHelper,
@@ -81,7 +82,9 @@ export const NotesTable = ({
         }),
         columnHelper.display({
           id: 'actions',
-          header: () => <TableHeaderCell className="w-16" icon="more-2-line" />,
+          header: () => (
+            <TableHeaderCell className="w-16" icon={<RiMore2Line />} />
+          ),
           cell: () => (
             <NoteActionsCell fiche={fiche} onDeleteNote={onDeleteNote} />
           ),
@@ -136,7 +139,7 @@ export const NotesTable = ({
                     {
                       onClick: onCreateNote,
                       children: appLabels.ajouterNote,
-                      icon: 'add-line',
+                      icon: <RiAddLine />,
                     },
                   ],
           }}
@@ -145,7 +148,7 @@ export const NotesTable = ({
       {!isReadonly && onCreateNote && sortedNotes.length > 0 && (
         <Button
           className="m-4"
-          icon="add-line"
+          icon={<RiAddLine />}
           size="xs"
           onClick={onCreateNote}
         >

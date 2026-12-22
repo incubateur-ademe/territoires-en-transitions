@@ -1,5 +1,6 @@
 'use client';
 
+import { RiArrowLeftSLine, RiArrowRightSLine } from '@remixicon/react';
 import classNames from 'classnames';
 import { useState } from 'react';
 import { uiLabels } from '../../labels/catalog';
@@ -54,7 +55,7 @@ export const Breadcrumbs = ({
 
   const separator = (
     <Icon
-      icon="arrow-right-s-line"
+      icon={<RiArrowRightSLine />}
       size={buttonSizeToIconSize[size]}
       className="text-grey-8"
     />
@@ -140,7 +141,7 @@ export const Breadcrumbs = ({
             collapseButtonClassName
           )}
         >
-          <Icon icon="arrow-left-s-line" size="sm" />
+          <Icon icon={<RiArrowLeftSLine />} size="sm" />
           {uiLabels.reduire}
         </button>
       )}

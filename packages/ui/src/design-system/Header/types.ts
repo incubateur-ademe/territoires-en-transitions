@@ -1,3 +1,4 @@
+import { IconValue } from '../Icon';
 import { AnchorButtonProps } from '../Button';
 
 export type NavLink = AnchorButtonProps & {
@@ -7,7 +8,7 @@ export type NavLink = AnchorButtonProps & {
 export type NavDropdown = {
   children: string | React.ReactNode;
   links: NavLink[];
-  icon?: string;
+  icon?: IconValue;
   dataTest?: string;
   className?: string;
   urlPrefix?: string[];

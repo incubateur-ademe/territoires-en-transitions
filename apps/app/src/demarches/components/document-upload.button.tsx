@@ -1,5 +1,6 @@
 'use client';
 
+import { RiFileAddLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { AddDocumentTabs } from '@/app/collectivites/documents/add-document/add-document.tabs';
 import type {
@@ -16,7 +17,7 @@ import { JSX, ReactElement, useState } from 'react';
 
 /** L'icône d'ajout de document du parcours preuves, en trait : le dépôt d'une
  * pièce se signale pareil partout dans l'application. */
-const UPLOAD_ICON = 'file-add-line';
+const UPLOAD_ICON = <RiFileAddLine />;
 
 /** Dépôt propre à une pièce du dossier. */
 export type DemarcheDocumentUploadOptions = {

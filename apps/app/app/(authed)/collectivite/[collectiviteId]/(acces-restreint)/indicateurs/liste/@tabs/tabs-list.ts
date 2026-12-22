@@ -1,3 +1,5 @@
+import { RiStarFill } from '@remixicon/react';
+import { createElement } from 'react';
 import { IndicateursListParamOption } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
 import { PermissionOperation } from '@tet/domain/users';
@@ -19,7 +21,7 @@ export const TabsListParams: TabParams[] = [
     listId: 'collectivite',
     label: appLabels.indicateursFavoris,
     visibleWithPermission: 'indicateurs.indicateurs.read',
-    icon: 'star-fill',
+    icon: createElement(RiStarFill),
     iconClassName: 'text-secondary-1',
     tooltip: appLabels.indicateursFavorisTooltip,
   },

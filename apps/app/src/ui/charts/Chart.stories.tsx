@@ -1,3 +1,4 @@
+import { RiZoomInLine } from '@remixicon/react';
 import { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 
@@ -59,7 +60,7 @@ export const Download = () => {
     <div className="flex flex-col gap-6">
       <div className="w-80">
         <Button
-          icon="zoom-in-line"
+          icon={<RiZoomInLine />}
           size="sm"
           variant="outlined"
           onClick={() => setDonutOpen(true)}

@@ -1,3 +1,14 @@
+import { IconValue } from '@tet/ui';
+import {
+  RiAwardLine,
+  RiBookOpenLine,
+  RiCommunityLine,
+  RiEditLine,
+  RiEyeLine,
+  RiFileExcel2Line,
+  RiMegaphoneLine,
+} from '@remixicon/react';
+import { createElement } from 'react';
 import {
   ajouterCollectiviteUrl,
   bannerInfoUrl,
@@ -29,7 +40,7 @@ export type BackofficeTool = {
   id: BackofficeToolId;
   label: string;
   description: string;
-  icon: string;
+  icon: IconValue;
   href: string;
   permission: PermissionOperation;
   /** `collectivite` : l'outil agit sur la collectivité en cours. */
@@ -56,7 +67,7 @@ const backofficeTools: (
     id: 'importer-plan',
     label: appLabels.importerUnPlan,
     description: appLabels.administrationImporterPlanDescription,
-    icon: 'file-excel-2-line',
+    icon: createElement(RiFileExcel2Line),
     href: importerPlanUrl,
     permission: 'plans.import.mutate',
   },
@@ -64,7 +75,7 @@ const backofficeTools: (
     id: 'ajouter-collectivite',
     label: appLabels.ajouterCollectivite,
     description: appLabels.administrationAjouterCollectiviteDescription,
-    icon: 'community-line',
+    icon: createElement(RiCommunityLine),
     href: ajouterCollectiviteUrl,
     permission: 'collectivites.mutate',
   },
@@ -72,7 +83,7 @@ const backofficeTools: (
     id: 'modifier-collectivite',
     label: appLabels.modifierCollectivite,
     description: appLabels.administrationModifierCollectiviteDescription,
-    icon: 'edit-line',
+    icon: createElement(RiEditLine),
     makeHref: (collectiviteId) =>
       makeCollectiviteModifierUrl({ collectiviteId }),
     permission: 'collectivites.mutate',
@@ -81,7 +92,7 @@ const backofficeTools: (
     id: 'affichage-referentiels',
     label: appLabels.affichageDesReferentiels,
     description: appLabels.administrationAffichageReferentielsDescription,
-    icon: 'eye-line',
+    icon: createElement(RiEyeLine),
     makeHref: (collectiviteId) =>
       makeCollectiviteAffichageReferentielsUrl({ collectiviteId }),
     // La page n'a pas de permission propre : elle est réservée au mode
@@ -92,7 +103,7 @@ const backofficeTools: (
     id: 'banniere',
     label: appLabels.banniere,
     description: appLabels.administrationBanniereDescription,
-    icon: 'megaphone-line',
+    icon: createElement(RiMegaphoneLine),
     href: bannerInfoUrl,
     permission: 'utils.banner.mutate',
   },
@@ -100,7 +111,7 @@ const backofficeTools: (
     id: 'actions-de-reference',
     label: appLabels.actionsDeReference,
     description: appLabels.administrationActionsDeReferenceDescription,
-    icon: 'book-open-line',
+    icon: createElement(RiBookOpenLine),
     makeHref: (collectiviteId) =>
       makeCollectiviteActionsDeReferenceUrl({ collectiviteId }),
     permission: 'shared.actions-de-reference.mutate',
@@ -109,7 +120,7 @@ const backofficeTools: (
     id: 'labellisations',
     label: appLabels.administrationGestionLabellisations,
     description: appLabels.administrationGestionLabellisationsDescription,
-    icon: 'award-line',
+    icon: createElement(RiAwardLine),
     href: labellisationsAdminUrl,
     permission: 'labellisations.admin',
   },

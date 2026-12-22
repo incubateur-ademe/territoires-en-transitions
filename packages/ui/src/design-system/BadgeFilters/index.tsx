@@ -1,3 +1,4 @@
+import { RiDeleteBin6Line } from '@remixicon/react';
 import { Fragment } from 'react';
 import { uiLabels } from '@tet/ui/labels/catalog';
 import { cn } from '../../utils/cn';
@@ -119,7 +120,7 @@ const FilterByCategory = ({
               className="flex items-center p-1 border border-grey-4 rounded-md"
             >
               <Icon
-                icon="delete-bin-6-line"
+                icon={<RiDeleteBin6Line />}
                 className="text-grey-7"
                 size="xs"
               />
@@ -156,7 +157,7 @@ export const ClearAllFiltersButton = ({
         variant="grey"
         type="outlined"
         size="sm"
-        icon="delete-bin-6-line"
+        icon={<RiDeleteBin6Line />}
         iconPosition="right"
         title={children}
         trim={false}

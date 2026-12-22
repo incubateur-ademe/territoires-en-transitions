@@ -1,3 +1,4 @@
+import { RiZoomInLine } from '@remixicon/react';
 import { referentielToName } from '@/app/app/labels';
 import { makeReferentielUrl } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
@@ -154,7 +155,7 @@ export const GraphCard = ({
         </div>
         {href ? (
           <Button
-            icon="zoom-in-line"
+            icon={<RiZoomInLine />}
             size="xs"
             variant="outlined"
             className="ml-auto h-fit"
@@ -164,7 +165,7 @@ export const GraphCard = ({
           </Button>
         ) : (
           <Button
-            icon="zoom-in-line"
+            icon={<RiZoomInLine />}
             size="xs"
             variant="outlined"
             onClick={handleZoom}

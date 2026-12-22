@@ -1,5 +1,6 @@
 'use client';
 
+import { RiEditLine, RiEqualizerLine, RiMore2Fill } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { useCurrentCollectivite } from '@tet/api/collectivites';
 import { ButtonMenu, Modal } from '@tet/ui';
@@ -29,7 +30,7 @@ export function IndicateurVueTabActions({
       <ButtonMenu
         size="xs"
         variant="white"
-        icon="more-2-fill"
+        icon={<RiMore2Fill />}
         title={appLabels.indicateurVueActions}
         data-test="indicateurs.vues.actions"
         className="border-0 rounded !p-1 bg-transparent"
@@ -39,12 +40,12 @@ export function IndicateurVueTabActions({
           actions: [
             {
               label: appLabels.indicateurVueEditFilters,
-              icon: 'equalizer-line',
+              icon: <RiEqualizerLine />,
               onClick: onEditFilters,
             },
             {
               label: appLabels.modifierTitre,
-              icon: 'edit-line',
+              icon: <RiEditLine />,
               onClick: () => setIsRenameOpen(true),
             },
           ],

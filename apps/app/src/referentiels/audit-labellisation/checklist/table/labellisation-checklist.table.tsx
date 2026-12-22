@@ -1,5 +1,6 @@
 'use client';
 
+import { RiArrowRightLine, RiPencilLine } from '@remixicon/react';
 import { makeReferentielTacheUrl, makeReferentielUrl } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
 import ActionStatutBadge from '@/app/referentiels/actions/action-statut/action-statut.badge';
@@ -65,7 +66,7 @@ const MesureActionButton = ({
   if (isRoleAction) {
     return (
       <PillButton
-        icon="pencil-line"
+        icon={<RiPencilLine />}
         onClick={onOpenDropdown}
         iconPosition="right"
       >
@@ -75,7 +76,7 @@ const MesureActionButton = ({
   }
   return (
     <PillButton
-      icon="arrow-right-line"
+      icon={<RiArrowRightLine />}
       href={makeReferentielTacheUrl({
         collectiviteId,
         actionId: mesure.actionId,
@@ -99,7 +100,7 @@ const MesuresNonRenseigneesButton = ({
 
   return (
     <PillButton
-      icon="arrow-right-line"
+      icon={<RiArrowRightLine />}
       href={makeReferentielUrl({
         collectiviteId,
         referentielId,

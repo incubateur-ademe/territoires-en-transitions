@@ -1,3 +1,4 @@
+import { RiArrowRightSLine } from '@remixicon/react';
 import { Icon } from '@tet/ui';
 import classNames from 'classnames';
 
@@ -41,7 +42,7 @@ export const BoutonTableauEmplacement = ({
       onClick={onSelect}
     >
       {label}
-      {hasChildren && <Icon icon="arrow-right-s-line" />}
+      {hasChildren && <Icon icon={<RiArrowRightSLine />} />}
     </button>
   );
 };

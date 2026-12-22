@@ -1,3 +1,4 @@
+import { RiBriefcaseLine, RiUserLine } from '@remixicon/react';
 import ServiceTagDropdown from '@/app/collectivites/tags/service-tag.dropdown';
 import { appLabels } from '@/app/labels/catalog';
 import ListWithTooltip from '@/app/ui/lists/ListWithTooltip';
@@ -19,7 +20,7 @@ export const IndicateurPilotes = ({ isReadonly }: Props) => {
     <MetadataItemPersonne
       dataTest="indicateurs.detail.personnes-pilotes"
       hideSeparator
-      icon="user-line"
+      icon={<RiUserLine />}
       isReadOnly={isReadonly}
       label={{
         one: appLabels.pilote(),
@@ -65,7 +66,7 @@ export const IndicateurServicesPilotes = ({ isReadonly }: Props) => {
         dataTest="indicateurs.detail.services-pilotes"
         hideSeparator
         interactive={!isReadonly}
-        icon="briefcase-line"
+        icon={<RiBriefcaseLine />}
         label={
           services.length > 1
             ? appLabels.servicePilote({ plural: true })

@@ -1,3 +1,4 @@
+import { RiEditLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import type { ActionDeReference } from '@tet/domain/shared';
 import { ActionCard, Button } from '@tet/ui';
@@ -21,7 +22,7 @@ const UpdateActionDeReferenceButton = ({
   const updateLabel = appLabels.actionDeReferenceModifier(action.titre);
   return (
     <Button
-      icon="edit-line"
+      icon={<RiEditLine />}
       variant="grey"
       size="xs"
       title={updateLabel}

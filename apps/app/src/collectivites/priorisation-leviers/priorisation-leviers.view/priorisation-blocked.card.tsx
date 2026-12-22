@@ -1,3 +1,4 @@
+import { RiAddLine, RiLineChartLine } from '@remixicon/react';
 import {
   makeCollectivitePlansActionsListUrl,
   makeCollectiviteTrajectoirelUrl,
@@ -33,7 +34,7 @@ const blockedCardContents: Record<
     toActions: (collectiviteId) => [
       {
         children: appLabels.calculerMaTrajectoireSnbc,
-        icon: 'line-chart-line',
+        icon: <RiLineChartLine />,
         href: makeCollectiviteTrajectoirelUrl({ collectiviteId }),
       },
     ],
@@ -54,7 +55,7 @@ const blockedCardContents: Record<
     toActions: (collectiviteId) => [
       {
         children: appLabels.ajouterDesActions,
-        icon: 'add-line',
+        icon: <RiAddLine />,
         href: makeCollectivitePlansActionsListUrl({ collectiviteId }),
       },
     ],

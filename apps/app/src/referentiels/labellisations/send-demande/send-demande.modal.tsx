@@ -1,3 +1,9 @@
+import {
+  RiFileSearchLine,
+  RiSendPlaneLine,
+  RiStarFill,
+  RiStarLine,
+} from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import {
   DemandeVisee,
@@ -78,7 +84,7 @@ const EtoilesDemandees = ({ etoile }: { etoile: Etoile }): ReactNode => (
     {etoileEnumValues.map((star) => (
       <Icon
         key={star}
-        icon={star <= etoile ? 'star-fill' : 'star-line'}
+        icon={star <= etoile ? <RiStarFill /> : <RiStarLine />}
         size="lg"
         className="text-primary-9"
       />
@@ -96,7 +102,7 @@ const DemandeIllustration = ({
     return (
       <Icon
         aria-hidden="true"
-        icon="file-search-line"
+        icon={<RiFileSearchLine />}
         size="xl"
         className="shrink-0 text-primary-9"
       />
@@ -154,7 +160,7 @@ const SendDemandeModalContent = ({
         btnOKProps={{
           onClick: sendDemande,
           disabled: isPending,
-          icon: 'send-plane-line',
+          icon: <RiSendPlaneLine />,
           iconPosition: 'right',
           children: appLabels.envoyerMaDemande,
         }}

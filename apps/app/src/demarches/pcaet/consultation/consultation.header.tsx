@@ -1,5 +1,11 @@
 'use client';
 
+import {
+  RiArrowLeftLine,
+  RiAwardLine,
+  RiCalendarEventLine,
+  RiUserLine,
+} from '@remixicon/react';
 import { makeCollectiviteDemarchePcaetUrl } from '@/app/app/paths';
 import { DateModificationItem } from '@/app/demarches/pcaet/components/header/date-modification-item';
 import { DepotDateItem } from '@/app/demarches/pcaet/components/header/depot-date-item';
@@ -28,7 +34,7 @@ export const ConsultationHeader = ({
       <Button
         variant="grey"
         size="xs"
-        icon="arrow-left-line"
+        icon={<RiArrowLeftLine />}
         href={makeCollectiviteDemarchePcaetUrl({
           collectiviteId: demarche.collectiviteId,
         })}
@@ -41,7 +47,7 @@ export const ConsultationHeader = ({
       <MetadataLine>
         {demarche.launchedAt && (
           <MetadataItem
-            icon="calendar-event-line"
+            icon={<RiCalendarEventLine />}
             label={appLabels.demarcheHeaderDateLancement}
             value={getTextFormattedDate({ date: demarche.launchedAt })}
           />
@@ -50,14 +56,14 @@ export const ConsultationHeader = ({
         <DateModificationItem dateModification={demarche.modifiedAt} />
         {demarche.adoptedAt && (
           <MetadataItem
-            icon="award-line"
+            icon={<RiAwardLine />}
             label={appLabels.demarcheConsultationAdopteLe}
             value={getTextFormattedDate({ date: demarche.adoptedAt })}
           />
         )}
         {demarche.pilotes.length > 0 && (
           <MetadataItem
-            icon="user-line"
+            icon={<RiUserLine />}
             label={
               demarche.pilotes.length > 1
                 ? appLabels.demarcheHeaderPilotePluriel

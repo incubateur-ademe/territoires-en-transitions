@@ -1,3 +1,8 @@
+import {
+  RiBookmarkLine,
+  RiBuildingLine,
+  RiFolderAddLine,
+} from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { DetailedAction } from '@/app/ui/detailed-action/detailed-action.layout';
 import {
@@ -38,21 +43,21 @@ const ActionDeReferenceInfos = ({
     <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
       <DetailedAction.Item
         small
-        icon="building-line"
+        icon={<RiBuildingLine />}
         label={appLabels.actionDeReferenceSecteurInfo}
       >
         <InfoLines values={secteurs} />
       </DetailedAction.Item>
       <DetailedAction.Item
         small
-        icon="folder-add-line"
+        icon={<RiFolderAddLine />}
         label={appLabels.actionDeReferenceLevierInfo}
       >
         <InfoLines values={levierNoms} />
       </DetailedAction.Item>
       <DetailedAction.Item
         small
-        icon="bookmark-line"
+        icon={<RiBookmarkLine />}
         label={appLabels.actionDeReferenceCategorieInfo}
       >
         <InfoLines values={categories} />

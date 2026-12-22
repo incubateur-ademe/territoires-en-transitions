@@ -1,3 +1,4 @@
+import { RiDownloadFill } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import {
   SortOptions,
@@ -144,7 +145,7 @@ export const ExportMultipleFichesModal = ({
       )}
     >
       <Button
-        icon="download-fill"
+        icon={<RiDownloadFill />}
         size="xs"
         variant="outlined"
         disabled={disabled}
@@ -245,7 +246,7 @@ function ExportPdfButton({
       }
       size="md"
       variant="outlined"
-      icon="download-fill"
+      icon={<RiDownloadFill />}
     >
       {appLabels.exporter}
     </Button>

@@ -1,3 +1,4 @@
+import { RiArrowDownSLine } from '@remixicon/react';
 import { forwardRef, Fragment, Ref, useState } from 'react';
 import { uiLabels } from '../../../labels/catalog';
 import { cn } from '../../../utils/cn';
@@ -211,7 +212,7 @@ export const SelectBaseButton = forwardRef(
           </div>
           {/** Icône flèche d'ouverture */}
           <Icon
-            icon="arrow-down-s-line"
+            icon={<RiArrowDownSLine />}
             size="sm"
             className={cn(
               'mt-2 ml-auto text-primary-9',

@@ -1,5 +1,6 @@
 'use client';
 
+import { RiLinkUnlink } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ENV } from '@tet/api/environmentVariables';
@@ -300,7 +301,7 @@ const OidcMethodRow = ({
           <Button
             variant="grey"
             size="xs"
-            icon="link-unlink"
+            icon={<RiLinkUnlink />}
             onClick={() => setIsConfirmationOpen(true)}
             dataTest={`${dataTest}.delier`}
           >

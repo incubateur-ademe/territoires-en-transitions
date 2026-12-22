@@ -78,7 +78,7 @@ const EditionReferent = ({ onUpdate }: EditionReferentProps) => {
   return (
     <>
       <Button
-        icon={<FranceIcon />}
+        icon={() => <FranceIcon />}
         size="xs"
         variant="outlined"
         onClick={() => setIsModalOpen(true)}

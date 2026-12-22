@@ -1,3 +1,4 @@
+import { RiArrowLeftLine, RiArrowRightLine } from '@remixicon/react';
 import { ParagrapheCustomArticleData } from '@/site/app/types';
 import ButtonsList, {
   ButtonsListType,
@@ -166,7 +167,7 @@ const Article = async ({ params }: { params: ArticleParams }) => {
           <Button
             href={`/actus/${data.prevDocumentId}`}
             variant="underlined"
-            icon="arrow-left-line"
+            icon={<RiArrowLeftLine />}
             className="order-1"
           >
             Précédent
@@ -183,7 +184,7 @@ const Article = async ({ params }: { params: ArticleParams }) => {
           <Button
             href={`/actus/${data.nextDocumentId}`}
             variant="underlined"
-            icon="arrow-right-line"
+            icon={<RiArrowRightLine />}
             iconPosition="right"
             className="order-3"
           >

@@ -1,3 +1,4 @@
+import { RiUserLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { FicheNote } from '@tet/domain/plans';
 import { Icon } from '@tet/ui';
@@ -20,7 +21,7 @@ const MetadataNoteViewLabel = ({
     action === 'created' ? appLabels.metadataCreee : appLabels.metadataModifiee;
   return (
     <div className="flex items-center gap-1 text-xs">
-      <Icon icon="user-line" size="sm" className="text-grey-8" />
+      <Icon icon={<RiUserLine />} size="sm" className="text-grey-8" />
       <span>
         {`${label} par ${user} le ${format(new Date(date), 'dd/MM/yyyy')}`}
       </span>

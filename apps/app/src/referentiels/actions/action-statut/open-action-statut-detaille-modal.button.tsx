@@ -1,3 +1,4 @@
+import { RiEditLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import {
   StatutAvancement,
@@ -53,7 +54,7 @@ export const OpenActionStatutDetailleModalButton = ({
     <>
       <Button
         data-test="DetaillerAvancementButton"
-        icon="edit-line"
+        icon={<RiEditLine />}
         title={appLabels.detaillerAvancement}
         variant="underlined"
         size="xs"

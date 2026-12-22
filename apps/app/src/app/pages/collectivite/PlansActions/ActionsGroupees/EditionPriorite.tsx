@@ -1,3 +1,4 @@
+import { RiStairsLine } from '@remixicon/react';
 import { BulkEditRequest } from '@/app/plans/fiches/list-all-fiches/data/use-bulk-fiches-edit';
 import PrioritesSelectDropdown from '@/app/ui/dropdownLists/ficheAction/priorites/PrioritesSelectDropdown';
 import { Priorite } from '@tet/domain/plans';
@@ -51,7 +52,7 @@ const EditionPriorite = ({ onUpdate }: EditionPrioriteProps) => {
   return (
     <>
       <Button
-        icon="stairs-line"
+        icon={<RiStairsLine />}
         size="xs"
         variant="outlined"
         onClick={() => setIsModalOpen(true)}

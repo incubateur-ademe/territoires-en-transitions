@@ -1,5 +1,6 @@
 'use client';
 
+import { RiUploadLine } from '@remixicon/react';
 import { useAddPreuveToDemande } from '@/app/referentiels/labellisations/useAddPreuveToDemande';
 import { AddDocumentTabs } from '@/app/collectivites/documents/add-document/add-document.tabs';
 import { ObjetPreuve } from '@tet/domain/referentiels';
@@ -28,7 +29,7 @@ export const UploadPreuveButton = ({
       )}
     >
       <PillButton
-        icon="upload-line"
+        icon={<RiUploadLine />}
         onClick={() => setIsOpen(true)}
         iconPosition="right"
       >

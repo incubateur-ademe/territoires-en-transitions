@@ -1,5 +1,6 @@
 'use client';
 
+import { RiCheckLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { SupportChatLink } from '@/app/plans/plans/import-plan/support-chat.link';
 import {
@@ -29,7 +30,11 @@ const BannerSteps = ({ steps }: { steps: BannerStep[] }) => (
                 : 'border border-grey-5 bg-white text-grey-8'
             )}
           >
-            {step.isDone ? <Icon icon="check-line" size="xs" /> : index + 1}
+            {step.isDone ? (
+              <Icon icon={<RiCheckLine />} size="xs" />
+            ) : (
+              index + 1
+            )}
           </span>
         )}
         <div className="flex flex-col">
@@ -131,7 +136,7 @@ export const ImportedPlanBanner = ({
               ) : (
                 <Button
                   size="sm"
-                  icon="check-line"
+                  icon={<RiCheckLine />}
                   onClick={() => verifyPlan({ planId })}
                   disabled={!isVerificationReady || isPending}
                   dataTest="plans.imported-plan-banner.valider"

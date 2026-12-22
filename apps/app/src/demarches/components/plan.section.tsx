@@ -1,5 +1,13 @@
 'use client';
 
+import {
+  RiAddLine,
+  RiArrowRightLine,
+  RiExternalLinkLine,
+  RiImportLine,
+  RiLink,
+  RiLinkUnlink,
+} from '@remixicon/react';
 import { makeCollectivitePlanActionUrl } from '@/app/app/paths';
 import {
   DemarcheCreatePlanModal,
@@ -165,7 +173,7 @@ const ProgrammeActionsPlanRow = ({
                 data-test="demarches.plan.ouvrir-plan-link"
               >
                 {nom}
-                <Icon icon="external-link-line" className="ml-2" />
+                <Icon icon={<RiExternalLinkLine />} className="ml-2" />
               </Link>
             ) : (
               <span className="text-grey-8" data-test="demarches.plan.nom">
@@ -229,7 +237,7 @@ const ProgrammeActionsPlanRow = ({
           {hasActionsAFaire && !isReadonly && (
             <Button
               size="xs"
-              icon="arrow-right-line"
+              icon={<RiArrowRightLine />}
               iconPosition="right"
               className="whitespace-nowrap"
               href={makePlanUrl(collectiviteId, plan.id, {
@@ -246,7 +254,7 @@ const ProgrammeActionsPlanRow = ({
             <Button
               variant="outlined"
               size="xs"
-              icon="link-unlink"
+              icon={<RiLinkUnlink />}
               onClick={() => onUnlinkPlan(plan.id)}
               disabled={isReadonly}
               dataTest="demarches.plan.dissocier-button"
@@ -258,7 +266,7 @@ const ProgrammeActionsPlanRow = ({
               <Button
                 variant="outlined"
                 size="xs"
-                icon="link"
+                icon={<RiLink />}
                 disabled
                 dataTest="demarches.plan.link-button"
               >
@@ -277,7 +285,7 @@ const ProgrammeActionsPlanRow = ({
             <Button
               variant="outlined"
               size="xs"
-              icon="link"
+              icon={<RiLink />}
               onClick={() => onLinkPlan(plan.id)}
               disabled={isReadonly}
               dataTest="demarches.plan.link-button"
@@ -346,7 +354,7 @@ const useCreatePlanAction = ({
       size="sm"
       variant={variant}
       className="shrink-0"
-      icon={<Icon icon="import-line" />}
+      icon={<RiImportLine />}
       onClick={() =>
         isAiPlanImportEnabled || isImportOngoing
           ? openPlanModal('importer_ia', setIsImportPlanModalOpen)
@@ -357,7 +365,7 @@ const useCreatePlanAction = ({
       menuDataTest="demarches.plan.creer-plan-menu"
       menuActions={[
         {
-          icon: 'add-line',
+          icon: <RiAddLine />,
           label: appLabels.demarcheProgrammeCreerPlan,
           onClick: () => openPlanModal('creer', setIsCreatePlanModalOpen),
           disabled: isReadonly,

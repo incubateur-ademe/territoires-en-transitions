@@ -1,3 +1,4 @@
+import { RiAddLine, RiFileCopyLine, RiImportLine } from '@remixicon/react';
 import { Meta, StoryObj } from '@storybook/nextjs-vite';
 
 import { ButtonSize, ButtonVariant } from './types';
@@ -5,12 +6,12 @@ import { SplitButton } from './split-button';
 
 const menuActions = [
   {
-    icon: 'import-line',
+    icon: <RiImportLine />,
     label: 'Importer un plan',
     onClick: () => console.log('Importer'),
   },
   {
-    icon: 'file-copy-line',
+    icon: <RiFileCopyLine />,
     label: 'Dupliquer un plan existant',
     onClick: () => console.log('Dupliquer'),
   },
@@ -31,7 +32,7 @@ const meta: Meta<typeof SplitButton> = {
   },
   args: {
     children: 'Créer un plan',
-    icon: 'add-line',
+    icon: <RiAddLine />,
     size: 'sm',
     onClick: () => console.log('Action principale'),
     menuActions,

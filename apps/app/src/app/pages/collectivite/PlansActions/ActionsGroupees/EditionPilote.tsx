@@ -1,3 +1,4 @@
+import { RiUserLine } from '@remixicon/react';
 import PersonneTagDropdown from '@/app/collectivites/tags/personne-tag.dropdown';
 import { getPersonneStringId } from '@/app/collectivites/tags/personnes.utils';
 import { appLabels } from '@/app/labels/catalog';
@@ -74,7 +75,11 @@ const EditionPilote = ({ onUpdate }: EditionPiloteProps) => {
 
   return (
     <>
-      <Button icon="user-line" size="xs" onClick={() => setIsModalOpen(true)}>
+      <Button
+        icon={<RiUserLine />}
+        size="xs"
+        onClick={() => setIsModalOpen(true)}
+      >
         {appLabels.personnePiloteEditer}
       </Button>
       {isModalOpen && (

@@ -1,3 +1,4 @@
+import { RiInformationFill } from '@remixicon/react';
 import { Icon } from '@tet/ui';
 import { alertClassnames } from '@tet/ui/design-system/Alert/utils';
 import { cn } from '@tet/ui/utils/cn';
@@ -8,7 +9,10 @@ export const WarningStep2Message = () => {
   return (
     <div className={cn('rounded-lg p-4', styles.background)}>
       <div className={cn('flex gap-4 rounded-lg mb-2', styles.background)}>
-        <Icon icon="information-fill" className={cn('mt-0.5', styles.text)} />
+        <Icon
+          icon={<RiInformationFill />}
+          className={cn('mt-0.5', styles.text)}
+        />
         <div className={cn('text-base font-bold flex flex-col', styles.text)}>
           {appLabels.authPasRecuCodeEmail}
         </div>

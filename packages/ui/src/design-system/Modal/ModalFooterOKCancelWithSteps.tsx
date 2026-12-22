@@ -1,3 +1,4 @@
+import { RiArrowLeftLine, RiArrowRightLine } from '@remixicon/react';
 import { uiLabels } from '@tet/ui/labels/catalog';
 import { Button } from '../Button';
 import { ModalFooter } from './ModalFooter';
@@ -46,7 +47,7 @@ export const ModalFooterOKCancelWithSteps = (
           variant="outlined"
           size="xs"
           {...btnCancelRemainingProps}
-          icon="arrow-left-line"
+          icon={<RiArrowLeftLine />}
           iconPosition="left"
           onClick={() => {
             onStepChange(currentStep - 1);
@@ -60,7 +61,7 @@ export const ModalFooterOKCancelWithSteps = (
           type="submit"
           size="xs"
           {...btnOKRemainingProps}
-          icon="arrow-right-line"
+          icon={<RiArrowRightLine />}
           iconPosition="right"
           disabled={cantGoToNextStep}
           onClick={() => {

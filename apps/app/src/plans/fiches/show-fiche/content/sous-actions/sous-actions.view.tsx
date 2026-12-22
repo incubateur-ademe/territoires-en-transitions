@@ -1,3 +1,4 @@
+import { RiAddLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { useCreateSousAction } from '@/app/plans/sous-actions/data/use-create-sous-action';
 import { SousActionTable } from '@/app/plans/sous-actions/list/table/sous-action.table';
@@ -41,7 +42,7 @@ export const SousActionsView = () => {
           {!isEmpty && canCreate && (
             <Button
               className="m-4"
-              icon="add-line"
+              icon={<RiAddLine />}
               size="xs"
               onClick={() => createSousAction()}
             >

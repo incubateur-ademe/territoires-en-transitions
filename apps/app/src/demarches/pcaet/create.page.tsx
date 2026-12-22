@@ -1,5 +1,6 @@
 'use client';
 
+import { RiArrowRightLine } from '@remixicon/react';
 import { makeCollectiviteDemarchePcaetRootUrl } from '@/app/app/paths';
 import PersonneTagDropdown from '@/app/collectivites/tags/personne-tag.dropdown';
 import { getPersonneStringId } from '@/app/collectivites/tags/personnes.utils';
@@ -354,7 +355,7 @@ export const CreateDemarchePcaetPage = () => {
                   <Button
                     type="submit"
                     variant="primary"
-                    icon="arrow-right-line"
+                    icon={<RiArrowRightLine />}
                     iconPosition="right"
                     // Tant que le contexte n'a pas répondu, le pré-remplissage
                     // SCoT-AEC n'a pas eu lieu : la réponse partirait à « non ».

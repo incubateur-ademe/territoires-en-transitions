@@ -1,3 +1,4 @@
+import { RiArrowLeftLine, RiArrowRightLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -182,7 +183,7 @@ export const VerifyOTP = (props: VerifyOTPProps) => {
           <Button
             dataTest="auth.verify-otp.retour-button"
             variant="outlined"
-            icon="arrow-left-line"
+            icon={<RiArrowLeftLine />}
             iconPosition="left"
             onClick={() => {
               setError?.(null);
@@ -202,7 +203,7 @@ export const VerifyOTP = (props: VerifyOTPProps) => {
             </Button>
             <Button
               dataTest="auth.verify-otp.valider-button"
-              icon="arrow-right-line"
+              icon={<RiArrowRightLine />}
               iconPosition="right"
               disabled={!canSubmit || isLoading}
               type="submit"

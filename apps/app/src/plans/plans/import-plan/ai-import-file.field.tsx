@@ -1,5 +1,6 @@
 'use client';
 
+import { RiCloseLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Colon } from '@/app/ui/colon';
 import SpinnerLoader from '@/app/ui/shared/SpinnerLoader';
@@ -57,7 +58,7 @@ export const AiImportFileField = ({
               type="button"
               variant="outlined"
               size="xs"
-              icon="close-line"
+              icon={<RiCloseLine />}
               aria-label={appLabels.importPlanIaRetirerFichier}
               title={appLabels.importPlanIaRetirerFichier}
               onClick={removeFile}

@@ -1,3 +1,4 @@
+import { RiDeleteBin6Line } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { useDeletePlan } from '@/app/plans/plans/show-plan/data/use-delete-plan';
 import { Button } from '@tet/ui';
@@ -13,7 +14,7 @@ export const DeleteFailedImportPlanButton = ({
     <Button
       variant="outlined"
       size="xs"
-      icon="delete-bin-6-line"
+      icon={<RiDeleteBin6Line />}
       loading={isPending}
       disabled={isPending}
       onClick={() => deletePlan()}

@@ -1,3 +1,4 @@
+import { RiUserLine } from '@remixicon/react';
 import type { DemarchePcaet } from '@/app/demarches/types';
 import { DemarchePilotesInfoTooltip } from '@/app/demarches/components/pilotes-info.tooltip';
 import { appLabels } from '@/app/labels/catalog';
@@ -15,7 +16,7 @@ export const PilotesField = ({
 }): JSX.Element => (
   <MetadataItemPersonne
     hideSeparator
-    icon="user-line"
+    icon={<RiUserLine />}
     isReadOnly={readOnly}
     tooltip={<DemarchePilotesInfoTooltip />}
     label={{

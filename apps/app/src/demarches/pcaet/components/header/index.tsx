@@ -1,5 +1,6 @@
 'use client';
 
+import { RiAwardLine } from '@remixicon/react';
 import type {
   DemarchePcaet,
   DemarchePcaetUpdatePatch,
@@ -76,7 +77,7 @@ export const DemarchePcaetHeader = ({
             />
             {demarche.dateAdoption && (
               <MetadataItem
-                icon="award-line"
+                icon={<RiAwardLine />}
                 label={appLabels.demarcheConsultationAdopteLe}
                 value={getTextFormattedDate({ date: demarche.dateAdoption })}
               />

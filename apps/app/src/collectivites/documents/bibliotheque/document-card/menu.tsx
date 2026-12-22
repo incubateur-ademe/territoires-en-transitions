@@ -1,3 +1,8 @@
+import {
+  RiDiscussLine,
+  RiEditLine,
+  RiFileTransferLine,
+} from '@remixicon/react';
 import { DocumentCollectivite } from '@tet/domain/collectivites';
 import { appLabels } from '@/app/labels/catalog';
 import DeleteButton from '@/app/ui/buttons/DeleteButton';
@@ -16,7 +21,7 @@ const EditDocumentButton = ({
     document.type === 'lien' ? appLabels.editerLien : appLabels.editerDocument;
   return (
     <Button
-      icon="edit-line"
+      icon={<RiEditLine />}
       title={title}
       variant="grey"
       size="xs"
@@ -27,7 +32,7 @@ const EditDocumentButton = ({
 
 const ReplaceFileButton = ({ onReplace }: { onReplace: () => void }) => (
   <Button
-    icon="file-transfer-line"
+    icon={<RiFileTransferLine />}
     title={appLabels.remplacerLeFichier}
     variant="grey"
     size="xs"
@@ -37,7 +42,7 @@ const ReplaceFileButton = ({ onReplace }: { onReplace: () => void }) => (
 
 const CommentButton = ({ onComment }: { onComment: () => void }) => (
   <Button
-    icon="discuss-line"
+    icon={<RiDiscussLine />}
     title={appLabels.commenter}
     variant="grey"
     size="xs"

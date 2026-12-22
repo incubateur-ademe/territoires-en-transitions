@@ -1,5 +1,6 @@
 'use client';
 
+import { RiCloseLine, RiDownloadLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Button, Event, useEventTracker } from '@tet/ui';
 import { useDownloadDossierDocuments } from '../data/use-download-dossier-documents';
@@ -25,7 +26,7 @@ export const DownloadDossierDocumentsButton = ({
         </span>
         <Button
           onClick={archiveDownload.cancel}
-          icon="close-line"
+          icon={<RiCloseLine />}
           variant="outlined"
           size="sm"
         >
@@ -37,7 +38,7 @@ export const DownloadDossierDocumentsButton = ({
 
   return (
     <Button
-      icon="download-line"
+      icon={<RiDownloadLine />}
       size="sm"
       disabled={disabled}
       onClick={() => {

@@ -1,5 +1,6 @@
 'use client';
 
+import { RiSparklingLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { isAiImportAcceptedFilename } from '@/app/plans/plans/import-plan/ai-import-form.rules';
 import {
@@ -103,7 +104,7 @@ const ProposeImportCard = ({
       </Button>
       <Button
         size="sm"
-        icon="sparkling-line"
+        icon={<RiSparklingLine />}
         onClick={onStart}
         loading={isStarting}
         disabled={isStarting}

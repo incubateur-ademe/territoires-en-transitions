@@ -1,3 +1,4 @@
+import { RiCommunityLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { MetadataItem } from '@/app/ui/metadata-line';
 import type { CollectiviteCouverte } from '@tet/domain/demarches';
@@ -12,7 +13,7 @@ export const CollectivitesCouvertesItem = ({
 }): JSX.Element => (
   <MetadataItem
     dataTest="demarches.header.collectivites-couvertes"
-    icon="community-line"
+    icon={<RiCommunityLine />}
     label={appLabels.demarcheHeaderCouvre}
     value={appLabels.demarcheHeaderCouvreValeur(collectivitesCouvertes.length)}
     tooltip={

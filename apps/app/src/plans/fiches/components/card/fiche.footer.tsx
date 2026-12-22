@@ -1,3 +1,9 @@
+import {
+  RiBriefcaseLine,
+  RiCalendarLine,
+  RiLoopLeftLine,
+  RiUserLine,
+} from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import ListWithTooltip from '@/app/ui/lists/ListWithTooltip';
 import { getTextFormattedDate } from '@/app/utils/formatUtils';
@@ -37,7 +43,7 @@ export const FicheFooter = ({
           title="Échéance"
           className={classNames({ 'text-error-1': isLate })}
         >
-          <Icon icon="calendar-line" size="sm" className="mr-1" />
+          <Icon icon={<RiCalendarLine />} size="sm" className="mr-1" />
           {getTextFormattedDate({
             date: dateDeFin,
             shortMonth: true,
@@ -48,7 +54,7 @@ export const FicheFooter = ({
       {/* Action récurrente */}
       {!hasDateDeFin && ameliorationContinue && (
         <span title="Échéance">
-          <Icon icon="loop-left-line" size="sm" className="mr-1" />
+          <Icon icon={<RiLoopLeftLine />} size="sm" className="mr-1" />
           {appLabels.tousLesAns}
         </span>
       )}
@@ -66,7 +72,7 @@ export const FicheFooter = ({
                 .map((p) => p?.nom)
                 .filter((nom) => Boolean(nom)) as string[]
             }
-            icon="user-line"
+            icon={<RiUserLine />}
           />
         </>
       )}
@@ -80,7 +86,7 @@ export const FicheFooter = ({
           <ListWithTooltip
             title={appLabels.directionOuServicePilote()}
             list={services.map((s) => s.nom)}
-            icon="briefcase-line"
+            icon={<RiBriefcaseLine />}
           />
         </>
       )}

@@ -1,4 +1,5 @@
 'use client';
+import { RiFileCopyLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { useSuperAdminMode } from '@/app/users/authorizations/super-admin-mode/super-admin-mode.provider';
 import { useToastContext } from '@/app/utils/toast/toast-context';
@@ -65,7 +66,7 @@ const ConnectorUrlField = () => {
         <Button
           variant="outlined"
           size="sm"
-          icon="file-copy-line"
+          icon={<RiFileCopyLine />}
           onClick={handleCopy}
           dataTest="profil.assistant.copier-adresse"
         >

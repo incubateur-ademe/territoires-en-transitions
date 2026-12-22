@@ -1,3 +1,4 @@
+import { RiArrowLeftLine, RiArrowRightLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Button } from '@tet/ui';
 
@@ -17,7 +18,7 @@ export const FicheNavigationButtons = ({
       variant="outlined"
       size="sm"
       className="h-9 py-0"
-      icon="arrow-left-line"
+      icon={<RiArrowLeftLine />}
       dataTest="plans.fiches.navigation.previous"
     >
       {appLabels.ficheNavigationPrecedente}
@@ -28,7 +29,7 @@ export const FicheNavigationButtons = ({
       variant="outlined"
       size="sm"
       className="h-9 py-0"
-      icon="arrow-right-line"
+      icon={<RiArrowRightLine />}
       iconPosition="right"
       dataTest="plans.fiches.navigation.next"
     >

@@ -1,3 +1,4 @@
+import { RiCheckLine } from '@remixicon/react';
 import Section from '@/site/components/sections/Section';
 import { getDemoVideoUrl } from '@/site/components/video/get-demo-video-url';
 import tableauDeBord from '@/site/public/plateforme-numerique/tableau-de-bord-collectivite.png';
@@ -69,7 +70,7 @@ export const PlateformeNumeriqueHeroSection = async () => {
 const Reassurance = ({ text }: { text: string }) => {
   return (
     <div className="flex items-center gap-2">
-      <Icon icon="check-line" className="text-success-3" />
+      <Icon icon={<RiCheckLine />} className="text-success-3" />
       <span className="text-primary-9 text-center font-medium">{text}</span>
     </div>
   );

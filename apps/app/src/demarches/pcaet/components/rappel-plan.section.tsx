@@ -1,5 +1,6 @@
 'use client';
 
+import { RiArrowRightLine } from '@remixicon/react';
 import { makeCollectivitePlanActionUrl } from '@/app/app/paths';
 import { DemarcheSection } from '@/app/demarches/components/section';
 import { PlansContenu } from '@/app/demarches/pcaet/components/plans-contenu';
@@ -44,7 +45,7 @@ export const RappelPlanSection = ({
       <Button
         variant="outlined"
         size="sm"
-        icon="arrow-right-line"
+        icon={<RiArrowRightLine />}
         iconPosition="right"
         href={makeCollectivitePlanActionUrl({
           collectiviteId,

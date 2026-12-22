@@ -1,3 +1,4 @@
+import { RiCheckLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Badge, type BadgeProps } from '@tet/ui';
 import { JSX } from 'react';
@@ -11,7 +12,7 @@ const badgeByStatut: Record<
   complete: {
     title: appLabels.demarcheCompletionComplete,
     variant: 'success',
-    icon: 'check-line',
+    icon: <RiCheckLine />,
   },
   incomplete: {
     title: appLabels.demarcheCompletionAComplete,

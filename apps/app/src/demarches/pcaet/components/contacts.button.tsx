@@ -1,5 +1,6 @@
 'use client';
 
+import { RiMailLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Button, useEventTracker, Event } from '@tet/ui';
 import { JSX, useState } from 'react';
@@ -18,7 +19,7 @@ export const PcaetContactsButton = ({
       <Button
         variant="outlined"
         size="xs"
-        icon="mail-line"
+        icon={<RiMailLine />}
         dataTest="demarches.pcaet.voir-contacts-button"
         onClick={() => {
           tracker(Event.demarches.pcaet.contactsOuverts);

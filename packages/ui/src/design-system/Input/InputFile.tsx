@@ -1,3 +1,4 @@
+import { RiUploadLine } from '@remixicon/react';
 import { Ref, forwardRef, useState } from 'react';
 import classNames from 'classnames';
 import { InputBaseProps } from './InputBase';
@@ -68,7 +69,7 @@ export const InputFile = forwardRef(
       >
         {onDropFiles && (
           <div className="text-grey-7 font-bold flex flex-col items-center">
-            <Icon icon="upload-line" className="text-grey-5" />
+            <Icon icon={<RiUploadLine />} className="text-grey-5" />
             <p
               className={classNames('mb-2', {
                 'text-sm': displaySize !== 'md',

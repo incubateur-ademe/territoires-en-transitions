@@ -1,5 +1,6 @@
 'use client';
 
+import { RiCheckboxCircleFill, RiCloseCircleFill } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import SpinnerLoader from '@/app/ui/shared/SpinnerLoader';
 import { Icon } from '@tet/ui';
@@ -36,14 +37,14 @@ const StepStatusIcon = ({ status }: { status: ImportStepView['status'] }) => {
     case 'done':
       return (
         <Icon
-          icon="checkbox-circle-fill"
+          icon={<RiCheckboxCircleFill />}
           size="lg"
           className="text-success-1"
         />
       );
     case 'failed':
       return (
-        <Icon icon="close-circle-fill" size="lg" className="text-error-1" />
+        <Icon icon={<RiCloseCircleFill />} size="lg" className="text-error-1" />
       );
     case 'current':
       return <SpinnerLoader className="shrink-0" />;

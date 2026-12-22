@@ -1,5 +1,6 @@
 'use client';
 
+import { RiAddLine } from '@remixicon/react';
 import { findFreeProvisionalNumero } from '@/app/indicateurs/sous-indicateurs/sous-indicateur-provisional-numero.rules';
 import { appLabels } from '@/app/labels/catalog';
 import { Button } from '@tet/ui';
@@ -49,7 +50,7 @@ export const CreateSousIndicateurButton = ({
     <Button
       variant={variant}
       size={size}
-      icon="add-line"
+      icon={<RiAddLine />}
       onClick={() =>
         createSousIndicateur(
           toCreateInput({ parentId, siblingLabels }),

@@ -1,3 +1,4 @@
+import { RiCalendarLine, RiLoopLeftLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { format, isEqual, isValid } from 'date-fns';
 import { useState } from 'react';
@@ -60,7 +61,7 @@ export const ActionDateGenericCell = ({
     >
       {isAmeliorationContinue ? (
         <span className="flex items-baseline gap-2 text-grey-6">
-          <Icon icon="loop-left-line" size="sm" />
+          <Icon icon={<RiLoopLeftLine />} size="sm" />
           {appLabels.actionRepeteTousLesAns}
         </span>
       ) : displayDateFin ? (
@@ -69,7 +70,7 @@ export const ActionDateGenericCell = ({
             'text-error-1': isLate,
           })}
         >
-          <Icon icon="calendar-line" size="sm" />
+          <Icon icon={<RiCalendarLine />} size="sm" />
           {format(new Date(displayDateFin), 'dd/MM/yyyy')}
         </span>
       ) : (

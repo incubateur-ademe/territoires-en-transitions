@@ -1,18 +1,31 @@
 'use client';
 
+import {
+  RiGovernmentLine,
+  RiMapPin2Line,
+  RiPhoneLine,
+  RiRoadMapLine,
+} from '@remixicon/react';
 import { useListContacts } from '@/app/demarches/pcaet/data/use-list-contacts';
 import { appLabels } from '@/app/labels/catalog';
 import {
   CollectiviteType,
   collectiviteTypeEnum,
 } from '@tet/domain/collectivites';
-import { Icon, Table, TableCell, TableLoading, TableRow } from '@tet/ui';
+import {
+  Icon,
+  IconValue,
+  Table,
+  TableCell,
+  TableLoading,
+  TableRow,
+} from '@tet/ui';
 import { JSX } from 'react';
 
-const ORGANISME_ICON: Partial<Record<CollectiviteType, string>> = {
-  [collectiviteTypeEnum.DREAL]: 'map-pin-2-line',
-  [collectiviteTypeEnum.REGION]: 'government-line',
-  [collectiviteTypeEnum.DDT]: 'road-map-line',
+const ORGANISME_ICON: Partial<Record<CollectiviteType, IconValue>> = {
+  [collectiviteTypeEnum.DREAL]: <RiMapPin2Line />,
+  [collectiviteTypeEnum.REGION]: <RiGovernmentLine />,
+  [collectiviteTypeEnum.DDT]: <RiRoadMapLine />,
 };
 
 const ORGANISME_SITUATION: Partial<Record<CollectiviteType, string>> = {
@@ -59,7 +72,7 @@ export const PcaetContactsTable = ({ collectiviteId }: Props): JSX.Element => {
               <TableCell className="w-1/2 align-top">
                 <div className="flex items-center gap-2">
                   <Icon
-                    icon={ORGANISME_ICON[organisme.type] ?? 'phone-line'}
+                    icon={ORGANISME_ICON[organisme.type] ?? <RiPhoneLine />}
                     size="sm"
                     className="shrink-0"
                   />

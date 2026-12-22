@@ -1,3 +1,5 @@
+import { RiAddLine } from '@remixicon/react';
+import { queryRemixIcon } from '@/app/utils/test/query-remix-icon';
 import { appLabels } from '@/app/labels/catalog';
 import {
   act,
@@ -63,7 +65,7 @@ describe('IndicateurValeursCombinedCell : cellule vide', () => {
 
     const button = screen.getByRole('button', { name: ADD_DONNEE });
 
-    expect(button.querySelector('[class*="add-line"]')).not.toBeNull();
+    expect(queryRemixIcon(button, RiAddLine)).not.toBeNull();
   });
 
   it('affiche la pastille R devant le champ résultat et la pastille O devant le champ objectif', () => {
@@ -98,7 +100,7 @@ describe('IndicateurValeursCombinedCell : cellule vide', () => {
 
     const button = screen.getByRole('button', { name: ADD_OBJECTIF });
 
-    expect(button.querySelector('[class*="add-line"]')).not.toBeNull();
+    expect(queryRemixIcon(button, RiAddLine)).not.toBeNull();
     expect(within(button).getByText(ADD_OBJECTIF).className).toContain(
       'sr-only'
     );

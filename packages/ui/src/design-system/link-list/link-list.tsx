@@ -1,3 +1,4 @@
+import { RiArrowRightSLine } from '@remixicon/react';
 import Link from 'next/link';
 import { JSX, ReactNode } from 'react';
 import { cn } from '../../utils/cn';
@@ -82,7 +83,7 @@ export const LinkListItem = ({
         )}
       </span>
       <Icon
-        icon="arrow-right-s-line"
+        icon={<RiArrowRightSLine />}
         size="md"
         aria-hidden
         className="text-primary-8 shrink-0 group-data-[size=sm]/link-list:text-grey-6"

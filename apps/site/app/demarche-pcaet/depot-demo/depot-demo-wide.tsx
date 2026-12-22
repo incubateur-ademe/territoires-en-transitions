@@ -1,3 +1,10 @@
+import {
+  RiArrowLeftLine,
+  RiArrowRightLine,
+  RiExternalLinkLine,
+  RiLinkUnlink,
+  RiListCheck,
+} from '@remixicon/react';
 import styles from '@/site/components/animated-demo/animated-demo.module.css';
 import { Confetti } from '@/site/components/animated-demo/confetti';
 import { DemoCursor } from '@/site/components/animated-demo/demo-cursor';
@@ -99,13 +106,13 @@ const NextButton = ({
     pressed={pressed}
     className="ml-auto px-[18px] py-2.5 text-sm"
   >
-    {label} <Icon icon="arrow-right-line" size="sm" />
+    {label} <Icon icon={<RiArrowRightLine />} size="sm" />
   </FakeButton>
 );
 
 const PreviousButton = () => (
   <FakeButton variant="secondary" className="px-4 py-[9px] text-sm">
-    <Icon icon="arrow-left-line" size="sm" /> Étape précédente
+    <Icon icon={<RiArrowLeftLine />} size="sm" /> Étape précédente
   </FakeButton>
 );
 
@@ -293,7 +300,9 @@ const VulnerabiliteTable = ({
           <span key={horizon}>
             <TypedObjectif
               progress={progress}
-              length={OBJECTIF_LENGTHS[(row + horizon) % OBJECTIF_LENGTHS.length]}
+              length={
+                OBJECTIF_LENGTHS[(row + horizon) % OBJECTIF_LENGTHS.length]
+              }
             />
           </span>
         ))}
@@ -426,7 +435,11 @@ const ProgrammeScreen = ({ state }: ScreenProps) => {
               <span className="text-[13px] font-medium text-primary-9">
                 {programme.planName}
                 {programme.importPhase === 'done' && (
-                  <Icon icon="external-link-line" size="xs" className="ml-1.5" />
+                  <Icon
+                    icon={<RiExternalLinkLine />}
+                    size="xs"
+                    className="ml-1.5"
+                  />
                 )}
               </span>
               {programme.importPhase === 'done' ? (
@@ -454,7 +467,7 @@ const ProgrammeScreen = ({ state }: ScreenProps) => {
                   variant="secondary"
                   className="px-2.5 py-1.5 text-[11px]"
                 >
-                  <Icon icon="link-unlink" size="xs" />
+                  <Icon icon={<RiLinkUnlink />} size="xs" />
                   Dissocier
                 </FakeButton>
               )}
@@ -509,7 +522,8 @@ const AvisScreen = ({ state }: ScreenProps) => {
               avis.canPublish && styles.popGlow
             )}
           >
-            Valider le dépôt final <Icon icon="arrow-right-line" size="sm" />
+            Valider le dépôt final{' '}
+            <Icon icon={<RiArrowRightLine />} size="sm" />
           </FakeButton>
         )
       }
@@ -654,7 +668,7 @@ const ProgressPanel = ({ state }: ScreenProps) => (
                   className="self-start px-3 py-1.5 text-[11px]"
                 >
                   Valider le dépôt et transmettre pour avis
-                  <Icon icon="arrow-right-line" size="xs" />
+                  <Icon icon={<RiArrowRightLine />} size="xs" />
                 </FakeButton>
               </div>
             )}
@@ -664,7 +678,7 @@ const ProgressPanel = ({ state }: ScreenProps) => (
                 className="self-start mt-1.5 px-3 py-1.5 text-[11px]"
               >
                 Valider le dépôt final
-                <Icon icon="arrow-right-line" size="xs" />
+                <Icon icon={<RiArrowRightLine />} size="xs" />
               </FakeButton>
             )}
           </div>
@@ -702,7 +716,7 @@ export const DepotDemoWide = ({
         </span>
         <span className="text-[13px] text-grey-8">› Démarche PCAET</span>
         <span className="flex items-center gap-1.5 ml-auto px-2.5 py-1 rounded-md bg-primary-9 text-[11px] font-bold text-white">
-          <Icon icon="list-check" size="xs" />
+          <Icon icon={<RiListCheck />} size="xs" />
           Étapes
         </span>
         <span className="flex items-center justify-center size-7 rounded-full bg-primary-2 text-[11px] font-bold text-primary-9">

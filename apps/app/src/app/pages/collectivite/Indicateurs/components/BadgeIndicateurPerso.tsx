@@ -1,3 +1,4 @@
+import { RiUserLine } from '@remixicon/react';
 import { Badge } from '@tet/ui';
 
 const BadgeIndicateurPerso = () => {
@@ -8,7 +9,7 @@ const BadgeIndicateurPerso = () => {
       type="outlined"
       size="sm"
       iconPosition="left"
-      icon="user-line"
+      icon={<RiUserLine />}
     />
   );
 };

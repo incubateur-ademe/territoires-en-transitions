@@ -1,5 +1,6 @@
 'use client';
 
+import { RiFileLine } from '@remixicon/react';
 import { DownloadDocumentsButton } from '@/app/referentiels/actions/download-documents.button';
 import ActionPreuvePanel from '@/app/referentiels/actions/action-preuve.panel';
 import { ActionListItem } from '@/app/referentiels/actions/use-list-actions';
@@ -75,7 +76,7 @@ function DocumentsCellContent({
       <Button
         variant="grey"
         size="xs"
-        icon="file-line"
+        icon={<RiFileLine />}
         onClick={(e: React.MouseEvent<HTMLButtonElement>) =>
           e.stopPropagation()
         }

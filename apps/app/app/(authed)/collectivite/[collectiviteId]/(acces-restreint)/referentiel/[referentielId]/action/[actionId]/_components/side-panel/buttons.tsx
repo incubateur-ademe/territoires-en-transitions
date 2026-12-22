@@ -1,3 +1,11 @@
+import {
+  RiArticleLine,
+  RiDiscussLine,
+  RiFileLine,
+  RiInformationLine,
+  RiLineChartLine,
+  RiTimeLine,
+} from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { ActionId } from '@tet/domain/referentiels';
 import { Button, ButtonSize, ButtonVariant, IconValue } from '@tet/ui';
@@ -12,15 +20,15 @@ const PANEL_CONFIG: Record<
   ActionPanelId,
   { icon: IconValue; label: PanelLabel }
 > = {
-  documents: { icon: 'file-line', label: appLabels.document },
-  indicateurs: { icon: 'line-chart-line', label: appLabels.indicateur },
-  fiches: { icon: 'article-line', label: appLabels.actionLiee },
-  historique: { icon: 'time-line', label: appLabels.historique },
+  documents: { icon: <RiFileLine />, label: appLabels.document },
+  indicateurs: { icon: <RiLineChartLine />, label: appLabels.indicateur },
+  fiches: { icon: <RiArticleLine />, label: appLabels.actionLiee },
+  historique: { icon: <RiTimeLine />, label: appLabels.historique },
   informations: {
-    icon: 'information-line',
+    icon: <RiInformationLine />,
     label: appLabels.panneauInformations,
   },
-  comments: { icon: 'discuss-line', label: appLabels.commentaires },
+  comments: { icon: <RiDiscussLine />, label: appLabels.commentaires },
 };
 
 export type SidePanelButtonProps = {

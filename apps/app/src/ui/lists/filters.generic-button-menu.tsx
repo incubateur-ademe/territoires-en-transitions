@@ -1,3 +1,4 @@
+import { RiEqualizerLine } from '@remixicon/react';
 import { ButtonMenu } from '@tet/ui';
 import { ReactNode } from 'react';
 import { appLabels } from '@/app/labels/catalog';
@@ -14,7 +15,7 @@ export const FiltersGenericButtonMenu = ({
   dataTest?: string;
 }) => (
   <ButtonMenu
-    icon="equalizer-line"
+    icon={<RiEqualizerLine />}
     variant="outlined"
     size="sm"
     notification={

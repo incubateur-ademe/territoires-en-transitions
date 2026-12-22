@@ -1,5 +1,6 @@
 'use client';
 
+import { RiDownloadLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Button } from '@tet/ui';
 import { ReactElement } from 'react';
@@ -16,7 +17,7 @@ export const DownloadPreuveButton = ({
 
   return (
     <Button
-      icon="download-line"
+      icon={<RiDownloadLine />}
       title={appLabels.telechargerFichier}
       onClick={() => downloadDocument({ collectiviteId, fichierId })}
       loading={isPending}

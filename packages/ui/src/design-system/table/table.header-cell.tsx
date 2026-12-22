@@ -1,6 +1,7 @@
+import { RiArrowDownSFill, RiArrowUpSFill } from '@remixicon/react';
 import { ReactNode } from 'react';
 import { cn } from '../../utils/cn';
-import { Icon } from '../Icon';
+import { Icon, IconValue } from '../Icon';
 
 type Props = Omit<React.ThHTMLAttributes<HTMLTableCellElement>, 'title'> & {
   sortFn?: () => void;
@@ -14,7 +15,7 @@ type Props = Omit<React.ThHTMLAttributes<HTMLTableCellElement>, 'title'> & {
    * `null` ou absent : la colonne est triable mais ne trie pas.
    */
   sortDirection?: 'asc' | 'desc' | null;
-  icon?: string;
+  icon?: IconValue;
   /** Accepte un noeud pour accoler au libellé une infobulle ou un indicateur. */
   title?: ReactNode;
   titleClassName?: string;
@@ -98,7 +99,7 @@ export const TableHeaderCell = ({
               onClick={sortFn}
             >
               <Icon
-                icon="arrow-up-s-fill"
+                icon={<RiArrowUpSFill />}
                 className={cn(
                   '-mb-0.5 flex items-center justify-center !h-3 !w-3 text-[0.75rem]',
                   // Le chevron inactif s'efface au lieu de disparaître : la
@@ -107,7 +108,7 @@ export const TableHeaderCell = ({
                 )}
               />
               <Icon
-                icon="arrow-down-s-fill"
+                icon={<RiArrowDownSFill />}
                 className={cn(
                   '-mt-0.5 flex items-center justify-center !h-3 !w-3 text-[0.75rem]',
                   sortDirection === 'asc' && 'text-grey-5'

@@ -1,5 +1,10 @@
 'use client';
 
+import {
+  RiAccountCircleLine,
+  RiAddCircleLine,
+  RiQuestionLine,
+} from '@remixicon/react';
 import { usePathname } from 'next/navigation';
 
 import { getAuthPaths } from '@tet/api';
@@ -58,18 +63,18 @@ export const Header = ({
         {
           children: 'FAQ',
           href: '/faq',
-          icon: 'question-line',
+          icon: <RiQuestionLine />,
         },
         {
           children: 'Créer un compte',
           href: authPaths?.signUp,
-          icon: 'add-circle-line',
+          icon: <RiAddCircleLine />,
           external: true,
         },
         {
           children: 'Se connecter',
           href: authPaths?.login,
-          icon: 'account-circle-line',
+          icon: <RiAccountCircleLine />,
           external: true,
         },
       ]}

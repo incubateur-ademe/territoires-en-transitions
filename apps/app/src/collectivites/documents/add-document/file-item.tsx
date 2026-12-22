@@ -1,3 +1,4 @@
+import { RiCloseLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { formatFileSize } from '@/app/utils/file';
 import { Button } from '@tet/ui';
@@ -53,7 +54,7 @@ const FileItemInProgress = ({
         <ProgressFill status={status} />
       </div>
       <Button
-        icon="close-line"
+        icon={<RiCloseLine />}
         variant="white"
         size="xs"
         onClick={status.abort}
@@ -136,7 +137,7 @@ const FileItemDismissable = ({
       <DismissableNotice file={item.file} status={status} />
     </div>
     <Button
-      icon="close-line"
+      icon={<RiCloseLine />}
       size="xs"
       variant="white"
       className="invisible group-hover:visible w-fit h-fit"

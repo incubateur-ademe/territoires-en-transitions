@@ -1,3 +1,4 @@
+import { RiCheckLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import {
   IndicateurPeriodes,
@@ -126,7 +127,7 @@ export const AddIndicateurPeriodeHeader = <
                 type="submit"
                 size="sm"
                 variant="grey"
-                icon="check-line"
+                icon={<RiCheckLine />}
                 aria-label={editor.submit}
                 dataTest="indicateurs.periodes.submit"
                 disabled={isSubmitting}

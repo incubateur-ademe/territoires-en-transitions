@@ -1,5 +1,6 @@
 'use client';
 
+import { RiPauseFill, RiPlayFill } from '@remixicon/react';
 import { Icon } from '@tet/ui';
 import classNames from 'classnames';
 import {
@@ -153,7 +154,10 @@ export const DemoPlayer = ({
                 styles.pop
               )}
             >
-              <Icon icon={isPlaying ? 'pause-fill' : 'play-fill'} size="2xl" />
+              <Icon
+                icon={isPlaying ? <RiPauseFill /> : <RiPlayFill />}
+                size="2xl"
+              />
             </span>
             {isHovered && (
               <span className="absolute bottom-3.5 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-xl bg-primary-10/70 text-xs font-bold text-white whitespace-nowrap">
@@ -176,7 +180,7 @@ export const DemoPlayer = ({
           aria-label={playbackLabel}
           className="flex flex-none items-center justify-center gap-1.5 min-w-11 h-11 px-3 rounded-full border border-primary-3 !bg-white text-[13px] font-bold text-primary-9"
         >
-          <Icon icon={isPlaying ? 'pause-fill' : 'play-fill'} size="sm" />
+          <Icon icon={isPlaying ? <RiPauseFill /> : <RiPlayFill />} size="sm" />
           {!compact && <span>{isPlaying ? 'Pause' : 'Lecture'}</span>}
         </button>
 

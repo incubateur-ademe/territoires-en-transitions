@@ -1,3 +1,4 @@
+import { RiAlertFill } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { useCurrentCollectivite } from '@tet/api/collectivites';
 import { Icon, Textarea } from '@tet/ui';
@@ -38,7 +39,7 @@ export const Justification = (props: QuestionReponseProps) => {
     <>
       {showLabelBanatic && (
         <p className="text-warning-1 mb-2">
-          <Icon icon="alert-fill" />
+          <Icon icon={<RiAlertFill />} />
           <span className="font-normal text-xs">
             {appLabels.reponseDifferenteBanatic}
           </span>
@@ -53,7 +54,9 @@ export const Justification = (props: QuestionReponseProps) => {
         className="font-normal"
         id={`j-${id}`}
         value={value || ''}
-        placeholder={consignesJustification || appLabels.defaultJustificationPlaceholder}
+        placeholder={
+          consignesJustification || appLabels.defaultJustificationPlaceholder
+        }
         onChange={(evt) => setValue(evt.currentTarget.value)}
         onBlur={() => {
           const newValue = value?.trim() ?? '';

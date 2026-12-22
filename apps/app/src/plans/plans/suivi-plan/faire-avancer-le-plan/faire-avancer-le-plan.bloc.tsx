@@ -1,5 +1,12 @@
 'use client';
 
+import {
+  RiAlarmWarningLine,
+  RiArrowRightSLine,
+  RiProgress1Line,
+  RiRefreshLine,
+  RiUserUnfollowLine,
+} from '@remixicon/react';
 import { makeCollectivitePlanActionUrl } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
 import {
@@ -19,25 +26,25 @@ const lignes: {
 }[] = [
   {
     compte: 'enCoursSansAvancement',
-    icon: 'progress-1-line',
+    icon: <RiProgress1Line />,
     libelle: appLabels.faireAvancerLePlanEnCoursSansAvancement,
     info: appLabels.faireAvancerLePlanEnCoursSansAvancementInfo,
   },
   {
     compte: 'nonModifieesDepuisPlusDUnAn',
-    icon: 'refresh-line',
+    icon: <RiRefreshLine />,
     libelle: appLabels.faireAvancerLePlanNonModifiees,
     info: appLabels.faireAvancerLePlanNonModifieesInfo,
   },
   {
     compte: 'aDecider',
-    icon: 'alarm-warning-line',
+    icon: <RiAlarmWarningLine />,
     libelle: appLabels.faireAvancerLePlanADecider,
     info: appLabels.faireAvancerLePlanADeciderInfo,
   },
   {
     compte: 'sansPilote',
-    icon: 'user-unfollow-line',
+    icon: <RiUserUnfollowLine />,
     libelle: appLabels.faireAvancerLePlanSansPilote,
     info: appLabels.faireAvancerLePlanSansPiloteInfo,
   },
@@ -107,7 +114,7 @@ export const FaireAvancerLePlanBloc = ({
                   variant="outlined"
                   size="xs"
                   className="bg-white"
-                  icon="arrow-right-s-line"
+                  icon={<RiArrowRightSLine />}
                   iconPosition="right"
                   href={makeCollectivitePlanActionUrl({
                     collectiviteId,

@@ -1,3 +1,4 @@
+import { RiCheckLine, RiCloseLine, RiSearchLine } from '@remixicon/react';
 import {
   autoUpdate,
   flip,
@@ -287,7 +288,7 @@ export const SearchCombobox = ({
           aria-label={uiLabels.rechercher}
           onClick={() => choose({ kind: 'freeText' })}
         >
-          <Icon icon="search-line" size="sm" />
+          <Icon icon={<RiSearchLine />} size="sm" />
         </button>
       </div>
 
@@ -304,7 +305,7 @@ export const SearchCombobox = ({
             aria-label={uiLabels.retirerLaSelection({ label: selection.label })}
             onClick={() => onRemoveSelection?.(selection.id)}
           >
-            <Icon icon="close-line" size="xs" />
+            <Icon icon={<RiCloseLine />} size="xs" />
           </button>
         </span>
       ))}
@@ -414,7 +415,7 @@ export const SearchCombobox = ({
                           )}
                           {isSelected && (
                             <Icon
-                              icon="check-line"
+                              icon={<RiCheckLine />}
                               size="sm"
                               className="shrink-0 text-primary-7"
                               title={uiLabels.optionSelectionnee}
@@ -441,7 +442,7 @@ export const SearchCombobox = ({
                 onMouseMove={() => setActiveIndex(nbSuggestions)}
                 onClick={() => choose({ kind: 'freeText' })}
               >
-                <Icon icon="search-line" size="sm" />
+                <Icon icon={<RiSearchLine />} size="sm" />
                 <span className="grow truncate">
                   {uiLabels.rechercherLeTexte({ texte: query })}
                 </span>

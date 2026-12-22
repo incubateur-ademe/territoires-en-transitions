@@ -1,3 +1,4 @@
+import { RiInformationFill } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { ficheStatutToColorVariant } from '@/app/plans/fiches/show-fiche/components/fiche-statut.badge';
 import { variantClassNames } from '@tet/design-tokens';
@@ -17,7 +18,10 @@ export const JaugeFigeeAlert = ({
       className={cn('flex gap-3 rounded-lg p-4', styles.background)}
       data-test="fiche.jauge.figee"
     >
-      <Icon icon="information-fill" className={cn('mt-0.5', styles.icon)} />
+      <Icon
+        icon={<RiInformationFill />}
+        className={cn('mt-0.5', styles.icon)}
+      />
       <div className="flex flex-col gap-3">
         <p className={cn('mb-0 text-base font-bold', styles.text)}>
           {appLabels.ficheJaugeFigeeTitre}

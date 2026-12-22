@@ -1,5 +1,6 @@
 'use client';
 
+import { RiArrowRightSLine } from '@remixicon/react';
 import { PersonnalisationThematique as TPersonnalisationThematique } from '@tet/domain/collectivites';
 import { Badge, cn, Icon } from '@tet/ui';
 import { useListOpenedThematiques } from './data/use-list-opened-thematiques';
@@ -32,7 +33,11 @@ export function PersonnalisationThematique({ thematique, isOpen }: Props) {
           onClick={() => openThematique(thematique.id, !isOpen)}
         >
           <div className={cn('self-center mr-2', { 'rotate-90': isOpen })}>
-            <Icon icon="arrow-right-s-line" size="lg" className="text-grey-8" />
+            <Icon
+              icon={<RiArrowRightSLine />}
+              size="lg"
+              className="text-grey-8"
+            />
           </div>
           <span className="grow text-left">{thematique.nom}</span>
           {thematique.isComplete ? (

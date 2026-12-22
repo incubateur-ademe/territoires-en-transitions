@@ -1,3 +1,4 @@
+import { RiAddLine, RiArrowDownSLine, RiCloseLine } from '@remixicon/react';
 import { getIndicateurPeriodPresentation } from '@/app/indicateurs/valeurs/indicateur-period-presentation';
 import { appLabels } from '@/app/labels/catalog';
 import {
@@ -179,7 +180,7 @@ export const AddIndicateurPeriodesModal = ({
                           <Button
                             type="button"
                             variant="grey"
-                            icon="arrow-down-s-line"
+                            icon={<RiArrowDownSLine />}
                             iconPosition="right"
                             className="h-12 w-full justify-between px-3 font-normal text-sm"
                             aria-label={label}
@@ -219,7 +220,7 @@ export const AddIndicateurPeriodesModal = ({
                 <Button
                   type="button"
                   variant="unstyled"
-                  icon="close-line"
+                  icon={<RiCloseLine />}
                   className="h-12 px-2 text-grey-6 disabled:invisible"
                   title={appLabels.indicateurRetirerColonne}
                   aria-label={appLabels.indicateurRetirerColonne}
@@ -242,7 +243,7 @@ export const AddIndicateurPeriodesModal = ({
           <Button
             type="button"
             variant="link"
-            icon="add-line"
+            icon={<RiAddLine />}
             disabled={isSaving || columns.length >= MAX_GRID_VALEURS_BATCH_SIZE}
             dataTest="indicateurs.periodes.add-row"
             onClick={() => {

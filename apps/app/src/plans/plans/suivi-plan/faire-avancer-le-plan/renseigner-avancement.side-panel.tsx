@@ -1,5 +1,6 @@
 'use client';
 
+import { RiSideBarLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { useSidePanel } from '@/app/ui/layout/side-panel/side-panel.context';
 import { Button } from '@tet/ui';
@@ -37,7 +38,7 @@ export const RenseignerAvancementButton = ({
       variant="outlined"
       size="xs"
       className="gap-2 bg-white whitespace-nowrap"
-      icon="side-bar-line"
+      icon={<RiSideBarLine />}
       iconPosition="right"
       onClick={() => {
         if (isOuvert && panel.isOpen) {

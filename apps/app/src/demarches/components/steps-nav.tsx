@@ -1,5 +1,6 @@
 'use client';
 
+import { RiArrowRightLine, RiMagicLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { type DemarchePcaetTransitionEvaluation } from '@tet/domain/demarches';
 import { Button, Event, Tooltip } from '@tet/ui';
@@ -182,7 +183,7 @@ export const DemarcheStepsNav = ({
           dataTest="demarches.steps-nav.demo-completer"
           variant="outlined"
           size="sm"
-          icon="magic-line"
+          icon={<RiMagicLine />}
           iconPosition="left"
           loading={completerEtape.isPending}
           disabled={completerEtape.isPending}
@@ -208,7 +209,7 @@ export const DemarcheStepsNav = ({
               dataTest={finalAction.dataTest}
               variant={finalAction.transition.enabled ? 'primary' : 'grey'}
               size="sm"
-              icon="arrow-right-line"
+              icon={<RiArrowRightLine />}
               iconPosition="right"
               disabled={!finalAction.transition.enabled}
               onClick={() => {

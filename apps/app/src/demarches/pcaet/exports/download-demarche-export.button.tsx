@@ -1,5 +1,6 @@
 'use client';
 
+import { RiDownloadLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { DemarchePcaetTransitionEnum } from '@tet/domain/demarches';
 import { Button, Event, useEventTracker } from '@tet/ui';
@@ -77,7 +78,7 @@ const DownloadDemarcheExportButtonContent = ({
   return (
     <div className="flex flex-col items-end gap-1">
       <Button
-        icon="download-line"
+        icon={<RiDownloadLine />}
         size="sm"
         variant="outlined"
         loading={isDownloading}

@@ -1,3 +1,4 @@
+import { RiLockFill } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import {
   getFicheActionShareIcon,
@@ -29,7 +30,7 @@ export const FicheAccessBadges = ({
     <div className="absolute -top-3 left-5 flex items-center gap-1">
       {isRestricted && (
         <div title={appLabels.actionAccesRestreint}>
-          <Notification icon="lock-fill" size="xs" classname="w-7 h-7" />
+          <Notification icon={<RiLockFill />} size="xs" classname="w-7 h-7" />
         </div>
       )}
       {isShared && (

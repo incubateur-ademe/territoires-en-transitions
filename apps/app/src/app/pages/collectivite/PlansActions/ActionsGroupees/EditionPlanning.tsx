@@ -1,3 +1,4 @@
+import { RiCalendar2Line } from '@remixicon/react';
 import { BulkEditRequest } from '@/app/plans/fiches/list-all-fiches/data/use-bulk-fiches-edit';
 import { getIsoFormattedDate } from '@/app/utils/formatUtils';
 import {
@@ -92,7 +93,7 @@ const EditionPlanning = ({ onUpdate }: EditionPlanningProps) => {
   return (
     <>
       <Button
-        icon="calendar-2-line"
+        icon={<RiCalendar2Line />}
         size="xs"
         variant="outlined"
         onClick={() => setIsModalOpen(true)}

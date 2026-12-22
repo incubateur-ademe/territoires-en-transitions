@@ -1,3 +1,4 @@
+import { RiCheckLine, RiDownloadLine, RiImportLine } from '@remixicon/react';
 import styles from '@/site/components/animated-demo/animated-demo.module.css';
 import type { DemarchePcaetVulnerabiliteNiveau } from '@tet/domain/demarches';
 import { Badge, BadgeProps, Icon } from '@tet/ui';
@@ -117,7 +118,7 @@ export const CompletionBadge = ({
     title={statut === 'complete' ? 'Complété' : 'À compléter'}
     variant={statut === 'complete' ? 'success' : 'warning'}
     type="inverted"
-    icon={withIcon && statut === 'complete' ? 'check-line' : undefined}
+    icon={withIcon && statut === 'complete' ? <RiCheckLine /> : undefined}
     iconPosition="left"
     size={size}
     trim={false}
@@ -247,7 +248,7 @@ export const ImportSplitButton = ({
       </>
     ) : (
       <>
-        <Icon icon="import-line" size="sm" />
+        <Icon icon={<RiImportLine />} size="sm" />
         Importer un plan
       </>
     )}
@@ -271,7 +272,7 @@ export const AvisDownloadButton = ({ size = 'sm' }: { size?: BadgeSize }) => (
       size === 'xs' ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1.5 text-xs'
     )}
   >
-    <Icon icon="download-line" size="xs" />
+    <Icon icon={<RiDownloadLine />} size="xs" />
     Avis
   </FakeButton>
 );
@@ -316,7 +317,9 @@ export const DocumentUpload = ({
         >
           <PdfIcon
             className={
-              isCompact ? 'w-3 h-[15px] text-[4px]' : 'w-3.5 h-[18px] text-[5px]'
+              isCompact
+                ? 'w-3 h-[15px] text-[4px]'
+                : 'w-3.5 h-[18px] text-[5px]'
             }
           />
           {file}
@@ -325,7 +328,9 @@ export const DocumentUpload = ({
     case 'uploading':
       return (
         <span className="flex flex-col flex-1 gap-1">
-          {!isCompact && <span className="text-xs text-primary-10">{file}</span>}
+          {!isCompact && (
+            <span className="text-xs text-primary-10">{file}</span>
+          )}
           <span className="flex h-1 overflow-hidden rounded-sm bg-primary-2">
             <span
               className="h-full bg-primary-7"

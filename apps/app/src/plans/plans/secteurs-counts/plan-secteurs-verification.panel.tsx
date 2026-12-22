@@ -1,3 +1,10 @@
+import {
+  RiArrowLeftLine,
+  RiArrowLeftSLine,
+  RiArrowRightSLine,
+  RiCheckLine,
+  RiCheckboxCircleLine,
+} from '@remixicon/react';
 import { makeCollectiviteActionUrl } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
 import { useGetFiche } from '@/app/plans/fiches/data/use-get-fiche';
@@ -103,7 +110,7 @@ const TitreFiche = ({
     {fiche.parentId !== null && (
       <span className="text-grey-7">
         {generateTitle(fiche.parentTitre)}
-        <Icon icon="arrow-right-s-line" size="xs" className="mx-1" />
+        <Icon icon={<RiArrowRightSLine />} size="xs" className="mx-1" />
       </span>
     )}
     {generateTitle(fiche.titre)}
@@ -127,7 +134,7 @@ const ListeFiches = ({
         data-test="plans.secteurs-counts-alert.tout-renseigne"
       >
         <Icon
-          icon="checkbox-circle-line"
+          icon={<RiCheckboxCircleLine />}
           size="2xl"
           className="text-success-1"
         />
@@ -189,7 +196,7 @@ const Pastille = ({
     )}
     data-test={dataTest}
   >
-    {isSelected && <Icon icon="check-line" size="xs" />}
+    {isSelected && <Icon icon={<RiCheckLine />} size="xs" />}
     {label}
   </button>
 );
@@ -291,7 +298,7 @@ const RevueFiche = ({
         <Button
           size="xs"
           variant="grey"
-          icon="arrow-left-line"
+          icon={<RiArrowLeftLine />}
           onClick={onRetour}
         >
           {appLabels.planSecteursRetourListe}
@@ -301,7 +308,7 @@ const RevueFiche = ({
           <Button
             size="xs"
             variant="grey"
-            icon="arrow-left-s-line"
+            icon={<RiArrowLeftSLine />}
             title={appLabels.ficheNavigationPrecedente}
             disabled={index === 0}
             onClick={() => onNavigate(index - 1)}
@@ -309,7 +316,7 @@ const RevueFiche = ({
           <Button
             size="xs"
             variant="grey"
-            icon="arrow-right-s-line"
+            icon={<RiArrowRightSLine />}
             title={appLabels.ficheNavigationSuivante}
             disabled={index + 1 >= total}
             onClick={() => onNavigate(index + 1)}

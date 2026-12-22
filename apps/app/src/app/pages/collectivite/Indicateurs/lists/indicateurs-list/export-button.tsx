@@ -1,3 +1,4 @@
+import { RiDownloadLine } from '@remixicon/react';
 import { useExportIndicateurs } from '@/app/app/pages/collectivite/Indicateurs/Indicateur/useExportIndicateurs';
 import { appLabels } from '@/app/labels/catalog';
 import {
@@ -28,7 +29,7 @@ const ExportButton = ({ filters, sort, isFiltered }: Props) => {
       onClick={() => exportIndicateurs()}
     >
       <Badge
-        icon="download-line"
+        icon={<RiDownloadLine />}
         iconPosition="left"
         title={
           isFiltered

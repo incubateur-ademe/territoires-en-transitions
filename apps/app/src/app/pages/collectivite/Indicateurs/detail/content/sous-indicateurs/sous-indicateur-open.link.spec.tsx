@@ -1,3 +1,5 @@
+import { RiExpandDiagonalLine } from '@remixicon/react';
+import { queryRemixIcon } from '@/app/utils/test/query-remix-icon';
 import { appLabels } from '@/app/labels/catalog';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -12,9 +14,7 @@ describe('SousIndicateurOpenLink', () => {
   it('ouvre le sous-indicateur avec des flèches en diagonale', () => {
     render(<SousIndicateurOpenLink label="Papier" href="/papier" />);
 
-    expect(
-      getOpenLink().querySelector('.ri-expand-diagonal-line')
-    ).not.toBeNull();
+    expect(queryRemixIcon(getOpenLink(), RiExpandDiagonalLine)).not.toBeNull();
   });
 
   it('pointe vers la page du sous-indicateur', () => {

@@ -1,5 +1,6 @@
 'use client';
 
+import { RiAddLine, RiDeleteBinLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { PcaetReferent } from '@tet/domain/demarches';
 import { Button, Select } from '@tet/ui';
@@ -53,7 +54,7 @@ export const OrganismeReferentsCard = ({
                 <Button
                   variant="grey"
                   size="xs"
-                  icon="delete-bin-line"
+                  icon={<RiDeleteBinLine />}
                   title={appLabels.referentsPcaetRetirerTitre}
                   aria-label={appLabels.referentsPcaetRetirerTitre}
                   dataTest={`demarches.referents-pcaet.retirer-${referent.id}`}
@@ -102,7 +103,7 @@ export const OrganismeReferentsCard = ({
             <Button
               variant="underlined"
               size="xs"
-              icon="add-line"
+              icon={<RiAddLine />}
               className="self-start"
               dataTest={`demarches.referents-pcaet.ajouter-contact-${organisme.id}`}
               onClick={() => setIsContactFormOpen(true)}

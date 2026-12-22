@@ -1,3 +1,4 @@
+import { RiErrorWarningLine, RiInformationLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import type { RouterOutput } from '@tet/api';
 import { Accordion, Alert, Badge, Button, Card, Icon } from '@tet/ui';
@@ -153,7 +154,7 @@ export const AiImportReport = ({
           title={appLabels.importPlanIaAvertissementsAConsulter({
             count: warnings.length,
           })}
-          icon="error-warning-line"
+          icon={<RiErrorWarningLine />}
           content={
             <div id={warningsId} className="pb-6">
               <ImportIssuesList issues={warnings} />
@@ -170,7 +171,7 @@ export const AiImportReport = ({
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-grey-3 pt-4">
           {status.createdPlanId === null && (
             <p className="flex items-center gap-2 mb-0 text-sm text-grey-7">
-              <Icon icon="information-line" />
+              <Icon icon={<RiInformationLine />} />
               {appLabels.importPlanIaPlanIndisponible}
             </p>
           )}

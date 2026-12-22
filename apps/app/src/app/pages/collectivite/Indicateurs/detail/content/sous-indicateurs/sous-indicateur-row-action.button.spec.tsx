@@ -1,3 +1,8 @@
+import {
+  RiArrowDownSLine,
+  RiExpandDiagonalLine,
+  RiLinkUnlink,
+} from '@remixicon/react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { SousIndicateurRowActionButton } from './sous-indicateur-row-action.button';
@@ -7,7 +12,7 @@ describe('SousIndicateurRowActionButton', () => {
     const onClick = vi.fn();
     render(
       <SousIndicateurRowActionButton
-        icon="link-unlink"
+        icon={<RiLinkUnlink />}
         label="Dissocier Papier"
         tooltip="Détacher du parent"
         onClick={onClick}
@@ -22,7 +27,7 @@ describe('SousIndicateurRowActionButton', () => {
   it('se comporte comme un lien quand on lui donne une destination', () => {
     render(
       <SousIndicateurRowActionButton
-        icon="expand-diagonal-line"
+        icon={<RiExpandDiagonalLine />}
         label="Ouvrir Papier"
         tooltip="Ouvrir Papier"
         href="/papier"
@@ -37,7 +42,7 @@ describe('SousIndicateurRowActionButton', () => {
   it("annonce l'état déplié quand il est donné", () => {
     render(
       <SousIndicateurRowActionButton
-        icon="arrow-down-s-line"
+        icon={<RiArrowDownSLine />}
         label="Replier Papier"
         tooltip="Replier Papier"
         isExpanded
@@ -55,7 +60,7 @@ describe('SousIndicateurRowActionButton', () => {
   it("explique au survol ce que fait l'action", async () => {
     render(
       <SousIndicateurRowActionButton
-        icon="link-unlink"
+        icon={<RiLinkUnlink />}
         label="Dissocier Papier"
         tooltip="Détacher du parent"
         onClick={vi.fn()}

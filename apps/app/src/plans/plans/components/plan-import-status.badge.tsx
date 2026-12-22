@@ -1,3 +1,4 @@
+import { RiLoader4Line } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { PlanStatus, PlanStatusEnum } from '@tet/domain/plans';
 import { Badge, Tooltip } from '@tet/ui';
@@ -10,7 +11,7 @@ export const PlanImportStatusBadge = ({ status }: { status: PlanStatus }) => {
         <span>
           <Badge
             title={appLabels.importPlanIaEnCoursCourt}
-            icon="loader-4-line"
+            icon={<RiLoader4Line />}
             iconPosition="left"
             iconClassname="animate-spin"
             variant="info"

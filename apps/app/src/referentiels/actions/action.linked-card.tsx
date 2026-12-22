@@ -1,3 +1,4 @@
+import { RiBriefcaseLine, RiLinkUnlink, RiUserLine } from '@remixicon/react';
 import { referentielToName } from '@/app/app/labels';
 import { makeReferentielTacheUrl } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
@@ -45,7 +46,7 @@ const ActionLinkedCard = ({
       <div className="invisible group-hover:visible absolute top-4 right-4">
         {!isReadonly && onUnlink && (
           <Button
-            icon="link-unlink"
+            icon={<RiLinkUnlink />}
             title={appLabels.dissocierLaMesure}
             variant="grey"
             size="xs"
@@ -88,7 +89,7 @@ const ActionLinkedCard = ({
           <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-primary-10">
             {action.pilotes.length > 0 && (
               <ListWithTooltip
-                icon="user-line"
+                icon={<RiUserLine />}
                 title={appLabels.pilote()}
                 list={action.pilotes.map((p) => p.nom ?? '')}
               />
@@ -98,7 +99,7 @@ const ActionLinkedCard = ({
             )}
             {action.services.length > 0 && (
               <ListWithTooltip
-                icon="briefcase-line"
+                icon={<RiBriefcaseLine />}
                 title={appLabels.directionOuServicePilote()}
                 list={action.services.map((s) => s.nom ?? '')}
               />

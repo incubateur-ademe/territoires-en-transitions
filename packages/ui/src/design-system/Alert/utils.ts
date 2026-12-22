@@ -1,10 +1,17 @@
+import {
+  RiCheckboxCircleFill,
+  RiInformationFill,
+  RiSpamFill,
+} from '@remixicon/react';
+import { createElement } from 'react';
+import { IconValue } from '../Icon';
 export type AlertState = 'info' | 'error' | 'success' | 'warning';
 
-export const stateToIcon: Record<AlertState, string> = {
-  info: 'information-fill',
-  error: 'spam-fill',
-  success: 'checkbox-circle-fill',
-  warning: 'information-fill',
+export const stateToIcon: Record<AlertState, IconValue> = {
+  info: createElement(RiInformationFill),
+  error: createElement(RiSpamFill),
+  success: createElement(RiCheckboxCircleFill),
+  warning: createElement(RiInformationFill),
 };
 
 export const alertClassnames: Record<

@@ -1,4 +1,9 @@
 import {
+  RiCustomerServiceLine,
+  RiQuestionLine,
+  RiUserLine,
+} from '@remixicon/react';
+import {
   adminPath,
   getRechercheViewUrl,
   profilAssistantPath,
@@ -33,7 +38,7 @@ export const makeSecondaryNav = ({
       children: appLabels.collectivites,
       dataTest: 'nav-collectivites',
       className: 'font-medium',
-      icon: <IconFrance className="h-4 w-4 fill-none" />,
+      icon: () => <IconFrance className="h-4 w-4 fill-none" />,
       href: getRechercheViewUrl({
         collectiviteId: currentCollectivite?.collectiviteId ?? undefined,
         view: 'collectivites',
@@ -43,18 +48,18 @@ export const makeSecondaryNav = ({
       className: 'font-medium [&>span]:text-base',
       children: appLabels.aide,
       href: 'https://aide.territoiresentransitions.fr/fr/',
-      icon: 'question-line',
+      icon: <RiQuestionLine />,
       external: true,
     },
     {
       dataTest: 'nav-user',
       className: 'max-w-80 font-medium [&>span]:text-base',
       children: user.prenom,
-      icon: `${
-        hasRole(user, PlatformRole.SUPPORT)
-          ? 'customer-service-line'
-          : 'user-line'
-      }`,
+      icon: hasRole(user, PlatformRole.SUPPORT) ? (
+        <RiCustomerServiceLine />
+      ) : (
+        <RiUserLine />
+      ),
       links: [
         {
           dataTest: 'user-profile',

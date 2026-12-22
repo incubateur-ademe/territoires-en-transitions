@@ -1,3 +1,4 @@
+import { RiLink } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { useFicheContext } from '@/app/plans/fiches/show-fiche/context/fiche-context';
 import ActionLinkedCard from '@/app/referentiels/actions/action.linked-card';
@@ -33,7 +34,7 @@ export const MesuresLieesView = () => {
           actions={[
             {
               children: appLabels.lierMesureReferentiels,
-              icon: 'link',
+              icon: <RiLink />,
               onClick: () => setIsModalOpen(true),
             },
           ]}
@@ -42,7 +43,11 @@ export const MesuresLieesView = () => {
         <ContentLayout.Content
           data={mesuresState.list ?? []}
           actions={
-            <Button icon="link" size="sm" onClick={() => setIsModalOpen(true)}>
+            <Button
+              icon={<RiLink />}
+              size="sm"
+              onClick={() => setIsModalOpen(true)}
+            >
               {appLabels.lierMesureReferentiels}
             </Button>
           }

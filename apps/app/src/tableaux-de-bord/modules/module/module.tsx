@@ -1,3 +1,4 @@
+import { RiFilterLine } from '@remixicon/react';
 import React from 'react';
 
 import { appLabels } from '@/app/labels/catalog';
@@ -145,7 +146,7 @@ const Module = ({
         {/** Menu */}
         {menuActions && menuActions.length > 0 && (
           <ButtonMenu
-            icon="filter-line"
+            icon={<RiFilterLine />}
             variant="grey"
             size="xs"
             menu={{ actions: menuActions }}

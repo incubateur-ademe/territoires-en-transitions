@@ -1,3 +1,4 @@
+import { RiBookmarkLine, RiCheckLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Button } from '@tet/ui';
 import type { JSX } from 'react';
@@ -20,7 +21,7 @@ export const ActionDeReferenceSaveToggle = ({
   return (
     <Button
       size={size}
-      icon={isSaved ? 'check-line' : 'bookmark-line'}
+      icon={isSaved ? <RiCheckLine /> : <RiBookmarkLine />}
       variant={isSaved ? 'primary' : 'outlined'}
       disabled={disabled}
       onClick={onToggle}

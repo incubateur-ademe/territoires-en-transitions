@@ -1,3 +1,4 @@
+import { RiInformationLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { getIndicateurPeriodPresentation } from '@/app/indicateurs/valeurs/indicateur-period-presentation';
 import { DashedLineSymbol, SolidLineSymbol } from '@/app/ui/charts/ChartLegend';
@@ -67,7 +68,10 @@ export const CellSourceName = ({
             metadonnee={metadonnee}
             calculAuto={source.calculAuto}
           >
-            <Icon icon="information-line" className="shrink-0 text-primary" />
+            <Icon
+              icon={<RiInformationLine />}
+              className="shrink-0 text-primary"
+            />
           </DataSourceTooltip>
         )}
       </div>

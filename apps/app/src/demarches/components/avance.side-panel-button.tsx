@@ -1,5 +1,6 @@
 'use client';
 
+import { RiListCheck } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Button } from '@tet/ui';
 import { cn } from '@tet/ui/utils/cn';
@@ -17,7 +18,7 @@ export const DemarcheAvanceSidePanelButton = ({
   <Button
     variant="grey"
     size="xs"
-    icon="list-check"
+    icon={<RiListCheck />}
     onClick={onClick}
     aria-pressed={isOpen}
     data-test="demarches.pcaet.avance-side-panel-button"

@@ -1,3 +1,4 @@
+import { RiLockFill } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Card, Notification, Tooltip } from '@tet/ui';
 import { JSX } from 'react';
@@ -19,7 +20,7 @@ const getVisitDate = (document: DocumentRattache): string | null =>
 const ConfidentialFileBadge = (): JSX.Element => (
   <Tooltip label={appLabels.fichierModePrive}>
     <div data-test="carte-doc-confidentiel" className="absolute -top-3 left-5">
-      <Notification icon="lock-fill" size="xs" classname="w-6 h-6" />
+      <Notification icon={<RiLockFill />} size="xs" classname="w-6 h-6" />
       <span className="sr-only">{appLabels.fichierModePrive}</span>
     </div>
   </Tooltip>
