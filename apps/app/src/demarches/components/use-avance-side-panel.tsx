@@ -31,6 +31,7 @@ const makeIsDemarchePath = (
 };
 
 const PANEL_TITLE = appLabels.demarcheAvanceTitre;
+const PANEL_ID = 'demarche-avance';
 
 type UseDemarcheAvanceSidePanelOptions = {
   /**
@@ -57,12 +58,13 @@ export function useDemarcheAvanceSidePanel(
     contentPropsRef.current = contentProps;
   });
 
-  const isOpen = panel.isOpen && panel.title === PANEL_TITLE;
+  const isOpen = panel.isOpen && panel.id === PANEL_ID;
 
   const openPanel = useCallback(() => {
     const props = contentPropsRef.current;
     setPanel({
       type: 'open',
+      id: PANEL_ID,
       title: PANEL_TITLE,
       isPersistentWithNextPath: makeIsDemarchePath(
         props.collectiviteId,

@@ -198,3 +198,77 @@ describe('fermer-volet-modifications-non-enregistrees', () => {
     expect(queryOpenPanel()).not.toBeNull();
   });
 });
+
+describe('panneau identifié par son id', () => {
+  const TOGGLE = 'Basculer le volet';
+  const RENAMED_TITLE = '3 commentaires';
+
+  const RenamingContent = (): JSX.Element => {
+    const { setTitle } = useSidePanel();
+    return (
+      <button onClick={() => setTitle(RENAMED_TITLE)}>{PANEL_CONTENT}</button>
+    );
+  };
+
+  const Toggle = (): JSX.Element => {
+    const { panel, setPanel } = useSidePanel();
+    const isActive = panel.isOpen && panel.id === 'commentaires:1';
+    return (
+      <button
+        aria-pressed={isActive}
+        onClick={() =>
+          setPanel(
+            isActive
+              ? { type: 'close' }
+              : {
+                  type: 'open',
+                  id: 'commentaires:1',
+                  title: PANEL_TITLE,
+                  content: <RenamingContent />,
+                }
+          )
+        }
+      >
+        {TOGGLE}
+      </button>
+    );
+  };
+
+  beforeEach(() => {
+    currentRoute.pathname = INITIAL_PATHNAME;
+  });
+
+  it('se referme au second clic même si son contenu a changé le titre', () => {
+    render(
+      <SidePanelProvider>
+        <Toggle />
+        <SidePanel />
+      </SidePanelProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: TOGGLE }));
+    fireEvent.click(screen.getByRole('button', { name: PANEL_CONTENT }));
+    expect(
+      screen.getByRole('button', { name: TOGGLE }).getAttribute('aria-pressed')
+    ).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: TOGGLE }));
+    expect(screen.queryByText(PANEL_CONTENT)).toBeNull();
+  });
+
+  it("perd son id quand un autre contenu s'ouvre sans id", () => {
+    render(
+      <SidePanelProvider>
+        <Toggle />
+        <PanelOpener content={<p>{PANEL_CONTENT}</p>} />
+        <SidePanel />
+      </SidePanelProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: TOGGLE }));
+    fireEvent.click(screen.getByRole('button', { name: OPEN_PANEL }));
+    expect(
+      screen.getByRole('button', { name: TOGGLE }).getAttribute('aria-pressed')
+    ).toBe('false');
+  });
+});

@@ -5,6 +5,8 @@ export type SidePanelTitleProps = {
 };
 
 export type Panel = {
+  /** Identifie le contenu ouvert : le titre peut changer pendant l'ouverture. */
+  id?: string;
   isPersistentWithNextPath?: (path: string) => boolean;
   title?: string;
   headerExtra?: ReactNode;

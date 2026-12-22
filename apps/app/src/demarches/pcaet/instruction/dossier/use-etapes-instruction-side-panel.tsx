@@ -9,6 +9,7 @@ import {
 } from './etapes-instruction.side-panel-content';
 
 const PANEL_TITLE = appLabels.instructionDossierEtapesTitre;
+const PANEL_ID = 'instruction-dossier-etapes';
 
 type Options = {
   /** L'URL du dossier ouvert : le panneau ne survit qu'à elle. */
@@ -26,11 +27,12 @@ export function useEtapesInstructionSidePanel(
     contentPropsRef.current = contentProps;
   });
 
-  const isOpen = panel.isOpen && panel.title === PANEL_TITLE;
+  const isOpen = panel.isOpen && panel.id === PANEL_ID;
 
   const openPanel = useCallback(() => {
     setPanel({
       type: 'open',
+      id: PANEL_ID,
       title: PANEL_TITLE,
       isPersistentWithNextPath: (path) => path === dossierPath,
       content: (

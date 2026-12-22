@@ -56,7 +56,8 @@ function CommentsCellContent({
 
   const { setPanel, setTitle, panel } = useSidePanel();
 
-  const isActive = panel.isOpen && panel.title === appLabels.commentairesTitre;
+  const panelId = `commentaires:${action.actionId}`;
+  const isActive = panel.isOpen && panel.id === panelId;
 
   const toggleCommentsPanel = useCallback(() => {
     if (isActive) {
@@ -66,6 +67,7 @@ function CommentsCellContent({
 
     setPanel({
       type: 'open',
+      id: panelId,
       title: appLabels.commentairesTitre,
       content: (
         <ReferentielProvider referentielId={referentielId}>
@@ -80,7 +82,7 @@ function CommentsCellContent({
         </ReferentielProvider>
       ),
     });
-  }, [isActive, setPanel, referentielId, action, setTitle]);
+  }, [isActive, setPanel, panelId, referentielId, action, setTitle]);
 
   return (
     <TableCell
