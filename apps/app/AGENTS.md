@@ -63,6 +63,7 @@ useMutation(
 - Cross-component state = feature-local `*.context.tsx` exposing a `<FeatureProvider>` + a `useFeature()` hook that **throws** when used outside its provider. Exemplar: `src/plans/fiches/show-fiche/context/fiche-context.tsx`.
 - URL state = `nuqs`. `NuqsAdapter` is wired in `app/root-providers.tsx`. Pages with filters/pagination use `useQueryStates` + `createSerializer` + `parseAsBoolean/parseAsInteger/parseAsJson/parseAsStringLiteral`, often with a short `urlKeys` map (`{ sortBy: '$s', currentPage: '$p' }`) to keep URLs readable.
 - No SSR React Query prefetch — every page fetches client-side.
+- A ref that stops an effect from re-running (`hasRun`, `initKeyRef`) means the effect should go, not be guarded: derive the value at render, move the logic to the event handler, or reset with a `key`. The `react-you-might-not-need-an-effect` lint rules cover the other avoidable effects.
 
 ## Routing & layouts
 
