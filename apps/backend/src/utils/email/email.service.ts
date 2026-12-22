@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { isAnonymizedEmail } from '@tet/backend/users/models/anonymized-email.rules';
 import ConfigurationService from '@tet/backend/utils/config/configuration.service';
 import { Result } from '@tet/backend/utils/result.type';
 import nodemailer from 'nodemailer';
@@ -53,6 +54,18 @@ export class EmailService {
       }
     >
   > {
+    if (isAnonymizedEmail(email.to)) {
+      this.logger.log('Email not sent: recipient account is deleted');
+      return {
+        success: false,
+        error: {
+          status: 'rejected',
+          messageId: null,
+          errorMessage: 'Recipient account is deleted',
+        },
+      };
+    }
+
     const smtpToEmailWhitelist = this.configurationService.get(
       'SMTP_TO_EMAIL_WHITELIST'
     );

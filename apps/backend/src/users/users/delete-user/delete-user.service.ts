@@ -5,7 +5,8 @@ import { TransactionManager } from '@tet/backend/utils/transaction/transaction-m
 import { DeleteUserError } from './delete-user.errors';
 import { DeleteUserInput } from './delete-user.input';
 import { DeleteUserRepository } from './delete-user.repository';
-import { toAnonymizedEmail, toDeletionLogEntry } from './delete-user.rules';
+import { toAnonymizedEmail } from '@tet/backend/users/models/anonymized-email.rules';
+import { toDeletionLogEntry } from './delete-user.rules';
 
 @Injectable()
 export class DeleteUserService {

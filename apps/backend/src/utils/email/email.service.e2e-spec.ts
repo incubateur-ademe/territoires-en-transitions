@@ -328,6 +328,32 @@ describe('EmailService e2e', () => {
       expect(receivedEmails.length).toBe(0);
     });
 
+    it("n'envoie pas d'email à l'adresse anonymisée d'un compte supprimé", async () => {
+      emailService = await createTestModule({
+        smtpUrl: `smtp://testuser@127.0.0.1:${smtpPort}`,
+        smtpKey: 'testpassword',
+        smtpFrom: 'sender@example.com',
+      });
+
+      const result = await emailService.sendEmail({
+        to: 'supprime-5b0c8a3e-1f2d-4c6b-9a7e-3d2f1e0c9b8a@supprime.invalid',
+        subject: 'Test Email',
+        html: '<p>Ceci est un test</p>',
+      });
+
+      expect({ result, receivedEmails }).toEqual({
+        result: {
+          success: false,
+          error: {
+            status: 'rejected',
+            messageId: null,
+            errorMessage: 'Recipient account is deleted',
+          },
+        },
+        receivedEmails: [],
+      });
+    });
+
     it('devrait lancer une erreur en production si la config est manquante', async () => {
       emailService = await createTestModule({
         smtpFrom: 'test@example.com',
