@@ -107,6 +107,7 @@ export class ElectrificationImportProfileAdapter extends BaseImportProfileAdapte
         withSecteurs: false,
       },
       createProvisionalPlan: false,
+      requiresConfidentialSource: true,
       initialStepStates: { ...electrificationImportStepStates },
     });
   }

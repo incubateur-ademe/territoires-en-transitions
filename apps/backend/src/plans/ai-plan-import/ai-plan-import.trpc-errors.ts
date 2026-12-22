@@ -99,6 +99,11 @@ export const aiPlanImportErrorConfig: TrpcErrorHandlerConfig<AiPlanImportSpecifi
         code: 'INTERNAL_SERVER_ERROR',
         message: "L'enregistrement du fichier source a échoué",
       },
+      SOURCE_NOT_CONFIDENTIAL: {
+        code: 'CONFLICT',
+        message:
+          "Ce fichier existe déjà dans la bibliothèque de la collectivité. Vérifiez son partage et passez-le en mode privé avant de relancer l'import.",
+      },
       CREATE_PLAN_ERROR: {
         code: 'INTERNAL_SERVER_ERROR',
         message: 'La création du plan à importer a échoué',

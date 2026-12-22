@@ -45,6 +45,7 @@ export abstract class DocumentImportProfileAdapter extends BaseImportProfileAdap
         withSecteurs,
       },
       createProvisionalPlan: true,
+      requiresConfidentialSource: false,
     };
   }
 
