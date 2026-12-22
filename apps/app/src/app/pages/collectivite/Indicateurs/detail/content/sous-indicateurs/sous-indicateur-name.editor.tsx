@@ -2,7 +2,7 @@
 
 import { INDICATEUR_TITRE_MAX_LENGTH } from '@/app/indicateurs/indicateurs/indicateur-titre.rules';
 import { appLabels } from '@/app/labels/catalog';
-import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX } from 'react';
 
 type Props = {
   label: string;
@@ -17,9 +17,12 @@ export const SousIndicateurNameEditor = ({
   onRename,
   onEditingEnd,
 }: Props): JSX.Element => {
-  const [isEditing, setIsEditing] = useState(
-    shouldEdit && onRename !== undefined
-  );
+  const isDesignatedToEdit = shouldEdit && onRename !== undefined;
+  const [isEditing, setIsEditing] = useState(isDesignatedToEdit);
+  // La ligne peut exister avant d'être désignée : l'édition s'ouvre alors une
+  // seule fois, et pas après que l'utilisateur l'a refermée.
+  const [hasStartedEditing, setHasStartedEditing] =
+    useState(isDesignatedToEdit);
   const [draft, setDraft] = useState(label);
   const [pendingLabel, setPendingLabel] = useState<string>();
   const displayedLabel = pendingLabel ?? label;
@@ -27,22 +30,18 @@ export const SousIndicateurNameEditor = ({
   const shouldRefocusRef = useRef(false);
   const renameButtonRef = useRef<HTMLButtonElement>(null);
 
-  const startEditing = useCallback((): void => {
-    isFinishedRef.current = false;
+  if (isDesignatedToEdit && !hasStartedEditing) {
+    setHasStartedEditing(true);
     setDraft(displayedLabel);
     setIsEditing(true);
-  }, [displayedLabel]);
+  }
 
-  useEffect(() => {
-    if (
-      shouldEdit &&
-      onRename !== undefined &&
-      !isEditing &&
-      !isFinishedRef.current
-    ) {
-      startEditing();
-    }
-  }, [shouldEdit, onRename, isEditing, startEditing]);
+  const startEditing = (): void => {
+    isFinishedRef.current = false;
+    setHasStartedEditing(true);
+    setDraft(displayedLabel);
+    setIsEditing(true);
+  };
 
   useEffect(() => {
     if (!isEditing && shouldRefocusRef.current) {

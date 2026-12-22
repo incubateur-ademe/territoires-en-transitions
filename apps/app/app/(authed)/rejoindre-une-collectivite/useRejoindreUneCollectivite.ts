@@ -176,6 +176,9 @@ export const useRejoindreUneCollectivite = ({
       return;
     }
     preselectionAppliquee.current = true;
+    // La liste reste ensuite celle de la recherche : la pré-sélection n'y est
+    // ajoutée qu'une fois, à son arrivée, et non recalculée à chaque rendu.
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
     setCollectivites((prev) =>
       prev.some((c) => c.id === preselection.collectiviteId)
         ? prev

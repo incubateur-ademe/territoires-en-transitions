@@ -68,6 +68,9 @@ export const useGetThematiqueAndSousThematiqueOptions = ({
     );
 
     if (updatedSousThematiques.length !== selectedSousThematiques.length) {
+      // Purge aussi au chargement une fiche incohérente : la déplacer dans le
+      // choix des thématiques changerait ce comportement.
+      // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-data-to-parent
       onThematiqueChange(updatedSousThematiques);
     }
   }, [

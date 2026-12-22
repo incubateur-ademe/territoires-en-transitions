@@ -8,13 +8,7 @@ import {
 } from '@tet/api/collectivites';
 import { Plan, PlanNode } from '@tet/domain/plans';
 import { parseAsArrayOf, parseAsInteger, useQueryState } from 'nuqs';
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import React, { createContext, useContext, useRef, useState } from 'react';
 import { checkAxeHasFiche } from '../../utils';
 import { useUpdatePlan } from '../data/use-update-plan';
 import { usePlanFilters } from '../filters/plan-filters.context';
@@ -82,23 +76,6 @@ export const PlanAxesProvider = ({
   const areAllClosed = openAxes.length === 0;
   const isReadOnly = !collectivite.hasCollectivitePermission('plans.mutate');
 
-  // Nettoyer le flag après un court délai
-  useEffect(() => {
-    if (isToggleAllActive) {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-      timeoutRef.current = setTimeout(() => {
-        setIsToggleAllActive(false);
-      }, 100);
-      return () => {
-        if (timeoutRef.current) {
-          clearTimeout(timeoutRef.current);
-        }
-      };
-    }
-  }, [isToggleAllActive]);
-
   const setIsOpen = (axeId: number, isOpen: boolean): void => {
     let newAxeIds: number[];
     if (isOpen === true) {
@@ -126,6 +103,12 @@ export const PlanAxesProvider = ({
       // Tout déplier : ajouter tous les IDs d'axes
       // Activer le flag temporaire pour désactiver le scroll automatique
       setIsToggleAllActive(true);
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+      timeoutRef.current = setTimeout(() => {
+        setIsToggleAllActive(false);
+      }, 100);
       setOpenAxes(allAxeIds);
     } else {
       // Tout replier : retirer tous les IDs d'axes

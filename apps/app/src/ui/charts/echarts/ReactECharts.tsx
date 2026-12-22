@@ -167,6 +167,8 @@ export function ReactECharts({
         chart = echarts.init(chartRef.current, theme);
         height = chartRef.current.clientWidth * heightRatio;
         chart.dispose();
+        // La hauteur se mesure sur le DOM monté : elle ne se calcule pas au rendu.
+        // eslint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
         setChartStyle((prev) => ({ ...prev, height }));
       }
 

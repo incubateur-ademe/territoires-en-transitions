@@ -52,7 +52,6 @@ export function GenerateReportForm({
     control,
     setValue,
     setError,
-    watch,
     formState: { errors },
   } = useForm<GenerateReportFormArgs>({
     resolver: zodResolver(generateReportFormSchema),
@@ -67,20 +66,10 @@ export function GenerateReportForm({
     },
   });
 
-  const logoFile = watch('logoFile');
-
   useEffect(() => {
-    if (logoFile && logoFile instanceof File) {
-      const objectUrl = URL.createObjectURL(logoFile);
-      setImagePreview(objectUrl);
-
-      return () => {
-        URL.revokeObjectURL(objectUrl);
-      };
-    } else {
-      setImagePreview(null);
-    }
-  }, [logoFile]);
+    if (!imagePreview) return;
+    return () => URL.revokeObjectURL(imagePreview);
+  }, [imagePreview]);
 
   return (
     <form
@@ -132,6 +121,7 @@ export function GenerateReportForm({
                     });
                   } else {
                     field.onChange(file);
+                    setImagePreview(file ? URL.createObjectURL(file) : null);
                   }
                 }}
               />

@@ -51,7 +51,7 @@ export const LinkOidcIdentityModal = () => {
       origine: 'modale',
       nbAffichages: prefs.modalDisplayCount + 1,
     });
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // eslint-disable-next-line react-hooks/set-state-in-effect, react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
     setIsOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canShowIncentive, prefs]);
