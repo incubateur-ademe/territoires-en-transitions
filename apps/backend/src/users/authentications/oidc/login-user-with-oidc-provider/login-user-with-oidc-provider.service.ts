@@ -1,5 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { authUsersTable } from '@tet/backend/users/models/auth-users.table';
+import {
+  authUsersTable,
+  isBannedSql,
+} from '@tet/backend/users/models/auth-users.table';
 import { dcpTable } from '@tet/backend/users/models/dcp.table';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
@@ -126,11 +129,16 @@ export class LoginUserWithOidcProviderService {
     // Un compte désactivé (dcp.limited) ou supprimé ne doit pas obtenir de
     // session, même avec une identité déjà liée : vérifié avant toute écriture.
     const [dcp] = await db
-      .select({ deleted: dcpTable.deleted, limited: dcpTable.limited })
+      .select({
+        deleted: dcpTable.deleted,
+        limited: dcpTable.limited,
+        isBanned: isBannedSql,
+      })
       .from(dcpTable)
+      .innerJoin(authUsersTable, eq(authUsersTable.id, dcpTable.id))
       .where(eq(dcpTable.id, identite.userId))
       .limit(1);
-    if (!dcp || dcp.deleted || dcp.limited) {
+    if (!dcp || dcp.deleted || dcp.limited || dcp.isBanned) {
       this.logger.warn(
         `Connexion OIDC ${identite.provider} (sub: ${identite.sub}) : compte ${identite.userId} désactivé ou supprimé, connexion refusée (cas 1)`
       );
@@ -203,6 +211,7 @@ export class LoginUserWithOidcProviderService {
         email: authUsersTable.email,
         deleted: dcpTable.deleted,
         limited: dcpTable.limited,
+        isBanned: isBannedSql,
       })
       .from(authUsersTable)
       .innerJoin(dcpTable, eq(dcpTable.id, authUsersTable.id))
@@ -233,7 +242,7 @@ export class LoginUserWithOidcProviderService {
       return { statut: 'email-non-verifie' };
     }
 
-    if (compte.limited) {
+    if (compte.limited || compte.isBanned) {
       this.logger.warn(
         `Connexion OIDC ${provider} (sub: ${claims.sub}) : compte ${compte.userId} désactivé (dcp.limited), liaison refusée`
       );
