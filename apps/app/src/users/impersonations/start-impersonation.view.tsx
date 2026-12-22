@@ -7,6 +7,7 @@ import {
   startImpersonationInputSchema,
 } from '@tet/domain/users';
 import { Alert, Button, Field, Input, PageHeader, Textarea } from '@tet/ui';
+import { useId } from 'react';
 import { useForm } from 'react-hook-form';
 import { useStartImpersonation } from './data/use-impersonation';
 
@@ -16,6 +17,8 @@ const IMPERSONATION_DURATION_MINUTES = 30;
 export const StartImpersonationView = () => {
   const { mutateAsync: startImpersonation, isPending } =
     useStartImpersonation();
+  const emailId = useId();
+  const reasonId = useId();
 
   const {
     register,
@@ -46,10 +49,12 @@ export const StartImpersonationView = () => {
         />
         <Field
           title={appLabels.enTantQueEmail}
+          htmlFor={emailId}
           state={errors.email ? 'error' : 'default'}
           message={errors.email?.message}
         >
           <Input
+            id={emailId}
             type="text"
             autoComplete="off"
             data-test="backoffice.se-connecter-en-tant-que.email"
@@ -58,11 +63,13 @@ export const StartImpersonationView = () => {
         </Field>
         <Field
           title={appLabels.enTantQueMotif}
+          htmlFor={reasonId}
           hint={appLabels.enTantQueMotifHint}
           state={errors.reason ? 'error' : 'default'}
           message={errors.reason?.message}
         >
           <Textarea
+            id={reasonId}
             dataTest="backoffice.se-connecter-en-tant-que.motif"
             {...register('reason')}
           />
