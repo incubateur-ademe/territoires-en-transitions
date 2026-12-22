@@ -323,6 +323,19 @@ le nom précédent. L'IA lit les groupes ambigus par lots pour distinguer les no
 composés, les listes et les absences déclarées. Ses citations doivent couvrir
 toute la saisie dans l'ordre. Seul un groupe entier peut être déclaré absent.
 
+Dans le champ "Structure pilote" de l'annexe 3, l'import distingue les
+organismes des personnes nommées. Par exemple, "Ville de Tours, Léa Martin"
+donne une structure et une personne pilote. Une personne citée parmi les
+partenaires reste partenaire. Les fiches existantes liées par URL conservent
+leurs pilotes.
+
+Pour chaque nouvelle fiche, l'import recherche le prénom et le nom parmi les
+membres actifs de la collectivité, dans les deux ordres, sans tenir compte de
+la casse ni des accents. Il associe le membre si la correspondance est unique.
+Si plusieurs membres correspondent, le compte rendu invite à choisir la
+personne sur la fiche. Si aucun membre ne correspond, l'import réutilise ou
+crée un tag personne sans créer de compte.
+
 En cas de doute, l'import conserve la saisie et signale le champ à vérifier.
 Sans réponse exploitable, il sépare aussi les noms sur une virgule ou une
 barre oblique espacée devant une majuscule ou un guillemet, hors parenthèses

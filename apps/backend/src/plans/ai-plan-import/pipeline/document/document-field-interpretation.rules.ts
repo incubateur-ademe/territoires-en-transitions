@@ -1,3 +1,4 @@
+import { partition } from 'es-toolkit';
 import type { DocumentKind } from './document-page';
 import { DocumentDates } from './document-dates.rules';
 import {
@@ -52,13 +53,22 @@ export class DocumentFieldInterpretationRules {
     // Un sigle seul ne nécessite ni découpage ni développement du nom.
     const labels = groups.map(DocumentValues.cleanName).filter(Boolean);
     if (labels.every((group) => DocumentValues.isAcronym(group)))
-      return { names: DocumentValues.names(groups), uncertain: false };
+      return {
+        names: DocumentValues.names(groups),
+        persons: null,
+        uncertain: false,
+      };
     const interpretation = this.find(source, 'names', context);
     if (!interpretation && !source.links.length && source.text.length <= 1000)
       context?.onUnparsedField?.(request);
     const items = interpretation?.items;
+    const [persons, names] =
+      items && request.separatePersons
+        ? partition(items, ({ status }) => status === 'person')
+        : [[], items];
     return {
-      names: DocumentValues.names(groups, items),
+      names: DocumentValues.names(groups, names),
+      persons: DocumentValues.names([], persons),
       uncertain:
         !items ||
         items.some(

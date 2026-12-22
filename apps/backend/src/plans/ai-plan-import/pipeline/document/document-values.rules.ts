@@ -104,6 +104,13 @@ export class DocumentValues {
       while (rest) {
         const item = items[index++];
         if (!item || !rest.startsWith(item.quote)) return false;
+        // Un nom isolé ou une liste entière ne suffit pas à désigner une personne.
+        if (
+          item.status === 'person' &&
+          (!/\p{L} \p{L}/u.test(item.quote) ||
+            ORGANIZATION_SEPARATOR.test(item.quote))
+        )
+          return false;
         if (
           item.status === 'absent' &&
           !this.hasNameAbsenceEvidence(group, item.quote)

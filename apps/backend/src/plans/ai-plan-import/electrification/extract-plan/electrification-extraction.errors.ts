@@ -20,7 +20,7 @@ export const electrificationExtractionErrors = {
   REVIEW_ELECTRIFICATION_NAMES: {
     kind: 'warning',
     message:
-      "Vérifiez les organismes importés. La liste n'a pas pu être interprétée avec certitude.",
+      "Vérifiez les noms importés. La liste n'a pas pu être interprétée avec certitude.",
   },
   OMITTED_ELECTRIFICATION_DATE: {
     kind: 'warning',

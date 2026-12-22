@@ -7,6 +7,7 @@ import { ElectrificationDataService } from '@tet/backend/plans/plans/electrifica
 import { INestApplication } from '@nestjs/common';
 import { addTestCollectiviteAndUser } from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
 import { annexeTable } from '@tet/backend/collectivites/documents/models/annexe.table';
+import { personneTagTable } from '@tet/backend/collectivites/tags/personnes/personne-tag.table';
 import { indicateurDefinitionTable } from '@tet/backend/indicateurs/indicateur/indicateur-definition.table';
 import { indicateurSourceMetadonneeTable } from '@tet/backend/indicateurs/shared/models/indicateur-source-metadonnee.table';
 import { indicateurValeurTable } from '@tet/backend/indicateurs/valeurs/indicateur-valeur.table';
@@ -14,6 +15,7 @@ import { axeIndicateurTable } from '@tet/backend/plans/fiches/shared/models/axe-
 import { axeTable } from '@tet/backend/plans/fiches/shared/models/axe.table';
 import { ficheActionAxeTable } from '@tet/backend/plans/fiches/shared/models/fiche-action-axe.table';
 import { ficheActionIndicateurTable } from '@tet/backend/plans/fiches/shared/models/fiche-action-indicateur.table';
+import { ficheActionPiloteTable } from '@tet/backend/plans/fiches/shared/models/fiche-action-pilote.table';
 import { ficheActionTable } from '@tet/backend/plans/fiches/shared/models/fiche-action.table';
 import { planActionTypeTable } from '@tet/backend/plans/fiches/shared/models/plan-action-type.table';
 import {
@@ -22,6 +24,7 @@ import {
   getTestDatabase,
 } from '@tet/backend/test';
 import { utilisateurCollectiviteAccessTable } from '@tet/backend/users/authorizations/utilisateur-collectivite-access.table';
+import { addTestUser } from '@tet/backend/users/users/users.test-fixture';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { LlmService } from '@tet/backend/utils/llm/llm.service';
 import { FakeLlmRepository } from '@tet/backend/utils/llm/repositories/fake/fake-llm.repository';
@@ -47,6 +50,7 @@ import {
   beforeEach,
   describe,
   expect,
+  onTestFinished,
   test,
   vi,
 } from 'vitest';
@@ -130,7 +134,7 @@ describe('Persistance atomique du plan Électrification', () => {
 
   async function createFixture() {
     const fixture = await addTestCollectiviteAndUser(db, {
-      user: { role: CollectiviteRole.EDITION },
+      user: { role: CollectiviteRole.EDITION, prenom: 'Jean', nom: 'Martin' },
     });
     const config: ElectrificationConfig = structuredClone(
       electrificationConfig
@@ -333,6 +337,7 @@ describe('Persistance atomique du plan Électrification', () => {
     vi.spyOn(llm, 'complete');
     vi.spyOn(llm, 'chat');
     context = await createFixture();
+    onTestFinished(context.cleanup);
     checkpoint = createCheckpoint();
   });
 
@@ -367,6 +372,9 @@ describe('Persistance atomique du plan Électrification', () => {
       .delete(ficheActionIndicateurTable)
       .where(inArray(ficheActionIndicateurTable.ficheId, fiches));
     await db.db
+      .delete(ficheActionPiloteTable)
+      .where(inArray(ficheActionPiloteTable.ficheId, fiches));
+    await db.db
       .delete(axeIndicateurTable)
       .where(inArray(axeIndicateurTable.axeId, axes));
     await db.db
@@ -394,7 +402,6 @@ describe('Persistance atomique du plan Électrification', () => {
       await db.db
         .delete(indicateurSourceMetadonneeTable)
         .where(inArray(indicateurSourceMetadonneeTable.id, metadonnees));
-    await context.cleanup();
   });
   afterAll(async () => {
     // La source est partagée entre suites ; seules nos métadonnées sont nettoyées.
@@ -652,6 +659,60 @@ describe('Persistance atomique du plan Électrification', () => {
         }),
       ])
     );
+  });
+
+  test('renseigne les pilotes de la fiche créée et signale les homonymes sans choisir de compte', async () => {
+    const membre = {
+      collectiviteId: context.collectiviteId,
+      role: CollectiviteRole.EDITION,
+    };
+    const pilote = await addTestUser(db, {
+      ...membre,
+      prenom: 'Lea',
+      nom: 'Martin',
+    });
+    onTestFinished(pilote.cleanup);
+    const homonyme = await addTestUser(db, {
+      ...membre,
+      prenom: 'Martin',
+      nom: 'Jean',
+    });
+    onTestFinished(homonyme.cleanup);
+    checkpoint.response.engagements = [];
+    const fiche = checkpoint.response.fiches[0];
+    fiche.reference = { sourceId: null, value: null };
+    fiche.indicateurs = [];
+    fiche.champs.pilotes = ['MARTIN Léa', 'Anne-Marie Dupont', 'Jean Martin'];
+
+    const result = await persist();
+
+    assert(result.success, JSON.stringify(result));
+    const pilotes = await db.db
+      .select({
+        userId: ficheActionPiloteTable.userId,
+        nom: personneTagTable.nom,
+      })
+      .from(ficheActionPiloteTable)
+      .leftJoin(
+        personneTagTable,
+        eq(personneTagTable.id, ficheActionPiloteTable.tagId)
+      )
+      .where(
+        eq(ficheActionPiloteTable.ficheId, result.data.createdFicheIds[0])
+      );
+    expect(pilotes).toHaveLength(2);
+    expect(pilotes).toEqual(
+      expect.arrayContaining([
+        { userId: pilote.user.id, nom: null },
+        { userId: null, nom: 'Anne-Marie Dupont' },
+      ])
+    );
+    expect(result.data.report.issues).toContainEqual({
+      code: 'AMBIGUOUS_ELECTRIFICATION_PILOTE',
+      kind: 'warning',
+      location: 'Action "Action documentaire"',
+      message: expect.stringContaining('Jean Martin'),
+    });
   });
 
   test('lie les URL existantes sans modifier les fiches, leurs enfants ou les indicateurs', async () => {

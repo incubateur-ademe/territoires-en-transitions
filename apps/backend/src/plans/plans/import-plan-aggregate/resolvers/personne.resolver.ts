@@ -55,6 +55,7 @@ export const createPersonneResolver = async (
   user: AuthenticatedUser,
   tx: Transaction
 ): Promise<{
+  hasHomonymes: (name: string) => boolean;
   getOrCreatePersonne: (
     name: string
   ) => Promise<Result<PersonneResolution, string>>;
@@ -116,5 +117,9 @@ export const createPersonneResolver = async (
     return success({ tagId: created.data.id });
   };
 
-  return { getOrCreatePersonne };
+  return {
+    getOrCreatePersonne,
+    hasHomonymes: (name) =>
+      (membresByNormalizedName.get(normalizeName(name))?.length ?? 0) > 1,
+  };
 };

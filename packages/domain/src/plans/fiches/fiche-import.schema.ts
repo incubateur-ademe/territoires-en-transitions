@@ -3,7 +3,7 @@ import { nonBlankTextSchema } from '../../shared/non-blank-text.schema';
 import { ficheSchema } from './fiche.schema';
 import { statutEnumSchema } from './statut.enum.schema';
 
-/** Champs documentaires d'une fiche, avant résolution des structures et partenaires. */
+/** Champs documentaires d'une fiche, avant résolution des personnes et organismes. */
 export const ficheImportFieldsSchema = z.partial(
   z.strictObject({
     titre: ficheSchema.shape.titre.unwrap().trim().min(1).nullable(),
@@ -16,6 +16,7 @@ export const ficheImportFieldsSchema = z.partial(
     // Moyens humains explicitement renseignés ; aucune déduction depuis les structures.
     ressources: ficheSchema.shape.ressources.unwrap().trim().min(1).nullable(),
     structures: z.nullable(z.array(nonBlankTextSchema)),
+    pilotes: z.nullable(z.array(nonBlankTextSchema)),
     partenaires: z.nullable(z.array(nonBlankTextSchema)),
     dateDebut: z.nullable(z.iso.date()),
     dateFin: z.nullable(z.iso.date()),

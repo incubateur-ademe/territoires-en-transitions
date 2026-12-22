@@ -205,7 +205,7 @@ export class ElectrificationPlanAdapter {
       dateFin: champs.dateFin ? new Date(champs.dateFin) : undefined,
       structures: champs.structures ?? [],
       partenaires: champs.partenaires ?? [],
-      pilotes: [],
+      pilotes: champs.pilotes ?? [],
       referents: [],
       services: [],
       instanceGouvernance: [],
