@@ -55,6 +55,8 @@ import { IsUserBlockedRepository } from './users/is-user-blocked/is-user-blocked
 import { UpdateUserService } from './users/update-user/update-user.service';
 import { GetUserAccountsRouter } from './users/get-user-accounts/get-user-accounts.router';
 import { GetUserAccountsService } from './users/get-user-accounts/get-user-accounts.service';
+import { SetUserVerifiedRouter } from './users/set-user-verified/set-user-verified.router';
+import { SetUserVerifiedService } from './users/set-user-verified/set-user-verified.service';
 import { TransactionModule } from '@tet/backend/utils/transaction/transaction.module';
 
 @Global()
@@ -123,6 +125,8 @@ import { TransactionModule } from '@tet/backend/utils/transaction/transaction.mo
 
     GetUserAccountsService,
     GetUserAccountsRouter,
+    SetUserVerifiedService,
+    SetUserVerifiedRouter,
 
     UpdateUserRoleService,
     UpdateUserRoleRouter,
