@@ -1,6 +1,9 @@
 import { LibreTagDropdown } from '@/app/collectivites/tags/libre-tag.dropdown';
 import { appLabels } from '@/app/labels/catalog';
-import { useGetThematiqueAndSousThematiqueOptions } from '@/app/shared/thematiques/use-get-thematique-and-sous-thematique-options';
+import {
+  keepSousThematiquesOfThematiques,
+  useGetThematiqueAndSousThematiqueOptions,
+} from '@/app/shared/thematiques/use-get-thematique-and-sous-thematique-options';
 import { DetailedAction } from '@/app/ui/detailed-action/detailed-action.layout';
 import EffetsAttendusDropdown from '@/app/ui/dropdownLists/ficheAction/EffetsAttendusDropdown/EffetsAttendusDropdown';
 import { RichTextEditor, SelectMultiple, Tooltip, VisibleWhen } from '@tet/ui';
@@ -36,10 +39,6 @@ export const Description = () => {
     sousThematiqueListe,
   } = useGetThematiqueAndSousThematiqueOptions({
     selectedThematiques: selectedThematiques ?? [],
-    selectedSousThematiques: selectedSousThematiques ?? [],
-    onThematiqueChange: (updatedSousThematiques) => {
-      setValue('sousThematiques', updatedSousThematiques);
-    },
   });
 
   useEffect(() => {
@@ -186,11 +185,19 @@ export const Description = () => {
                   options={thematiqueOptions}
                   values={field.value?.map((thematique) => thematique.id)}
                   onChange={({ values }) => {
-                    field.onChange(
-                      thematiqueListe.filter((thematique) =>
-                        values?.some((v) => v === thematique.id)
-                      )
+                    const thematiques = thematiqueListe.filter((thematique) =>
+                      values?.some((v) => v === thematique.id)
                     );
+                    field.onChange(thematiques);
+                    const sousThematiques = selectedSousThematiques ?? [];
+                    const keptSousThematiques =
+                      keepSousThematiquesOfThematiques(
+                        sousThematiques,
+                        thematiques
+                      );
+                    if (keptSousThematiques.length !== sousThematiques.length) {
+                      setValue('sousThematiques', keptSousThematiques);
+                    }
                   }}
                 />
               )}
