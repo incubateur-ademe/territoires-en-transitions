@@ -52,6 +52,14 @@ export function isAuthenticatedUser(
   return user?.role === AuthRole.AUTHENTICATED && user?.isAnonymous === false;
 }
 
+export function isHumanSession(user: AuthUser): user is AuthenticatedUser {
+  return (
+    isAuthenticatedUser(user) &&
+    user.jwtPayload.client_id === undefined &&
+    user.jwtPayload.permissions === undefined
+  );
+}
+
 export interface AuthJwtPayload<Role extends AuthRole = AuthRole>
   extends JwtPayload,
     Pick<User, 'email' | 'is_anonymous' | 'phone'>,

@@ -1,4 +1,9 @@
 import { UserDeletionOrigin } from '@tet/backend/users/models/user-deletion-log.table';
+import {
+  hasRole,
+  PlatformRole,
+  UserRolesAndPermissions,
+} from '@tet/domain/users';
 import { DeleteUserInput } from './delete-user.input';
 
 export const DELETED_ACCOUNT_NAME = { prenom: 'Compte', nom: 'supprimé' };
@@ -17,6 +22,13 @@ export function toDeletionLogEntry(input: DeleteUserInput): DeletionLogEntry {
     case 'inactivity':
       return { origin: 'inactivity', requestedBy: null };
   }
+}
+
+export function isSupportAccount(account: UserRolesAndPermissions): boolean {
+  return (
+    hasRole(account, PlatformRole.SUPPORT) ||
+    hasRole(account, PlatformRole.SUPER_ADMIN)
+  );
 }
 
 function toSupportLogEntry({

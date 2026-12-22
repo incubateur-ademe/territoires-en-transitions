@@ -79,6 +79,7 @@ export const permissionsByRole: Record<UserRole, PermissionOperation[]> = {
     // Écritures de l'assistant (segments Crisp) : le rôle support seul, le
     // mode super admin n'y donne pas droit.
     'utils.mcp.mutate',
+    'users.delete',
   ],
   [PlatformRole.SUPER_ADMIN]: [
     ...collectiviteAdminPermissions,
