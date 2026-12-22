@@ -9,6 +9,14 @@ const eslintConfig = defineConfig([
   ...nextjsConfig,
   ...baseConfig,
   reactYouMightNotNeedAnEffect.configs.recommended,
+  {
+    rules: {
+      ...reactYouMightNotNeedAnEffect.configs.strict.rules,
+      // Signale aussi les effets qui se synchronisent avec le DOM, un widget
+      // ou le serveur : un avertissement à trier, pas une erreur.
+      'react-you-might-not-need-an-effect/no-event-handler': 'warn',
+    },
+  },
   frontendEnforceModuleBoundaries({
     allow: ['../../packages/ui/src/tailwind-preset', '@/app'],
   }),
