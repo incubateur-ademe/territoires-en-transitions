@@ -40,6 +40,20 @@ resource "scaleway_iam_api_key" "storage" {
   default_project_id = var.project_id
 }
 
+# L'admin de l'organisation accorde ObjectStorageObjectsRead sur tet-prod.
+# La policy du bucket limite la lecture aux seuls fichiers publiés à restaurer.
+resource "scaleway_iam_application" "storage_files_reader" {
+  name        = "tet-prod-storage-files-reader"
+  description = "Lecture des fichiers SNBC3 par db-backup."
+  tags        = ["tet", "env=prod", "managed-by=terraform"]
+}
+
+resource "scaleway_iam_api_key" "storage_files_reader" {
+  application_id     = scaleway_iam_application.storage_files_reader.id
+  description        = "Lecture des fichiers SNBC3 par db-backup."
+  default_project_id = var.project_id
+}
+
 module "storage_bucket" {
   source = "../modules/bucket"
 
@@ -55,6 +69,17 @@ module "storage_bucket" {
   admin_principals = local.bucket_admin_principals
 
   statements = [
+    {
+      Sid       = "StorageFilesReader"
+      Effect    = "Allow"
+      Principal = { SCW = ["application_id:${scaleway_iam_application.storage_files_reader.id}"] }
+      Action    = ["s3:GetObject"]
+      Resource = [
+        "${local.storage_bucket}/tet-prod/trajectoires-snbc3/standalone.xlsx/*",
+        "${local.storage_bucket}/tet-prod/trajectoires-snbc3/methodologie.pdf/*",
+        "${local.storage_bucket}/tet-prod/trajectoires-snbc3/manifest.json/*",
+      ]
+    },
     {
       # Pas d'accès public : les fichiers sont servis par Storage API.
       Sid       = "StorageApi"
