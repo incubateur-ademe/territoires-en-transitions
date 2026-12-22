@@ -66,6 +66,7 @@ export const referentielsLabels = {
   nonRenseigne: 'Non renseigné',
   nonRenseignable: 'Non renseignable',
   avancementFait: 'Fait',
+  avancementRepartitionInconnue: 'Répartition inconnue',
   avancementPasFait: 'Pas fait',
   avancementDetaille: 'Détaillé au %',
   avancementDetailleALaTache: 'Détaillé à la tâche',

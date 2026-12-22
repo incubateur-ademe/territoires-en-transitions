@@ -14,6 +14,7 @@ const snapshotSpecificErrors = [
   'COLLECTIVITE_NOT_FOUND',
   'SNAPSHOT_NOT_FOUND',
   'SNAPSHOT_NAME_UPDATE_FORBIDDEN',
+  'SNAPSHOT_RECOMPUTE_FORBIDDEN',
   'SNAPSHOT_JALON_MISMATCH',
   'SNAPSHOT_REF_ALREADY_EXISTS',
   'SNAPSHOT_DELETION_FORBIDDEN',
@@ -43,6 +44,10 @@ export const snapshotsTrpcErrorEntries = {
     message: `Seuls les noms des snapshots de type ${USER_MUTABLE_SNAPSHOT_JALONS.join(
       ', '
     )} peuvent être modifiés`,
+  },
+  SNAPSHOT_RECOMPUTE_FORBIDDEN: {
+    code: 'BAD_REQUEST',
+    message: 'Un audit externe partiel ne peut pas être recalculé',
   },
   SNAPSHOT_JALON_MISMATCH: {
     code: 'BAD_REQUEST',

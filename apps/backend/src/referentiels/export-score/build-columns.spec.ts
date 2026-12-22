@@ -1,3 +1,4 @@
+import { Workbook } from 'exceljs';
 import { CollectiviteAvecType } from '@tet/domain/collectivites';
 import {
   ActionCategorie,
@@ -11,12 +12,14 @@ import {
   SnapshotJalonEnum,
   StatutAvancementEnum,
 } from '@tet/domain/referentiels';
+import { buildRows } from './build-rows';
 import {
   buildColumns,
   formatActionStatut,
   getColumnIndex,
 } from './build-columns';
 import {
+  buildScoreRows,
   ExportMode,
   ScoreComparisonData,
   ScoreRow,
@@ -99,13 +102,15 @@ function createScoreRow(
     }>;
     [key: string]: unknown;
   }
-): ScoreRow {
+) {
   return {
     actionId,
     actionType,
     score1: {
       actionId,
       actionType,
+      points: score.pointReferentiel ?? 0,
+      level: actionId.split(/[_.]/).length - 1,
       identifiant: actionId.split('_')[1] || actionId,
       nom: `Action ${actionId}`,
       categorie: null,
@@ -132,9 +137,9 @@ function createScoreRow(
       actionsEnfant: (score.actionsEnfant as never) || [],
       preuves: [],
       scoresTag: {},
-    } as never,
-    score2: null as never,
-  } as ScoreRow;
+    } as ScoresPayload['scores'],
+    score2: null as ScoreRow['score2'],
+  } satisfies ScoreRow;
 }
 
 describe('formatActionStatut', () => {
@@ -683,4 +688,90 @@ describe('buildColumns', () => {
       ).toBeUndefined();
     });
   });
+});
+
+describe("Export d'un audit externe partiel", () => {
+  function audit() {
+    const snapshot = createSnapshot();
+    snapshot.jalon = SnapshotJalonEnum.AUDIT_EXTERNE_PARTIEL;
+    snapshot.scoresPayload.jalon = snapshot.jalon;
+    snapshot.scoresPayload.scores = createScoreRow(
+      'cae',
+      ActionTypeEnum.REFERENTIEL,
+      {
+        pointReferentiel: 500,
+        pointPotentiel: 437.5,
+        pointFait: 137.58,
+      }
+    ).score1;
+    snapshot.scoresPayload.scores.actionsEnfant.push(
+      createScoreRow('cae_1', ActionTypeEnum.AXE, {
+        pointPotentiel: 91.5,
+        pointFait: 32.08,
+      }).score1
+    );
+    return snapshot;
+  }
+
+  function complete() {
+    const snapshot = createSnapshot();
+    const root = createScoreRow('cae', ActionTypeEnum.REFERENTIEL, {
+      pointPotentiel: 500,
+      pointFait: 40,
+    }).score1;
+    const axe = createScoreRow('cae_1', ActionTypeEnum.AXE, {
+      pointPotentiel: 100,
+      pointFait: 40,
+    }).score1;
+    axe.actionsEnfant.push(
+      createScoreRow('cae_1.1', ActionTypeEnum.SOUS_AXE, {
+        pointPotentiel: 90,
+        pointFait: 40,
+      }).score1
+    );
+    root.actionsEnfant.push(axe);
+    snapshot.scoresPayload.scores = root;
+    return snapshot;
+  }
+
+  it.each([1, 2] as const)(
+    "conserve les mesures et les formules du côté complet avec l'audit en position %i",
+    async (index) => {
+      const data = createScoreComparisonData();
+      data.referentielId = 'cae';
+      data.exportMode = ExportMode.COMPARISON;
+      data.snapshot1 = index === 1 ? audit() : complete();
+      data.snapshot2 = index === 2 ? audit() : complete();
+      data.scoreRows = buildScoreRows(data.snapshot1, data.snapshot2, true);
+      expect(data.scoreRows.map(({ actionId }) => actionId)).toEqual([
+        'cae',
+        'cae_1',
+        'cae_1.1',
+      ]);
+
+      const columns = buildColumns(data.exportMode, data.referentielId);
+      const workbook = new Workbook();
+      const sheet = workbook.addWorksheet('Scores');
+      buildRows(data, sheet);
+      const total = sheet.rowCount - 2;
+      const start = getColumnIndex(columns, `potentiel${index}`) + 1;
+      const other =
+        getColumnIndex(columns, index === 1 ? 'pointFait2' : 'pointFait1') + 1;
+      expect(sheet.getCell(total, start).value).toBe(437.5);
+      expect(sheet.getCell(total, start + 1).value).toBe(137.58);
+      expect(sheet.getCell(total, start + 2).value).toBe(0.3145);
+      expect(sheet.getCell(total, start + 2).numFmt).toBe('0.00%');
+      expect(sheet.getCell(total + 1, start + 1).value).toBe(32.08);
+      for (let offset = 0; offset < 7; offset++) {
+        if (offset >= 3)
+          expect(sheet.getCell(total, start + offset).value).toBeNull();
+        expect(sheet.getCell(total + 2, start + offset).value).toBeNull();
+      }
+      const detail = sheet.getCell(total + 2, other);
+      expect(detail.value).toBe(40);
+      expect(sheet.getCell(total + 1, other).formula).toBe(detail.address);
+      const csv = Buffer.from(await workbook.csv.writeBuffer()).toString();
+      expect(csv).toContain('437.5,137.58,0.3145,,,,,');
+    }
+  );
 });

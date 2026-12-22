@@ -3,6 +3,7 @@ import z from 'zod';
 export const SnapshotJalonEnum = {
   COURANT: 'score_courant',
   DATE_PERSONNALISEE: 'date_personnalisee',
+  AUDIT_EXTERNE_PARTIEL: 'audit_externe_partiel',
   PRE_AUDIT: 'pre_audit',
   POST_AUDIT: 'post_audit',
   PRE_SWITCH_TE: 'pre_switch_te',
@@ -13,6 +14,7 @@ export const SnapshotJalonEnum = {
 export const snapshotJalonEnumValues = [
   SnapshotJalonEnum.COURANT,
   SnapshotJalonEnum.DATE_PERSONNALISEE,
+  SnapshotJalonEnum.AUDIT_EXTERNE_PARTIEL,
   SnapshotJalonEnum.PRE_AUDIT,
   SnapshotJalonEnum.POST_AUDIT,
   SnapshotJalonEnum.PRE_SWITCH_TE,
@@ -22,3 +24,8 @@ export const snapshotJalonEnumValues = [
 
 export const snapshotJalonEnumSchema = z.enum(SnapshotJalonEnum);
 export type SnapshotJalon = z.infer<typeof snapshotJalonEnumSchema>;
+
+// Un import partiel ne peut pas être produit par le moteur de calcul.
+export const computedSnapshotJalonSchema = snapshotJalonEnumSchema.exclude([
+  'AUDIT_EXTERNE_PARTIEL',
+]);

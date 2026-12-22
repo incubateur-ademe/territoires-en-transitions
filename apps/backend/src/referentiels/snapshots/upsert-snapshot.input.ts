@@ -2,7 +2,7 @@ import {
   referentielIdEnumSchema,
   SnapshotJalon,
   SnapshotJalonEnum,
-  snapshotJalonEnumSchema,
+  computedSnapshotJalonSchema,
 } from '@tet/domain/referentiels';
 import z from 'zod';
 import { collectiviteIdInputSchema } from '../../collectivites/collectivite-id.input';
@@ -22,7 +22,7 @@ export const upsertSnapshotInputSchema = z.object({
   nom: z.string().optional(),
   ref: z.string().optional(),
   date: z.iso.date().optional(),
-  jalon: snapshotJalonEnumSchema
+  jalon: computedSnapshotJalonSchema
     .optional()
     .refine((jalon) => !jalon || !AUTOMATIC_JALONS.includes(jalon), {
       message:

@@ -63,11 +63,41 @@ export type Auditeur = {
   nom: string | null;
 };
 
+// Un audit externe ne fournit que les points audités du total et des axes.
+type ExportAction = Pick<
+  TreeOfActionsIncludingScore,
+  'actionId' | 'actionType' | 'identifiant' | 'nom'
+> &
+  Partial<
+    Pick<
+      TreeOfActionsIncludingScore,
+      'categorie' | 'preuves' | 'scoreIndicatif'
+    >
+  > & {
+    score: Pick<
+      TreeOfActionsIncludingScore['score'],
+      'pointReferentiel' | 'pointPotentiel' | 'pointFait'
+    > &
+      Partial<TreeOfActionsIncludingScore['score']>;
+    actionsEnfant: ExportAction[];
+  };
+
+type ExportSnapshot = Pick<
+  ScoreSnapshot,
+  'ref' | 'nom' | 'jalon' | 'auditId' | 'personnalisationReponses'
+> & {
+  scoresPayload: {
+    collectiviteInfo: { nom: string };
+    mode?: ScoreSnapshot['scoresPayload']['mode'];
+    scores: ExportAction;
+  };
+};
+
 export type ScoreRow = {
   actionId: ActionId;
   actionType: ActionType;
-  score1: TreeOfActionsIncludingScore;
-  score2: TreeOfActionsIncludingScore | null;
+  score1: ExportAction | null;
+  score2: ExportAction | null;
 };
 
 /** Mesure du référentiel exporté affectée par une question de personnalisation */
@@ -104,8 +134,8 @@ export type ScoreComparisonData = {
   exportMode: ExportMode;
   exportTitle: string;
   exportFileName: string;
-  snapshot1: ScoreSnapshot;
-  snapshot2: ScoreSnapshot | null;
+  snapshot1: ExportSnapshot;
+  snapshot2: ExportSnapshot | null;
   scoreRows: ScoreRow[];
   snapshot1Label: string;
   snapshot2Label: string;
@@ -223,11 +253,7 @@ export class LoadScoreComparisonService {
       return snapshotsResult;
     }
     const { snapshot1, snapshot2 } = snapshotsResult.data;
-    const scoreRows = this.transformSnapshotsIntoRows(
-      snapshot1,
-      snapshot2,
-      excludeDesactive
-    );
+    const scoreRows = buildScoreRows(snapshot1, snapshot2, excludeDesactive);
 
     // charge les données ne faisant pas partie des snapshots (auditeurs, etc.)
     const auditeurs = isAudit
@@ -501,7 +527,7 @@ export class LoadScoreComparisonService {
     snapshotReferences?: string[]
   ): Promise<
     Result<
-      { snapshot1: ScoreSnapshot; snapshot2: ScoreSnapshot | null },
+      { snapshot1: ExportSnapshot; snapshot2: ExportSnapshot | null },
       ExportScoreComparisonError
     >
   > {
@@ -516,8 +542,8 @@ export class LoadScoreComparisonService {
     }
     const { snapshot1Ref, snapshot2Ref } = snapshotRefsResult.data;
 
-    let snapshot1: ScoreSnapshot | null = null;
-    let snapshot2: ScoreSnapshot | null = null;
+    let snapshot1: ExportSnapshot | null = null;
+    let snapshot2: ExportSnapshot | null = null;
 
     if (mode === ExportMode.SINGLE_SNAPSHOT) {
       const snapshot1Result =
@@ -606,7 +632,7 @@ export class LoadScoreComparisonService {
     collectiviteId: number,
     referentielId: ReferentielId,
     snapshotRef: string
-  ): Promise<Result<ScoreSnapshot, ExportScoreComparisonError>> {
+  ): Promise<Result<ExportSnapshot, ExportScoreComparisonError>> {
     const result = await this.snapshotsService.get(
       collectiviteId,
       referentielId,
@@ -623,7 +649,7 @@ export class LoadScoreComparisonService {
   private async getCurrentSnapshot(
     collectiviteId: number,
     referentielId: ReferentielId
-  ): Promise<Result<ScoreSnapshot, ExportScoreComparisonError>> {
+  ): Promise<Result<ExportSnapshot, ExportScoreComparisonError>> {
     const result = await this.snapshotsService.computeAndUpsert({
       collectiviteId,
       referentielId,
@@ -684,47 +710,6 @@ export class LoadScoreComparisonService {
     }
 
     return success({ snapshot1Ref, snapshot2Ref });
-  }
-
-  /**
-   * Agrège les scores en une liste d'actions triées par identifiant
-   */
-  private transformSnapshotsIntoRows(
-    snapshot1: ScoreSnapshot,
-    snapshot2: ScoreSnapshot | null,
-    excludeDesactive: boolean
-  ): ScoreRow[] {
-    const snapshot1Scores = snapshot1.scoresPayload.scores;
-    const snapshot2Scores = snapshot2?.scoresPayload.scores;
-    const s1Rows = flatMapActionsEnfants(snapshot1Scores);
-    const s2Rows = snapshot2Scores
-      ? flatMapActionsEnfants(snapshot2Scores)
-      : null;
-    const rows = s1Rows.map((score1) => {
-      const { actionId, actionType } = score1;
-      const score2 =
-        s2Rows?.find((score2) => {
-          return score2.actionId === actionId;
-        }) || null;
-      return {
-        actionId,
-        actionType,
-        score1,
-        score2,
-      };
-    });
-
-    const filteredRows = excludeDesactive
-      ? rows.filter((r) => r.score1?.score?.desactive !== true)
-      : rows;
-
-    // tri les lignes par actionId (pour éviter d'avoir 1, 10, 2)
-    return filteredRows.sort((a, b) => {
-      return a.actionId.localeCompare(b.actionId, undefined, {
-        numeric: true,
-        sensitivity: 'base',
-      });
-    });
   }
 
   private async getFichesActionLiees(
@@ -854,8 +839,8 @@ export class LoadScoreComparisonService {
 
   private getScoreHeaderLabels(
     mode: ExportMode,
-    snapshot1: ScoreSnapshot,
-    snapshot2: ScoreSnapshot | null
+    snapshot1: ExportSnapshot,
+    snapshot2: ExportSnapshot | null
   ): { snapshot1Label: string; snapshot2Label: string } {
     let snapshot1Label: string = snapshot1.nom;
 
@@ -900,7 +885,7 @@ export class LoadScoreComparisonService {
   // Génère le nom du fichier exporté
   private getExportFileName(
     mode: ExportMode,
-    snapshot1: ScoreSnapshot,
+    snapshot1: ExportSnapshot,
     collectiviteName: string | null,
     referentielId: ReferentielId,
     exportFormat: 'excel' | 'csv'
@@ -925,4 +910,50 @@ export class LoadScoreComparisonService {
       `Export_comparaison_${referentielId?.toUpperCase()}_${collectiviteName}_${exportedAt}${extension}`
     );
   }
+}
+
+export function buildScoreRows(
+  snapshot1: ExportSnapshot,
+  snapshot2: ExportSnapshot | null,
+  excludeDesactive: boolean
+): ScoreRow[] {
+  const rows = new Map<ActionId, ScoreRow>();
+  const partialFirst =
+    snapshot1.jalon === SnapshotJalonEnum.AUDIT_EXTERNE_PARTIEL;
+  const partialSecond =
+    snapshot2?.jalon === SnapshotJalonEnum.AUDIT_EXTERNE_PARTIEL;
+  for (const score1 of flatMapActionsEnfants(snapshot1.scoresPayload.scores)) {
+    const { actionId, actionType } = score1;
+    rows.set(actionId, { actionId, actionType, score1, score2: null });
+  }
+
+  if (snapshot2) {
+    for (const score2 of flatMapActionsEnfants(
+      snapshot2.scoresPayload.scores
+    )) {
+      const { actionId, actionType } = score2;
+      const row = rows.get(actionId);
+      if (row) {
+        row.score2 = score2;
+      } else if (partialFirst || partialSecond) {
+        // En comparaison avec un import, conserver les lignes présentes d'un seul côté.
+        rows.set(actionId, { actionId, actionType, score1: null, score2 });
+      }
+    }
+  }
+
+  return [...rows.values()]
+    .filter(
+      ({ score1, score2 }) =>
+        !excludeDesactive ||
+        (partialFirst && score1 !== null) ||
+        (partialSecond && score2 !== null) ||
+        !(partialFirst ? score2 : score1)?.score.desactive
+    )
+    .sort((a, b) =>
+      a.actionId.localeCompare(b.actionId, undefined, {
+        numeric: true,
+        sensitivity: 'base',
+      })
+    );
 }

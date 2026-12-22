@@ -3,6 +3,7 @@ import {
   getIdentifiantFromActionId,
   getLevelFromActionId,
   ReferentielId,
+  SnapshotJalonEnum,
 } from '@tet/domain/referentiels';
 import { toMerged } from 'es-toolkit';
 import { Row, Worksheet } from 'exceljs';
@@ -16,13 +17,8 @@ import {
 
 // ajoute le tableau des scores à la feuille de calcul
 export function buildRows(data: ScoreComparisonData, worksheet: Worksheet) {
-  const {
-    auditeurs,
-    collectiviteName,
-    exportMode,
-    referentielId,
-    scoreRows,
-  } = data;
+  const { auditeurs, collectiviteName, exportMode, referentielId, scoreRows } =
+    data;
 
   // génère la configuration des colonnes
   const columns = buildColumns(exportMode, referentielId);
@@ -57,7 +53,7 @@ export function buildRows(data: ScoreComparisonData, worksheet: Worksheet) {
     rowIndex++;
 
     // fixe les styles pour la ligne
-    if (scoreRow.score1.actionType === ActionTypeEnum.REFERENTIEL) {
+    if (scoreRow.actionType === ActionTypeEnum.REFERENTIEL) {
       // fixe le style de la ligne "Total" en haut du tableau
       Utils.setCellsStyle(worksheet, rowIndex, 1, columns.length, {
         font: Utils.BOLD,
@@ -68,17 +64,25 @@ export function buildRows(data: ScoreComparisonData, worksheet: Worksheet) {
       setRowStyles(
         row,
         scoreRow.actionId,
-        scoreRow.score1.identifiant,
+        scoreRow.score1?.identifiant ?? scoreRow.score2?.identifiant ?? '',
         referentielId
       );
     }
 
     // rempli chaque cellule avec sa valeur et le formatage/style approprié
-    columns.forEach(({ cellProps, getValue }, colIndex) => {
+    columns.forEach(({ key, cellProps, getValue }, colIndex) => {
       const cell = worksheet.getCell(rowIndex, colIndex + 1);
       cell.value = getValue({ data, scoreRow, scoreRowIndex, rowIndex });
       if (cellProps?.format === 'percent') {
         Utils.setCellNumFormat(cell, Utils.FORMAT_PERCENT);
+        if (
+          (key === 'Fait1' &&
+            data.snapshot1.jalon === SnapshotJalonEnum.AUDIT_EXTERNE_PARTIEL) ||
+          (key === 'Fait2' &&
+            data.snapshot2?.jalon === SnapshotJalonEnum.AUDIT_EXTERNE_PARTIEL)
+        ) {
+          cell.numFmt = '0.00%';
+        }
       } else if (cellProps?.format === 'number') {
         Utils.setCellNumFormat(cell);
       }

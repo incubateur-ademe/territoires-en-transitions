@@ -5,6 +5,7 @@ import {
 import z from 'zod';
 
 export const LIST_DEFAULT_JALONS = [
+  SnapshotJalonEnum.AUDIT_EXTERNE_PARTIEL,
   SnapshotJalonEnum.PRE_AUDIT,
   SnapshotJalonEnum.POST_AUDIT,
   SnapshotJalonEnum.PRE_SWITCH_TE,
