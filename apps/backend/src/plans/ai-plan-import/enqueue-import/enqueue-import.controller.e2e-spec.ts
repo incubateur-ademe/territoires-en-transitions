@@ -658,12 +658,13 @@ describe(
       );
       uploadBuffer = vi
         .spyOn(app.get(StoreDocumentService), 'uploadBuffer')
-        .mockImplementation(async () =>
+        .mockImplementation(async (collectiviteId, file, confidentiel) =>
           success(
             await seedTestDocument({
               databaseService: db,
-              collectiviteId: fixture.collectivite.id,
-              filename: 'convention.docx',
+              collectiviteId,
+              filename: file.originalname,
+              confidentiel,
               withStorageObject: false,
             })
           )
