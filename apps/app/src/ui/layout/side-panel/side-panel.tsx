@@ -1,3 +1,4 @@
+import { RiArrowRightDoubleLine } from '@remixicon/react';
 import {
   useRequestSidePanelClose,
   useSidePanel,
@@ -23,7 +24,7 @@ const CloseButton = ({ onClick }: { onClick: () => void }): JSX.Element => (
     title={uiLabels.fermer}
   >
     <Icon
-      icon="arrow-right-double-line"
+      icon={<RiArrowRightDoubleLine />}
       size="xs"
       className="relative text-primary-8"
     />

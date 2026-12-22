@@ -1,3 +1,4 @@
+import { RiFileCopyLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import {
   membreFonctionToLabel,
@@ -108,11 +109,13 @@ const ContactsModal = ({
                 >
                   {contact.email}{' '}
                   <Tooltip
-                    label={displayCopyMsg ? appLabels.copie : appLabels.copierEmail}
+                    label={
+                      displayCopyMsg ? appLabels.copie : appLabels.copierEmail
+                    }
                     openingDelay={0}
                   >
                     <Icon
-                      icon="file-copy-line"
+                      icon={<RiFileCopyLine />}
                       size="md"
                       className="cursor-pointer text-primary-7 hover:text-primary-9 transition-colors ml-1"
                       onClick={() => {

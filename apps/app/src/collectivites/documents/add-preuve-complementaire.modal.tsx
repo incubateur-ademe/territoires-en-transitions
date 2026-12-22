@@ -1,3 +1,4 @@
+import { RiFileAddFill } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { ActionIdentity } from '@/app/referentiels/actions/use-list-actions';
 import { useCurrentCollectivite } from '@tet/api/collectivites';
@@ -67,7 +68,7 @@ export const AddPreuveComplementaireModal = (
         title={appLabels.ajouterDocumentComplementaire}
         aria-label={appLabels.ajouterDocumentComplementaire}
         size="xs"
-        icon="file-add-fill"
+        icon={<RiFileAddFill />}
         onClick={() => setOpened(true)}
         className="w-12 flex items-center justify-center"
       />

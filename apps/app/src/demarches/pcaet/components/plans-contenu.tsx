@@ -1,5 +1,6 @@
 'use client';
 
+import { RiFileTextLine } from '@remixicon/react';
 import { makeCollectivitePlanActionUrl } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
 import PictoAction from '@/app/ui/pictogrammes/PictoAction';
@@ -39,7 +40,7 @@ const FicheList = ({ fiches }: { fiches: Fiche[] }) =>
           className="flex items-start gap-2 text-sm text-grey-9"
         >
           <Icon
-            icon="file-text-line"
+            icon={<RiFileTextLine />}
             size="sm"
             className="mt-0.5 shrink-0 text-primary-7"
           />

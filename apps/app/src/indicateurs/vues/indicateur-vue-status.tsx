@@ -1,3 +1,4 @@
+import { RiCheckLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Icon, InfoTooltip } from '@tet/ui';
 
@@ -18,7 +19,9 @@ export function IndicateurVueStatus({ hasUnsavedChanges }: Props) {
         label: appLabels.indicateurVueUnsaved,
       }
     : {
-        icon: <Icon icon="check-line" size="sm" className="text-success" />,
+        icon: (
+          <Icon icon={<RiCheckLine />} size="sm" className="text-success" />
+        ),
         label: appLabels.indicateurVueSaved,
       };
 

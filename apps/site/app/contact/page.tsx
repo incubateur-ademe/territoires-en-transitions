@@ -1,5 +1,6 @@
 'use server';
 
+import { RiPhoneFill } from '@remixicon/react';
 import NoResult from '@/site/components/info/NoResult';
 import Section from '@/site/components/sections/Section';
 import { StrapiImage } from '@/site/components/strapiImage/strapi-image';
@@ -47,7 +48,7 @@ const Contact = async () => {
         <Alert
           title={`Tél. : ${data.telephone}`}
           description={data.horaires}
-          customIcon="phone-fill"
+          customIcon={<RiPhoneFill />}
         />
       )}
 

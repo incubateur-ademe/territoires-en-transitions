@@ -1,5 +1,6 @@
 'use client';
 
+import { RiCloseLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { useUpdateUserPreferences } from '@/app/users/use-user-preferences';
 import { Button, Event, useEventTracker } from '@tet/ui';
@@ -54,7 +55,7 @@ export const LinkOidcIdentityBanner = () => {
       <Button
         size="sm"
         variant="outlined"
-        icon="close-line"
+        icon={<RiCloseLine />}
         title={appLabels.fermer}
         aria-label={appLabels.fermer}
         dataTest="oidc.banner.fermer"

@@ -1,12 +1,27 @@
-import { forwardRef, HTMLAttributes, JSX, Ref } from 'react';
+import {
+  cloneElement,
+  forwardRef,
+  HTMLAttributes,
+  JSX,
+  ReactElement,
+  Ref,
+} from 'react';
 import { cn } from '../../utils/cn';
 
 export type IconSize = '2xs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
+/** `icon={<RiLeafLine />}` (https://remixicon.com/), ou un rendu personnalisé */
 export type IconValue =
-  | JSX.Element
-  | ((className: string) => JSX.Element)
-  | string;
+  | ReactElement<{ className?: string; width?: string; height?: string }>
+  | ((className: string) => JSX.Element);
+
+/**
+ * Place un SVG Remix (1em) comme l'était le glyphe de la police remixicon :
+ * chasse de 1.0417em et bas du glyphe 0.15em sous la ligne de base, arrondi
+ * au pixel comme le navigateur arrondit la descente d'une police.
+ */
+export const remixGlyphClassName =
+  'inline-block align-[calc(-1*round(0.15em,1px))] mx-[calc(1em/48)]';
 
 type IconProps = {
   icon: IconValue;
@@ -36,44 +51,38 @@ export const Icon = forwardRef(
       'h-8 w-8': size === '2xl',
     };
 
-    // On utilise les icônes Remix lorsqu'on passe une string.
-    // Remix utilise la font-size pour définir la taille de l'icône,
-    // il faut donc fournir une font-size en rem.
-    // https://remixicon.com/
-    if (typeof icon === 'string') {
-      return (
-        <span
-          {...props}
-          ref={ref}
-          className={cn(
-            `ri-${icon}`,
-            'font-normal text-center',
-            sizeClassnames,
-            {
-              // 12px
-              'text-[0.75rem] leading-[0.75rem]': size === '2xs',
-              // 14px
-              'text-[0.875rem] leading-[0.875rem]': size === 'xs',
-              // 16px
-              'text-[1rem] leading-[1rem]': size === 'sm',
-              // 20px
-              'text-[1.25rem] leading-[1.25rem]': size === 'md',
-              // 24px
-              'text-[1.5rem] leading-[1.5rem]': size === 'lg',
-              //28px
-              'text-[1.75rem] leading-[1.75rem]': size === 'xl',
-              //32px
-              'text-[2rem] leading-[2rem]': size === '2xl',
-            },
-            className
-          )}
-        />
-      );
-    }
     if (typeof icon === 'function') {
       return icon(cn(sizeClassnames, className));
     }
-    return icon;
+
+    // Le SVG mesure 1em : sa taille suit la font-size du span, comme le
+    // glyphe de la police remixicon qu'il remplace.
+    return (
+      <span
+        {...props}
+        ref={ref}
+        className={cn(
+          'font-normal text-center',
+          sizeClassnames,
+          {
+            'text-[0.75rem] leading-[0.75rem]': size === '2xs',
+            'text-[0.875rem] leading-[0.875rem]': size === 'xs',
+            'text-[1rem] leading-[1rem]': size === 'sm',
+            'text-[1.25rem] leading-[1.25rem]': size === 'md',
+            'text-[1.5rem] leading-[1.5rem]': size === 'lg',
+            'text-[1.75rem] leading-[1.75rem]': size === 'xl',
+            'text-[2rem] leading-[2rem]': size === '2xl',
+          },
+          className
+        )}
+      >
+        {cloneElement(icon, {
+          width: '1em',
+          height: '1em',
+          className: cn(remixGlyphClassName, icon.props.className),
+        })}
+      </span>
+    );
   }
 );
 Icon.displayName = 'Icon';

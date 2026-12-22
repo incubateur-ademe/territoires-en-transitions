@@ -1,3 +1,4 @@
+import { RiEqualizerLine, RiInformationLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { ButtonMenu, Tooltip } from '@tet/ui';
 import type { OpenState } from '@tet/ui/utils/types';
@@ -21,7 +22,7 @@ export function IndicateursListFiltersMenu({
     <ButtonMenu
       size="sm"
       variant="outlined"
-      icon="equalizer-line"
+      icon={<RiEqualizerLine />}
       title={
         hasUnsavedChanges ? appLabels.indicateurVueUnsavedTooltip : undefined
       }
@@ -30,7 +31,7 @@ export function IndicateursListFiltersMenu({
           ? {
               variant: 'warning',
               size: 'xs',
-              icon: 'information-line',
+              icon: <RiInformationLine />,
               classname: 'border-0 shadow-none',
             }
           : undefined

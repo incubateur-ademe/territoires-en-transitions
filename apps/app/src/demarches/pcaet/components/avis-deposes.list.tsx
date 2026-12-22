@@ -1,5 +1,6 @@
 'use client';
 
+import { RiDownloadLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import {
   useDownloadAvisPieces,
@@ -134,7 +135,7 @@ const TelechargerAvisButton = ({
     <Button
       variant="outlined"
       size="xs"
-      icon="download-line"
+      icon={<RiDownloadLine />}
       className="shrink-0"
       disabled={archiveDownload.status === 'downloading'}
       dataTest={`demarches.pcaet.avis-telecharger-${auTitreDe}`}

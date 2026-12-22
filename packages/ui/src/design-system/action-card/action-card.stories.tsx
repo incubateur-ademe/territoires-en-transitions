@@ -1,3 +1,4 @@
+import { RiDeleteBinLine, RiEditLine } from '@remixicon/react';
 import { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { fn } from 'storybook/test';
 import { Badge } from '../Badge';
@@ -39,9 +40,14 @@ export const WithHoverActions: Story = {
     ...Default.args,
     hoverActions: (
       <>
-        <Button icon="edit-line" variant="grey" size="xs" title="Modifier" />
         <Button
-          icon="delete-bin-line"
+          icon={<RiEditLine />}
+          variant="grey"
+          size="xs"
+          title="Modifier"
+        />
+        <Button
+          icon={<RiDeleteBinLine />}
           variant="grey"
           size="xs"
           title="Supprimer"

@@ -1,3 +1,4 @@
+import { RiZoomInLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import DownloadCanvasButton from '@/app/ui/buttons/DownloadCanvasButton';
 import { Button, Modal } from '@tet/ui';
@@ -220,7 +221,7 @@ const ChartCard = ({
             )}
           >
             <Button
-              icon="zoom-in-line"
+              icon={<RiZoomInLine />}
               size="xs"
               variant="outlined"
               onClick={() => {

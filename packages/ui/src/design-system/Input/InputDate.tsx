@@ -1,3 +1,4 @@
+import { RiCalendar2Line } from '@remixicon/react';
 import classNames from 'classnames';
 import { forwardRef, useRef } from 'react';
 import { InputBase, InputBaseProps } from './InputBase';
@@ -35,7 +36,7 @@ export const InputDate = forwardRef<HTMLInputElement, InputDateProps>(
         icon={{
           buttonProps: {
             type: 'button',
-            icon: 'calendar-2-line',
+            icon: <RiCalendar2Line />,
             onClick: () => {
               innerRef.current?.showPicker();
             },

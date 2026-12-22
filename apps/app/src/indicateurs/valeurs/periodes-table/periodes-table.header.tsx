@@ -1,3 +1,4 @@
+import { RiDeleteBin6Line, RiLockFill } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import {
   IndicateurPeriodes,
@@ -56,13 +57,13 @@ export const PeriodesTableHeader = ({
                   aria-label={appLabels.resultatModePrive}
                   tabIndex={0}
                 >
-                  <Icon icon="lock-fill" size="sm" />
+                  <Icon icon={<RiLockFill />} size="sm" />
                 </span>
               </Tooltip>
             )}
             {onDelete && deletablePeriodeKeys.has(key) && !readonly && (
               <Button
-                icon="delete-bin-6-line"
+                icon={<RiDeleteBin6Line />}
                 size="xs"
                 variant="white"
                 className="!bg-transparent !border-transparent"

@@ -1,5 +1,10 @@
 'use client';
 
+import {
+  RiArrowDownSLine,
+  RiArrowUpSLine,
+  RiLoader4Line,
+} from '@remixicon/react';
 import { makeCollectivitePlanActionUrl } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
 import PictoAction from '@/app/ui/pictogrammes/PictoAction';
@@ -70,7 +75,7 @@ export const AvancementParAxeBloc = ({
     >
       {axes === undefined ? (
         <div className="flex justify-center p-12">
-          <Icon icon="loader-4-line" className="animate-spin text-grey-6" />
+          <Icon icon={<RiLoader4Line />} className="animate-spin text-grey-6" />
         </div>
       ) : axes.length === 0 ? (
         <EmptyCard
@@ -107,7 +112,7 @@ export const AvancementParAxeBloc = ({
               variant="unstyled"
               size="sm"
               className="flex items-center gap-1 self-start mt-3 text-sm text-primary-9"
-              icon={isAllVisible ? 'arrow-up-s-line' : 'arrow-down-s-line'}
+              icon={isAllVisible ? <RiArrowUpSLine /> : <RiArrowDownSLine />}
               iconPosition="right"
               onClick={() => setIsAllVisible((visible) => !visible)}
               dataTest="plans.suivi.avancement-par-axe.voir-plus"

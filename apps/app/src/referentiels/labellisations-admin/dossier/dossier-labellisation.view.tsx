@@ -1,5 +1,15 @@
 'use client';
 
+import {
+  RiBook2Line,
+  RiCalendarCheckLine,
+  RiCalendarEventLine,
+  RiDownloadLine,
+  RiFileTextLine,
+  RiFlagLine,
+  RiShieldCheckLine,
+  RiUserLine,
+} from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { useSidePanel } from '@/app/ui/layout/side-panel/side-panel.context';
 import { DetailedAction } from '@/app/ui/detailed-action/detailed-action.layout';
@@ -80,7 +90,7 @@ export const DossierLabellisationView = ({ auditId }: { auditId: number }) => {
       <MetadataLine className="flex-col items-start">
         <MetadataItem
           hideSeparator
-          icon="book-2-line"
+          icon={<RiBook2Line />}
           label={appLabels.labellisationsAdminReferentiel}
           value={
             <ReferentielBadge referentielId={dossier.referentielId} size="md" />
@@ -88,7 +98,7 @@ export const DossierLabellisationView = ({ auditId }: { auditId: number }) => {
         />
         <MetadataItem
           hideSeparator
-          icon="flag-line"
+          icon={<RiFlagLine />}
           label={appLabels.labellisationsAdminColonneStatut}
           value={
             <Badge
@@ -101,14 +111,14 @@ export const DossierLabellisationView = ({ auditId }: { auditId: number }) => {
         />
         <MetadataItem
           hideSeparator
-          icon="calendar-event-line"
+          icon={<RiCalendarEventLine />}
           label={appLabels.labellisationsAdminEnvoyeeLe}
           value={formatDate(dossier.envoyeeLe)}
           emptyLabel={appLabels.labellisationsAdminNonRenseigne}
         />
         <MetadataItem
           hideSeparator
-          icon="user-line"
+          icon={<RiUserLine />}
           label={appLabels.labellisationsAdminDemandeur}
           value={
             dossier.demandeur
@@ -120,7 +130,7 @@ export const DossierLabellisationView = ({ auditId }: { auditId: number }) => {
         {dossier.auditAttribueLe && (
           <MetadataItem
             hideSeparator
-            icon="calendar-check-line"
+            icon={<RiCalendarCheckLine />}
             label={appLabels.labellisationsAdminAuditAttribueLe}
             value={formatDate(dossier.auditAttribueLe)}
           />
@@ -173,13 +183,13 @@ const AVerifierSection = ({
                 <li key={fichierId}>
                   <DetailedAction.Item
                     small
-                    icon="file-text-line"
+                    icon={<RiFileTextLine />}
                     label={appLabels.labellisationsAdminActeEngagement}
                   >
                     <Button
                       variant="underlined"
                       size="xs"
-                      icon="download-line"
+                      icon={<RiDownloadLine />}
                       onClick={() =>
                         downloadActeEngagement({
                           auditId: dossier.auditId,
@@ -195,7 +205,7 @@ const AVerifierSection = ({
             )
           ))}
         <li>
-          <DetailedAction.Item small icon="shield-check-line">
+          <DetailedAction.Item small icon={<RiShieldCheckLine />}>
             {dossier.isCotActif
               ? appLabels.labellisationsAdminRienAVerifierCot
               : appLabels.labellisationsAdminCollectiviteHorsCot}

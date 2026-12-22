@@ -1,3 +1,8 @@
+import {
+  RiArrowDownSLine,
+  RiArrowRightLine,
+  RiInformationFill,
+} from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import classNames from 'classnames';
 import { format } from 'date-fns';
@@ -10,7 +15,7 @@ import {
   getReferentielIdFromActionId,
   HistoriqueItem,
 } from '@tet/domain/referentiels';
-import { Badge, Button, Icon, Spacer } from '@tet/ui';
+import { Badge, Button, Icon, IconValue, Spacer } from '@tet/ui';
 import { capitalize } from '@tet/ui/labels/plural';
 
 type Props = {
@@ -20,14 +25,14 @@ type Props = {
     titre: string;
     description: string;
   }[];
-  icon?: string;
+  icon?: IconValue;
   detail?: JSX.Element;
   pageLink?: string;
 };
 
 const Modification = ({
   historique,
-  icon = 'information-fill',
+  icon = <RiInformationFill />,
   nom,
   descriptions,
   detail,
@@ -96,7 +101,7 @@ const Modification = ({
 
           {!!pageLinkWithPanel && (
             <Button
-              icon="arrow-right-line"
+              icon={<RiArrowRightLine />}
               size="xs"
               iconPosition="right"
               variant="underlined"
@@ -145,7 +150,7 @@ const Modification = ({
                 </div>
                 <Icon
                   size="lg"
-                  icon="arrow-down-s-line"
+                  icon={<RiArrowDownSLine />}
                   className={classNames('ml-auto duration-100', {
                     'rotate-180': isDetailsOpen,
                   })}

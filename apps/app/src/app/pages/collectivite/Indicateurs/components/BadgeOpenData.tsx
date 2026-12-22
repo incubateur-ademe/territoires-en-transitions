@@ -1,3 +1,4 @@
+import { RiDatabase2Line } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Badge, InlineLink, Tooltip } from '@tet/ui';
 
@@ -21,7 +22,7 @@ const BadgeOpenData = () => {
     >
       <div>
         <Badge
-          icon="database-2-line"
+          icon={<RiDatabase2Line />}
           iconPosition="left"
           title="Open Data"
           variant="standard"

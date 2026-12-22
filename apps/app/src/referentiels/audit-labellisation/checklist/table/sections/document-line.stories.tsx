@@ -1,3 +1,4 @@
+import { RiDeleteBinLine, RiDownloadLine } from '@remixicon/react';
 import { Button } from '@tet/ui';
 import { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { fn } from 'storybook/test';
@@ -10,9 +11,14 @@ export default {
     isMissing: false,
     children: (
       <>
-        <Button icon="download-line" variant="grey" size="xs" onClick={fn()} />
         <Button
-          icon="delete-bin-line"
+          icon={<RiDownloadLine />}
+          variant="grey"
+          size="xs"
+          onClick={fn()}
+        />
+        <Button
+          icon={<RiDeleteBinLine />}
           variant="grey"
           size="xs"
           onClick={fn()}

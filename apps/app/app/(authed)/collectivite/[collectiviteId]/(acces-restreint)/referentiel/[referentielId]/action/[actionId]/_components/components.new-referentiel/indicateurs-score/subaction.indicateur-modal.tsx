@@ -1,3 +1,8 @@
+import {
+  RiFilterLine,
+  RiInformationLine,
+  RiLineChartLine,
+} from '@remixicon/react';
 import { getIndicateurGroup } from '@/app/app/pages/collectivite/Indicateurs/lists/IndicateurCard/utils';
 import { makeCollectiviteIndicateursUrl } from '@/app/app/paths';
 import { useGetIndicateur } from '@/app/indicateurs/indicateurs/use-get-indicateur';
@@ -70,7 +75,7 @@ export const SubactionIndicateurModal = ({
           {canEditReferentiel ? (
             <Tab
               label={capitalize(appLabels.indicateurResultat({ plural: true }))}
-              icon="line-chart-line"
+              icon={<RiLineChartLine />}
             >
               <SubactionIndicateurModalResultats
                 action={action}
@@ -83,7 +88,7 @@ export const SubactionIndicateurModal = ({
           ) : undefined}
           <Tab
             label={capitalize(appLabels.description())}
-            icon="information-line"
+            icon={<RiInformationLine />}
           >
             <Markdown
               className="mb-2 [&>*]:mb-2 [&>*]:text-sm [&>*]:text-primary-9"
@@ -95,7 +100,7 @@ export const SubactionIndicateurModal = ({
               openLinksInNewTab
             />
           </Tab>
-          <Tab label={appLabels.methodeCalcul} icon="filter-line">
+          <Tab label={appLabels.methodeCalcul} icon={<RiFilterLine />}>
             <Markdown
               className="mb-2 [&>*]:mb-2 [&>*]:text-sm [&>*]:text-primary-9"
               content={

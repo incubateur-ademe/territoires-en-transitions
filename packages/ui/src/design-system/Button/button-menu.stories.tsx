@@ -1,3 +1,13 @@
+import {
+  RiBookLine,
+  RiBugLine,
+  RiDownloadLine,
+  RiEditLine,
+  RiInformationLine,
+  RiMenu2Line,
+  RiSeedlingLine,
+  RiShapesLine,
+} from '@remixicon/react';
 import { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { ComponentProps, useState } from 'react';
 import { expect, fn, waitFor, within } from 'storybook/test';
@@ -10,38 +20,38 @@ import { ButtonMenu, MenuSeparator } from './button-menu';
 
 const actions = [
   {
-    icon: 'edit-line',
+    icon: <RiEditLine />,
     label: "Éditer l'action",
     onClick: () => {
       console.log('Action 1');
     },
   },
   {
-    icon: 'download-line',
+    icon: <RiDownloadLine />,
     label: 'Télécharger le document',
     onClick: () => {
       console.log('Action 2');
     },
   },
   {
-    icon: 'seedling-line',
+    icon: <RiSeedlingLine />,
     label: 'Planter un arbre dans la forêt',
     onClick: () => console.log('Planter un arbre'),
     disabled: true,
   },
   {
-    icon: 'shapes-line',
+    icon: <RiShapesLine />,
     label: 'Créer un module',
     onClick: () => console.log('Créer un module'),
   },
   {
-    icon: 'bug-line',
+    icon: <RiBugLine />,
     label: 'Signaler un bug',
     href: '/',
     onClick: () => console.log('Signaler un bug'),
   },
   {
-    icon: 'book-line',
+    icon: <RiBookLine />,
     label: 'Consulter la documentation',
     href: 'https://aide.territoiresentransitions.fr/fr/',
     onClick: () => console.log('Consulter la documentation'),
@@ -52,7 +62,7 @@ const actions = [
 const meta: Meta<typeof ButtonMenu> = {
   component: ButtonMenu,
   args: {
-    icon: 'menu-2-line',
+    icon: <RiMenu2Line />,
     variant: 'grey',
     size: 'sm',
     menu: { actions },
@@ -81,7 +91,11 @@ export const WithCustomContentAndActions: Story = {
       ),
       endContent: (
         <div className="flex gap-1 px-2 text-grey-8 text-xs">
-          <Icon icon="information-line" size="xs" className="text-[0.75rem]" />
+          <Icon
+            icon={<RiInformationLine />}
+            size="xs"
+            className="text-[0.75rem]"
+          />
           <span>Informations supplémentaires pour donner plus de contexte</span>
         </div>
       ),

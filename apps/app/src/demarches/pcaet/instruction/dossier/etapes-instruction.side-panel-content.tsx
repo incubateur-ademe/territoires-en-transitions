@@ -1,5 +1,6 @@
 'use client';
 
+import { RiEditBoxLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import type { PcaetInstructionPartie } from '@tet/domain/demarches';
 import { Alert, cn } from '@tet/ui';
@@ -49,7 +50,7 @@ export const EtapesInstructionSidePanelContent = ({
       <div data-test="demarches.pcaet.instruction.en-elaboration">
         <Alert
           state="info"
-          customIcon="edit-box-line"
+          customIcon={<RiEditBoxLine />}
           title={appLabels.instructionDossierEnElaborationTitre}
           description={appLabels.instructionDossierEnElaborationDescription}
         />

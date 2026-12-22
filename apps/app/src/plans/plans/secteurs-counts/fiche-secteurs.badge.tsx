@@ -1,5 +1,6 @@
 'use client';
 
+import { RiErrorWarningLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Badge } from '@tet/ui';
 import { FicheSecteursAVerifier } from './data/use-list-plan-fiches-secteurs-a-verifier';
@@ -33,7 +34,7 @@ export const FicheSecteurARenseignerBadge = ({
         title={appLabels.planSecteurARenseignerPastille}
         variant="warning"
         size="sm"
-        icon="error-warning-line"
+        icon={<RiErrorWarningLine />}
         iconPosition="left"
       />
     </button>

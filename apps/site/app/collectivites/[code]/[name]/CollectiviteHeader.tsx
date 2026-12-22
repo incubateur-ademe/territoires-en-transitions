@@ -1,5 +1,6 @@
 'use client';
 
+import { RiExternalLinkLine } from '@remixicon/react';
 import { StrapiImage } from '@/site/components/strapiImage/strapi-image';
 import { StrapiMedia } from '@/site/src/strapi/types';
 import { getFormattedNumber } from '@tet/domain/utils';
@@ -121,7 +122,7 @@ const CollectiviteHeader = ({
               >
                 <span className="inline-block">{nom}</span>
                 <Icon
-                  icon="external-link-line"
+                  icon={<RiExternalLinkLine />}
                   size="2xl"
                   className="inline-block mb-1.5"
                 />

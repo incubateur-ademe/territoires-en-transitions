@@ -1,3 +1,5 @@
+import { RiErrorWarningFill } from '@remixicon/react';
+import { queryRemixIcon } from '@/app/utils/test/query-remix-icon';
 import { appLabels } from '@/app/labels/catalog';
 import { toLegacyDocumentHash } from '@tet/domain/collectivites';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -445,7 +447,7 @@ describe('DocumentCard', () => {
       <DocumentCard document={preuveReglementaireFichierManquant} />
     );
 
-    expect(container.querySelector('.ri-error-warning-fill')).toBeTruthy();
+    expect(queryRemixIcon(container, RiErrorWarningFill)).toBeTruthy();
     expect(container.innerHTML).toMatchSnapshot();
   });
 

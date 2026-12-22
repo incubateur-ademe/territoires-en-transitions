@@ -1,5 +1,6 @@
 'use client';
 
+import { RiAddLine, RiAlertFill, RiInformationFill } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Button, cn, Field, FieldMessage, Icon, Tooltip } from '@tet/ui';
 import { type ReactNode, useEffect, useRef } from 'react';
@@ -32,7 +33,7 @@ const StatusIndicator = ({
 const IncompleteIndicator = ({ label }: { label: string }) => (
   <StatusIndicator label={label}>
     <Icon
-      icon="information-fill"
+      icon={<RiInformationFill />}
       size="sm"
       className="text-info-1"
       aria-hidden
@@ -42,7 +43,12 @@ const IncompleteIndicator = ({ label }: { label: string }) => (
 
 const WarningIndicator = ({ label }: { label: string }) => (
   <StatusIndicator label={label}>
-    <Icon icon="alert-fill" size="sm" className="text-warning-1" aria-hidden />
+    <Icon
+      icon={<RiAlertFill />}
+      size="sm"
+      className="text-warning-1"
+      aria-hidden
+    />
   </StatusIndicator>
 );
 
@@ -142,7 +148,7 @@ export const IndicateurValeurSlot = ({
         >
           {value === null ? (
             <IndicateurValeurContent type={type} className="gap-1 text-base">
-              {incompleteIndicator ?? <Icon icon="add-line" size="xs" />}
+              {incompleteIndicator ?? <Icon icon={<RiAddLine />} size="xs" />}
               <span className="sr-only">
                 {type === 'resultat'
                   ? appLabels.indicateurAjouterResultat

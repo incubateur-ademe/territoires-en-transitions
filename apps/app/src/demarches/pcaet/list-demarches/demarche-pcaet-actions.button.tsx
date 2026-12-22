@@ -1,5 +1,11 @@
 'use client';
 
+import {
+  RiArrowLeftRightLine,
+  RiChatCheckLine,
+  RiDeleteBinLine,
+  RiThumbUpLine,
+} from '@remixicon/react';
 import { makeCollectiviteDemarchePcaetRootUrl } from '@/app/app/paths';
 import { PublierDepotFinalModal } from '@/app/demarches/components/publier-depot-final.modal';
 import { useDemarchePcaetTransitionOptions } from '@/app/demarches/pcaet/data/use-transition-options';
@@ -103,12 +109,12 @@ export const DemarchePcaetActionsButton = ({
       ? [
           {
             label: appLabels.demarcheDemoSimulerAvis,
-            icon: 'chat-check-line',
+            icon: <RiChatCheckLine />,
             onClick: () => simulerAvis.mutate(ids),
           },
           {
             label: appLabels.demarcheDemoReputerFavorable,
-            icon: 'thumb-up-line',
+            icon: <RiThumbUpLine />,
             onClick: () => reputerFavorable.mutate(ids),
           },
         ]
@@ -121,7 +127,7 @@ export const DemarchePcaetActionsButton = ({
         (correction) => demarche.transitions[correction].reachable
       ).map((correction) => ({
         label: CORRECTIONS_STATUT[correction].label,
-        icon: 'arrow-left-right-line',
+        icon: <RiArrowLeftRightLine />,
         onClick: () => setCorrectionStatut(correction),
       }))
     : [];
@@ -140,7 +146,7 @@ export const DemarchePcaetActionsButton = ({
       ? [
           {
             label: appLabels.demarcheActionSupprimer,
-            icon: 'delete-bin-line',
+            icon: <RiDeleteBinLine />,
             onClick: () => {
               track(Event.demarches.pcaet.listeAction, {
                 action: 'supprimer',

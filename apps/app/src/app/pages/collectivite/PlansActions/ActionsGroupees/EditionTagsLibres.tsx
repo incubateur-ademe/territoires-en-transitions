@@ -1,3 +1,4 @@
+import { RiBookmarkLine } from '@remixicon/react';
 import { LibreTagDropdown } from '@/app/collectivites/tags/libre-tag.dropdown';
 import { BulkEditRequest } from '@/app/plans/fiches/list-all-fiches/data/use-bulk-fiches-edit';
 import { Tag } from '@tet/domain/collectivites';
@@ -53,7 +54,7 @@ const EditionTagsLibres = ({ onUpdate }: EditionTagsLibresProps) => {
   return (
     <>
       <Button
-        icon="bookmark-line"
+        icon={<RiBookmarkLine />}
         size="xs"
         variant="outlined"
         onClick={() => setIsModalOpen(true)}

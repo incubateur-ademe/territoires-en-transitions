@@ -1,3 +1,4 @@
+import { RiStarSFill } from '@remixicon/react';
 import { DeleteSnapshotButton } from '@/app/referentiels/comparisons/deleteSnapshot/delete-snapshot.button';
 import { UpdateSnapshotNameButton } from '@/app/referentiels/comparisons/updateSnapshotName/update-snapshot-name.button';
 import { RouterOutput } from '@tet/api';
@@ -56,7 +57,11 @@ export function EvolutionsSnapshotsDropdown<T extends SnapshotOption>({
     return (
       <div className="flex items-center justify-between w-full">
         {isNonEditable && (
-          <Icon icon="star-s-fill" size="sm" className="text-red-500 mr-2" />
+          <Icon
+            icon={<RiStarSFill />}
+            size="sm"
+            className="text-red-500 mr-2"
+          />
         )}
         <span className={`mr-8 ${isActive ? 'text-primary-7' : 'text-grey-8'}`}>
           {option.label}

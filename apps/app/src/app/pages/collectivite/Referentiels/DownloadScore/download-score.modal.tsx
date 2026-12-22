@@ -1,3 +1,4 @@
+import { RiInformationFill } from '@remixicon/react';
 import { useExportComparisonScores } from '@/app/referentiels/audits/AuditComparaison/useExportComparisonScore';
 import { DownloadSnapshotsDropdown } from '@/app/referentiels/comparisons/dropdowns/download-snapshots.dropdown';
 import { appLabels } from '@/app/labels/catalog';
@@ -46,7 +47,8 @@ export const DownloadScoreModal = ({
 
     return rawSnapshots.map((snap) => ({
       ...snap,
-      nom: snap.ref === 'score-courant' ? appLabels.etatDesLieuxActuel : snap.nom,
+      nom:
+        snap.ref === 'score-courant' ? appLabels.etatDesLieuxActuel : snap.nom,
     }));
   }, [rawSnapshots]);
 
@@ -136,7 +138,7 @@ export const DownloadScoreModal = ({
               />
 
               <div className="text-sm text-info-1 mt-4">
-                <Icon icon="information-fill" size="sm" className="mr-1" />
+                <Icon icon={<RiInformationFill />} size="sm" className="mr-1" />
                 {appLabels.deuxVersionsMemeFichierComparaison}
               </div>
             </fieldset>

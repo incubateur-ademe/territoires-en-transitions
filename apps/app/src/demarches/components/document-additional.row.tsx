@@ -1,5 +1,6 @@
 'use client';
 
+import { RiAddLine, RiDeleteBinLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { FileConstraints } from '@/app/collectivites/documents/upload/constants';
 import {
@@ -236,7 +237,7 @@ export const DemarcheDocumentAdditionalRow = ({
               menuDataTest={`demarches.pcaet.documents.additional.retirer.${id}`}
               menuActions={[
                 {
-                  icon: 'delete-bin-line',
+                  icon: <RiDeleteBinLine />,
                   label: appLabels.demarcheDocumentsAdditionalSupprimer,
                   // Retirer la ligne n'est pas la quitter : on referme le champ
                   // de nom, la pièce qui le portait n'existe plus.
@@ -271,7 +272,7 @@ export const DemarcheDocumentAdditionalAddRow = ({
     <Button
       variant="link"
       size="xs"
-      icon="add-line"
+      icon={<RiAddLine />}
       onClick={onCreate}
       data-test={`demarches.pcaet.documents.additional.ajouter.${etape}`}
     >

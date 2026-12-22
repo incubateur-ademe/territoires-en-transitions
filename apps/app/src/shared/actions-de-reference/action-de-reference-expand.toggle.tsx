@@ -1,3 +1,4 @@
+import { RiArrowDownSLine, RiArrowUpSLine } from '@remixicon/react';
 import { Button } from '@tet/ui';
 import { type JSX, useState } from 'react';
 
@@ -28,7 +29,7 @@ export const ActionDeReferenceExpandToggle = ({
   <Button
     variant="link"
     size="sm"
-    icon={isExpanded ? 'arrow-up-s-line' : 'arrow-down-s-line'}
+    icon={isExpanded ? <RiArrowUpSLine /> : <RiArrowDownSLine />}
     iconPosition="right"
     aria-expanded={isExpanded}
     onClick={onToggle}

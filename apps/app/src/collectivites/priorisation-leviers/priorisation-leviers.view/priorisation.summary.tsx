@@ -1,3 +1,4 @@
+import { RiBookmarkLine } from '@remixicon/react';
 import { makeCollectivitePreselectionUrl } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
 import { LevierId } from '@tet/domain/shared';
@@ -76,7 +77,7 @@ export const PriorisationSummary = ({
       >
         <Button
           size="sm"
-          icon="bookmark-line"
+          icon={<RiBookmarkLine />}
           className="mt-auto self-start"
           href={makeCollectivitePreselectionUrl({ collectiviteId })}
         >

@@ -1,5 +1,6 @@
 'use client';
 
+import { RiCheckboxCircleFill } from '@remixicon/react';
 import { MissingFileBadge } from '@/app/collectivites/documents/bibliotheque/missing-file.badge';
 import { Icon } from '@tet/ui';
 import { ReactElement } from 'react';
@@ -31,7 +32,7 @@ export const FichierDepose = ({
   return (
     <div className="flex items-center gap-2 text-grey-9 min-w-0">
       <Icon
-        icon="checkbox-circle-fill"
+        icon={<RiCheckboxCircleFill />}
         size="sm"
         className="text-success shrink-0"
       />

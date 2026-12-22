@@ -1,6 +1,6 @@
 import { appLabels } from '@/app/labels/catalog';
 import { DetailedAction } from '@/app/ui/detailed-action/detailed-action.layout';
-import { cn, InlineEditWrapper } from '@tet/ui';
+import { cn, IconValue, InlineEditWrapper } from '@tet/ui';
 
 const DisplayValue = ({ value }: { value?: string | React.ReactNode }) => {
   return typeof value === 'string' || !value ? (
@@ -23,7 +23,7 @@ export const InlineEditableItem = ({
   renderOnEdit,
 }: {
   small?: boolean;
-  icon?: string | React.ReactNode;
+  icon?: IconValue;
   label?: string | React.ReactNode;
   value?: string | React.ReactNode;
   isReadonly: boolean;

@@ -1,3 +1,4 @@
+import { RiAddLine, RiMore2Line } from '@remixicon/react';
 import {
   columnVisibilityFeature,
   createColumnHelper,
@@ -80,7 +81,7 @@ const columns = columnHelper.columns([
   }),
   columnHelper.display({
     id: 'actions',
-    header: () => <TableHeaderCell className="w-16" icon="more-2-line" />,
+    header: () => <TableHeaderCell className="w-16" icon={<RiMore2Line />} />,
     cell: (info) => <SousActionActionsCell sousAction={info.row.original} />,
   }),
 ]);
@@ -145,7 +146,7 @@ export const SousActionTable = ({
                   {
                     onClick: () => createSousAction?.(),
                     children: appLabels.sousActionAjouter,
-                    icon: 'add-line',
+                    icon: <RiAddLine />,
                   },
                 ],
           ...emptyCard,

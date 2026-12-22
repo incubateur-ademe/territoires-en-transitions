@@ -1,12 +1,12 @@
 import { appLabels } from '@/app/labels/catalog';
-import { cn, Icon, VisibleWhen } from '@tet/ui';
+import { cn, Icon, IconValue } from '@tet/ui';
 import type { JSX, ReactNode } from 'react';
 
 const ItemIcon = ({
   icon,
   small,
 }: {
-  readonly icon: string | ReactNode;
+  readonly icon: IconValue;
   readonly small?: boolean;
 }): JSX.Element => (
   <div
@@ -18,7 +18,7 @@ const ItemIcon = ({
       }
     )}
   >
-    {typeof icon === 'string' ? <Icon icon={icon} aria-hidden /> : icon}
+    <Icon icon={icon} aria-hidden />
   </div>
 );
 
@@ -35,16 +35,14 @@ const Item = ({
   children,
 }: {
   readonly small?: boolean;
-  readonly icon?: string | ReactNode;
+  readonly icon?: IconValue;
   readonly label?: string | ReactNode;
   readonly children: ReactNode;
 }): JSX.Element => {
   const hasTextLabel = typeof label === 'string' && label !== '';
   return (
     <div className="text-sm leading-6 font-regular gap-4 mb-1 flex items-start">
-      <VisibleWhen condition={!!icon}>
-        <ItemIcon icon={icon} small={small} />
-      </VisibleWhen>
+      {icon && <ItemIcon icon={icon} small={small} />}
       <div
         className={cn('flex flex-col self-stretch', {
           'justify-center': !hasTextLabel,

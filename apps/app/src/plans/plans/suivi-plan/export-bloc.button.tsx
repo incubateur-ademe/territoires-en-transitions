@@ -1,3 +1,4 @@
+import { RiDownloadLine, RiFileExcelLine, RiImageLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { downloadElementAsImage } from '@/app/utils/download-element-as-image';
 import { ButtonMenu } from '@tet/ui';
@@ -17,7 +18,7 @@ export const ExportBlocButton = ({
   dataTest?: string;
 }) => (
   <ButtonMenu
-    icon="download-line"
+    icon={<RiDownloadLine />}
     variant="outlined"
     size="sm"
     title={appLabels.suiviPlanExporterBloc}
@@ -28,7 +29,7 @@ export const ExportBlocButton = ({
       actions: [
         {
           label: appLabels.telechargerLeGraphiquePng,
-          icon: 'image-line',
+          icon: <RiImageLine />,
           onClick: () => {
             if (blocRef.current) {
               downloadElementAsImage(blocRef.current, fileName, 'png');
@@ -37,7 +38,7 @@ export const ExportBlocButton = ({
         },
         {
           label: appLabels.suiviPlanExporterExcel,
-          icon: 'file-excel-line',
+          icon: <RiFileExcelLine />,
           disabled: isExportingExcel,
           tooltip: isExportingExcel ? appLabels.exportEnCours : undefined,
           onClick: onExportExcel,

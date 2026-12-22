@@ -1,3 +1,8 @@
+import {
+  RiCheckLine,
+  RiErrorWarningLine,
+  RiLoader3Line,
+} from '@remixicon/react';
 import { JSX } from 'react';
 import { uiLabels } from '@tet/ui/labels/catalog';
 import { cn } from '../../utils/cn';
@@ -12,18 +17,18 @@ const badgePropsByStatus: Record<
   saving: {
     title: uiLabels.enregistrementEnCours,
     variant: 'grey',
-    icon: 'loader-3-line',
+    icon: <RiLoader3Line />,
     iconClassname: 'animate-spin-slow',
   },
   saved: {
     title: uiLabels.enregistre,
     variant: 'success',
-    icon: 'check-line',
+    icon: <RiCheckLine />,
   },
   error: {
     title: uiLabels.nonEnregistre,
     variant: 'error',
-    icon: 'error-warning-line',
+    icon: <RiErrorWarningLine />,
   },
 };
 

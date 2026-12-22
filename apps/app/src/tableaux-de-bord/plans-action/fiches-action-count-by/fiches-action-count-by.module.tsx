@@ -1,3 +1,4 @@
+import { RiDownloadLine } from '@remixicon/react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
@@ -90,7 +91,7 @@ export const FichesActionCountByModule = ({
 
       {
         label: 'Télécharger',
-        icon: 'download-line',
+        icon: <RiDownloadLine />,
         onClick: () =>
           download({
             format: 'png',

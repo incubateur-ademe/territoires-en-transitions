@@ -1,5 +1,6 @@
 'use client';
 
+import { RiListCheck } from '@remixicon/react';
 import {
   makeDemarcheInstructionUrl,
   makeDossierInstructionUrl,
@@ -171,7 +172,7 @@ export const DossierInstructionPage = ({
             <Button
               variant="grey"
               size="xs"
-              icon="list-check"
+              icon={<RiListCheck />}
               onClick={toggle}
               aria-pressed={isOpen}
               data-test="demarches.pcaet.instruction.etapes-panneau-bouton"

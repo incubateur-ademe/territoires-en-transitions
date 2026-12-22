@@ -1,5 +1,6 @@
 'use client';
 
+import { RiCalendarLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import {
   DateRangeInlineEditor,
@@ -36,7 +37,7 @@ export const PlanCalendarInlineEditableField = () => {
     >
       <MetadataItem
         interactive={!isReadOnly}
-        icon="calendar-line"
+        icon={<RiCalendarLine />}
         label={appLabels.planCalendrier}
         value={formatDateRange(dateDebut, dateFin) ?? undefined}
       />

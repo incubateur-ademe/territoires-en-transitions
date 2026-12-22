@@ -1,3 +1,4 @@
+import { RiArrowRightLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { ModalFooterOKCancel } from '@tet/ui';
 import { JSX } from 'react';
@@ -15,7 +16,7 @@ export const UploadReportStepFooter = ({
     btnCancelProps={{ children: appLabels.annuler, onClick: onCancel }}
     btnOKProps={{
       children: appLabels.validerEtPasserEtapeSuivante,
-      icon: 'arrow-right-line',
+      icon: <RiArrowRightLine />,
       iconPosition: 'right',
       onClick: onNext,
       disabled: !canGoToNextStep,

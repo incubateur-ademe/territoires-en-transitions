@@ -1,5 +1,6 @@
 'use client';
 
+import { RiExternalLinkLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { BetaLabel } from '@/app/ui/beta.label';
 import type { MatrixAnchor } from '@/app/ui/charts/matrix/matrix.chart';
@@ -434,7 +435,7 @@ export const PriorisationLeviersView = (): JSX.Element => {
             <Button
               variant="link"
               size="sm"
-              icon="external-link-line"
+              icon={<RiExternalLinkLine />}
               iconPosition="right"
               href="https://aide.territoiresentransitions.fr/fr/article/outil-daide-a-la-priorisation-documentation-technique-xjsvj1/"
               external

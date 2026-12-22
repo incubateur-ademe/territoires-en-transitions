@@ -1,3 +1,4 @@
+import { RiCheckLine, RiCloseLine, RiInformationLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { ToastFloater } from '@/app/ui/shared/floating-ui/ToastFloater';
 import { Icon } from '@tet/ui';
@@ -43,7 +44,7 @@ const ToastActionButtons = ({
       className="ml-3 flex"
       onClick={onClose}
     >
-      <Icon icon="close-line" size="sm" aria-hidden />
+      <Icon icon={<RiCloseLine />} size="sm" aria-hidden />
     </button>
   </>
 );
@@ -95,15 +96,16 @@ export const useBaseToast = () => {
     const getIcon = (status: ToastStatus) => {
       switch (status) {
         case 'success':
-          return 'check-line';
+          return <RiCheckLine />;
         case 'error':
-          return 'close-line';
+          return <RiCloseLine />;
         case 'info':
-          return 'information-line';
+          return <RiInformationLine />;
         default:
-          return '';
+          return null;
       }
     };
+    const icon = status && getIcon(status);
     return (
       <ToastFloater
         key={occurrence}
@@ -121,7 +123,7 @@ export const useBaseToast = () => {
           className="flex items-center"
           data-test={`toast-${status}`}
         >
-          {status && <Icon icon={getIcon(status)} size="lg" className="mr-3" />}
+          {icon && <Icon icon={icon} size="lg" className="mr-3" />}
           {message}
           {action && <ToastActionButtons action={action} onClose={close} />}
         </div>

@@ -1,3 +1,4 @@
+import { RiLinkUnlink, RiMore2Line } from '@remixicon/react';
 import {
   columnVisibilityFeature,
   createColumnHelper,
@@ -61,7 +62,7 @@ const columns = columnHelper.columns([
         {table.options.meta?.onUnlink && (
           <Button
             onClick={() => table.options.meta?.onUnlink?.(row.original.id)}
-            icon="link-unlink"
+            icon={<RiLinkUnlink />}
             title={appLabels.dissocierAction}
             size="xs"
             variant="grey"
@@ -120,7 +121,7 @@ const columns = columnHelper.columns([
 
   columnHelper.display({
     id: 'actions',
-    header: () => <TableHeaderCell className="w-16" icon="more-2-line" />,
+    header: () => <TableHeaderCell className="w-16" icon={<RiMore2Line />} />,
     cell: (info) => <FichesListCellActions fiche={info.row.original} />,
   }),
 ]);
@@ -164,8 +165,7 @@ export const FichesListTable = ({
         select: enableSelection && isGroupedActionsOn,
         unlink: showUnlinkColumn,
         actions:
-          hasCollectivitePermission('plans.fiches.update') &&
-          !showUnlinkColumn,
+          hasCollectivitePermission('plans.fiches.update') && !showUnlinkColumn,
       },
     },
     meta: {

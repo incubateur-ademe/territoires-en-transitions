@@ -1,3 +1,8 @@
+import {
+  RiArrowLeftLine,
+  RiArrowRightSLine,
+  RiEyeLine,
+} from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Badge, Button, Icon } from '@tet/ui';
 import { cn } from '@tet/ui/utils/cn';
@@ -27,15 +32,15 @@ export const VisitModeFrame = ({
       <Button
         size="sm"
         variant="white"
-        icon="arrow-left-line"
+        icon={<RiArrowLeftLine />}
         dataTest={visit.backLink.dataTest}
         href={visit.backLink.href}
         onClick={visit.backLink.onClick}
       >
         {visit.backLink.label}
       </Button>
-      <Icon icon="arrow-right-s-line" size="sm" className="shrink-0" />
-      <Icon icon="eye-line" size="sm" className="shrink-0" />
+      <Icon icon={<RiArrowRightSLine />} size="sm" className="shrink-0" />
+      <Icon icon={<RiEyeLine />} size="sm" className="shrink-0" />
       <span className="min-w-0">
         {appLabels.visiteEspaceDe}{' '}
         <span className="font-bold">{visit.collectiviteNom}</span>

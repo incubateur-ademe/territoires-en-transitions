@@ -1,3 +1,4 @@
+import { RiDeleteBinLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { useOpenPreuve } from '@/app/collectivites/documents/bibliotheque/use-open-preuve';
 import { DocumentLastModified } from '@/app/collectivites/documents/bibliotheque/document-last-modified';
@@ -20,7 +21,7 @@ const RemoveReportButton = ({
   onClick,
 }: RemoveReportButtonProps): JSX.Element => (
   <Button
-    icon="delete-bin-line"
+    icon={<RiDeleteBinLine />}
     variant="white"
     size="xs"
     loading={isRemoving}

@@ -1,5 +1,6 @@
 'use client';
 
+import { RiArticleLine } from '@remixicon/react';
 import { FichesActionLiees } from '@/app/referentiels/action.show/FichesActionLiees';
 import { ActionListItem } from '@/app/referentiels/actions/use-list-actions';
 import { useSidePanel } from '@/app/ui/layout/side-panel/side-panel.context';
@@ -57,7 +58,7 @@ function FichesCellContent({
       <Button
         variant="grey"
         size="xs"
-        icon="article-line"
+        icon={<RiArticleLine />}
         onClick={(e: React.MouseEvent<HTMLButtonElement>) =>
           e.stopPropagation()
         }

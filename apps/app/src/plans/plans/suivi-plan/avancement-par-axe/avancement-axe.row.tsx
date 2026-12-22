@@ -1,3 +1,4 @@
+import { RiArrowDownSLine, RiArrowUpSLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { JaugeBar } from '@/app/plans/shared/jauge/jauge.bar';
 import { RouterOutput } from '@tet/api';
@@ -83,7 +84,7 @@ export const AvancementAxeRow = ({
               variant="unstyled"
               size="xs"
               className="flex items-center justify-center w-8 h-8 rounded-md text-primary-9 hover:bg-primary-1"
-              icon={isOpen ? 'arrow-up-s-line' : 'arrow-down-s-line'}
+              icon={isOpen ? <RiArrowUpSLine /> : <RiArrowDownSLine />}
               title={
                 isOpen
                   ? appLabels.avancementParAxeMasquerSousAxes

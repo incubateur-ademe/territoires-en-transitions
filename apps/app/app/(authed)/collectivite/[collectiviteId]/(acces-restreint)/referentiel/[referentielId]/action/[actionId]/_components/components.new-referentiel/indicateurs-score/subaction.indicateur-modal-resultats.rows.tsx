@@ -1,3 +1,8 @@
+import {
+  RiArrowDownSLine,
+  RiArrowUpSLine,
+  RiCheckLine,
+} from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { toLocaleFixed } from '@/app/utils/to-locale-fixed';
 import { cn, Icon, TableCell, TableRow } from '@tet/ui';
@@ -71,7 +76,7 @@ const ValeurCell = ({
 /** Cellule contenant le picto représentant la ligne sélectionnée */
 const SelectionCell = ({ selectionnee }: { selectionnee: boolean }) => (
   <TableCell className="py-2 pl-2 text-right">
-    {selectionnee && <Icon icon="check-line" />}
+    {selectionnee && <Icon icon={<RiCheckLine />} />}
   </TableCell>
 );
 
@@ -139,7 +144,7 @@ const AnneeGroupeRow = ({
     </TableCell>
     <TableCell className="py-2 text-right" />
     <TableCell className="py-2 pl-2 text-right">
-      <Icon icon={ouverte ? 'arrow-up-s-line' : 'arrow-down-s-line'} />
+      <Icon icon={ouverte ? <RiArrowUpSLine /> : <RiArrowDownSLine />} />
     </TableCell>
   </ClickableRow>
 );

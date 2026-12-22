@@ -1,5 +1,6 @@
 'use client';
 
+import { RiEqualizerLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { useCurrentCollectivite } from '@tet/api/collectivites';
 import { getReferentielDisplayMap } from '@tet/domain/collectivites';
@@ -29,7 +30,7 @@ export function PersonnalisationFiltersMenu() {
 
   return (
     <ButtonMenu
-      icon="equalizer-line"
+      icon={<RiEqualizerLine />}
       variant="grey"
       size="xs"
       notification={

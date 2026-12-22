@@ -1,3 +1,4 @@
+import { RiArrowDownSLine } from '@remixicon/react';
 import {
   autoUpdate,
   detectOverflow,
@@ -101,7 +102,7 @@ const HeaderDesktopDropdown = ({
       >
         {dropdown.children}
         <Icon
-          icon="arrow-down-s-line"
+          icon={<RiArrowDownSLine />}
           size="sm"
           aria-hidden="true"
           className={cn('transition', { 'rotate-180': isOpen })}

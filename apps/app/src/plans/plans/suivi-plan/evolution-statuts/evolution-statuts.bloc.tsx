@@ -1,5 +1,6 @@
 'use client';
 
+import { RiArrowRightLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { DEBUT_HISTORIQUE_STATUTS, PlanNode } from '@tet/domain/plans';
 import { Alert, Checkbox, Field, Icon, Input, Select } from '@tet/ui';
@@ -137,7 +138,7 @@ export const EvolutionStatutsBloc = ({
               />
             </Field>
             <Icon
-              icon="arrow-right-line"
+              icon={<RiArrowRightLine />}
               className="text-grey-6 shrink-0 mb-4"
             />
             <Field title={appLabels.evolutionStatutsAu} className="flex-grow-0">

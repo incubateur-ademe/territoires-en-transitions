@@ -1,5 +1,6 @@
 'use client';
 
+import { RiMenuLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { isNewReferentiel } from '@tet/domain/referentiels';
 import { ButtonGroup } from '@tet/ui';
@@ -22,13 +23,13 @@ export function ReferentielTableThematiquesViews() {
       buttons={[
         {
           id: 'sgpe',
-          icon: 'menu-line',
+          icon: <RiMenuLine />,
           children: appLabels.referentielTableThematiquesViewsSgpe,
           onClick: () => setView('sgpe'),
         },
         {
           id: 'axes',
-          icon: 'menu-line',
+          icon: <RiMenuLine />,
           children: appLabels.referentielTableThematiquesViewsAxes,
           onClick: () => setView('axes'),
         },

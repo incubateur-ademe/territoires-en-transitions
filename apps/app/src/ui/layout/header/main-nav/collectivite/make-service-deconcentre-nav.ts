@@ -1,3 +1,5 @@
+import { RiSettings3Line } from '@remixicon/react';
+import { createElement } from 'react';
 import {
   makeCollectiviteUsersUrl,
   makeDemandesAvisUrl,
@@ -39,7 +41,7 @@ export const makeServiceDeconcentreNav = ({
       {
         isVisible: canReadReferentsPcaet,
         children: appLabels.referentsPcaetMenuConfiguration,
-        icon: 'settings-3-line',
+        icon: createElement(RiSettings3Line),
         dataTest: 'nav-configuration',
         links: [
           {

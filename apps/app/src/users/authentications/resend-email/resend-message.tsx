@@ -1,3 +1,4 @@
+import { RiSendPlaneFill } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button, Event, Input, useEventTracker } from '@tet/ui';
@@ -87,7 +88,7 @@ export const ResendMessage = (props: ResendMessageProps) => {
             {...register('email')}
             icon={{
               buttonProps: {
-                icon: 'send-plane-fill',
+                icon: <RiSendPlaneFill />,
                 title: appLabels.authEnvoyer,
                 disabled: isLoading || !formState.isValid,
                 onClick: () => {

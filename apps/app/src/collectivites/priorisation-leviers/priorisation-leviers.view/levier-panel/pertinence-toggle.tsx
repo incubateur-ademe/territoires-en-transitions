@@ -1,3 +1,4 @@
+import { RiEyeLine, RiEyeOffLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Pertinence } from '@tet/domain/collectivites';
 import { Button } from '@tet/ui';
@@ -24,7 +25,7 @@ export const PertinenceToggle = ({
       <Button
         size="xs"
         variant="outlined"
-        icon={isNonPertinent ? 'eye-line' : 'eye-off-line'}
+        icon={isNonPertinent ? <RiEyeLine /> : <RiEyeOffLine />}
         onClick={() => onChange(nextPertinence)}
       >
         {appLabels.levierPertinence(nextPertinence)}

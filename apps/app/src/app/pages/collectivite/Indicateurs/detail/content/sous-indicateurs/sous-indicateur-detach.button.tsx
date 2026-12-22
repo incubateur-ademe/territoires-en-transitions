@@ -1,5 +1,6 @@
 'use client';
 
+import { RiLinkUnlink } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import type { JSX } from 'react';
 import { SousIndicateurRowActionButton } from './sous-indicateur-row-action.button';
@@ -14,7 +15,7 @@ export const SousIndicateurDetachButton = ({
   onDetach,
 }: Props): JSX.Element => (
   <SousIndicateurRowActionButton
-    icon="link-unlink"
+    icon={<RiLinkUnlink />}
     label={appLabels.indicateurSousIndicateurDissocier({ label })}
     tooltip={appLabels.indicateurSousIndicateurDissocierInfo}
     onClick={onDetach}

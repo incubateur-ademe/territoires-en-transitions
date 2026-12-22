@@ -1,3 +1,5 @@
+import { RiHome4Line } from '@remixicon/react';
+import { createElement } from 'react';
 import { makeUserTdbUrl } from '@/app/tableaux-de-bord/make-user-tdb-url';
 import { UserWithRolesAndPermissions } from '@tet/domain/users';
 import type { CollectiviteNavItem } from './make-collectivite-nav.contract';
@@ -18,7 +20,7 @@ export const generateTdbLink = ({
   }
 
   return {
-    icon: 'home-4-line',
+    icon: createElement(RiHome4Line),
     href: makeUserTdbUrl({ user, collectiviteId }),
   };
 };

@@ -1,10 +1,11 @@
+import { RiLoader3Line } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Icon } from '@tet/ui';
 
 export const SwitchToTeProgressStep = () => (
   <div className="flex flex-col items-center text-center gap-2 py-6">
     <Icon
-      icon="loader-3-line"
+      icon={<RiLoader3Line />}
       size="2xl"
       className="animate-spin-slow text-primary-8 mb-2"
     />

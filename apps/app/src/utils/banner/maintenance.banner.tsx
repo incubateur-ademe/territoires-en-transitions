@@ -1,3 +1,4 @@
+import { RiInformationFill } from '@remixicon/react';
 import { Icon } from '@tet/ui';
 
 /**
@@ -21,7 +22,7 @@ export function MaintenanceBanner() {
     >
       <div className="mx-auto flex max-w-[90rem] items-start justify-center gap-3">
         <span className="flex h-5 shrink-0 items-center">
-          <Icon icon="information-fill" className="text-warning-1" />
+          <Icon icon={<RiInformationFill />} className="text-warning-1" />
         </span>
         <p className="m-0 min-w-0 text-sm font-normal">{message}</p>
       </div>

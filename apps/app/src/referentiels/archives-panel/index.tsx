@@ -1,3 +1,4 @@
+import { RiFolderZipLine } from '@remixicon/react';
 import { referentielToName } from '@/app/app/labels';
 import { appLabels } from '@/app/labels/catalog';
 import { ReferentielId } from '@tet/domain/referentiels';
@@ -49,7 +50,7 @@ export function ArchivesPanel({
     <Button
       size="sm"
       variant="outlined"
-      icon="folder-zip-line"
+      icon={<RiFolderZipLine />}
       disabled={isGenerating}
       onClick={generate}
     >

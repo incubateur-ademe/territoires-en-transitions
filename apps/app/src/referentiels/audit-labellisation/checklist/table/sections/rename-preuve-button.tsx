@@ -1,5 +1,6 @@
 'use client';
 
+import { RiEditLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import {
   EditFichierModal,
@@ -18,17 +19,13 @@ export const RenamePreuveButton = ({
   return (
     <>
       <Button
-        icon="edit-line"
+        icon={<RiEditLine />}
         title={appLabels.renommerLeFichier}
         onClick={() => setIsOpen(true)}
         size="xs"
         variant="grey"
       />
-      <EditFichierModal
-        preuve={preuve}
-        isOpen={isOpen}
-        setIsOpen={setIsOpen}
-      />
+      <EditFichierModal preuve={preuve} isOpen={isOpen} setIsOpen={setIsOpen} />
     </>
   );
 };

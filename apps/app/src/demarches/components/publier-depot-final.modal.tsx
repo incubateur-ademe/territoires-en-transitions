@@ -1,5 +1,6 @@
 'use client';
 
+import { RiArrowRightLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import type { DemarcheType } from '@tet/domain/demarches';
 import {
@@ -111,7 +112,7 @@ export const PublierDepotFinalModal = ({
           btnCancelProps={{ onClick: close, disabled: isPending }}
           btnOKProps={{
             children: appLabels.demarchePublierConfirmer,
-            icon: 'arrow-right-line',
+            icon: <RiArrowRightLine />,
             iconPosition: 'right',
             loading: isPending,
             disabled: !dateAdoption || isPending,

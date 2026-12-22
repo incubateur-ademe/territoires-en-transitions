@@ -1,3 +1,4 @@
+import { RiInformationLine, RiStackLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import {
   SECTEUR_OPTIONS,
@@ -35,7 +36,7 @@ const SecteursItem = () => {
   return (
     <InlineEditableItem
       small
-      icon="stack-line"
+      icon={<RiStackLine />}
       label={
         secteurs && 'origine' in secteurs && !isARenseigner(secteurs) ? (
           <div className="text-primary-10 text-base flex items-center gap-1">
@@ -44,7 +45,7 @@ const SecteursItem = () => {
               label={appLabels.ficheSecteursOrigineLabels[secteurs.origine]}
             >
               <span>
-                <Icon icon="information-line" size="sm" />
+                <Icon icon={<RiInformationLine />} size="sm" />
               </span>
             </Tooltip>
             {appLabels.labelDeuxPoints({ label: '' }).trim()}

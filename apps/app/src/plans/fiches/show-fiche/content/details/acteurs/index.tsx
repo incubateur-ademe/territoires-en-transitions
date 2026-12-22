@@ -1,3 +1,11 @@
+import {
+  RiBriefcaseLine,
+  RiCrosshair2Line,
+  RiSeedlingLine,
+  RiShakeHandsLine,
+  RiTeamLine,
+  RiUserStarLine,
+} from '@remixicon/react';
 import { InstanceGouvernanceTagDropdown } from '@/app/collectivites/tags/instance-gouvernance-tag.dropdown';
 import { PartenaireTagDropdown } from '@/app/collectivites/tags/partenaire-tag.dropdown';
 import PersonneTagDropdown from '@/app/collectivites/tags/personne-tag.dropdown';
@@ -74,7 +82,7 @@ export const Acteurs = (): JSX.Element => {
         name="services"
         render={({ field }) => (
           <InlineEditableItem
-            icon="briefcase-line"
+            icon={<RiBriefcaseLine />}
             label={getFieldLabel('services', field.value)}
             value={formatList(field.value, (s) => s.nom)}
             isReadonly={isReadonly}
@@ -97,7 +105,7 @@ export const Acteurs = (): JSX.Element => {
         name="structures"
         render={({ field }) => (
           <InlineEditableItem
-            icon="seedling-line"
+            icon={<RiSeedlingLine />}
             label={getFieldLabel('structures', field.value)}
             value={formatList(field.value, (s) => s.nom)}
             isReadonly={isReadonly}
@@ -121,7 +129,7 @@ export const Acteurs = (): JSX.Element => {
         name="referents"
         render={({ field }) => (
           <InlineEditableItem
-            icon={<FranceIcon className="h-4 w-4 fill-primary-8" />}
+            icon={() => <FranceIcon className="h-4 w-4 fill-primary-8" />}
             label={getFieldLabel('referents', field.value)}
             value={formatList(field.value, (r) => r.nom || 'Sans nom')}
             isReadonly={isReadonly}
@@ -145,7 +153,7 @@ export const Acteurs = (): JSX.Element => {
         name="instanceGouvernance"
         render={({ field }) => (
           <InlineEditableItem
-            icon="user-star-line"
+            icon={<RiUserStarLine />}
             label={getFieldLabel('instanceGouvernance', field.value)}
             value={formatList(field.value, (t) => t.nom)}
             isReadonly={isReadonly}
@@ -167,7 +175,7 @@ export const Acteurs = (): JSX.Element => {
         name="partenaires"
         render={({ field }) => (
           <InlineEditableItem
-            icon="team-line"
+            icon={<RiTeamLine />}
             label={getFieldLabel('partenaires', field.value)}
             value={formatList(field.value, (p) => p.nom)}
             isReadonly={isReadonly}
@@ -191,7 +199,7 @@ export const Acteurs = (): JSX.Element => {
         name="cibles"
         render={({ field }) => (
           <InlineEditableItem
-            icon="crosshair-2-line"
+            icon={<RiCrosshair2Line />}
             label={getFieldLabel('cibles', field.value)}
             value={formatList(field.value, (c) => c)}
             isReadonly={isReadonly}
@@ -218,7 +226,7 @@ export const Acteurs = (): JSX.Element => {
           );
           return (
             <InlineEditableItem
-              icon="shake-hands-line"
+              icon={<RiShakeHandsLine />}
               label={getFieldLabel('participationCitoyenne', field.value)}
               value={selectedOption?.label}
               isReadonly={isReadonly}

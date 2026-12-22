@@ -1,3 +1,4 @@
+import { RiDeleteBinLine, RiEditLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { ModuleFicheCountBy } from '@tet/domain/metrics';
 import { BottomOkCancel, ButtonProps, MenuAction, ModalProps } from '@tet/ui';
@@ -31,7 +32,7 @@ export const FichesActionCountByCard = ({
       ? [
           {
             label: appLabels.modifier,
-            icon: 'edit-line' as const,
+            icon: <RiEditLine />,
             onClick: openEdit,
           },
         ]
@@ -40,7 +41,7 @@ export const FichesActionCountByCard = ({
       ? [
           {
             label: appLabels.moduleCountBySupprimer,
-            icon: 'delete-bin-line' as const,
+            icon: <RiDeleteBinLine />,
             onClick: () => setIsConfirmDeleteOpen(true),
           },
         ]

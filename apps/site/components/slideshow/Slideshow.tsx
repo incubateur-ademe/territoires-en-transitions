@@ -1,5 +1,6 @@
 'use client';
 
+import { RiArrowLeftSLine, RiArrowRightSLine } from '@remixicon/react';
 import { Button, ButtonVariant } from '@tet/ui';
 import classNames from 'classnames';
 import { useCallback, useEffect, useState } from 'react';
@@ -92,7 +93,7 @@ const Slideshow = ({
           {displayButtons && (
             <Button
               variant={buttonsVariant}
-              icon="arrow-left-s-line"
+              icon={<RiArrowLeftSLine />}
               size="sm"
               title="previous"
               onClick={() => handleChangeIndex('previous')}
@@ -119,7 +120,7 @@ const Slideshow = ({
           {displayButtons && (
             <Button
               variant={buttonsVariant}
-              icon="arrow-right-s-line"
+              icon={<RiArrowRightSLine />}
               size="sm"
               title="next"
               onClick={() => handleChangeIndex('next')}

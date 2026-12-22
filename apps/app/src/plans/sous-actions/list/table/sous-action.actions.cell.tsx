@@ -1,3 +1,4 @@
+import { RiDeleteBinLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { FicheWithRelations } from '@tet/domain/plans';
 import { Button, TableCell } from '@tet/ui';
@@ -14,7 +15,7 @@ export const SousActionActionsCell = ({ sousAction }: Props) => {
   return (
     <TableCell className="py-0">
       <Button
-        icon="delete-bin-line"
+        icon={<RiDeleteBinLine />}
         variant="white"
         size="xs"
         className="text-grey-6"

@@ -1,3 +1,9 @@
+import {
+  RiCameraLine,
+  RiDownloadLine,
+  RiFolderZipLine,
+  RiMoreLine,
+} from '@remixicon/react';
 import { DownloadScoreModal } from '@/app/app/pages/collectivite/Referentiels/DownloadScore/download-score.modal';
 import { SaveScoreModal } from '@/app/app/pages/collectivite/Referentiels/SaveScore/save-score.modal';
 import { appLabels } from '@/app/labels/catalog';
@@ -32,17 +38,17 @@ export const ReferentielMenuButton = ({
 
   const telechargerAction: MenuAction = {
     label: appLabels.telechargerEtatDesLieux,
-    icon: 'download-line',
+    icon: <RiDownloadLine />,
     onClick: () => setIsDownloadOpen(true),
   };
   const figerAction: MenuAction = {
     label: appLabels.figerEtatDesLieux,
-    icon: 'camera-line',
+    icon: <RiCameraLine />,
     onClick: () => setIsSaveOpen(true),
   };
   const telechargerDocumentsAction: MenuAction = {
     label: appLabels.telechargerTousLesDocuments,
-    icon: 'folder-zip-line',
+    icon: <RiFolderZipLine />,
     onClick: () =>
       openPanel({
         collectiviteId,
@@ -61,7 +67,7 @@ export const ReferentielMenuButton = ({
     <>
       <ButtonMenu
         title={appLabels.editerReferentiel}
-        icon="more-line"
+        icon={<RiMoreLine />}
         variant="grey"
         size="xs"
         menu={{

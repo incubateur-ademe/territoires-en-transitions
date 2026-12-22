@@ -1,3 +1,12 @@
+import {
+  RiDeleteBin6Line,
+  RiDownloadLine,
+  RiHistoryLine,
+  RiImageLine,
+  RiMoreLine,
+  RiStarFill,
+  RiStarLine,
+} from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { ActivityLogModal } from '@/app/ui/shared/activity-log.modal';
 import { PermissionOperation } from '@tet/domain/users';
@@ -36,18 +45,18 @@ const IndicateurToolbar = ({
 
   const actions: MenuAction[] = [
     {
-      icon: 'download-line',
+      icon: <RiDownloadLine />,
       label: appLabels.indicateurTelechargerExcel,
       onClick: exportIndicateur,
     },
     {
       isVisible: renderPngExport !== undefined || !!chartInfo?.hasValeur,
-      icon: 'image-line',
+      icon: <RiImageLine />,
       label: appLabels.telechargerLeGraphiquePng,
       onClick: () => setIsExportingPng(true),
     },
     {
-      icon: 'history-line',
+      icon: <RiHistoryLine />,
       label: appLabels.historique,
       isVisible: hasCollectivitePermission('collectivites.read'),
       onClick: () => setCurrentModal('activityLog'),
@@ -56,7 +65,7 @@ const IndicateurToolbar = ({
       isVisible:
         canDelete &&
         hasCollectivitePermission('indicateurs.indicateurs.delete'),
-      icon: 'delete-bin-6-line',
+      icon: <RiDeleteBin6Line />,
       label: appLabels.supprimerIndicateur,
       variant: 'destructive',
       onClick: () => setCurrentModal('deleting'),
@@ -75,7 +84,7 @@ const IndicateurToolbar = ({
         >
           <Button
             dataTest="IndicateurFavoriButton"
-            icon={estFavori ? 'star-fill' : 'star-line'}
+            icon={estFavori ? <RiStarFill /> : <RiStarLine />}
             size="xs"
             variant="grey"
             className={cn(estFavori && 'text-warning-1 hover:text-warning-1')}
@@ -86,7 +95,7 @@ const IndicateurToolbar = ({
         <ButtonMenu
           dataTest="indicateurs.detail.menu"
           title={appLabels.indicateurOptions}
-          icon="more-line"
+          icon={<RiMoreLine />}
           variant="grey"
           size="xs"
           menu={{ actions, className: 'max-w-none' }}

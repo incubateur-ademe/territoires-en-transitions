@@ -1,3 +1,4 @@
+import { RiDiscussLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import {
   getTextFormattedDate,
@@ -53,7 +54,11 @@ export const CommentBlock = ({
     <div className="flex flex-col gap-2 leading-5">
       <div className="h-px bg-primary-3" />
       <div className="flex gap-1 items-start">
-        <Icon icon="discuss-line" size="xs" className="text-grey-7 mt-0.5" />
+        <Icon
+          icon={<RiDiscussLine />}
+          size="xs"
+          className="text-grey-7 mt-0.5"
+        />
         <span
           className="text-grey-8 text-xs font-medium italic whitespace-pre-wrap"
           data-test="comment"

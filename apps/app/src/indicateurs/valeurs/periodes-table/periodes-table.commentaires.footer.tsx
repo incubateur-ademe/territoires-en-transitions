@@ -1,3 +1,4 @@
+import { RiQuestionAnswerLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import {
   IndicateurPeriodes,
@@ -48,7 +49,7 @@ export const PeriodesTableCommentairesFooter = ({
             >
               {(canComment(periode) || commentCount > 0) && (
                 <Button
-                  icon="question-answer-line"
+                  icon={<RiQuestionAnswerLine />}
                   variant="outlined"
                   size="xs"
                   className="mx-auto"

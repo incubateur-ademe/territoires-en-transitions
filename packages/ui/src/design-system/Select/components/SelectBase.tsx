@@ -1,3 +1,4 @@
+import { RiAddLine } from '@remixicon/react';
 import { uiLabels } from '@tet/ui/labels/catalog';
 import { cloneElement, useEffect, useState } from 'react';
 import { useDebouncedCallback } from 'use-debounce';
@@ -249,7 +250,7 @@ export const SelectBase = (props: SelectProps) => {
               >
                 <div className="flex w-6 shrink-0">
                   <Icon
-                    icon="add-line"
+                    icon={<RiAddLine />}
                     size="sm"
                     className="m-auto text-primary-7"
                   />

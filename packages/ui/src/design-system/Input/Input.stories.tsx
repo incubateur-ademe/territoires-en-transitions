@@ -1,3 +1,4 @@
+import { RiSearchLine } from '@remixicon/react';
 import { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { ComponentProps, useRef, useState } from 'react';
 import { action } from 'storybook/actions';
@@ -55,7 +56,7 @@ export const AvecValeur: Story = {
 export const AvecIcone: Story = {
   args: {
     placeholder: 'placeholder',
-    icon: { value: 'search-line' },
+    icon: { value: <RiSearchLine /> },
   },
 };
 
@@ -65,7 +66,7 @@ export const AvecIconeBouton: Story = {
     placeholder: 'placeholder',
     icon: {
       buttonProps: {
-        icon: 'search-line',
+        icon: <RiSearchLine />,
         onClick: action('onClick'),
         title: 'Rechercher',
       },
@@ -88,7 +89,7 @@ export const AvecBordsColorés: Story = {
     state: 'error',
     icon: {
       buttonProps: {
-        icon: 'search-line',
+        icon: <RiSearchLine />,
       },
     },
   },
@@ -117,7 +118,7 @@ export const VarianteSmallEtBouton: Story = {
     placeholder: 'placeholder',
     icon: {
       buttonProps: {
-        icon: 'search-line',
+        icon: <RiSearchLine />,
         onClick: action('onClick'),
         title: 'Rechercher',
       },
@@ -304,7 +305,7 @@ export const AvecIconeEtDesactive: Story = {
   args: {
     disabled: true,
     placeholder: 'placeholder',
-    icon: { value: 'search-line' },
+    icon: { value: <RiSearchLine /> },
   },
 };
 export const AvecIconeBoutonEtDesactive: Story = {
@@ -313,7 +314,7 @@ export const AvecIconeBoutonEtDesactive: Story = {
     placeholder: 'placeholder',
     icon: {
       buttonProps: {
-        icon: 'search-line',
+        icon: <RiSearchLine />,
         onClick: action('onClick'),
         title: 'Rechercher',
       },

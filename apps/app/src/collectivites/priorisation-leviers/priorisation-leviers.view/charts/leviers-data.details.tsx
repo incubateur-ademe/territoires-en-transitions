@@ -1,3 +1,4 @@
+import { RiArrowRightSLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import {
   Icon,
@@ -21,7 +22,7 @@ export const LeviersDataDetails = ({
   <details className="group mt-3">
     <summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-xs font-normal text-primary-8 marker:hidden">
       <Icon
-        icon="arrow-right-s-line"
+        icon={<RiArrowRightSLine />}
         size="sm"
         className="transition-transform group-open:rotate-90"
         aria-hidden
@@ -49,9 +50,7 @@ export const LeviersDataDetails = ({
           <TableRow key={levier.levierId}>
             <TableCell>{levier.nom}</TableCell>
             <TableCell>{levier.secteur}</TableCell>
-            <TableCell className="text-right">
-              {levier.impactIndex}
-            </TableCell>
+            <TableCell className="text-right">{levier.impactIndex}</TableCell>
             <TableCell className="text-right">{`${levier.mobilisationScore} %`}</TableCell>
             <TableCell>
               {appLabels.levierQuadrantLecture[toQuadrant(levier)]}

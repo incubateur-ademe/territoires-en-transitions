@@ -1,6 +1,12 @@
 'use client';
 
 import {
+  RiCalendarLine,
+  RiDraftLine,
+  RiEditLine,
+  RiEyeLine,
+} from '@remixicon/react';
+import {
   makeDemarcheInstructionUrl,
   makeDossierInstructionUrl,
 } from '@/app/app/paths';
@@ -110,7 +116,7 @@ export const DateSaisineCell = ({ dossier }: { dossier: Dossier }) => {
       variant="unstyled"
       size="xs"
       className="-mx-1 flex items-center gap-1 rounded px-1 py-0.5 text-primary-8 hover:bg-primary-1"
-      icon="edit-line"
+      icon={<RiEditLine />}
       iconPosition="right"
       title={action}
       aria-label={`${texte}, ${action}`}
@@ -154,7 +160,7 @@ export const EcheanceCell = ({ dossier }: { dossier: Dossier }) => {
             'font-medium'
         )}
       >
-        <Icon icon="calendar-line" size="sm" className="shrink-0" />
+        <Icon icon={<RiCalendarLine />} size="sm" className="shrink-0" />
         <span>{format(echeance.date, 'dd/MM/yyyy')}</span>
         <EcheanceAvisInfo echeance={echeance} />
       </div>
@@ -262,7 +268,7 @@ export const ActionsCell = ({ dossier }: { dossier: Dossier }) => {
         href={href}
         variant="outlined"
         size="xs"
-        icon={instructionOuverte ? 'draft-line' : 'eye-line'}
+        icon={instructionOuverte ? <RiDraftLine /> : <RiEyeLine />}
       >
         {pcaetAdopte
           ? appLabels.instructionListeVoirPcaet

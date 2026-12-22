@@ -1,5 +1,10 @@
 'use client';
 
+import {
+  RiFileList3Line,
+  RiStarLine,
+  RiUserSearchLine,
+} from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import {
   EtoileAsString,
@@ -85,7 +90,7 @@ export const DemandeSujetItem = ({ dossier, isReadOnly }: DemandeItemProps) => {
       <MetadataItem
         hideSeparator
         interactive={!disabled}
-        icon="file-list-3-line"
+        icon={<RiFileList3Line />}
         label={appLabels.labellisationsAdminSujetLabel}
         value={
           dossier.sujet
@@ -133,7 +138,7 @@ export const DemandeEtoileItem = ({
       <MetadataItem
         hideSeparator
         interactive={!disabled}
-        icon="star-line"
+        icon={<RiStarLine />}
         label={appLabels.labellisationsAdminEtoileDemandee}
         value={dossier.etoiles ? formatEtoile(dossier.etoiles) : null}
       />
@@ -201,7 +206,7 @@ export const AuditeursEditor = ({
         <MetadataItem
           hideSeparator
           interactive={!disabled}
-          icon="user-search-line"
+          icon={<RiUserSearchLine />}
           label={appLabels.labellisationsAdminAuditeurs}
           emptyLabel={
             isClos

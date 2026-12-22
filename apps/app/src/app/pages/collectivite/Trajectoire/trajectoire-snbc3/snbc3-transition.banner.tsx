@@ -1,3 +1,4 @@
+import { RiCloseLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Alert, Button, Event, useEventTracker } from '@tet/ui';
 import useLocalStorage from 'react-use/lib/useLocalStorage';
@@ -49,7 +50,7 @@ export const Snbc3TransitionBanner = ({
         <Button
           variant="unstyled"
           size="xs"
-          icon="close-line"
+          icon={<RiCloseLine />}
           title={appLabels.trajectoireSnbc3BandeauFermer}
           aria-label={appLabels.trajectoireSnbc3BandeauFermer}
           onClick={() => {

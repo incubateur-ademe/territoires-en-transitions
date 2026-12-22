@@ -1,3 +1,4 @@
+import { RiCloseLine } from '@remixicon/react';
 import {
   FloatingFocusManager,
   FloatingNode,
@@ -179,7 +180,7 @@ export const Modal = ({
                         title={uiLabels.fermer}
                         aria-label={uiLabels.fermer}
                         onClick={handleOpenChange}
-                        icon="close-line"
+                        icon={<RiCloseLine />}
                         variant="grey"
                         size="xs"
                       />

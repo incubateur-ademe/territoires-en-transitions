@@ -1,3 +1,4 @@
+import { RiInformationLine } from '@remixicon/react';
 import classNames from 'classnames';
 import { Icon, IconSize } from '../Icon';
 import { Tooltip, TooltipProps } from './Tooltip';
@@ -31,7 +32,7 @@ export const InfoTooltip = ({
         onClick={(evt) => evt.stopPropagation()}
       >
         <Icon
-          icon="information-line"
+          icon={<RiInformationLine />}
           size={size}
           className={classNames('text-grey-8', iconClassName)}
         />

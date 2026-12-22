@@ -1,5 +1,6 @@
 'use client';
 
+import { RiArrowRightLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Modal, ModalFooterOKCancel } from '@tet/ui';
 import { useState } from 'react';
@@ -52,7 +53,7 @@ export const TransmettrePourAvisModal = ({ onConfirm, onClose }: Props) => {
           btnCancelProps={{ onClick: close, disabled: isPending }}
           btnOKProps={{
             children: appLabels.demarcheAvanceValiderDepot,
-            icon: 'arrow-right-line',
+            icon: <RiArrowRightLine />,
             iconPosition: 'right',
             loading: isPending,
             disabled: isPending,

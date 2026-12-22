@@ -1,3 +1,4 @@
+import { RiInformationLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { DetailedAction } from '@/app/ui/detailed-action/detailed-action.layout';
 import {
@@ -79,7 +80,7 @@ export const Jauge = (): JSX.Element => {
           >
             <span className="flex items-center gap-1">
               {`${JAUGE_MAX} %`}
-              <Icon icon="information-line" size="xs" />
+              <Icon icon={<RiInformationLine />} size="xs" />
             </span>
           </Tooltip>
         </div>

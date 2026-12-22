@@ -1,3 +1,4 @@
+import { RiStopCircleLine } from '@remixicon/react';
 import { BulkEditRequest } from '@/app/plans/fiches/list-all-fiches/data/use-bulk-fiches-edit';
 import StatutsSelectDropdown from '@/app/ui/dropdownLists/ficheAction/statuts/StatutsSelectDropdown';
 import { RouterInput } from '@tet/api';
@@ -53,7 +54,7 @@ const EditionStatut = ({ onUpdate }: EditionStatutProps) => {
   return (
     <>
       <Button
-        icon="stop-circle-line"
+        icon={<RiStopCircleLine />}
         size="xs"
         onClick={() => setIsModalOpen(true)}
       >

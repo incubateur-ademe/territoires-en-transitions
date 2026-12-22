@@ -1,5 +1,6 @@
 'use client';
 
+import { RiCheckLine, RiPlayLine } from '@remixicon/react';
 import Section from '@/site/components/sections/Section';
 import { Badge, Button, Icon } from '@tet/ui';
 import classNames from 'classnames';
@@ -87,7 +88,7 @@ const Actions = ({
     {etape.actions.map((action) => (
       <li key={action} className="flex items-start gap-2.5 p-0 text-primary-10">
         <Icon
-          icon="check-line"
+          icon={<RiCheckLine />}
           size="sm"
           className="flex-none mt-0.5 text-success-1"
         />
@@ -334,7 +335,7 @@ export const DemarchePcaetEtapesSection = ({
           <Button
             variant="underlined"
             size="xs"
-            icon="play-line"
+            icon={<RiPlayLine />}
             onClick={resume}
             className={classNames('max-lg:hidden', { invisible: !canResume })}
           >

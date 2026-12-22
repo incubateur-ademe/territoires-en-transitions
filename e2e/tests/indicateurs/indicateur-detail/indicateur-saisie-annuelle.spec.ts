@@ -1,3 +1,5 @@
+import { RiDeleteBin6Line, RiInformationLine } from '@remixicon/react';
+import { remixIconSelector } from '../../shared/remix-icon.utils';
 import { expect } from '@playwright/test';
 import { indicateurSourceMetadonneeTable } from '@tet/backend/indicateurs/shared/models/indicateur-source-metadonnee.table';
 import { indicateurSourceTable } from '@tet/backend/indicateurs/shared/models/indicateur-source.table';
@@ -91,7 +93,7 @@ test('Regrouper deux versions annuelles successives de la même source après re
         'R20'
       );
       await expect(row.getByRole('button')).toHaveCount(0);
-      await row.locator('.ri-information-line').hover();
+      await row.locator(remixIconSelector(RiInformationLine)).hover();
       const tooltip = page.getByRole('tooltip');
       await expect(tooltip).toContainText('Inventaire 2026');
       await expect(tooltip).not.toContainText('Méthode de l’inventaire 2025');
@@ -224,7 +226,9 @@ test('Garder le défilement accessible et signaler les colonnes masquées en vis
   await expect(valeurs.table).toHaveAttribute('data-can-scroll-right', 'true');
   await expect.poll(shadowOpacities).toEqual(['1', '1', '1']);
   await expect(
-    valeurs.deletePeriodeButton(2020).locator('.ri-delete-bin-6-line')
+    valeurs
+      .deletePeriodeButton(2020)
+      .locator(remixIconSelector(RiDeleteBin6Line))
   ).toBeVisible();
   // The control remains visible without hovering the table, including on macOS.
   await page.mouse.move(0, 0);

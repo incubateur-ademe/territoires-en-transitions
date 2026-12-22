@@ -1,3 +1,4 @@
+import { RiDeleteBin6Line, RiEditLine, RiMoreLine } from '@remixicon/react';
 import {
   FloatingFocusManager,
   FloatingPortal,
@@ -94,7 +95,7 @@ export const OptionMenu = ({
                     className="flex items-center w-full py-2 pr-4 pl-3 text-xs text-grey-8 hover:bg-grey-2"
                     type="button"
                   >
-                    <Icon icon="edit-line" size="xs" className="mr-2" />
+                    <Icon icon={<RiEditLine />} size="xs" className="mr-2" />
                     {uiLabels.editer}
                   </button>
                   {isEditOpen && (
@@ -123,7 +124,11 @@ export const OptionMenu = ({
                     className="flex items-center w-full py-2 pr-4 pl-3 text-xs text-grey-8 hover:bg-grey-2"
                     type="button"
                   >
-                    <Icon icon="delete-bin-6-line" size="xs" className="mr-2" />
+                    <Icon
+                      icon={<RiDeleteBin6Line />}
+                      size="xs"
+                      className="mr-2"
+                    />
                     {uiLabels.supprimer}
                   </button>
                   {isDeleteOpen && (
@@ -159,7 +164,7 @@ const OptionMenuButton = forwardRef((props, ref?: Ref<HTMLButtonElement>) => (
       {...props}
       type="button"
       ref={ref}
-      icon="more-line"
+      icon={<RiMoreLine />}
       size="xs"
       variant="grey"
       className="!p-1 !h-6 m-auto !text-grey-7"

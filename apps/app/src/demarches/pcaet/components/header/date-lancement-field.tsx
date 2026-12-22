@@ -1,3 +1,4 @@
+import { RiCalendarEventLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { MetadataItem } from '@/app/ui/metadata-line';
 import { getTextFormattedDate } from '@/app/utils/formatUtils';
@@ -41,7 +42,7 @@ export const DateLancementField = ({
     >
       <MetadataItem
         interactive={!disabled}
-        icon="calendar-event-line"
+        icon={<RiCalendarEventLine />}
         label={appLabels.demarcheHeaderDateLancement}
         value={
           date ? getTextFormattedDate({ date: format(date, 'yyyy-MM-dd') }) : ''

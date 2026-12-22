@@ -1,5 +1,6 @@
 'use client';
 
+import { RiCheckLine, RiCloseLine } from '@remixicon/react';
 import { ToastFloater } from '@/site/components/floating-ui/ToastFloater';
 import { getTrpcClient, RouterInput } from '@tet/api';
 import {
@@ -280,13 +281,13 @@ const ContactForm = () => {
         <div className="flex items-center gap-3">
           {status === 'success' && (
             <>
-              <Icon icon="check-line" />
+              <Icon icon={<RiCheckLine />} />
               Votre message a bien été envoyé
             </>
           )}
           {status === 'error' && (
             <>
-              <Icon icon="close-line" />
+              <Icon icon={<RiCloseLine />} />
               {"Une erreur est survenue lors de l'envoi de votre message"}
             </>
           )}

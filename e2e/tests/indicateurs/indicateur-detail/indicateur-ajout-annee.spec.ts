@@ -1,3 +1,5 @@
+import { RiLockFill } from '@remixicon/react';
+import { remixIconSelector } from '../../shared/remix-icon.utils';
 import { expect, type Request } from '@playwright/test';
 import { testWithIndicateurs as test } from '../indicateurs.fixture';
 import { IndicateurValeursPom } from './indicateur-valeurs.pom';
@@ -184,7 +186,7 @@ for (const type of ['resultat', 'objectif'] as const) {
     await expect(header).toBeVisible();
     if (type === 'resultat') {
       // Une année vide plus récente ne doit pas déplacer le mode privé du zéro.
-      await header.locator('.ri-lock-fill').hover();
+      await header.locator(remixIconSelector(RiLockFill)).hover();
       await expect(page.getByRole('tooltip')).toHaveText(
         'Le résultat est en mode privé'
       );

@@ -1,5 +1,6 @@
 'use client';
 
+import { RiLoader4Line, RiProgress1Line } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { JaugeBar } from '@/app/plans/shared/jauge/jauge.bar';
 import { Alert, Icon } from '@tet/ui';
@@ -78,7 +79,7 @@ export const VueEnsembleBloc = ({
                 <div className="[container-type:inline-size]">
                   <Alert
                     state="warning"
-                    customIcon="progress-1-line"
+                    customIcon={<RiProgress1Line />}
                     className="gap-2.5 px-3 py-2.5 rounded-md border border-warning-3"
                     description={
                       <div className="flex flex-col items-start gap-2 [@container(min-width:30rem)]:flex-row [@container(min-width:30rem)]:items-center [@container(min-width:30rem)]:justify-between">
@@ -114,7 +115,7 @@ export const VueEnsembleBloc = ({
         </div>
       ) : (
         <div className="flex justify-center p-12">
-          <Icon icon="loader-4-line" className="animate-spin text-grey-6" />
+          <Icon icon={<RiLoader4Line />} className="animate-spin text-grey-6" />
         </div>
       )}
     </SuiviPlanBloc>

@@ -1,3 +1,8 @@
+import {
+  RiArchiveLine,
+  RiDeleteBin6Line,
+  RiPencilLine,
+} from '@remixicon/react';
 import { buildActionLink } from '@/app/referentiels/actions/comments/helpers/action-comments-helper';
 import { useGetAction } from '@/app/referentiels/actions/use-get-action';
 import { useReferentielModeById } from '@/app/referentiels/referentiel-mode/use-referentiel-mode';
@@ -157,7 +162,7 @@ const ActionCommentItem = ({
                     <Button
                       className={commentActionButtonsClassName}
                       dataTest="ActionEditDiscussionCommentaireMenu"
-                      icon="pencil-line"
+                      icon={<RiPencilLine />}
                       title="Editer mon commentaire"
                       variant="grey"
                       size="xs"
@@ -170,7 +175,7 @@ const ActionCommentItem = ({
                     <Button
                       className={commentActionButtonsClassName}
                       dataTest="ActionDeleteDiscussionCommentaireMenu"
-                      icon="delete-bin-6-line"
+                      icon={<RiDeleteBin6Line />}
                       title="Supprimer mon commentaire"
                       loading={isDeletingDiscussionMessage}
                       disabled={isDeletingDiscussionMessage}
@@ -186,7 +191,7 @@ const ActionCommentItem = ({
                   <Button
                     className={commentActionButtonsClassName}
                     dataTest="ActionDiscussionStatusCommentaireMenu"
-                    icon="archive-line"
+                    icon={<RiArchiveLine />}
                     title={`${
                       selectedStatus === discussionStatusEnum.FERME
                         ? OUVRIR

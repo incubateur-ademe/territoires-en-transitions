@@ -1,4 +1,5 @@
 'use client';
+import { RiInformationLine } from '@remixicon/react';
 import { profilPath } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
 import { Badge, Breadcrumbs, Button, PageHeader } from '@tet/ui';
@@ -309,7 +310,7 @@ export const AssistantView = () => {
           <TabsTab
             id="assistant-tab-presentation"
             label={appLabels.assistantOngletPresentation}
-            icon="information-line"
+            icon={<RiInformationLine />}
             isActive={activeTab === 'presentation'}
             onClick={() => setActiveTab('presentation')}
             dataTest="profil.assistant.onglet-presentation"

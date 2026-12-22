@@ -1,3 +1,4 @@
+import { RiStarFill } from '@remixicon/react';
 import { getIndicateurGroup } from '@/app/app/pages/collectivite/Indicateurs/lists/IndicateurCard/utils';
 import { makeCollectiviteIndicateursUrl } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
@@ -123,7 +124,7 @@ export const IndicateurObjectifCard = ({
       <div className="flex items-start gap-2">
         {favori && (
           <Icon
-            icon="star-fill"
+            icon={<RiStarFill />}
             size="sm"
             className="mt-0.5 text-warning-1 shrink-0"
             title={appLabels.indicateursObjectifsFavori}

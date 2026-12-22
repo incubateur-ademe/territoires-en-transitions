@@ -1,3 +1,8 @@
+import {
+  RiArrowLeftLine,
+  RiArrowRightDoubleLine,
+  RiArrowRightLine,
+} from '@remixicon/react';
 import classNames from 'classnames';
 import { uiLabels } from '@tet/ui/labels/catalog';
 import { JSX, useEffect, useState } from 'react';
@@ -84,7 +89,7 @@ export const SideMenu = ({
       >
         {/* Menu icônes - Fermer / Ouvrir en pleine page */}
         <Icon
-          icon="arrow-right-double-line"
+          icon={<RiArrowRightDoubleLine />}
           size="xs"
           className="text-primary-8 hover:text-primary-10 transition-colors cursor-pointer"
           title={uiLabels.fermer}
@@ -106,7 +111,7 @@ export const SideMenu = ({
           <div className="flex justify-between w-full">
             {navigation.prev && (
               <Button
-                icon="arrow-left-line"
+                icon={<RiArrowLeftLine />}
                 variant="underlined"
                 size="xs"
                 className="border-b-transparent hover:text-primary-9"
@@ -117,7 +122,7 @@ export const SideMenu = ({
             )}
             {navigation.next && (
               <Button
-                icon="arrow-right-line"
+                icon={<RiArrowRightLine />}
                 iconPosition="right"
                 variant="underlined"
                 size="xs"

@@ -1,3 +1,4 @@
+import { RiArrowDownSLine, RiArrowRightSLine } from '@remixicon/react';
 import { makeReferentielActionUrl } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
 import { CellContext } from '@tanstack/react-table';
@@ -100,9 +101,11 @@ export const ReferentielTableTitleCell = ({ info }: Props) => {
             <span className="flex">
               <Icon
                 icon={
-                  row.getIsExpanded()
-                    ? 'arrow-down-s-line'
-                    : 'arrow-right-s-line'
+                  row.getIsExpanded() ? (
+                    <RiArrowDownSLine />
+                  ) : (
+                    <RiArrowRightSLine />
+                  )
                 }
                 className={cn({
                   'text-white': isAxeOrSousAxe,

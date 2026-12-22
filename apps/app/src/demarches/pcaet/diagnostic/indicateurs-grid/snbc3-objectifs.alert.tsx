@@ -1,5 +1,6 @@
 'use client';
 
+import { RiLineChartLine } from '@remixicon/react';
 import { makeCollectiviteTrajectoirelUrl } from '@/app/app/paths';
 import { useIsTrajectoireSnbc3Enabled } from '@/app/app/pages/collectivite/Trajectoire/trajectoire-snbc3/data/use-is-trajectoire-snbc3-enabled';
 import { appLabels } from '@/app/labels/catalog';
@@ -29,7 +30,7 @@ export const Snbc3ObjectifsAlert = ({ code }: { code: string }) => {
         <Button
           size="xs"
           variant="outlined"
-          icon="line-chart-line"
+          icon={<RiLineChartLine />}
           href={makeCollectiviteTrajectoirelUrl({ collectiviteId })}
           external
           dataTest="demarches.pcaet.diagnostic.snbc3-trajectoire-link"

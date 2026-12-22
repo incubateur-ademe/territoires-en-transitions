@@ -1,7 +1,13 @@
+import {
+  RiAlertFill,
+  RiCheckboxCircleFill,
+  RiInformationFill,
+  RiSpamFill,
+} from '@remixicon/react';
 import classNames from 'classnames';
 import { JSX } from 'react';
 
-import { Icon } from '../Icon';
+import { Icon, IconValue } from '../Icon';
 import { FieldState } from './Field';
 
 export const stateToTextColor: Record<FieldState, string> = {
@@ -13,13 +19,11 @@ export const stateToTextColor: Record<FieldState, string> = {
   disabled: 'text-grey-6',
 };
 
-export const stateToIcon: Record<FieldState, string> = {
-  info: 'information-fill',
-  error: 'spam-fill',
-  success: 'checkbox-circle-fill',
-  warning: 'alert-fill',
-  default: '',
-  disabled: '',
+export const stateToIcon: Partial<Record<FieldState, IconValue>> = {
+  info: <RiInformationFill />,
+  error: <RiSpamFill />,
+  success: <RiCheckboxCircleFill />,
+  warning: <RiAlertFill />,
 };
 
 /**
@@ -52,7 +56,7 @@ export const FieldMessage = ({
           messageClassName
         )}
       >
-        {state !== 'disabled' && state !== 'default' && (
+        {stateToIcon[state] && (
           <Icon icon={stateToIcon[state]} size="sm" className="mr-1" />
         )}
         {typeof message === 'string' ? (

@@ -1,3 +1,4 @@
+import { RiArrowRightSLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Button, cn, Icon, Tooltip } from '@tet/ui';
 import { PlanDisplayOptionsEnum } from '../plan-options.context';
@@ -113,6 +114,6 @@ const AxeToggleIcon = ({
   className: string;
 }) => (
   <div className={cn('self-center mr-2', isOpen && 'rotate-90')}>
-    <Icon icon="arrow-right-s-line" size="lg" className={className} />
+    <Icon icon={<RiArrowRightSLine />} size="lg" className={className} />
   </div>
 );

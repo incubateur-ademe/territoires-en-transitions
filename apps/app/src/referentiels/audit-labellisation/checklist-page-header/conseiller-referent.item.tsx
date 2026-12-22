@@ -1,5 +1,6 @@
 'use client';
 
+import { RiUserStarLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import ReferentsDropdown from '@/app/referentiels/tableau-de-bord/referents/ReferentsDropdown';
 import { MetadataItem } from '@/app/ui/metadata-line';
@@ -46,7 +47,7 @@ export const ConseillerReferentItem = ({
       <MetadataItem
         interactive={isInteractive}
         hideSeparator={hideSeparator}
-        icon="user-star-line"
+        icon={<RiUserStarLine />}
         label={appLabels.membreTeteFonctionConseiller}
         value={
           areMembresLoading

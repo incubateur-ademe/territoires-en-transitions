@@ -1,3 +1,4 @@
+import { RiCloseCircleLine } from '@remixicon/react';
 import classNames from 'classnames';
 
 import { Icon, IconSize, IconValue } from '../Icon';
@@ -115,7 +116,7 @@ export const Badge = forwardRef<HTMLDivElement, BadgeProps>(
                 }}
               >
                 <Icon
-                  icon="close-circle-line"
+                  icon={<RiCloseCircleLine />}
                   size={iconSizeBySize[size]}
                   className={cn(styles.icon)}
                 />

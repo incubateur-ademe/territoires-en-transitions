@@ -1,3 +1,4 @@
+import { RiBriefcaseLine, RiUserLine } from '@remixicon/react';
 import PersonneTagDropdown from '@/app/collectivites/tags/personne-tag.dropdown';
 import { getPersonneStringId } from '@/app/collectivites/tags/personnes.utils';
 import ServiceTagDropdown from '@/app/collectivites/tags/service-tag.dropdown';
@@ -85,13 +86,13 @@ export const Infos = ({ actionId, pilotes, services, isReadOnly }: Props) => {
           <ListWithTooltip
             title="Pilotes"
             list={pilotes.map((p) => p.nom ?? '')}
-            icon="user-line"
+            icon={<RiUserLine />}
             hoveringColor="grey"
             disabled={isReadOnly}
             className="text-sm text-primary-9 font-normal"
           />
         ) : (
-          <EmptyField icon="user-line" label="Pilotes" />
+          <EmptyField icon={<RiUserLine />} label="Pilotes" />
         )}
       </InlineEditWrapper>
       <VerticalDivider />
@@ -124,14 +125,14 @@ export const Infos = ({ actionId, pilotes, services, isReadOnly }: Props) => {
           <ListWithTooltip
             title={appLabels.directionOuServicePilote()}
             list={services.map((s) => s.nom ?? '')}
-            icon="briefcase-line"
+            icon={<RiBriefcaseLine />}
             hoveringColor="grey"
             disabled={isReadOnly}
             className="text-sm text-primary-9 font-normal"
           />
         ) : (
           <EmptyField
-            icon="briefcase-line"
+            icon={<RiBriefcaseLine />}
             label={appLabels.directionOuServicePilote()}
           />
         )}

@@ -1,3 +1,4 @@
+import { RiMoreLine } from '@remixicon/react';
 import { useExportIndicateurs } from '@/app/app/pages/collectivite/Indicateurs/Indicateur/useExportIndicateurs';
 import { useUpdateIndicateur } from '@/app/indicateurs/indicateurs/use-update-indicateur';
 import { ButtonMenu, MenuAction } from '@tet/ui';
@@ -58,7 +59,7 @@ const IndicateurCardMenu = ({
   return (
     <ButtonMenu
       dataTest="indicateurs.carte.menu"
-      icon="more-line"
+      icon={<RiMoreLine />}
       variant="grey"
       size="xs"
       menu={{

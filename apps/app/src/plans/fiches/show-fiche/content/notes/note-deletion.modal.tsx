@@ -1,3 +1,4 @@
+import { RiDeleteBinLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { FicheNote, FicheWithRelations } from '@tet/domain/plans';
 import { Button, ModalFooterOKCancel } from '@tet/ui';
@@ -45,7 +46,7 @@ export const NoteDeletionModal = ({
       )}
     >
       <Button
-        icon="delete-bin-line"
+        icon={<RiDeleteBinLine />}
         variant="white"
         size="xs"
         className="text-grey-6"

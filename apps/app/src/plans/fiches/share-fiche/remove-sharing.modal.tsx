@@ -1,3 +1,4 @@
+import { RiIndeterminateCircleLine } from '@remixicon/react';
 import { Fiche } from '@/app/plans/fiches/data/use-get-fiche';
 import { FicheShareProperties } from '@/app/plans/fiches/share-fiche/fiche-share-properties.dto';
 import { appLabels } from '@/app/labels/catalog';
@@ -78,7 +79,7 @@ export const RemoveSharingModal = ({
           data-test="RemoveSharingFicheBouton"
           title={appLabels.retirerPartage}
           size="xs"
-          icon="indeterminate-circle-line"
+          icon={<RiIndeterminateCircleLine />}
           variant={buttonVariant ?? 'grey'}
           className={classNames(
             '!text-error-1 hover:!text-[#db4f4f]',

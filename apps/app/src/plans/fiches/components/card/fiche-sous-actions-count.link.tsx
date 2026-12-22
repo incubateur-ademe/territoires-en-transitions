@@ -1,3 +1,4 @@
+import { RiNodeTree } from '@remixicon/react';
 import { makeCollectiviteActionUrl } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
 import { FicheListItem } from '@/app/plans/fiches/list-all-fiches/data/use-list-fiches';
@@ -53,7 +54,7 @@ export const FicheSousActionsCountLink = ({
     <Button
       variant="link"
       size="xs"
-      icon="node-tree"
+      icon={<RiNodeTree />}
       iconPosition="left"
       onClick={(evt: MouseEvent<HTMLButtonElement>) => {
         // Empêche la navigation du lien de la carte qui contient le bouton.

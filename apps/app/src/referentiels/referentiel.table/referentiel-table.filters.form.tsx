@@ -1,3 +1,4 @@
+import { RiEyeLine } from '@remixicon/react';
 import { ButtonMenu, Checkbox } from '@tet/ui';
 import {
   ReferentielTableColumnId,
@@ -23,7 +24,7 @@ export function ReferentielTableFiltersForm({
       <ButtonMenu
         size="sm"
         variant="outlined"
-        icon="eye-line"
+        icon={<RiEyeLine />}
         withArrow
         menu={{
           className: 'min-w-64 max-h-[70vh] z-above-sticky-header',

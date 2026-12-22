@@ -1,3 +1,4 @@
+import { RiAddLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { AddDocumentTabs } from './add-document/add-document.tabs';
 import { Button, Field, Input, Modal } from '@tet/ui';
@@ -43,7 +44,7 @@ export const AddRapportVisiteModal = () => {
     >
       <Button
         aria-label={appLabels.ajouterRapportVisite}
-        icon="add-line"
+        icon={<RiAddLine />}
         variant="outlined"
         size="sm"
         onClick={() => setOpened(true)}

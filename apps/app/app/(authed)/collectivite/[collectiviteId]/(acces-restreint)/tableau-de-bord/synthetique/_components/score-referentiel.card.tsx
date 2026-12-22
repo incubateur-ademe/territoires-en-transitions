@@ -1,3 +1,4 @@
+import { RiZoomInLine } from '@remixicon/react';
 import { referentielToName } from '@/app/app/labels';
 import { makeReferentielUrl } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
@@ -17,8 +18,7 @@ type Props = {
 };
 
 const ScoreReferentielCard = ({ referentielId }: Props) => {
-  const { collectiviteId, hasReferentielPermission } =
-    useCurrentCollectivite();
+  const { collectiviteId, hasReferentielPermission } = useCurrentCollectivite();
   const { data, isLoading } = useListSnapshots({
     referentielId,
   });
@@ -63,7 +63,7 @@ const ScoreReferentielCard = ({ referentielId }: Props) => {
           </div>
           {!isEmpty && (
             <Button
-              icon="zoom-in-line"
+              icon={<RiZoomInLine />}
               size="xs"
               variant="outlined"
               className="ml-auto h-fit"

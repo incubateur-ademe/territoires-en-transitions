@@ -1,3 +1,4 @@
+import { RiAddLine, RiCheckboxCircleFill } from '@remixicon/react';
 import {
   makeCollectiviteRootUrl,
   makeCollectiviteUsersUrl,
@@ -89,15 +90,15 @@ export const generateCollectiviteNavItem = ({
         collectiviteType: collectivite.collectiviteType,
       }),
       icon:
-        collectivite.collectiviteId === currentCollectivite.collectiviteId
-          ? 'checkbox-circle-fill'
-          : undefined,
+        collectivite.collectiviteId === currentCollectivite.collectiviteId ? (
+          <RiCheckboxCircleFill />
+        ) : undefined,
     })),
     {
       isVisible: !isSimplifiedView,
       children: appLabels.rejoindreUneCollectiviteDescription,
       href: makeRejoindreCollectiviteUrl(document.location.origin),
-      icon: 'add-line',
+      icon: <RiAddLine />,
     },
   ];
 

@@ -1,3 +1,4 @@
+import { RiArrowLeftLine } from '@remixicon/react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Button,
@@ -95,7 +96,7 @@ export const ForgottenPassword = (props: LoginPropsWithState) => {
       <ModalFooter variant="space">
         <Button
           variant="outlined"
-          icon="arrow-left-line"
+          icon={<RiArrowLeftLine />}
           iconPosition="left"
           onClick={() => setView('etape1')}
         >

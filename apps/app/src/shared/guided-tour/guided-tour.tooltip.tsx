@@ -1,5 +1,6 @@
 'use client';
 
+import { RiCloseLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Badge, Button, VisibleWhen } from '@tet/ui';
 import { pick } from 'es-toolkit';
@@ -103,7 +104,7 @@ const GuidedTourHeader = ({
       ])}
       variant="unstyled"
       size="xs"
-      icon="close-line"
+      icon={<RiCloseLine />}
     />
   </div>
 );

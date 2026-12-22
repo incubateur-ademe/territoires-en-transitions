@@ -1,3 +1,4 @@
+import { RiFileCopyLine, RiInformationFill } from '@remixicon/react';
 import { referentielToName } from '@/app/app/labels';
 import { appLabels } from '@/app/labels/catalog';
 import { useReferentielId } from '@/app/referentiels/referentiel-context';
@@ -17,7 +18,7 @@ import { getMailTemplateToCopyPaste } from './get-mail-template-to-copy-paste';
 const FeedbackBanner = (): JSX.Element => (
   <aside className="flex items-start gap-2 rounded-md bg-info-2 p-4">
     <Icon
-      icon="information-fill"
+      icon={<RiInformationFill />}
       aria-hidden="true"
       size="md"
       className="text-info-1 shrink-0"
@@ -75,7 +76,7 @@ const FieldWithCopy = ({
               size="xs"
               onClick={() => onCopy(value)}
               aria-label={copyButtonLabel}
-              icon="file-copy-line"
+              icon={<RiFileCopyLine />}
             />
           </Tooltip>
         </div>

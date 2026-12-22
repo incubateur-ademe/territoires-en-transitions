@@ -1,3 +1,4 @@
+import { RiQuestionLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { MembreFonction } from '@tet/domain/collectivites';
 import {
@@ -93,7 +94,7 @@ export const RejoindreUneCollectivite = (
           />
           <Accordion
             title="Aide"
-            icon="question-line"
+            icon={<RiQuestionLine />}
             iconPosition="right"
             containerClassname="border border-primary-3 rounded-xl"
             headerClassname="px-6 !py-4"

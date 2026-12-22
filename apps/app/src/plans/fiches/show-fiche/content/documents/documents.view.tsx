@@ -1,3 +1,4 @@
+import { RiFileAddFill } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { DocumentCard } from '@/app/collectivites/documents/bibliotheque/document-card';
 import { useDuplicatedDocumentState } from '@/app/collectivites/documents/duplicated-document-state.utils';
@@ -50,7 +51,7 @@ export const DocumentsView = () => {
           actions={
             <VisibleWhen condition={!isReadonly}>
               <Button
-                icon={!isLoading ? 'file-add-fill' : undefined}
+                icon={!isLoading ? <RiFileAddFill /> : undefined}
                 size="sm"
                 variant="outlined"
                 disabled={isLoading}

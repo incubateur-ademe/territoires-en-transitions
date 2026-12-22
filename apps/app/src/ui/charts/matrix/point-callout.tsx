@@ -1,3 +1,4 @@
+import { RiArrowUpLine } from '@remixicon/react';
 import { Icon } from '@tet/ui';
 import { JSX } from 'react';
 
@@ -22,7 +23,7 @@ const PointCallout = ({ label, onClick }: PointCalloutProps): JSX.Element => (
       onClick={onClick}
       className="pointer-events-auto absolute -left-3 top-full mt-4 flex w-max items-center gap-2 rounded-lg bg-primary-9 px-3 py-2 text-xs font-medium text-white shadow-card"
     >
-      <Icon icon="arrow-up-line" size="2xs" aria-hidden />
+      <Icon icon={<RiArrowUpLine />} size="2xs" aria-hidden />
       {label}
     </button>
   </>

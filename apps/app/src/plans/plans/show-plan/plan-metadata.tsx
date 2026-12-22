@@ -1,5 +1,14 @@
 'use client';
 
+import {
+  RiBankLine,
+  RiFileTextLine,
+  RiFolder2Line,
+  RiGitCommitLine,
+  RiGitMergeLine,
+  RiMoneyEuroCircleLine,
+  RiUserLine,
+} from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import {
   MetadataItem,
@@ -78,7 +87,7 @@ export const PlanMetadata = ({
         >
           <MetadataItem
             interactive={!isReadOnly}
-            icon="folder-2-line"
+            icon={<RiFolder2Line />}
             label={appLabels.type}
             value={plan.type?.type}
             dataTest="plan-header-type"
@@ -89,7 +98,7 @@ export const PlanMetadata = ({
 
         <MetadataItemPersonne
           dataTest="plan-header-pilote"
-          icon="user-line"
+          icon={<RiUserLine />}
           isReadOnly={isReadOnly}
           label={{
             one: appLabels.personnePilote(),
@@ -100,7 +109,7 @@ export const PlanMetadata = ({
         />
         <MetadataItemPersonne
           dataTest="plan-header-referent"
-          icon={<FranceIcon />}
+          icon={() => <FranceIcon />}
           isReadOnly={isReadOnly}
           label={{
             one: appLabels.personneElue(),
@@ -113,7 +122,7 @@ export const PlanMetadata = ({
         />
         <PlanBudgetItem
           dataTest="plan-header-investissement"
-          icon="bank-line"
+          icon={<RiBankLine />}
           label="Budget d'investissement"
           budget={plan.budget?.investissement?.HT.budgetReel}
           totalFiches={plan.totalFiches}
@@ -122,7 +131,7 @@ export const PlanMetadata = ({
         <PlanBudgetItem
           dataTest="plan-header-fonctionnement"
           hideSeparator
-          icon="money-euro-circle-line"
+          icon={<RiMoneyEuroCircleLine />}
           label="Budget de fonctionnement"
           budget={plan.budget?.fonctionnement?.HT.budgetReel}
           totalFiches={plan.totalFiches}
@@ -132,7 +141,7 @@ export const PlanMetadata = ({
       <MetadataLine className="text-grey-8">
         <MetadataItem
           dataTest="plan-header-axes"
-          icon="git-commit-line"
+          icon={<RiGitCommitLine />}
           label={plural({ one: 'Axe', other: 'Axes' })({
             count: axesCountByType.axe || 0,
             withoutCount: true,
@@ -141,7 +150,7 @@ export const PlanMetadata = ({
         />
         <MetadataItem
           dataTest="plan-header-sous-axes"
-          icon="git-merge-line"
+          icon={<RiGitMergeLine />}
           label={plural({ one: 'Sous-axe', other: 'Sous-axes' })({
             count: axesCountByType.sousAxe || 0,
             withoutCount: true,
@@ -151,7 +160,7 @@ export const PlanMetadata = ({
         <MetadataItem
           dataTest="plan-header-actions"
           hideSeparator
-          icon="file-text-line"
+          icon={<RiFileTextLine />}
           label={plural({ one: 'Action', other: 'Actions' })({
             count: plan.totalFiches ?? 0,
             withoutCount: true,

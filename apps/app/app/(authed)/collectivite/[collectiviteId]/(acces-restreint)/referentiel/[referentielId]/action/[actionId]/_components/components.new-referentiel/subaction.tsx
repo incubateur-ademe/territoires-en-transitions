@@ -1,3 +1,4 @@
+import { RiInformationLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { ActionStatutDropdownWithDetailleButton } from '@/app/referentiels/actions/action-statut-with-detaille-button.dropdown';
 import { ActionListItem } from '@/app/referentiels/actions/use-list-actions';
@@ -93,7 +94,7 @@ export const Subaction = ({ subAction }: Props) => {
                 <span className="!text-sm">{adaptationNiveauConfig.label}</span>
                 <div className="p-3 bg-info-2 rounded-md [&_*]:!text-sm text-info-1">
                   <div className="flex items-baseline gap-2">
-                    <Icon icon="information-line" />
+                    <Icon icon={<RiInformationLine />} />
                     <span>{adaptationNiveauConfig.question}</span>
                   </div>
                 </div>
@@ -104,7 +105,7 @@ export const Subaction = ({ subAction }: Props) => {
               size="sm"
               variant={adaptationNiveauConfig.badgeVariant}
               title="adaptation"
-              icon="information-line"
+              icon={<RiInformationLine />}
               iconPosition="left"
             />
           </Tooltip>

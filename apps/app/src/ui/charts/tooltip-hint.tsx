@@ -1,3 +1,4 @@
+import { RiInformationFill } from '@remixicon/react';
 import { Badge } from '@tet/ui';
 import type { JSX } from 'react';
 
@@ -7,7 +8,7 @@ const TooltipHint = ({ hint }: { hint: string }): JSX.Element => (
     variant="info"
     type="solid"
     size="sm"
-    icon="information-fill"
+    icon={<RiInformationFill />}
     iconPosition="left"
     uppercase={false}
     trim={false}

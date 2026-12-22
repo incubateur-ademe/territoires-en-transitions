@@ -1,5 +1,13 @@
 'use client';
 
+import {
+  RiArrowLeftLine,
+  RiArrowRightLine,
+  RiLink,
+  RiLockLine,
+  RiShieldUserLine,
+  RiUserAddLine,
+} from '@remixicon/react';
 import { signInPath } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -12,6 +20,7 @@ import {
   Event,
   Field,
   Icon,
+  IconValue,
   Input,
   LoginMethod,
   useEventTracker,
@@ -123,7 +132,7 @@ export const LinkOidcIdentityWelcomeView = (props: BienvenueViewProps) => {
           <div className="mt-2 flex flex-col gap-3">
             <ChoixCard
               dataTest="oidc.welcome.oui"
-              icon="link"
+              icon={<RiLink />}
               titre={appLabels.proconnectBienvenueOui}
               detail={appLabels.proconnectBienvenueOuiDetail}
               onClick={() => {
@@ -136,7 +145,7 @@ export const LinkOidcIdentityWelcomeView = (props: BienvenueViewProps) => {
             />
             <ChoixCard
               dataTest="oidc.welcome.non"
-              icon="user-add-line"
+              icon={<RiUserAddLine />}
               titre={appLabels.proconnectBienvenueNon}
               detail={appLabels.proconnectBienvenueNonDetail}
               onClick={handleNon}
@@ -188,7 +197,7 @@ const ChoixCard = ({
   dataTest,
   recommande,
 }: {
-  icon: string;
+  icon: IconValue;
   titre: string;
   detail: string;
   onClick: () => void;
@@ -219,7 +228,7 @@ const ChoixCard = ({
       <span className="block text-sm text-grey-8">{detail}</span>
     </span>
     <Icon
-      icon="arrow-right-line"
+      icon={<RiArrowRightLine />}
       size="md"
       className="shrink-0 text-primary-9"
     />
@@ -227,7 +236,7 @@ const ChoixCard = ({
 );
 
 /** Une tuile du schéma de rattachement : icône encadrée + label dessous. */
-const SchemaTuile = ({ icon, label }: { icon: string; label: string }) => (
+const SchemaTuile = ({ icon, label }: { icon: IconValue; label: string }) => (
   <span className="flex flex-col items-center gap-1.5">
     <span className="flex h-11 w-11 items-center justify-center rounded-lg border border-grey-3 bg-white text-primary-9">
       <Icon icon={icon} size="md" />
@@ -320,7 +329,7 @@ const ReconnexionForm = ({
           type="button"
           variant="underlined"
           size="sm"
-          icon="arrow-left-line"
+          icon={<RiArrowLeftLine />}
           onClick={onRetour}
           dataTest="oidc.welcome.reconnexion.retour"
         >
@@ -337,16 +346,20 @@ const ReconnexionForm = ({
 
       <div className="flex items-center justify-center gap-3 rounded-lg bg-primary-0 px-4 py-4">
         <SchemaTuile
-          icon="lock-line"
+          icon={<RiLockLine />}
           label={appLabels.proconnectBienvenueReconnexionSchemaAncien}
         />
-        <Icon icon="arrow-right-line" size="sm" className="text-primary-9" />
+        <Icon
+          icon={<RiArrowRightLine />}
+          size="sm"
+          className="text-primary-9"
+        />
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary-9 text-white">
-          <Icon icon="link" size="md" />
+          <Icon icon={<RiLink />} size="md" />
         </span>
-        <Icon icon="arrow-left-line" size="sm" className="text-primary-9" />
+        <Icon icon={<RiArrowLeftLine />} size="sm" className="text-primary-9" />
         <SchemaTuile
-          icon="shield-user-line"
+          icon={<RiShieldUserLine />}
           label={appLabels.proconnectBienvenueReconnexionSchemaNouveau}
         />
       </div>
@@ -475,7 +488,7 @@ const RattachementForm = ({
           type="button"
           variant="underlined"
           size="sm"
-          icon="arrow-left-line"
+          icon={<RiArrowLeftLine />}
           onClick={onCancel}
           dataTest="oidc.welcome.invitation-annuler"
         >

@@ -1,3 +1,4 @@
+import { RiArrowGoBackLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import type {
   ActionDeReference,
@@ -45,7 +46,7 @@ export const ActionDeReferenceDismissedList = ({
               <Button
                 variant="outlined"
                 size="xs"
-                icon="arrow-go-back-line"
+                icon={<RiArrowGoBackLine />}
                 onClick={() => onRestore(action.id)}
               >
                 {appLabels.actionDeReferenceRestaurer}

@@ -1,5 +1,10 @@
 'use client';
 
+import {
+  RiCheckboxCircleFill,
+  RiDeleteBinLine,
+  RiDownloadLine,
+} from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import {
   toFileConstraints,
@@ -73,7 +78,7 @@ const CouvertureSansFichier = ({
 }): ReactElement => (
   <div className="flex items-center gap-2 text-grey-9">
     <Icon
-      icon="checkbox-circle-fill"
+      icon={<RiCheckboxCircleFill />}
       size="sm"
       className="text-success shrink-0"
     />
@@ -186,14 +191,14 @@ const SectionAnswer = ({
           onDownload
             ? [
                 {
-                  icon: 'download-line',
+                  icon: <RiDownloadLine />,
                   label: appLabels.demarcheDocumentsTelechargerVersionOriginale,
                   onClick: () => onDownload(documentOriginal),
                 },
               ]
             : []),
           {
-            icon: 'delete-bin-line',
+            icon: <RiDeleteBinLine />,
             label: appLabels.demarcheDocumentsSupprimerDocument,
             onClick: onRemove,
           },

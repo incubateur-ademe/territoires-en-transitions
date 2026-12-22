@@ -1,5 +1,6 @@
 'use client';
 
+import { RiAddLine, RiDeleteBinLine } from '@remixicon/react';
 import { DEMARCHE_PCAET_VULNERABILITE_NIVEAU_VARIANTS } from '@/app/demarches/pcaet/constants';
 import { IndicateurValeurRequiseMarker } from '@/app/indicateurs/valeurs/grid/indicateur-valeur-requise.marker';
 import { appLabels } from '@/app/labels/catalog';
@@ -400,7 +401,7 @@ const SupprimerThematiqueButton = ({
     )}
   >
     <Button
-      icon="delete-bin-line"
+      icon={<RiDeleteBinLine />}
       variant="white"
       size="xs"
       className="text-grey-8 opacity-60 transition-opacity hover:text-error-1 group-hover:opacity-100 group-focus-within:opacity-100"
@@ -504,7 +505,7 @@ const ThematiqueCell = ({
             // Dans la case de la parente, le libellé ne tiendrait pas : l'icône
             // porte le nom accessible, comme la corbeille voisine.
             <Button
-              icon="add-line"
+              icon={<RiAddLine />}
               variant="white"
               size="xs"
               className="text-grey-8 opacity-60 transition-opacity hover:text-info-1 group-hover:opacity-100 group-focus-within:opacity-100"
@@ -791,7 +792,7 @@ export const VulnerabiliteTable = ({
                   <Button
                     variant="link"
                     size="xs"
-                    icon="add-line"
+                    icon={<RiAddLine />}
                     onClick={() => ouvrirAjout(null)}
                     dataTest="demarches.pcaet.vulnerabilite.ajouter-thematique-button"
                   >

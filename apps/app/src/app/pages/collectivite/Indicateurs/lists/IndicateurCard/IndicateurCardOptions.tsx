@@ -1,3 +1,4 @@
+import { RiEditLine } from '@remixicon/react';
 import classNames from 'classnames';
 import { Fragment, useState } from 'react';
 
@@ -59,7 +60,7 @@ const IndicateurCardOptions = ({
       <VisibleWhen condition={isEditable}>
         <Button
           title={appLabels.modifier}
-          icon="edit-line"
+          icon={<RiEditLine />}
           size="xs"
           variant="grey"
           onClick={() => {

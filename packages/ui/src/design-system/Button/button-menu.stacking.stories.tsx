@@ -1,3 +1,4 @@
+import { RiEqualizerLine } from '@remixicon/react';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
@@ -35,7 +36,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   args: {
     children: 'Filtrer',
-    icon: 'equalizer-line',
+    icon: <RiEqualizerLine />,
     variant: 'outlined',
     size: 'sm',
     menu: {

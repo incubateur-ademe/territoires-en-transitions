@@ -1,5 +1,6 @@
 'use client';
 
+import { RiAddLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Button, cn, Icon } from '@tet/ui';
 import { useRef, useState } from 'react';
@@ -128,7 +129,7 @@ export const IndicateurValeursCombinedCell = ({
         title={addLabel}
         onClick={isFuture ? () => openField('objectif') : openBoth}
       >
-        <Icon icon="add-line" size="xs" aria-hidden />
+        <Icon icon={<RiAddLine />} size="xs" aria-hidden />
         <span className="sr-only">{addLabel}</span>
       </Button>
     </div>

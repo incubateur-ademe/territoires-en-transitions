@@ -1,3 +1,4 @@
+import { RiDownloadLine } from '@remixicon/react';
 import {
   downloadElementAsImage,
   ImageFileType,
@@ -18,7 +19,7 @@ const DownloadCanvasButton = ({
   fileType,
   variant = 'outlined',
   size = 'xs',
-  icon = 'download-line',
+  icon = <RiDownloadLine />,
   children,
   ...props
 }: DownloadCanvasButtonProps): JSX.Element => {

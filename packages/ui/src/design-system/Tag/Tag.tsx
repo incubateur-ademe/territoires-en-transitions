@@ -1,3 +1,4 @@
+import { RiCloseLine } from '@remixicon/react';
 import classNames from 'classnames';
 import { Icon } from '../Icon';
 
@@ -53,7 +54,7 @@ export const Tag = ({
             onClose();
           }}
         >
-          <Icon icon="close-line" size="md" className="m-auto" />
+          <Icon icon={<RiCloseLine />} size="md" className="m-auto" />
         </div>
       )}
     </div>

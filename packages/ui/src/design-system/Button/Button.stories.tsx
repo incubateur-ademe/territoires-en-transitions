@@ -1,3 +1,4 @@
+import { RiAddLine, RiLeafLine, RiLockFill } from '@remixicon/react';
 import { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useRef } from 'react';
 
@@ -47,7 +48,7 @@ export const Disabled: Story = {
 export const WithRemixIcon: Story = {
   args: {
     children: 'Remix Icon',
-    icon: 'leaf-line',
+    icon: <RiLeafLine />,
     iconPosition: 'left',
   },
 };
@@ -77,10 +78,10 @@ export const Sizes: Story = {
       style={{ gridTemplateColumns: 'repeat(4,fit-content(0))' }}
     >
       {/* Icon Buttons */}
-      <Button size="xs" icon="leaf-line" />
-      <Button size="sm" icon="leaf-line" />
-      <Button size="md" icon="leaf-line" />
-      <Button size="xl" icon="leaf-line" />
+      <Button size="xs" icon={<RiLeafLine />} />
+      <Button size="sm" icon={<RiLeafLine />} />
+      <Button size="md" icon={<RiLeafLine />} />
+      <Button size="xl" icon={<RiLeafLine />} />
 
       {/* Buttons */}
       <Button size="xs">XSmall</Button>
@@ -89,16 +90,16 @@ export const Sizes: Story = {
       <Button size="xl">XLarge</Button>
 
       {/* Buttons with icons */}
-      <Button size="xs" icon="leaf-line">
+      <Button size="xs" icon={<RiLeafLine />}>
         XSmall
       </Button>
-      <Button size="sm" icon="leaf-line">
+      <Button size="sm" icon={<RiLeafLine />}>
         Small
       </Button>
-      <Button size="md" icon="leaf-line">
+      <Button size="md" icon={<RiLeafLine />}>
         Medium
       </Button>
-      <Button size="xl" icon="leaf-line">
+      <Button size="xl" icon={<RiLeafLine />}>
         XLarge
       </Button>
     </div>
@@ -113,7 +114,7 @@ export const Sizes: Story = {
 export const Link: Story = {
   render: () => (
     <div className="flex items-center gap-6 bg-grey-2 p-10">
-      <Button variant="link" size="xs" icon="add-line">
+      <Button variant="link" size="xs" icon={<RiAddLine />}>
         Ajouter un document
       </Button>
       <Button variant="link" size="sm">
@@ -139,28 +140,28 @@ export const Variants: Story = {
     >
       {/* Icon buttons */}
       <Button
-        icon="leaf-line"
+        icon={<RiLeafLine />}
         variant="primary"
         size="sm"
         notification={{
           number: 4,
         }}
       />
-      <Button icon="leaf-line" variant="secondary" size="sm" />
-      <Button icon="leaf-line" variant="outlined" size="sm" />
-      <Button icon="leaf-line" variant="white" size="sm" />
-      <Button icon="leaf-line" variant="grey" size="sm" />
-      <Button icon="leaf-line" variant="danger" size="sm" />
-      <Button icon="leaf-line" variant="underlined" size="sm" />
+      <Button icon={<RiLeafLine />} variant="secondary" size="sm" />
+      <Button icon={<RiLeafLine />} variant="outlined" size="sm" />
+      <Button icon={<RiLeafLine />} variant="white" size="sm" />
+      <Button icon={<RiLeafLine />} variant="grey" size="sm" />
+      <Button icon={<RiLeafLine />} variant="danger" size="sm" />
+      <Button icon={<RiLeafLine />} variant="underlined" size="sm" />
 
       {/* Disabled icon buttons */}
-      <Button icon="leaf-line" variant="primary" disabled size="sm" />
-      <Button icon="leaf-line" variant="secondary" disabled size="sm" />
-      <Button icon="leaf-line" variant="outlined" disabled size="sm" />
-      <Button icon="leaf-line" variant="white" disabled size="sm" />
-      <Button icon="leaf-line" variant="grey" disabled size="sm" />
-      <Button icon="leaf-line" variant="danger" disabled size="sm" />
-      <Button icon="leaf-line" variant="underlined" disabled size="sm" />
+      <Button icon={<RiLeafLine />} variant="primary" disabled size="sm" />
+      <Button icon={<RiLeafLine />} variant="secondary" disabled size="sm" />
+      <Button icon={<RiLeafLine />} variant="outlined" disabled size="sm" />
+      <Button icon={<RiLeafLine />} variant="white" disabled size="sm" />
+      <Button icon={<RiLeafLine />} variant="grey" disabled size="sm" />
+      <Button icon={<RiLeafLine />} variant="danger" disabled size="sm" />
+      <Button icon={<RiLeafLine />} variant="underlined" disabled size="sm" />
 
       {/* Default buttons */}
       <Button variant="primary" size="sm">
@@ -209,31 +210,56 @@ export const Variants: Story = {
       </Button>
 
       {/* Buttons with icon */}
-      <Button icon="leaf-line" iconPosition="left" variant="primary" size="sm">
+      <Button
+        icon={<RiLeafLine />}
+        iconPosition="left"
+        variant="primary"
+        size="sm"
+      >
         Primary
       </Button>
       <Button
-        icon="leaf-line"
+        icon={<RiLeafLine />}
         iconPosition="left"
         variant="secondary"
         size="sm"
       >
         Secondary
       </Button>
-      <Button icon="leaf-line" iconPosition="left" variant="outlined" size="sm">
+      <Button
+        icon={<RiLeafLine />}
+        iconPosition="left"
+        variant="outlined"
+        size="sm"
+      >
         Outlined
       </Button>
-      <Button icon="leaf-line" iconPosition="left" variant="white" size="sm">
+      <Button
+        icon={<RiLeafLine />}
+        iconPosition="left"
+        variant="white"
+        size="sm"
+      >
         White
       </Button>
-      <Button icon="leaf-line" iconPosition="left" variant="grey" size="sm">
+      <Button
+        icon={<RiLeafLine />}
+        iconPosition="left"
+        variant="grey"
+        size="sm"
+      >
         Grey
       </Button>
-      <Button icon="leaf-line" iconPosition="left" variant="danger" size="sm">
+      <Button
+        icon={<RiLeafLine />}
+        iconPosition="left"
+        variant="danger"
+        size="sm"
+      >
         Danger
       </Button>
       <Button
-        icon="leaf-line"
+        icon={<RiLeafLine />}
         iconPosition="left"
         variant="underlined"
         size="sm"
@@ -243,7 +269,7 @@ export const Variants: Story = {
 
       {/* Disabled buttons with icon */}
       <Button
-        icon="leaf-line"
+        icon={<RiLeafLine />}
         iconPosition="right"
         variant="primary"
         disabled
@@ -252,7 +278,7 @@ export const Variants: Story = {
         Primary
       </Button>
       <Button
-        icon="leaf-line"
+        icon={<RiLeafLine />}
         iconPosition="right"
         variant="secondary"
         disabled
@@ -261,7 +287,7 @@ export const Variants: Story = {
         Secondary
       </Button>
       <Button
-        icon="leaf-line"
+        icon={<RiLeafLine />}
         iconPosition="right"
         variant="outlined"
         disabled
@@ -270,7 +296,7 @@ export const Variants: Story = {
         Outlined
       </Button>
       <Button
-        icon="leaf-line"
+        icon={<RiLeafLine />}
         iconPosition="right"
         variant="white"
         disabled
@@ -279,7 +305,7 @@ export const Variants: Story = {
         White
       </Button>
       <Button
-        icon="leaf-line"
+        icon={<RiLeafLine />}
         iconPosition="right"
         variant="grey"
         disabled
@@ -288,7 +314,7 @@ export const Variants: Story = {
         Grey
       </Button>
       <Button
-        icon="leaf-line"
+        icon={<RiLeafLine />}
         iconPosition="right"
         variant="danger"
         disabled
@@ -297,7 +323,7 @@ export const Variants: Story = {
         Danger
       </Button>
       <Button
-        icon="leaf-line"
+        icon={<RiLeafLine />}
         iconPosition="right"
         variant="underlined"
         disabled
@@ -316,7 +342,7 @@ export const WithNotification: Story = {
       style={{ gridTemplateColumns: 'repeat(6,fit-content(0))' }}
     >
       <Button
-        icon="leaf-line"
+        icon={<RiLeafLine />}
         variant="primary"
         size="sm"
         notification={{
@@ -327,14 +353,14 @@ export const WithNotification: Story = {
         variant="primary"
         size="sm"
         notification={{
-          icon: 'lock-fill',
+          icon: <RiLockFill />,
           variant: 'warning',
         }}
       >
         Primary
       </Button>
       <Button
-        icon="leaf-line"
+        icon={<RiLeafLine />}
         variant="outlined"
         size="sm"
         notification={{
@@ -343,7 +369,7 @@ export const WithNotification: Story = {
         }}
       />
       <Button
-        icon="leaf-line"
+        icon={<RiLeafLine />}
         iconPosition="left"
         variant="underlined"
         size="sm"
@@ -368,14 +394,19 @@ export const AnchorButtons: Story = {
       <Button href={SITE_BASE_URL} variant="underlined">
         Internal link
       </Button>
-      <Button href={SITE_BASE_URL} icon="leaf-line" variant="outlined" />
-      <Button href={SITE_BASE_URL} variant="outlined" icon="leaf-line" disabled>
+      <Button href={SITE_BASE_URL} icon={<RiLeafLine />} variant="outlined" />
+      <Button
+        href={SITE_BASE_URL}
+        variant="outlined"
+        icon={<RiLeafLine />}
+        disabled
+      >
         Disabled link
       </Button>
       <Button
         href={SITE_BASE_URL}
         variant="underlined"
-        icon="leaf-line"
+        icon={<RiLeafLine />}
         disabled
       >
         Disabled link

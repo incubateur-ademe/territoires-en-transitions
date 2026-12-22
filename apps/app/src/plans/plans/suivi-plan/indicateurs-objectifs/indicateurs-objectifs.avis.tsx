@@ -1,3 +1,4 @@
+import { RiCloseLine, RiThumbDownLine, RiThumbUpLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import {
   type ApiSurvey,
@@ -124,7 +125,7 @@ export const IndicateursObjectifsAvis = ({
               <Button
                 size="xs"
                 variant="outlined"
-                icon="thumb-up-line"
+                icon={<RiThumbUpLine />}
                 onClick={() =>
                   answerUtile(appLabels.indicateursObjectifsAvisOui)
                 }
@@ -135,7 +136,7 @@ export const IndicateursObjectifsAvis = ({
               <Button
                 size="xs"
                 variant="outlined"
-                icon="thumb-down-line"
+                icon={<RiThumbDownLine />}
                 onClick={() =>
                   answerUtile(appLabels.indicateursObjectifsAvisNon)
                 }
@@ -205,7 +206,7 @@ export const IndicateursObjectifsAvis = ({
       <Button
         size="xs"
         variant="grey"
-        icon="close-line"
+        icon={<RiCloseLine />}
         title={appLabels.indicateursObjectifsAvisFermer}
         onClick={close}
         dataTest="plans.suivi.indicateurs-objectifs.avis-fermer"

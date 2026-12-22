@@ -1,3 +1,4 @@
+import { RiArrowDownSLine, RiCheckLine } from '@remixicon/react';
 import { Placement } from '@floating-ui/react';
 import { Icon } from '@tet/ui';
 import classNames from 'classnames';
@@ -69,7 +70,7 @@ export const buttonDisplayedPlaceholderClassname =
  * item de la liste */
 export const Checkmark = ({ isSelected }: { isSelected: boolean }) => (
   <div className="w-6 mr-2 shrink-0 flex">
-    {isSelected && <Icon icon="check-line" />}
+    {isSelected && <Icon icon={<RiCheckLine />} />}
   </div>
 );
 
@@ -80,7 +81,7 @@ export const ExpandCollapseIcon = ({
   isOpen: boolean | undefined;
 }) => (
   <Icon
-    icon="arrow-down-s-line"
+    icon={<RiArrowDownSLine />}
     size="lg"
     className={classNames('flex mt-1 ml-auto', {
       'rotate-180': isOpen,

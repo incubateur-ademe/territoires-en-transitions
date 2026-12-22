@@ -1,3 +1,4 @@
+import { RiEyeLine } from '@remixicon/react';
 import { makeCollectiviteDemarchePcaetRootUrl } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
 import { Button } from '@tet/ui';
@@ -16,7 +17,7 @@ export const ConsulterDemarcheCouvranteButton = ({
     })}
     variant="outlined"
     size="xs"
-    icon="eye-line"
+    icon={<RiEyeLine />}
     dataTest="demarches.liste.consulter-couvrante"
   >
     {appLabels.demarcheConsulter}

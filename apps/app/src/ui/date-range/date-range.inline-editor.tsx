@@ -1,5 +1,6 @@
 'use client';
 
+import { RiArrowRightLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { getTextFormattedDate, isDateValid } from '@/app/utils/formatUtils';
 import { Field, FieldMessage, Icon, Input } from '@tet/ui';
@@ -72,8 +73,7 @@ export const DateRangeInlineEditor = ({
         ? dateFinRef.current
         : draftFinRef.current || null;
       const hasError = !!nextDebut && !!nextFin && nextFin < nextDebut;
-      const debutChanged =
-        nextDebut !== toDateInputValue(dateDebutRef.current);
+      const debutChanged = nextDebut !== toDateInputValue(dateDebutRef.current);
       const finChanged = dateFinDisabledRef.current
         ? false
         : nextFin !== (toDateInputValue(dateFinRef.current) || null);
@@ -105,7 +105,10 @@ export const DateRangeInlineEditor = ({
             }}
           />
         </Field>
-        <Icon icon="arrow-right-line" className="text-grey-6 shrink-0 mb-4" />
+        <Icon
+          icon={<RiArrowRightLine />}
+          className="text-grey-6 shrink-0 mb-4"
+        />
         <Field title={appLabels.dateFin} state={hasError ? 'error' : 'default'}>
           <Input
             type="date"

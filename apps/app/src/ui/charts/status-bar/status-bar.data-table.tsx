@@ -1,3 +1,4 @@
+import { RiArrowRightSLine } from '@remixicon/react';
 import {
   Icon,
   Table,
@@ -30,7 +31,7 @@ const StatusBarDataTable = <TStatus extends string>({
   <details className="group">
     <summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-xs font-normal text-primary-8 marker:hidden">
       <Icon
-        icon="arrow-right-s-line"
+        icon={<RiArrowRightSLine />}
         size="sm"
         className="transition-transform group-open:rotate-90"
         aria-hidden

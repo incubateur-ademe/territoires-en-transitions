@@ -1,3 +1,4 @@
+import { RiAddLine, RiMore2Line } from '@remixicon/react';
 import {
   columnVisibilityFeature,
   createColumnHelper,
@@ -98,7 +99,7 @@ export const FinanceursTable = () => {
       }),
       columnHelper.display({
         id: 'actions',
-        header: () => <TableHeaderCell icon="more-2-line" />,
+        header: () => <TableHeaderCell icon={<RiMore2Line />} />,
         cell: () => (
           <FinanceurActionsCell
             fiche={fiche}
@@ -167,7 +168,7 @@ export const FinanceursTable = () => {
                   {
                     onClick: handleCreateDraftFinanceur,
                     children: appLabels.ajouterFinanceur,
-                    icon: 'add-line',
+                    icon: <RiAddLine />,
                     variant: 'outlined',
                   },
                 ],
@@ -177,7 +178,7 @@ export const FinanceursTable = () => {
       {!isReadonly && tableData.length !== 0 && (
         <Button
           className="m-4"
-          icon="add-line"
+          icon={<RiAddLine />}
           size="xs"
           onClick={handleCreateDraftFinanceur}
           variant="outlined"

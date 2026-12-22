@@ -1,3 +1,4 @@
+import { RiArrowRightLine } from '@remixicon/react';
 import Section from '@/site/components/sections/Section';
 import { Badge, Icon } from '@tet/ui';
 import Image from 'next/image';
@@ -44,7 +45,7 @@ export const DemarchePcaetDemoSection = () => (
       </div>
       <div aria-hidden className="flex flex-wrap items-center gap-2.5 shrink-0">
         <Image src="/files-icons.svg" alt="" width={125} height={75} />
-        <Icon icon="arrow-right-line" className="text-primary-9" />
+        <Icon icon={<RiArrowRightLine />} className="text-primary-9" />
         <span className="px-2.5 py-1.5 bg-primary-9 rounded-md text-xs font-bold text-white">
           Programme d&apos;actions
         </span>

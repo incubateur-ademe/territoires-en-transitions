@@ -1,4 +1,5 @@
 'use client';
+import { RiArrowLeftLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { useRouter } from 'next/navigation';
 
@@ -22,7 +23,7 @@ export const RequestPlanImportView = () => {
         <div className="flex gap-6 mt-3">
           <Button
             variant="outlined"
-            icon="arrow-left-line"
+            icon={<RiArrowLeftLine />}
             size="sm"
             onClick={goBackToPreviousPage}
             type="button"

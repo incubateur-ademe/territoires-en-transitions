@@ -1,3 +1,4 @@
+import { RiFileAddFill } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { AddDocumentTabs } from '@/app/collectivites/documents/add-document/add-document.tabs';
 import { useCurrentCollectivite } from '@tet/api/collectivites';
@@ -45,7 +46,7 @@ export const AddPreuveReglementaireModal = (
     >
       <Button
         size="xs"
-        icon="file-add-fill"
+        icon={<RiFileAddFill />}
         title={appLabels.ajouterPreuve}
         aria-label={appLabels.ajouterPreuvePour(preuveNom)}
         onClick={() => setOpened(true)}

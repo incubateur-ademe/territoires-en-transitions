@@ -1,3 +1,4 @@
+import { RiArrowRightSLine } from '@remixicon/react';
 import { Icon } from '../Icon';
 import { cn } from '../../utils/cn';
 
@@ -85,7 +86,7 @@ export const TableTreeToggle = ({
     className="-ml-1 flex size-5 shrink-0 items-center justify-center rounded hover:bg-grey-3"
   >
     <Icon
-      icon="arrow-right-s-line"
+      icon={<RiArrowRightSLine />}
       size="sm"
       className={cn('text-primary transition-transform', {
         'rotate-90': isExpanded,

@@ -1,5 +1,6 @@
 'use client';
 
+import { RiInformationFill } from '@remixicon/react';
 import type {
   SousIndicateurCell,
   SousIndicateurPeriodCells,
@@ -57,7 +58,7 @@ const FilledCellContent = ({ field, cell }: FilledField): JSX.Element => {
         <Tooltip label={label}>
           <span>
             <Icon
-              icon="information-fill"
+              icon={<RiInformationFill />}
               size="sm"
               className="text-info-1"
               aria-hidden

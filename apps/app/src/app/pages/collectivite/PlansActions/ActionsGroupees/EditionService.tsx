@@ -1,3 +1,4 @@
+import { RiBriefcaseLine } from '@remixicon/react';
 import ServiceTagDropdown from '@/app/collectivites/tags/service-tag.dropdown';
 import { appLabels } from '@/app/labels/catalog';
 import { BulkEditRequest } from '@/app/plans/fiches/list-all-fiches/data/use-bulk-fiches-edit';
@@ -74,7 +75,7 @@ const EditionService = ({ onUpdate }: EditionServiceProps) => {
   return (
     <>
       <Button
-        icon="briefcase-line"
+        icon={<RiBriefcaseLine />}
         size="xs"
         variant="outlined"
         onClick={() => setIsModalOpen(true)}

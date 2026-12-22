@@ -1,3 +1,4 @@
+import { RiBookmarkLine, RiCheckLine } from '@remixicon/react';
 import { makeCollectivitePriorisationLevierUrl } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
 import {
@@ -107,7 +108,7 @@ const EmptyPreselection = (): JSX.Element => {
     <EmptyCard
       picto={() => (
         <Icon
-          icon="bookmark-line"
+          icon={<RiBookmarkLine />}
           size="2xl"
           className="h-16 w-16 text-6xl leading-none text-grey-5"
           aria-hidden
@@ -130,7 +131,7 @@ const AddedToPlanFooter = ({
 }: AddedToPlanFooterProps): JSX.Element => (
   <>
     <span className="flex items-center gap-1 text-sm font-bold text-success-1">
-      <Icon icon="check-line" size="sm" aria-hidden />
+      <Icon icon={<RiCheckLine />} size="sm" aria-hidden />
       {appLabels.ajouteAuPlan(addedToPlan.planNom)}
     </span>
     <Button size="xs" variant="underlined" onClick={onUndo}>

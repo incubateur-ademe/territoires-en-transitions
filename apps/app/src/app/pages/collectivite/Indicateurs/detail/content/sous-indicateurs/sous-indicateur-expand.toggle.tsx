@@ -1,5 +1,6 @@
 'use client';
 
+import { RiArrowDownSLine, RiArrowRightSLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import type { JSX } from 'react';
 import { SousIndicateurRowActionButton } from './sous-indicateur-row-action.button';
@@ -20,7 +21,7 @@ export const SousIndicateurExpandToggle = ({
     : appLabels.indicateurSousIndicateurDeplier({ label });
   return (
     <SousIndicateurRowActionButton
-      icon={isExpanded ? 'arrow-down-s-line' : 'arrow-right-s-line'}
+      icon={isExpanded ? <RiArrowDownSLine /> : <RiArrowRightSLine />}
       label={actionLabel}
       tooltip={actionLabel}
       isExpanded={isExpanded}

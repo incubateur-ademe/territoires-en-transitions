@@ -1,3 +1,4 @@
+import { RiLockFill } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import SpinnerLoader from '@/app/ui/shared/SpinnerLoader';
 import { getExtension } from '@/app/utils/file';
@@ -112,7 +113,7 @@ export const AddFromBibliotheque = (props: AddFromBibliothequeProps) => {
                 })}
               >
                 {(option as OptionConfidentiel).confidentiel && (
-                  <Icon icon="lock-fill" size="sm" className="mr-2" />
+                  <Icon icon={<RiLockFill />} size="sm" className="mr-2" />
                 )}
                 {option.label}
               </span>

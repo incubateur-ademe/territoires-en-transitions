@@ -1,3 +1,4 @@
+import { RiCalendar2Line } from '@remixicon/react';
 import { Button } from '@tet/ui';
 
 export const BookDemoButton = ({
@@ -7,7 +8,7 @@ export const BookDemoButton = ({
   label?: string;
   href?: string;
 }) => (
-  <Button icon="calendar-2-line" variant="outlined" href={href}>
+  <Button icon={<RiCalendar2Line />} variant="outlined" href={href}>
     {label}
   </Button>
 );

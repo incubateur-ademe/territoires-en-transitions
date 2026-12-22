@@ -1,3 +1,4 @@
+import { RiLinkUnlink } from '@remixicon/react';
 import IndicateurCard, {
   IndicateurCardProps,
 } from '@/app/app/pages/collectivite/Indicateurs/lists/IndicateurCard/IndicateurCard';
@@ -108,7 +109,7 @@ const IndicateurChartContainer = (
                   <Button
                     key={indicateur.id}
                     onClick={() => selectState?.setSelected(indicateur)}
-                    icon="link-unlink"
+                    icon={<RiLinkUnlink />}
                     title={appLabels.dissocierIndicateur}
                     size="xs"
                     variant="grey"

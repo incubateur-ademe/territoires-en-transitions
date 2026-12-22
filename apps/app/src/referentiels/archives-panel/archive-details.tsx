@@ -1,5 +1,12 @@
+import {
+  RiCheckLine,
+  RiDownloadLine,
+  RiErrorWarningLine,
+  RiLoader4Line,
+  RiRefreshLine,
+} from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
-import { Button, Icon } from '@tet/ui';
+import { Button, Icon, IconValue } from '@tet/ui';
 import { formatDistance } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { JSX, ReactNode } from 'react';
@@ -16,11 +23,14 @@ type ArchiveDetailsProps = {
 
 const iconByKind: Record<
   ArchiveDetailsState['kind'],
-  { icon: string; className: string }
+  { icon: IconValue; className: string }
 > = {
-  preparing: { icon: 'loader-4-line', className: 'animate-spin text-primary-7' },
-  ready: { icon: 'check-line', className: 'text-success' },
-  error: { icon: 'error-warning-line', className: 'text-error-1' },
+  preparing: {
+    icon: <RiLoader4Line />,
+    className: 'animate-spin text-primary-7',
+  },
+  ready: { icon: <RiCheckLine />, className: 'text-success' },
+  error: { icon: <RiErrorWarningLine />, className: 'text-error-1' },
 };
 
 function ArchiveStatusIcon({
@@ -29,7 +39,9 @@ function ArchiveStatusIcon({
   kind: ArchiveDetailsState['kind'];
 }): JSX.Element {
   const { icon, className } = iconByKind[kind];
-  return <Icon icon={icon} size="md" className={className} aria-hidden="true" />;
+  return (
+    <Icon icon={icon} size="md" className={className} aria-hidden="true" />
+  );
 }
 
 function ArchiveTitle({
@@ -92,7 +104,7 @@ function ArchiveDetailsAction({
         <Button
           size="xs"
           variant="outlined"
-          icon="download-line"
+          icon={<RiDownloadLine />}
           title={appLabels.preuvesTelechargementLien}
           aria-label={appLabels.preuvesTelechargementLien}
           onClick={onDownload}
@@ -103,7 +115,7 @@ function ArchiveDetailsAction({
         <Button
           size="xs"
           variant="outlined"
-          icon="refresh-line"
+          icon={<RiRefreshLine />}
           title={appLabels.reessayer}
           aria-label={appLabels.reessayer}
           onClick={onRetry}

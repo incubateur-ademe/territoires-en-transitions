@@ -1,3 +1,4 @@
+import { RiCalendarLine, RiLineChartLine } from '@remixicon/react';
 import { referentielToName } from '@/app/app/labels';
 import { makeUserTdbUrl } from '@/app/tableaux-de-bord/make-user-tdb-url';
 import { appLabels } from '@/app/labels/catalog';
@@ -115,14 +116,14 @@ const ReferentielCol = ({
         <>
           <CinqEtoiles etoiles={etoiles} />
           <span className="text-xs text-grey-9 font-normal">
-            <Icon icon="line-chart-line" size="sm" className="mr-1.5" />
+            <Icon icon={<RiLineChartLine />} size="sm" className="mr-1.5" />
             <span className="font-bold">
               {toPercentString(scoreRealise)}
             </span>{' '}
             {appLabels.scoreRealiseIndicatif}
           </span>
           <span className="text-xs text-grey-9 font-normal">
-            <Icon icon="calendar-line" size="sm" className="mr-1.5" />
+            <Icon icon={<RiCalendarLine />} size="sm" className="mr-1.5" />
             <span className="font-bold">
               {toPercentString(scoreProgramme)}
             </span>{' '}

@@ -1,3 +1,4 @@
+import { RiArrowUpSLine, RiGovernmentLine, RiLockFill } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { getTruncatedText } from '@/app/utils/formatUtils';
 import type { ActionDeReferenceId } from '@tet/domain/shared';
@@ -25,7 +26,7 @@ const countDistinctCollectivites = (
 
 const CollectivitesIcon = (): JSX.Element => (
   <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-1">
-    <Icon icon="government-line" size="sm" />
+    <Icon icon={<RiGovernmentLine />} size="sm" />
   </span>
 );
 
@@ -98,13 +99,13 @@ const LinkedFicheCard = ({
           className="absolute -top-3 left-5 flex items-center gap-1"
           title={appLabels.actionAccesRestreint}
         >
-          <Notification icon="lock-fill" size="xs" classname="w-7 h-7" />
+          <Notification icon={<RiLockFill />} size="xs" classname="w-7 h-7" />
         </div>
       )}
       {fiche.collectiviteNom && (
         <Badge
           title={fiche.collectiviteNom}
-          icon="government-line"
+          icon={<RiGovernmentLine />}
           iconPosition="left"
           size="sm"
           variant="high"
@@ -164,7 +165,7 @@ const ActionDeReferenceCollectivitesDisclosure = ({
           <Button
             variant="link"
             size="sm"
-            icon="arrow-up-s-line"
+            icon={<RiArrowUpSLine />}
             iconPosition="right"
             className="self-start"
             onClick={toggle}

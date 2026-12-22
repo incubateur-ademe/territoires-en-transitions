@@ -1,3 +1,4 @@
+import { RiArrowRightLine, RiCheckLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { Badge } from '@tet/ui';
 import { BulletList } from './bullet-list';
@@ -9,7 +10,7 @@ export const SwitchToTeInfoStep = () => (
       <div className="flex flex-col gap-3">
         <Badge
           variant="success"
-          icon="check-line"
+          icon={<RiCheckLine />}
           title={appLabels.switchToTeConfirmAutoTitre}
           className="self-start"
         />
@@ -18,7 +19,7 @@ export const SwitchToTeInfoStep = () => (
       <div className="flex flex-col gap-3">
         <Badge
           variant="warning"
-          icon="arrow-right-line"
+          icon={<RiArrowRightLine />}
           title={appLabels.switchToTeConfirmManuelTitre}
           className="self-start"
         />

@@ -1,3 +1,18 @@
+import {
+  RiAlertFill,
+  RiChat1Line,
+  RiDeleteBinLine,
+  RiEditLine,
+  RiFireLine,
+  RiFlashlightLine,
+  RiLockFill,
+  RiMap2Line,
+  RiMore2Fill,
+  RiSeedlingLine,
+  RiSunLine,
+  RiUserLine,
+  RiWindyLine,
+} from '@remixicon/react';
 import { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { fn } from 'storybook/test';
@@ -44,7 +59,7 @@ export const All: Story = {
                 label="MD"
                 href={'/tabs-next/md'}
                 isActive
-                icon="user-line"
+                icon={<RiUserLine />}
               />
               <Tabs.Tab label="MD 2" href={'/tabs-next/md-2'} />
             </Tabs.List>
@@ -57,7 +72,7 @@ export const All: Story = {
                 label="SM"
                 href={'/tabs-next/sm'}
                 isActive
-                icon="user-line"
+                icon={<RiUserLine />}
               />
               <Tabs.Tab label="SM 2" href={'/tabs-next/sm-2'} />
             </Tabs.List>
@@ -70,7 +85,7 @@ export const All: Story = {
                 label="XS"
                 href={'/tabs-next/xs'}
                 isActive
-                icon="user-line"
+                icon={<RiUserLine />}
               />
               <Tabs.Tab label="XS 2" href={'/tabs-next/xs-2'} />
             </Tabs.List>
@@ -88,19 +103,19 @@ export const All: Story = {
             <Tabs.Tab
               label="Sécurisé"
               href={'/tabs-next/lock'}
-              icon="lock-fill"
+              icon={<RiLockFill />}
               isActive
             />
             <Tabs.Tab
               label="Profil"
               href={'/tabs-next/user'}
-              icon="user-line"
+              icon={<RiUserLine />}
               tooltip="Plus d'informations"
             />
             <Tabs.Tab
               label="Alertes"
               href={'/tabs-next/alert'}
-              icon="alert-fill"
+              icon={<RiAlertFill />}
               iconClassName="text-warning-1"
               iconPosition="right"
               title="Titre (attribut HTML)"
@@ -162,7 +177,7 @@ export const All: Story = {
             <Tabs.Tab
               label="Onglet 8"
               href={'/tabs-next/8'}
-              icon="chat-1-line"
+              icon={<RiChat1Line />}
             />
           </Tabs.List>
           <Tabs.Panel className="p-4 bg-white">Contenu (1)</Tabs.Panel>
@@ -215,7 +230,7 @@ const TabsWithActions = ({
                 <ButtonMenu
                   size="xs"
                   variant="white"
-                  icon="more-2-fill"
+                  icon={<RiMore2Fill />}
                   title={`Actions de l'onglet ${label}`}
                   className="border-0 rounded !p-1 bg-transparent"
                   menu={{
@@ -223,12 +238,12 @@ const TabsWithActions = ({
                     actions: [
                       {
                         label: 'Renommer',
-                        icon: 'edit-line',
+                        icon: <RiEditLine />,
                         onClick: () => onRenameTab(label),
                       },
                       {
                         label: 'Supprimer',
-                        icon: 'delete-bin-line',
+                        icon: <RiDeleteBinLine />,
                         variant: 'destructive',
                         onClick: () => onDeleteTab(label),
                       },
@@ -255,7 +270,7 @@ const CardTabsPreview = ({ size }: { size: TabSize }) => (
       <Tabs.Tab
         label="Emissions GES"
         href={'/tabs-next/ges'}
-        icon="fire-line"
+        icon={<RiFireLine />}
         isActive
         badge={{
           title: 'A compléter',
@@ -267,7 +282,7 @@ const CardTabsPreview = ({ size }: { size: TabSize }) => (
       <Tabs.Tab
         label="Polluants atmosphériques"
         href={'/tabs-next/polluants'}
-        icon="windy-line"
+        icon={<RiWindyLine />}
         badge={{
           title: 'A compléter',
           variant: 'warning',
@@ -278,7 +293,7 @@ const CardTabsPreview = ({ size }: { size: TabSize }) => (
       <Tabs.Tab
         label="Séquestration carbone"
         href={'/tabs-next/sequestration'}
-        icon="seedling-line"
+        icon={<RiSeedlingLine />}
         badge={{
           title: 'Optionnel',
           variant: 'default',
@@ -289,7 +304,7 @@ const CardTabsPreview = ({ size }: { size: TabSize }) => (
       <Tabs.Tab
         label="Vulnérabilité du territoire"
         href={'/tabs-next/vulnerabilite'}
-        icon="map-2-line"
+        icon={<RiMap2Line />}
         badge={{
           title: 'Complète',
           variant: 'success',
@@ -305,23 +320,27 @@ const CardTabsPreview = ({ size }: { size: TabSize }) => (
 );
 
 const topics = [
-  { code: 'ges', label: 'Emissions GES', icon: 'fire-line' },
-  { code: 'polluants', label: 'Polluants atmosphériques', icon: 'windy-line' },
+  { code: 'ges', label: 'Emissions GES', icon: <RiFireLine /> },
+  {
+    code: 'polluants',
+    label: 'Polluants atmosphériques',
+    icon: <RiWindyLine />,
+  },
   {
     code: 'sequestration',
     label: 'Séquestration carbone',
-    icon: 'seedling-line',
+    icon: <RiSeedlingLine />,
   },
-  { code: 'enr', label: 'Energies renouvelables', icon: 'sun-line' },
+  { code: 'enr', label: 'Energies renouvelables', icon: <RiSunLine /> },
   {
     code: 'reseaux',
     label: 'Réseaux de distribution',
-    icon: 'flashlight-line',
+    icon: <RiFlashlightLine />,
   },
   {
     code: 'vulnerabilite',
     label: 'Vulnérabilité du territoire',
-    icon: 'map-2-line',
+    icon: <RiMap2Line />,
   },
 ];
 

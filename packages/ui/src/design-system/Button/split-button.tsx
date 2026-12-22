@@ -1,3 +1,4 @@
+import { RiArrowDownSLine } from '@remixicon/react';
 import { Placement } from '@floating-ui/react';
 
 import { uiLabels } from '../../labels/catalog';
@@ -66,7 +67,7 @@ export const SplitButton = ({
         variant={variant}
         size={size}
         disabled={disabled}
-        icon="arrow-down-s-line"
+        icon={<RiArrowDownSLine />}
         aria-label={uiLabels.autresActions}
         dataTest={menuDataTest}
         // `-ml-px` : les deux bordures adjacentes se superposent au lieu de

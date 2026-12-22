@@ -1,3 +1,4 @@
+import { RiArrowLeftSLine, RiArrowRightSLine } from '@remixicon/react';
 import classNames from 'classnames';
 import { uiLabels } from '@tet/ui/labels/catalog';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -82,7 +83,7 @@ export const Pagination = ({
       className={classNames('flex w-fit gap-6', className)}
     >
       <Button
-        icon="arrow-left-s-line"
+        icon={<RiArrowLeftSLine />}
         variant="outlined"
         size="xs"
         title={uiLabels.pagePrecedente}
@@ -104,7 +105,7 @@ export const Pagination = ({
       </div>
 
       <Button
-        icon="arrow-right-s-line"
+        icon={<RiArrowRightSLine />}
         iconPosition="right"
         variant="outlined"
         size="xs"

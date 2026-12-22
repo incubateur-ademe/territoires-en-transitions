@@ -1,3 +1,4 @@
+import { RiCloseLine } from '@remixicon/react';
 import { uiLabels } from '@tet/ui/labels/catalog';
 import { JSX, ReactNode } from 'react';
 import { Button } from '../Button';
@@ -46,7 +47,7 @@ export function FloatingPanel({
         <Button
           title={closeLabel ?? uiLabels.fermer}
           onClick={onClose}
-          icon="close-line"
+          icon={<RiCloseLine />}
           variant="unstyled"
           size="xs"
         />

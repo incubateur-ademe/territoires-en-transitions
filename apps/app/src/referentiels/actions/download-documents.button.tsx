@@ -1,3 +1,4 @@
+import { RiCloseLine, RiDownloadLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { hasDownloadableFile } from '@/app/collectivites/documents/data/has-downloadable-file';
 import { useDownloadDocumentsMesure } from '@/app/collectivites/documents/data/use-download-documents-mesure';
@@ -35,7 +36,7 @@ export const DownloadDocumentsButton = ({
         </span>
         <Button
           onClick={archiveDownload.cancel}
-          icon="close-line"
+          icon={<RiCloseLine />}
           variant="outlined"
           size="xs"
         >
@@ -47,7 +48,7 @@ export const DownloadDocumentsButton = ({
 
   return (
     <Button
-      icon="download-line"
+      icon={<RiDownloadLine />}
       disabled={!hasDownloadableFile(documents)}
       onClick={archiveDownload.download}
       size="xs"

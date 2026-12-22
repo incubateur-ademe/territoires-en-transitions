@@ -1,3 +1,4 @@
+import { RiFileTextLine } from '@remixicon/react';
 import { MissingFileBadge } from '@/app/collectivites/documents/bibliotheque/missing-file.badge';
 import { Icon } from '@tet/ui';
 import { ReactElement, ReactNode } from 'react';
@@ -17,7 +18,11 @@ export const DocumentLine = ({
     {isMissing ? (
       <MissingFileBadge />
     ) : (
-      <Icon icon="file-text-line" size="sm" className="shrink-0 text-grey-7" />
+      <Icon
+        icon={<RiFileTextLine />}
+        size="sm"
+        className="shrink-0 text-grey-7"
+      />
     )}
     <span
       className="min-w-0 flex-1 truncate font-medium"

@@ -1,5 +1,6 @@
 'use client';
 
+import { RiGovernmentLine, RiUserLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { MetadataLine } from '@/app/ui/metadata-line';
 import { RoleKey } from '@tet/domain/referentiels';
@@ -18,13 +19,13 @@ type RoleConfig = {
 const ROLE_CONFIGS: RoleConfig[] = [
   {
     key: 'eluReferent',
-    icon: 'government-line',
+    icon: <RiGovernmentLine />,
     label: ({ count }) =>
       count > 1 ? appLabels.personneElue({ count }) : appLabels.personneElue(),
   },
   {
     key: 'referentTechnique',
-    icon: 'user-line',
+    icon: <RiUserLine />,
     label: ({ count }) =>
       count > 1
         ? appLabels.referentTechnique({ count })

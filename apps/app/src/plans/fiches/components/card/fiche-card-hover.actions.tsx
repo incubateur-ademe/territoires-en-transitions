@@ -1,3 +1,11 @@
+import {
+  RiDeleteBin6Line,
+  RiDragMove2Line,
+  RiEditLine,
+  RiFileCopyLine,
+  RiLinkUnlink,
+  RiMoreLine,
+} from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { useDuplicateFiche } from '@/app/plans/fiches/duplicate-fiche/data/use-duplicate-fiche';
 import { FicheListItem } from '@/app/plans/fiches/list-all-fiches/data/use-list-fiches';
@@ -51,7 +59,7 @@ export const FicheCardHoverActions = ({
     <>
       {onUnlink && (
         <Button
-          icon="link-unlink"
+          icon={<RiLinkUnlink />}
           title={appLabels.dissocierAction}
           variant="grey"
           size="xs"
@@ -68,7 +76,7 @@ export const FicheCardHoverActions = ({
             />
           )}
           <Button
-            icon="edit-line"
+            icon={<RiEditLine />}
             title={appLabels.modifierAction}
             variant="grey"
             size="xs"
@@ -99,24 +107,24 @@ export const FicheCardHoverActions = ({
               )}
               <ButtonMenu
                 title={appLabels.ficheOptions}
-                icon="more-line"
+                icon={<RiMoreLine />}
                 variant="grey"
                 size="xs"
                 menu={{
                   actions: [
                     {
                       label: appLabels.deplacer,
-                      icon: 'drag-move-2-line',
+                      icon: <RiDragMove2Line />,
                       onClick: () => setOpenModal('move'),
                     },
                     {
                       label: appLabels.dupliquerLAction,
-                      icon: 'file-copy-line',
+                      icon: <RiFileCopyLine />,
                       onClick: () => duplicateFiche(),
                     },
                     {
                       label: appLabels.supprimer,
-                      icon: 'delete-bin-6-line',
+                      icon: <RiDeleteBin6Line />,
                       variant: 'destructive',
                       onClick: () => setOpenModal('delete'),
                     },

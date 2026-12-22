@@ -1,4 +1,5 @@
 'use client';
+import { RiCameraLine } from '@remixicon/react';
 import { EvolutionsSnapshotsDropdown } from '@/app/referentiels/comparisons/dropdowns/evolutions-snapshots.dropdown';
 import SpinnerLoader from '@/app/ui/shared/SpinnerLoader';
 import { useCurrentCollectivite } from '@tet/api/collectivites';
@@ -14,8 +15,7 @@ import { Colon } from '@/app/ui/colon';
 
 export const ScoreEvolutions = () => {
   const referentielId = useReferentielId();
-  const { hasReferentielPermission, collectiviteId } =
-    useCurrentCollectivite();
+  const { hasReferentielPermission, collectiviteId } = useCurrentCollectivite();
 
   const { data: snapshots, isPending } = useListSnapshots({
     referentielId,
@@ -80,7 +80,7 @@ export const ScoreEvolutions = () => {
         actions={[
           {
             children: "Figer l'état des lieux",
-            icon: 'camera-line',
+            icon: <RiCameraLine />,
             onClick: () => setIsModalOpen(true),
             dataTest: 'referentiels.snapshots.figer-referentiel-button',
           },

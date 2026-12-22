@@ -1,3 +1,6 @@
+import { IconValue } from '@tet/ui';
+import { RiEditLine, RiEyeLine } from '@remixicon/react';
+import { createElement } from 'react';
 import { appLabels } from '@/app/labels/catalog';
 import type { ColorVariant } from '@tet/design-tokens';
 import type {
@@ -72,26 +75,32 @@ export const DEMARCHE_PCAET_STATUT_VARIANTS: Record<
  */
 export const DEMARCHE_PCAET_OUVERTURE_ACTIONS: Record<
   DemarchePcaetStatut,
-  { label: string; icon: string }
+  { label: string; icon: IconValue }
 > = {
   en_elaboration: {
     label: appLabels.demarcheActionContinuer,
-    icon: 'edit-line',
+    icon: createElement(RiEditLine),
   },
   transmis_pour_avis: {
     label: appLabels.demarcheActionConsulter,
-    icon: 'eye-line',
+    icon: createElement(RiEyeLine),
   },
   instruit: {
     label: appLabels.demarcheActionContinuer,
-    icon: 'edit-line',
+    icon: createElement(RiEditLine),
   },
   instruit_hors_plateforme: {
     label: appLabels.demarcheActionContinuer,
-    icon: 'edit-line',
+    icon: createElement(RiEditLine),
   },
-  publie: { label: appLabels.demarcheActionConsulter, icon: 'eye-line' },
-  archive: { label: appLabels.demarcheActionConsulter, icon: 'eye-line' },
+  publie: {
+    label: appLabels.demarcheActionConsulter,
+    icon: createElement(RiEyeLine),
+  },
+  archive: {
+    label: appLabels.demarcheActionConsulter,
+    icon: createElement(RiEyeLine),
+  },
 };
 
 /**
@@ -102,9 +111,12 @@ export const DEMARCHE_PCAET_OUVERTURE_ACTIONS: Record<
  * déclenche).
  */
 export const DEMARCHE_PCAET_TRANSITION_ACTIONS = {
-  publier: { label: appLabels.demarcheTransitionPublier, icon: 'eye-line' },
+  publier: {
+    label: appLabels.demarcheTransitionPublier,
+    icon: createElement(RiEyeLine) as IconValue,
+  },
 } as const satisfies Partial<
-  Record<DemarchePcaetTransition, { label: string; icon: string }>
+  Record<DemarchePcaetTransition, { label: string; icon: IconValue }>
 >;
 
 export type DemarchePcaetMenuTransition =

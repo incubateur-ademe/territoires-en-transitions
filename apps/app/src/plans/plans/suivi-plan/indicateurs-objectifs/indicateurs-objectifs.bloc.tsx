@@ -1,6 +1,11 @@
 'use client';
 
 import {
+  RiArrowDownSLine,
+  RiArrowUpSLine,
+  RiLoader4Line,
+} from '@remixicon/react';
+import {
   getPersonneStringId,
   isMembre,
 } from '@/app/collectivites/tags/personnes.utils';
@@ -526,7 +531,10 @@ export const IndicateursObjectifsBloc = ({
 
           {indicateurs === undefined ? (
             <div className="flex justify-center p-12">
-              <Icon icon="loader-4-line" className="animate-spin text-grey-6" />
+              <Icon
+                icon={<RiLoader4Line />}
+                className="animate-spin text-grey-6"
+              />
             </div>
           ) : filtres.length === 0 ? (
             <p className="mb-0 text-sm text-grey-8">
@@ -586,7 +594,7 @@ export const IndicateursObjectifsBloc = ({
               variant="unstyled"
               size="sm"
               className="flex items-center gap-1 self-start text-sm text-primary-9"
-              icon={isAllVisible ? 'arrow-up-s-line' : 'arrow-down-s-line'}
+              icon={isAllVisible ? <RiArrowUpSLine /> : <RiArrowDownSLine />}
               iconPosition="right"
               onClick={() => setIsAllVisible((visible) => !visible)}
               dataTest="plans.suivi.indicateurs-objectifs.voir-plus"

@@ -1,3 +1,4 @@
+import { RiCalendarLine, RiGridLine, RiMenuLine } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import { FiltersButtonMenu } from '@/app/plans/fiches/list-all-fiches/filters/filters.button-menu';
 import {
@@ -121,7 +122,7 @@ export const HeaderFicheList = ({
               buttons={[
                 {
                   id: 'grid',
-                  icon: 'grid-line',
+                  icon: <RiGridLine />,
                   children: appLabels.vueGrille,
                   'data-test': 'ToggleVueGrille',
                   onClick: () => {
@@ -131,7 +132,7 @@ export const HeaderFicheList = ({
                 },
                 {
                   id: 'table',
-                  icon: 'menu-line',
+                  icon: <RiMenuLine />,
                   children: appLabels.vueTableau,
                   'data-test': 'ToggleVueTableau',
                   onClick: () => {
@@ -141,7 +142,7 @@ export const HeaderFicheList = ({
                 },
                 {
                   id: 'scheduler',
-                  icon: 'calendar-line',
+                  icon: <RiCalendarLine />,
                   children: appLabels.vueCalendrier,
                   'data-test': 'ToggleVueCalendrier',
                   onClick: () => {

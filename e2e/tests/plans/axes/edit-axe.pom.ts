@@ -472,7 +472,7 @@ export class EditAxePom {
     await expect(chart).toBeVisible();
     // l'indicateur affiché est créé pour le test et n'a pas de données : on
     // vérifie juste que le placeholder svg est présent
-    await expect(chart.locator('svg').first()).toBeVisible();
+    await expect(chart.locator('svg:not(.remixicon)').first()).toBeVisible();
   }
 
   /**
@@ -488,7 +488,7 @@ export class EditAxePom {
     await expect(chart).toBeVisible();
     // l'indicateur affiché est créé pour le test et n'a pas de données : on
     // vérifie juste que le placeholder svg n'est pas présent
-    await expect(chart.locator('svg').first()).toBeHidden();
+    await expect(chart.locator('svg:not(.remixicon)').first()).toBeHidden();
   }
 
   /**

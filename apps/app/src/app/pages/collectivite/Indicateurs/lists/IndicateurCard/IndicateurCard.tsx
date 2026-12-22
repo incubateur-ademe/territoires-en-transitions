@@ -1,3 +1,4 @@
+import { RiLockFill } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import classNames from 'classnames';
 import { useState } from 'react';
@@ -161,7 +162,11 @@ export const IndicateurCardBase = ({
         {indicateur?.estConfidentiel && (
           <Tooltip label={appLabels.derniereValeurIndicateurModePrive}>
             <div className="absolute -top-5 left-5">
-              <Notification icon="lock-fill" size="sm" classname="w-9 h-9" />
+              <Notification
+                icon={<RiLockFill />}
+                size="sm"
+                classname="w-9 h-9"
+              />
             </div>
           </Tooltip>
         )}

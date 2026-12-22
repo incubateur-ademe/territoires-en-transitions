@@ -1,3 +1,4 @@
+import { RiFileExcel2Line, RiMegaphoneLine } from '@remixicon/react';
 import { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { fn } from 'storybook/test';
 import { LinkList, LinkListItem } from './link-list';
@@ -16,13 +17,13 @@ export const Default: Story = {
       <>
         <LinkListItem
           href="#"
-          icon="file-excel-2-line"
+          icon={<RiFileExcel2Line />}
           title="Importer un plan"
           description="Importer le plan d'action d'une collectivité depuis un fichier Excel"
         />
         <LinkListItem
           href="#"
-          icon="megaphone-line"
+          icon={<RiMegaphoneLine />}
           title="Bannière"
           description="Afficher un message à tous les utilisateurs de TeT"
         />

@@ -1,5 +1,6 @@
 'use client';
 
+import { RiUpload2Line } from '@remixicon/react';
 import { appLabels } from '@/app/labels/catalog';
 import SpinnerLoader from '@/app/ui/shared/SpinnerLoader';
 import { useCollectiviteId } from '@tet/api/collectivites';
@@ -142,7 +143,7 @@ export const AiImportForm = ({
             <Button
               type="submit"
               disabled={disableSubmit}
-              icon="upload-2-line"
+              icon={<RiUpload2Line />}
               dataTest="ai-import.lancer"
               className="disabled:pointer-events-none"
             >

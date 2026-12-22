@@ -1,3 +1,4 @@
+import { RiArrowRightLine } from '@remixicon/react';
 import { getLocalDateString } from '@/site/src/utils/getLocalDateString';
 import { Badge, Button } from '@tet/ui';
 import classNames from 'classnames';
@@ -89,7 +90,7 @@ const BlogCardContent = ({
         {!!href && (
           <Button
             aria-label={`Lien vers la page ${title}`}
-            icon="arrow-right-line"
+            icon={<RiArrowRightLine />}
             size="sm"
             variant="outlined"
             className="ml-auto"
