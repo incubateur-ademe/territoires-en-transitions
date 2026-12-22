@@ -113,7 +113,7 @@ export class CustomLogger implements LoggerService {
   private call(level: Level, message: any, ...optionalParams: any[]) {
     const objArg: Log = this.contextStoreService.getContext();
     if (objArg.userId) {
-      objArg.posthogDistinctId = objArg.userId;
+      objArg.posthogDistinctId = objArg.impersonatorId ?? objArg.userId;
     }
 
     // context name / logger name is the last item

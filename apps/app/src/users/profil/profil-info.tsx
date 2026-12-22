@@ -13,14 +13,16 @@ export const ProfilInfo = ({ user }: { user: UserWithRolesAndPermissions }) => {
         <span className="text-lg font-bold">
           {appLabels.informationsDeMonCompte}
         </span>
-        <ModifierProfilModal
-          user={user}
-          isEmailConfirmed={!isEmailChangeWaitingForConfirmation}
-        >
-          <Button size="xs" variant="grey" icon="pencil-line">
-            {appLabels.modifier}
-          </Button>
-        </ModifierProfilModal>
+        {!user.impersonation && (
+          <ModifierProfilModal
+            user={user}
+            isEmailConfirmed={!isEmailChangeWaitingForConfirmation}
+          >
+            <Button size="xs" variant="grey" icon="pencil-line">
+              {appLabels.modifier}
+            </Button>
+          </ModifierProfilModal>
+        )}
       </div>
       <div className="h-px w-full bg-grey-3" />
       <div className="flex flex-col gap-2">

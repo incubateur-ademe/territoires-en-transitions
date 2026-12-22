@@ -397,4 +397,38 @@ export const utilisateursAndEntityLabels = {
     'Gestion des audits et des labellisations',
   administrationGestionLabellisationsDescription:
     "Suivre les dossiers d'audit, de labellisation et les COT des collectivités",
+
+  /** Se connecter en tant que */
+  enTantQueTitre: 'Se connecter en tant que',
+  enTantQueDescription:
+    "Voir l'application comme un utilisateur, en lecture seule, pour l'assister",
+  enTantQueAvertissement: (minutes: number): string =>
+    `Vous verrez l'application comme cet utilisateur pendant ${minutes} minutes, sans pouvoir rien modifier. Le motif, la cible et la durée sont conservés dans le journal d'audit.`,
+  enTantQueEmail: "Adresse e-mail de l'utilisateur",
+  enTantQueMotif: 'Motif',
+  enTantQueMotifHint:
+    "Ticket ou demande à l'origine de la connexion (10 caractères au moins)",
+  enTantQueDemarrer: 'Se connecter en tant que cet utilisateur',
+  enTantQueBandeau: ({
+    prenom,
+    nom,
+    email,
+    heureFin,
+  }: {
+    prenom: string;
+    nom: string;
+    email: string;
+    heureFin: string;
+  }): string =>
+    `Vous êtes connecté en tant que ${prenom} ${nom} (${email}), en lecture seule, jusqu'à ${heureFin}.`,
+  enTantQueQuitter: 'Quitter',
+  enTantQueErreurLectureSeule:
+    "Vous êtes connecté en tant qu'un autre utilisateur, en lecture seule : cette action n'est pas permise.",
+  enTantQueErreurSessionDeConnexion:
+    "Reconnectez-vous à l'application pour vous connecter en tant qu'un autre utilisateur.",
+  enTantQueErreurCibleInconnue: "Aucun compte actif n'a cette adresse e-mail.",
+  enTantQueErreurCibleSoiMeme:
+    'Impossible de se connecter en tant que soi-même.',
+  enTantQueErreurCibleSupport:
+    "Impossible de se connecter en tant qu'un compte support.",
 };

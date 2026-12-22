@@ -1,4 +1,5 @@
 import { User } from '@supabase/supabase-js';
+import type { UserImpersonation } from '@tet/domain/users';
 import { JwtPayload } from 'jsonwebtoken';
 
 export enum AuthRole {
@@ -18,6 +19,12 @@ export interface AuthUser<Role extends AuthRole = AuthRole> {
    * tiré d'un jeton ; toujours accompagné de `jwtPayload.permissions`.
    */
   supportElevation?: 'crisp';
+  /**
+   * Session « se connecter en tant que » : `id` est alors la cible, et
+   * `impersonatorId` le compte support qui agit vraiment. Posé uniquement par
+   * `ResolveImpersonationService` à partir de la base, jamais tiré d'un jeton.
+   */
+  impersonation?: UserImpersonation;
 }
 
 export type AnonymousUser = AuthUser<AuthRole.ANON>;
@@ -63,6 +70,12 @@ export interface AuthJwtPayload<Role extends AuthRole = AuthRole>
   client_id?: string;
 
   permissions?: string[];
+
+  /**
+   * Session de connexion GoTrue qui a émis le jeton. Absent des jetons signés
+   * par le backend (clés d'API, tests).
+   */
+  session_id?: string;
 }
 
 export function jwtToUser(jwtPayload: AuthJwtPayload): AuthUser {

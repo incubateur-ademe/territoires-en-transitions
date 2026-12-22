@@ -39,6 +39,16 @@ describe('permissionsByRole', () => {
     expect(rolesGranting).toEqual([PlatformRole.SUPER_ADMIN]);
   });
 
+  it("n'accorde « se connecter en tant que » qu'au super admin", () => {
+    const rolesGranting = Object.entries(permissionsByRole)
+      .filter(([, permissions]) =>
+        permissions.includes('users.impersonations.start')
+      )
+      .map(([role]) => role);
+
+    expect(rolesGranting).toEqual([PlatformRole.SUPER_ADMIN]);
+  });
+
   it("n'accorde l'outil d'import de plan qu'au super admin", () => {
     const rolesGranting = Object.entries(permissionsByRole)
       .filter(([, permissions]) => permissions.includes('plans.import.mutate'))

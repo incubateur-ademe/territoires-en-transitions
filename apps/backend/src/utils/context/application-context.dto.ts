@@ -26,6 +26,11 @@ export interface ApplicationContext {
   userId?: string;
 
   /**
+   * Compte support qui agit « en tant que » `userId`.
+   */
+  impersonatorId?: string;
+
+  /**
    *api key client id used to generate the JWT token
    */
   apiClientId?: string;

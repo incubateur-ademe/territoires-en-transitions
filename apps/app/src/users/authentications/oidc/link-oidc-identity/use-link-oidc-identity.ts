@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { ENV } from '@tet/api/environmentVariables';
-import { useTRPC } from '@tet/api';
+import { useIsImpersonating, useTRPC } from '@tet/api';
 import { useUserPreferences } from '@/app/users/use-user-preferences';
 import { buildLinkIdentityUrl } from '@/app/users/authentications/oidc/link-oidc-identity/link-oidc-identity.profile-urls';
 
@@ -25,11 +25,13 @@ export function useLinkOidcIdentity() {
     trpc.users.authentications.oidc.getUserStatus.queryOptions()
   );
   const { data: preferences } = useUserPreferences();
+  // La liaison viserait le compte de l'admin, pas celui affiché.
+  const isImpersonating = useIsImpersonating();
 
   const backendUrl = ENV.backend_url as string;
   const prefs = preferences?.oidc;
 
-  const isActive = !!backendUrl && !!statut?.enabled;
+  const isActive = !!backendUrl && !!statut?.enabled && !isImpersonating;
   const activeSansLiaison = isActive && !statut?.hasLinkedIdentity;
 
   // `isActive` garantit un provider ciblé ; le `??` ne sert qu'au typage.

@@ -5,6 +5,7 @@ import { AutoAttachmentWelcomeModal } from '@/app/users/authentications/oidc/aut
 import { LinkOidcIdentityBanner } from '@/app/users/authentications/oidc/link-oidc-identity/link-oidc-identity.banner';
 import { LinkOidcIdentityModal } from '@/app/users/authentications/oidc/link-oidc-identity/link-oidc-identity.modal';
 import { SuperAdminModeProvider } from '@/app/users/authorizations/super-admin-mode/super-admin-mode.provider';
+import { ImpersonationAlert } from '@/app/users/impersonations/impersonation.alert';
 import { NPSTracker } from '@/app/utils/nps/nps-tracker';
 import { CollectiviteProvider } from '@tet/api/collectivites';
 import { UserProviderStoreClient } from '@tet/api/users';
@@ -30,6 +31,7 @@ export function AuthedProviders({
     <UserProviderStoreClient user={user}>
       <CollectiviteProvider user={user}>
         <SuperAdminModeProvider>
+          <ImpersonationAlert user={user} />
           <NPSTracker />
           <AutoAttachmentWelcomeModal />
           <AccepterCGUModal />

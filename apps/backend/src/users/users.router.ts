@@ -8,6 +8,7 @@ import { HandleUserOidcIdentitiesRouter } from './authentications/oidc/handle-us
 import { LinkOidcIdentityToUserSessionRouter } from './authentications/oidc/link-oidc-identity-to-user-session/link-oidc-identity-to-user-session.router';
 import { GetPreselectedCollectiviteRouter } from './authentications/oidc/get-preselected-collectivite/get-preselected-collectivite.router';
 import { GetOidcStatusRouter } from './authentications/oidc/get-oidc-status/get-oidc-status.router';
+import { ImpersonationRouter } from './impersonations/impersonation.router';
 import { UserPreferencesRouter } from './preferences/user-preferences.router';
 import { ListUsersRouter } from './users/list-users/list-users.router';
 import { UpdateUserRouter } from './users/update-user/update-user.router';
@@ -25,7 +26,8 @@ export class UsersRouter {
     private readonly confirmerRattachementRouter: ConfirmOidcIdentityLinkedToUserRouter,
     private readonly gererIdentitesRouter: HandleUserOidcIdentitiesRouter,
     private readonly preselectionCollectiviteRouter: GetPreselectedCollectiviteRouter,
-    private readonly statutMigrationRouter: GetOidcStatusRouter
+    private readonly statutMigrationRouter: GetOidcStatusRouter,
+    private readonly impersonationRouter: ImpersonationRouter
   ) {}
 
   router = this.trpc.router({
@@ -33,6 +35,8 @@ export class UsersRouter {
     preferences: this.preferencesRouter.router,
 
     authorizations: this.trpc.mergeRouters(this.updateUserRoleRouter.router),
+
+    impersonations: this.impersonationRouter.router,
 
     users: this.trpc.mergeRouters(
       this.listUsersRouter.router,

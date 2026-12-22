@@ -147,7 +147,8 @@ export const LinkOidcIdentityMethods = () => {
       )}
 
       <div className="flex flex-col gap-4">
-        {unlinkedProviders.length > 0 && (
+        {/* Sous « en tant que », la liaison viserait le compte de l'admin. */}
+        {unlinkedProviders.length > 0 && !user.impersonation && (
           <WhyLinkCard
             providers={unlinkedProviders}
             lierUrl={(provider) =>

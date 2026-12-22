@@ -1,7 +1,10 @@
 'use client';
 
 import { Session } from '@supabase/supabase-js';
-import { UserWithRolesAndPermissions } from '@tet/domain/users';
+import {
+  NO_IMPERSONATION_SESSION,
+  UserWithRolesAndPermissions,
+} from '@tet/domain/users';
 import {
   createContext,
   ReactNode,
@@ -46,6 +49,27 @@ export function useUser() {
 /** Identifiant de l'utilisateur courant, `null` hors `UserProvider` ou déconnecté. */
 export function useCurrentUserId(): string | null {
   return useContext(UserContext)?.user?.id ?? null;
+}
+
+/**
+ * Session « en tant que » que la page affiche : `none` hors usurpation,
+ * `undefined` tant qu'aucun utilisateur n'est chargé.
+ */
+export function useDisplayedImpersonationSessionId(): string | undefined {
+  const user = useContext(UserContext)?.user;
+  return user
+    ? user.impersonation?.sessionId ?? NO_IMPERSONATION_SESSION
+    : undefined;
+}
+
+/**
+ * Vrai sous « se connecter en tant que ». Le navigateur garde alors la session
+ * GoTrue de l'admin : une écriture directe dans GoTrue (`supabase.auth.*`) ou
+ * une liaison d'identité modifierait son compte, pas celui affiché. Lisible
+ * aussi hors des pages authentifiées.
+ */
+export function useIsImpersonating(): boolean {
+  return !!useContext(UserContext)?.user?.impersonation;
 }
 
 export function useUserSession(): Session | null {

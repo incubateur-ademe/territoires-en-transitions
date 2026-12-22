@@ -500,6 +500,16 @@ export const appLabels = {
       'Une labellisation existe déjà pour cette collectivité, ce référentiel et cette année.',
     COLLECTIVITE_EXISTE_DEJA: collectivitesLabels.erreurCollectiviteExisteDeja,
     SIREN_INVALIDE: collectivitesLabels.erreurSirenInvalide,
+    IMPERSONATION_READ_ONLY:
+      utilisateursAndEntityLabels.enTantQueErreurLectureSeule,
+    IMPERSONATION_SESSION_ID_MISSING:
+      utilisateursAndEntityLabels.enTantQueErreurSessionDeConnexion,
+    IMPERSONATION_TARGET_NOT_FOUND:
+      utilisateursAndEntityLabels.enTantQueErreurCibleInconnue,
+    IMPERSONATION_TARGET_IS_SELF:
+      utilisateursAndEntityLabels.enTantQueErreurCibleSoiMeme,
+    IMPERSONATION_TARGET_IS_SUPPORT:
+      utilisateursAndEntityLabels.enTantQueErreurCibleSupport,
   } as Record<string, string | undefined>,
   indicateurValeurReferenceLigne: ({
     source,
