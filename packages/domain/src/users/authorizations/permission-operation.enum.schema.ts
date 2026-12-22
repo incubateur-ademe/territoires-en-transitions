@@ -78,6 +78,7 @@ export const PermissionOperations = [
   'indicateurs.vues.mutate',
 
   // Utilisateurs
+  'users.mutate',
   'users.authorizations.mutate_super_admin_role',
 
   // Labellisations (administration par le programme TETE)
