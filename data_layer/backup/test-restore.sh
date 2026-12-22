@@ -21,6 +21,8 @@ cd "$work"
 
 sql() { psql -X -qAt -v ON_ERROR_STOP=1 -d "$TO_DB_URL" "$@"; }
 dump() { pg_dump -Fc -d "$TO_DB_URL" -f "$@"; }
+export_data() { bash backup/anon-export.sh "$1"; }
+restore() { bash backup/restore.sh "$1"; }
 expect_refusal() {
     local reason="$1"
     shift
@@ -88,13 +90,13 @@ FROM (VALUES ('liste-v1'), ('liste-v2')) AS versions(version);
 COMMIT;
 SQL
 dump prod.dump
-bash backup/anon-export.sh prod.dump
+export_data prod.dump
 pg_restore --data-only -f export.sql prod-anon.dump
 if grep -Eq 'operateur-prive|run-prive' export.sql; then exit 1; fi
 
 # Un reset remplace aussi les publications locales sans relire Grist.
 sql -c "UPDATE plan_programme_catalogue SET active = false; UPDATE plan_programme_liste_laureats SET active = false"
-bash backup/restore.sh prod-anon.dump
+restore prod-anon.dump
 sql <<'SQL'
 DO $$
 BEGIN

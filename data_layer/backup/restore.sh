@@ -155,7 +155,7 @@ for group in "${GROUP_ORDER[@]}"; do
         echo "Could not read $group from $RESTORE_CONFIG. Check the configuration and yq installation."
         exit 1
     fi
-    GROUP_TABLES+=("$tables")
+    group_tables=""
     while IFS= read -r table; do
         if ! [[ "$table" =~ ^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$ ]]; then
             echo "Invalid table name in $group: $table"
@@ -164,7 +164,9 @@ for group in "${GROUP_ORDER[@]}"; do
         [[ "$table" == *.* ]] || table="public.$table"
         RESTORE_TABLES+=("$table")
         table_values+="${table_values:+,}('$table')"
+        group_tables+="${group_tables:+$'\n'}$table"
     done <<< "$tables"
+    GROUP_TABLES+=("$group_tables")
 done
 
 if ! missing_tables=$(PGCONNECT_TIMEOUT="${PGCONNECT_TIMEOUT:-10}" "${PSQL[@]}" -d "$TO_DB_URL" -Atc \
@@ -302,13 +304,8 @@ for ((i=${#GROUP_ORDER[@]}-1; i>=0; i--)); do
     while IFS= read -r table; do
         [ -z "$table" ] && continue
 
-        if [[ "$table" == *.* ]]; then
-            schema="${table%%.*}"
-            table_name="${table#*.}"
-        else
-            schema="public"
-            table_name="$table"
-        fi
+        schema="${table%%.*}"
+        table_name="${table#*.}"
 
         echo "  Truncating $schema.$table_name..."
         "${PSQL[@]}" -d "$TO_DB_URL" -c "TRUNCATE TABLE \"$schema\".\"$table_name\" CASCADE;"
@@ -342,22 +339,13 @@ for group in "${GROUP_ORDER[@]}"; do
     echo "=== Group $group_index/$total_groups: $group ($table_count tables) ==="
 
     table_index=0
-    while IFS= read -r table; do
-        # Skip empty lines and comments
-        [ -z "$table" ] && continue
+    while IFS= read -r table_key; do
+        [ -z "$table_key" ] && continue
 
         table_index=$((table_index + 1))
 
-        # Normalize table name: split schema.table or default to public
-        if [[ "$table" == *.* ]]; then
-            schema="${table%%.*}"
-            table_name="${table#*.}"
-        else
-            schema="public"
-            table_name="$table"
-        fi
-
-        table_key="$schema.$table_name"
+        schema="${table_key%%.*}"
+        table_name="${table_key#*.}"
 
         # Deduplication: skip tables already restored in a previous group
         if echo "$RESTORED_TABLES" | grep -Fxq "$table_key"; then
