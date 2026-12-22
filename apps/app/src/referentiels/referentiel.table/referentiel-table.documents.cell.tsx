@@ -35,7 +35,8 @@ function DocumentsCellContent({
   const { setPanel, panel } = useSidePanel();
 
   const panelTitle = `${action.identifiant} ${action.nom}`;
-  const isActive = panel.isOpen && panel.title === panelTitle;
+  const panelId = `documents:${action.actionId}`;
+  const isActive = panel.isOpen && panel.id === panelId;
 
   const toggleDocumentsPanel = useCallback(() => {
     if (isActive) {
@@ -45,6 +46,7 @@ function DocumentsCellContent({
 
     setPanel({
       type: 'open',
+      id: panelId,
       title: panelTitle,
       content: (
         <ReferentielProvider referentielId={referentielId}>
@@ -60,7 +62,7 @@ function DocumentsCellContent({
         </ReferentielProvider>
       ),
     });
-  }, [isActive, setPanel, panelTitle, referentielId, action]);
+  }, [isActive, setPanel, panelId, panelTitle, referentielId, action]);
 
   return (
     <TableCell

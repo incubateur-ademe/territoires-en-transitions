@@ -39,6 +39,7 @@ const panelReducer = (state: PanelState, action: PanelAction): PanelState => {
       return {
         ...state,
         ...action,
+        id: action.id,
         headerExtra: action.headerExtra,
         isOpen: true,
       };

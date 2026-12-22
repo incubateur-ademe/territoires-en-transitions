@@ -29,7 +29,8 @@ function FichesCellContent({
   const { setPanel, panel } = useSidePanel();
 
   const panelTitle = `${action.identifiant} ${action.nom}`;
-  const isActive = panel.isOpen && panel.title === panelTitle;
+  const panelId = `fiches:${action.actionId}`;
+  const isActive = panel.isOpen && panel.id === panelId;
 
   const toggleFichesPanel = useCallback(() => {
     if (isActive) {
@@ -39,10 +40,11 @@ function FichesCellContent({
 
     setPanel({
       type: 'open',
+      id: panelId,
       title: panelTitle,
       content: <FichesActionLiees actionId={action.actionId} />,
     });
-  }, [isActive, setPanel, panelTitle, action]);
+  }, [isActive, setPanel, panelId, panelTitle, action]);
 
   return (
     <TableCell
