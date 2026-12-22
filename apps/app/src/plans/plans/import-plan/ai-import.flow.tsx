@@ -42,7 +42,6 @@ export const AiImportFlow = ({
   cancelButton,
   lockedPlanTypeId,
   defaults,
-  onProgressVisibilityChange,
   renderStagesProgress,
   origine = 'page',
   demarcheId,
@@ -60,8 +59,6 @@ export const AiImportFlow = ({
   cancelButton: ReactElement;
   lockedPlanTypeId?: number;
   defaults?: AiImportDefaults;
-  /** Le suivi tient dans une modale plus étroite que le formulaire. */
-  onProgressVisibilityChange?: (isProgressVisible: boolean) => void;
   /**
    * Suivi grand public en quatre étapes, mis en page par l'appelant. Sans lui,
    * le détail des étapes du pipeline s'affiche.
@@ -100,7 +97,6 @@ export const AiImportFlow = ({
   const statusQuery = useGetAiImportStatus(jobId ?? retryJobId);
   const isCheckingOngoingImport =
     jobId === null && retryJobId === null && !isFetchedAfterMount;
-  const isProgressVisible = jobId !== null;
 
   // Persister aussi les imports lancés depuis une autre page avant leur fin.
   useEffect(() => {
@@ -108,9 +104,6 @@ export const AiImportFlow = ({
       void setImportQuery({ importJobId: resumedJobId });
     }
   }, [importJobId, resumedJobId, setImportQuery]);
-  useEffect(() => {
-    onProgressVisibilityChange?.(isProgressVisible);
-  }, [isProgressVisible, onProgressVisibilityChange]);
 
   const enqueue = useEnqueueAiImport();
 

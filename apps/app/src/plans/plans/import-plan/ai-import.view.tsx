@@ -8,7 +8,7 @@ import { appLabels } from '@/app/labels/catalog';
 import { useCollectiviteId } from '@tet/api/collectivites';
 import { Button, Modal } from '@tet/ui';
 import { useRouter } from 'next/navigation';
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { useQueryStates } from 'nuqs';
 import { aiImportQueryState } from './ai-import.query-state';
 import { BetaLabel } from '@/app/ui/beta.label';
@@ -16,10 +16,13 @@ import { AiImportFlow } from './ai-import.flow';
 import { AiImportHistoryView } from './ai-import-history.view';
 import { useAiImportAccess } from './data/use-ai-import-access';
 
-const AiImportContent = () => {
+const AiImportContent = ({
+  isProgressVisible,
+}: {
+  isProgressVisible: boolean;
+}) => {
   const router = useRouter();
   const collectiviteId = useCollectiviteId();
-  const [isProgressVisible, setIsProgressVisible] = useState(false);
   const close = () =>
     router.replace(makeCollectivitePlanImportsUrl({ collectiviteId }));
   const redirectToPlan = useCallback(
@@ -45,7 +48,6 @@ const AiImportContent = () => {
         render={() => (
           <AiImportFlow
             onPlanCreated={redirectToPlan}
-            onProgressVisibilityChange={setIsProgressVisible}
             cancelButton={
               <Button variant="outlined" type="button" onClick={close}>
                 {appLabels.annuler}
@@ -66,5 +68,5 @@ export const AiImportView = () => {
     return <AiImportHistoryView />;
   }
 
-  return <AiImportContent />;
+  return <AiImportContent isProgressVisible={importJobId !== null} />;
 };

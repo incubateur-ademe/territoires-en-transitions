@@ -110,6 +110,7 @@ export const useListActionComments = ({
   // Le titre du panneau appartient à un autre composant : le mettre à jour
   // reste un effet de bord, et reste donc dans un effet.
   useEffect(() => {
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-data-to-parent, react-you-might-not-need-an-effect/no-pass-live-state-to-parent
     updateTitlePanel?.(appLabels.commentaires({ count: commentsCount }));
   }, [commentsCount, updateTitlePanel]);
 

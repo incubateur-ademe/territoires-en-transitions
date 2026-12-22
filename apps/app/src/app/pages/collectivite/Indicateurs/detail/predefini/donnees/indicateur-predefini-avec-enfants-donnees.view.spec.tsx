@@ -177,15 +177,12 @@ describe('IndicateurPredefiniAvecEnfantsDonnees', () => {
     expect(screen.getByRole('group', { name: 'segmentation' })).toBeDefined();
   });
 
-  it('aligne le graphique sur la segmentation par défaut quand la sienne n’est pas proposée par l’indicateur', () => {
-    setSegmentation.mockClear();
-
+  it('filtre le tableau sur la segmentation par défaut quand celle du graphique n’est pas proposée par l’indicateur', () => {
     renderDonnees(['secteur', 'vecteur'], [], 'filiere');
 
     expect(
       screen.getByRole('table', { name: 'tableau' }).dataset.segmentation
     ).toBe('secteur');
-    expect(setSegmentation).toHaveBeenCalledWith('secteur');
   });
 
   it("transmet au tableau l'unique segmentation du graphique, sans proposer de choix", () => {

@@ -1,11 +1,32 @@
 'use client';
 
-import { JSX, ReactNode, useEffect, useRef, useState } from 'react';
+import { JSX, ReactNode, useRef, useSyncExternalStore } from 'react';
 
 type Props = {
   title: string;
   unit?: string;
   children: ReactNode;
+};
+
+const subscribeToPageScroll = (onChange: () => void): (() => void) => {
+  let frame = 0;
+  const onScroll = () => {
+    if (frame === 0) {
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        onChange();
+      });
+    }
+  };
+
+  // Capture : la page peut défiler dans un conteneur plutôt que la fenêtre.
+  window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  window.addEventListener('resize', onScroll, { passive: true });
+  return () => {
+    window.removeEventListener('scroll', onScroll, { capture: true });
+    window.removeEventListener('resize', onScroll);
+    cancelAnimationFrame(frame);
+  };
 };
 
 /**
@@ -21,40 +42,20 @@ export const DiagnosticIndicateurStickyTitle = ({
 }: Props): JSX.Element => {
   const sectionRef = useRef<HTMLDivElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
-  const [isVisible, setIsVisible] = useState(false);
-
-  useEffect(() => {
-    const section = sectionRef.current;
-    if (!section) return;
-
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const head = section.querySelector('thead');
-      if (!head) return;
+  const isVisible = useSyncExternalStore(
+    subscribeToPageScroll,
+    () => {
+      const section = sectionRef.current;
+      const head = section?.querySelector('thead');
+      if (!section || !head) return false;
       const bannerHeight = bannerRef.current?.offsetHeight ?? 0;
-      setIsVisible(
+      return (
         head.getBoundingClientRect().bottom <= 0 &&
-          section.getBoundingClientRect().bottom > bannerHeight
+        section.getBoundingClientRect().bottom > bannerHeight
       );
-    };
-    const onScroll = () => {
-      if (frame === 0) frame = requestAnimationFrame(update);
-    };
-
-    // Capture : la page peut défiler dans un conteneur plutôt que la fenêtre.
-    window.addEventListener('scroll', onScroll, {
-      capture: true,
-      passive: true,
-    });
-    window.addEventListener('resize', onScroll, { passive: true });
-    update();
-    return () => {
-      window.removeEventListener('scroll', onScroll, { capture: true });
-      window.removeEventListener('resize', onScroll);
-      cancelAnimationFrame(frame);
-    };
-  }, []);
+    },
+    () => false
+  );
 
   return (
     <div ref={sectionRef} className="relative">

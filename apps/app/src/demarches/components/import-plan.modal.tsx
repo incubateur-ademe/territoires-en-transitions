@@ -93,10 +93,15 @@ export const DemarcheImportPlanModal = ({
   onImportStarted,
 }: Props) => {
   const demarcheId = useDemarcheId();
-  const [, setImportQuery] = useQueryStates(aiImportQueryState);
+  const [{ importJobId }, setImportQuery] = useQueryStates(aiImportQueryState);
   const tracker = useEventTracker();
-  const [step, setStep] = useState<ModalStep>('form');
   const [createdPlanId, setCreatedPlanId] = useState<number | null>(null);
+  const step: ModalStep =
+    createdPlanId !== null
+      ? 'done'
+      : importJobId !== null
+      ? 'progress'
+      : 'form';
 
   const setIsOpen = (isOpen: boolean) => {
     if (!isOpen) {
@@ -105,7 +110,6 @@ export const DemarcheImportPlanModal = ({
         // doit permettre un nouvel import.
         void setImportQuery({ importJobId: null, retryJobId: null });
       }
-      setStep('form');
       setCreatedPlanId(null);
     }
     openState.setIsOpen(isOpen);
@@ -138,19 +142,7 @@ export const DemarcheImportPlanModal = ({
             lockedPlanTypeId={planTypeId}
             defaults={importDefaults}
             onImportStarted={onImportStarted}
-            onPlanCreated={(planId) => {
-              setCreatedPlanId(planId);
-              setStep('done');
-            }}
-            onProgressVisibilityChange={(isProgressVisible) =>
-              setStep((current) =>
-                current === 'done'
-                  ? current
-                  : isProgressVisible
-                  ? 'progress'
-                  : 'form'
-              )
-            }
+            onPlanCreated={setCreatedPlanId}
             renderStagesProgress={(stagesList) => (
               <div className="flex flex-col gap-6">
                 {stagesList}
