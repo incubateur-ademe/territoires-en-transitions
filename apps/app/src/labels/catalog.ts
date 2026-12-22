@@ -500,6 +500,9 @@ export const appLabels = {
       'Une labellisation existe déjà pour cette collectivité, ce référentiel et cette année.',
     COLLECTIVITE_EXISTE_DEJA: collectivitesLabels.erreurCollectiviteExisteDeja,
     SIREN_INVALIDE: collectivitesLabels.erreurSirenInvalide,
+    USER_DELETED: utilisateursAndEntityLabels.erreurCompteSupprime,
+    CANNOT_DEACTIVATE_SELF:
+      utilisateursAndEntityLabels.erreurDesactiverSonPropreCompte,
   } as Record<string, string | undefined>,
   indicateurValeurReferenceLigne: ({
     source,

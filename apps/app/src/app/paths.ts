@@ -91,6 +91,7 @@ export const ajouterCollectiviteUrl = `${adminPath}/ajouter-collectivite`;
 export const importerPlanUrl = `${adminPath}/plans/import`;
 export const bannerInfoUrl = `${adminPath}/banniere`;
 export const labellisationsAdminUrl = `${adminPath}/labellisations`;
+export const utilisateursAdminUrl = `${adminPath}/utilisateurs`;
 export const labellisationsAdminEnCoursUrl = `${labellisationsAdminUrl}/en-cours`;
 export const labellisationsAdminClosUrl = `${labellisationsAdminUrl}/clos`;
 export const labellisationsAdminCotUrl = `${labellisationsAdminUrl}/cot`;

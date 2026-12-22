@@ -1,5 +1,8 @@
 import { INestApplication } from '@nestjs/common';
-import { addTestCollectivite } from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
+import {
+  addTestCollectivite,
+  addTestCollectiviteAndUser,
+} from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
 import {
   ensureCollectiviteRelationsImported,
   getAnonUser,
@@ -8,6 +11,7 @@ import {
 import { AuthRole, AuthUser } from '@tet/backend/users/models/auth.models';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { collectiviteTypeEnum } from '@tet/domain/collectivites';
+import { CollectiviteRole } from '@tet/domain/users';
 import { inferProcedureInput } from '@trpc/server';
 import { onTestFinished } from 'vitest';
 import {
@@ -151,6 +155,25 @@ describe('Route de recherche des collectivités', () => {
     expect(rejoignables.map((c) => c.id)).toEqual([epci.collectivite.id]);
   });
 
+  test(`isActivated : vrai dès qu'un membre est actif`, async () => {
+    const nom = `Activation ${crypto.randomUUID()}`;
+    const vide = await addTestCollectivite(database, { nom: `${nom} vide` });
+    const activee = await addTestCollectiviteAndUser(database, {
+      collectivite: { nom: `${nom} activée` },
+      user: { role: CollectiviteRole.LECTURE },
+    });
+
+    const caller = router.createCaller({ user: anonUser });
+    const result = await caller.collectivites.collectivites.list({ text: nom });
+
+    expect(
+      Object.fromEntries(result.map((c) => [c.id, c.isActivated]))
+    ).toEqual({
+      [vide.collectivite.id]: false,
+      [activee.collectivite.id]: true,
+    });
+  });
+
   describe('avec relations importées', () => {
     beforeAll(async () => {
       const serviceRoleCaller = router.createCaller({ user: serviceRoleUser });
@@ -179,6 +202,7 @@ describe('Route de recherche des collectivités', () => {
         natureInsee: 'CA',
         type: 'epci',
         activeCOT: false,
+        isActivated: expect.any(Boolean),
         parents: [
           {
             id: 5186,

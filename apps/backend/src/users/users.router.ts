@@ -9,7 +9,10 @@ import { LinkOidcIdentityToUserSessionRouter } from './authentications/oidc/link
 import { GetPreselectedCollectiviteRouter } from './authentications/oidc/get-preselected-collectivite/get-preselected-collectivite.router';
 import { GetOidcStatusRouter } from './authentications/oidc/get-oidc-status/get-oidc-status.router';
 import { UserPreferencesRouter } from './preferences/user-preferences.router';
+import { GetUserAccountsRouter } from './users/get-user-accounts/get-user-accounts.router';
 import { ListUsersRouter } from './users/list-users/list-users.router';
+import { SetUserDeactivatedRouter } from './users/set-user-deactivated/set-user-deactivated.router';
+import { SetUserVerifiedRouter } from './users/set-user-verified/set-user-verified.router';
 import { UpdateUserRouter } from './users/update-user/update-user.router';
 @Injectable()
 export class UsersRouter {
@@ -17,6 +20,9 @@ export class UsersRouter {
     private readonly trpc: TrpcService,
     private readonly listUsersRouter: ListUsersRouter,
     private readonly updateUserRouter: UpdateUserRouter,
+    private readonly getUserAccountsRouter: GetUserAccountsRouter,
+    private readonly setUserVerifiedRouter: SetUserVerifiedRouter,
+    private readonly setUserDeactivatedRouter: SetUserDeactivatedRouter,
     private readonly preferencesRouter: UserPreferencesRouter,
     private readonly apikeysRouter: ApikeysRouter,
     private readonly updateUserRoleRouter: UpdateUserRoleRouter,
@@ -36,7 +42,10 @@ export class UsersRouter {
 
     users: this.trpc.mergeRouters(
       this.listUsersRouter.router,
-      this.updateUserRouter.router
+      this.updateUserRouter.router,
+      this.getUserAccountsRouter.router,
+      this.setUserVerifiedRouter.router,
+      this.setUserDeactivatedRouter.router
     ),
 
     authentications: this.trpc.router({

@@ -1,5 +1,7 @@
 import { plural } from '@tet/ui/labels/plural';
 
+const collectivites = plural({ one: 'collectivité', other: 'collectivités' });
+
 export const utilisateursAndEntityLabels = {
   /** Connexion */
   authLienDeConnexionAide:
@@ -397,4 +399,72 @@ export const utilisateursAndEntityLabels = {
     'Gestion des audits et des labellisations',
   administrationGestionLabellisationsDescription:
     "Suivre les dossiers d'audit, de labellisation et les COT des collectivités",
+  administrationUtilisateurs: 'Utilisateurs',
+  administrationUtilisateursDescription:
+    'Retrouver un compte par email, gérer ses accès, le vérifier ou le désactiver',
+
+  /** Administration : comptes utilisateurs */
+  comptesAdminRechercheEmail: 'Email du compte',
+  comptesAdminEmailInvalide: 'Saisissez un email valide',
+  comptesAdminAucunCompte: 'Aucun compte avec cet email',
+  comptesAdminPlusieursComptes: ({ count }: { count: number }): string =>
+    `${count} comptes correspondent à cet email : l'email du profil et celui de connexion diffèrent.`,
+  comptesAdminEmailProfil: 'Email du profil',
+  comptesAdminEmailConnexion: 'Email de connexion',
+  comptesAdminCreeLe: (date: string): string => `Compte créé le ${date}`,
+  comptesAdminVerifie: 'Vérifié',
+  comptesAdminNonVerifie: 'Non vérifié',
+  comptesAdminDesactive: 'Désactivé',
+  comptesAdminSupprime: 'Supprimé',
+  comptesAdminSupprimeInfo:
+    'Ce compte est supprimé : aucune action n’est possible.',
+  comptesAdminVerifier: 'Vérifier',
+  comptesAdminVerifierSucces: 'Compte vérifié',
+  comptesAdminRattacher: 'Rattacher à une collectivité',
+  comptesAdminRattacherSucces: 'Compte rattaché à la collectivité',
+  comptesAdminInviter: 'Inviter sur une collectivité',
+  comptesAdminInviterSucces: 'Invitation envoyée',
+  comptesAdminDesactiver: 'Désactiver le compte',
+  comptesAdminDesactiverTitre: 'Désactiver ce compte ?',
+  comptesAdminDesactiverConnexion:
+    'La personne ne peut plus se connecter, ses sessions en cours sont coupées.',
+  comptesAdminDesactiverAcces: ({ count }: { count: number }): string =>
+    count === 0
+      ? 'Elle n’a accès à aucune collectivité.'
+      : `Elle perd ses accès à ${collectivites({ count })}.`,
+  comptesAdminDesactiverNom:
+    'Son nom reste affiché sur ce qu’elle a saisi, avec la mention « Compte désactivé ».',
+  comptesAdminDesactiverSucces: 'Compte désactivé',
+  comptesAdminReactiver: 'Réactiver le compte',
+  comptesAdminReactiverInfo:
+    'La réactivation rend la connexion, pas les accès aux collectivités : rattachez à nouveau le compte si besoin.',
+  comptesAdminReactiverSucces: 'Compte réactivé',
+  comptesAdminCollectivites: 'Collectivités',
+  comptesAdminAucuneCollectivite:
+    'Ce compte n’est rattaché à aucune collectivité.',
+  comptesAdminAccesActif: 'Actif',
+  comptesAdminAccesInactif: 'Inactif',
+  comptesAdminRoleModifie: 'Rôle modifié',
+  comptesAdminRetirer: 'Retirer',
+  comptesAdminRetirerTitre: 'Retirer l’accès à la collectivité ?',
+  comptesAdminRetirerMessage: ({
+    personne,
+    collectivite,
+  }: {
+    personne: string;
+    collectivite: string;
+  }): string => `${personne} n’aura plus accès à ${collectivite}.`,
+  comptesAdminRetirerSucces: 'Accès retiré',
+  comptesAdminAucuneInvitation: 'Aucune invitation en attente pour cet email.',
+  comptesAdminInvitationDu: (date: string): string => `Invitation du ${date}`,
+  comptesAdminGestionDesMembres: 'Gestion des membres',
+  comptesAdminRechercheCollectivite: 'Rechercher une collectivité',
+  comptesAdminRechercheCollectivitePlaceholder: 'Nom de la collectivité',
+  comptesAdminCollectivite: 'Collectivité',
+  comptesAdminCollectiviteId: (id: number): string => `id ${id}`,
+  comptesAdminCollectiviteActivee: 'Activée',
+  comptesAdminCollectiviteNonActivee: 'Non activée',
+  erreurCompteSupprime: 'Ce compte est supprimé.',
+  erreurDesactiverSonPropreCompte:
+    'Vous ne pouvez pas désactiver votre propre compte.',
 };

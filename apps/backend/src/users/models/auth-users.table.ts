@@ -84,3 +84,6 @@ export const authUsersTable = authSchemaDB.table('users', {
   deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'string' }),
   isAnonymous: boolean('is_anonymous').default(false).notNull(),
 });
+
+/** Bannissement GoTrue en cours : posé à la désactivation d'un compte. */
+export const isBannedSql = sql<boolean>`coalesce(${authUsersTable.bannedUntil} > now(), false)`;

@@ -10,7 +10,7 @@ import {
   jwtToUser,
 } from './models/auth.models';
 import { SupabaseSigningKeysService } from './supabase-signing-keys.service';
-import { IsUserDeletedRepository } from './users/is-user-deleted/is-user-deleted.repository';
+import { IsUserBlockedRepository } from './users/is-user-blocked/is-user-blocked.repository';
 
 const ASYMMETRIC_ALGORITHMS = ['ES256', 'RS256'] as const;
 type AsymmetricAlgorithm = (typeof ASYMMETRIC_ALGORITHMS)[number];
@@ -26,7 +26,7 @@ export class ConvertJwtToAuthUserService {
     private jwtService: JwtService,
     private config: ConfigurationService,
     private signingKeys: SupabaseSigningKeysService,
-    private isUserDeletedRepository: IsUserDeletedRepository
+    private isUserBlockedRepository: IsUserBlockedRepository
   ) {}
 
   async convertJwtToAuthUser(jwt: string) {
@@ -49,20 +49,20 @@ export class ConvertJwtToAuthUserService {
     }
 
     if (isAuthenticatedUser(user)) {
-      await this.assertUserIsNotDeleted(user.id);
+      await this.assertUserIsNotBlocked(user.id);
     }
 
     return user;
   }
 
-  private async assertUserIsNotDeleted(userId: string): Promise<void> {
-    const deletedResult = await this.isUserDeletedRepository.isUserDeleted(
+  private async assertUserIsNotBlocked(userId: string): Promise<void> {
+    const blockedResult = await this.isUserBlockedRepository.isUserBlocked(
       userId
     );
-    const isDeleted = deletedResult.success && deletedResult.data;
-    if (isDeleted) {
-      this.logger.warn(`Rejected token of deleted user ${userId}`);
-      throw new UnauthorizedException('User account is deleted');
+    const isBlocked = blockedResult.success && blockedResult.data;
+    if (isBlocked) {
+      this.logger.warn(`Rejected token of deleted or deactivated user ${userId}`);
+      throw new UnauthorizedException('User account is deleted or deactivated');
     }
   }
 

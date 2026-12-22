@@ -51,8 +51,14 @@ import { ListUsersService } from './users/list-users/list-users.service';
 import { DeleteUserRepository } from './users/delete-user/delete-user.repository';
 import { DeleteUserService } from './users/delete-user/delete-user.service';
 import { UpdateUserRouter } from './users/update-user/update-user.router';
-import { IsUserDeletedRepository } from './users/is-user-deleted/is-user-deleted.repository';
+import { IsUserBlockedRepository } from './users/is-user-blocked/is-user-blocked.repository';
 import { UpdateUserService } from './users/update-user/update-user.service';
+import { GetUserAccountsRouter } from './users/get-user-accounts/get-user-accounts.router';
+import { GetUserAccountsService } from './users/get-user-accounts/get-user-accounts.service';
+import { SetUserDeactivatedRouter } from './users/set-user-deactivated/set-user-deactivated.router';
+import { SetUserDeactivatedService } from './users/set-user-deactivated/set-user-deactivated.service';
+import { SetUserVerifiedRouter } from './users/set-user-verified/set-user-verified.router';
+import { SetUserVerifiedService } from './users/set-user-verified/set-user-verified.service';
 import { TransactionModule } from '@tet/backend/utils/transaction/transaction.module';
 
 @Global()
@@ -119,13 +125,20 @@ import { TransactionModule } from '@tet/backend/utils/transaction/transaction.mo
     UpdateUserService,
     UpdateUserRouter,
 
+    GetUserAccountsService,
+    GetUserAccountsRouter,
+    SetUserVerifiedService,
+    SetUserVerifiedRouter,
+    SetUserDeactivatedService,
+    SetUserDeactivatedRouter,
+
     UpdateUserRoleService,
     UpdateUserRoleRouter,
 
     UsersRouter,
 
     ConvertJwtToAuthUserService,
-    IsUserDeletedRepository,
+    IsUserBlockedRepository,
     SupabaseSigningKeysService,
 
     ApikeysService,

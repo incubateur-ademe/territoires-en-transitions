@@ -40,6 +40,7 @@ describe('listAllowedBackofficeTools', () => {
       'banniere',
       'actions-de-reference',
       'labellisations',
+      'utilisateurs',
     ]);
   });
 
@@ -67,6 +68,7 @@ describe('listAllowedBackofficeTools', () => {
       'ajouter-collectivite',
       'banniere',
       'labellisations',
+      'utilisateurs',
     ]);
   });
 

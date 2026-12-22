@@ -10,6 +10,7 @@ import { CollectiviteNatureType } from '@tet/backend/collectivites/shared/models
 import { collectiviteRelationsTable } from '@tet/backend/collectivites/shared/models/collectivite-relations.table';
 import { cotTable } from '@tet/backend/referentiels/labellisations/cot.table';
 import { PermissionService } from '@tet/backend/users/authorizations/permission.service';
+import { utilisateurCollectiviteAccessTable } from '@tet/backend/users/authorizations/utilisateur-collectivite-access.table';
 import { sqlToDateTimeISO } from '@tet/backend/utils/column.utils';
 import {
   CollectivitePublic,
@@ -154,6 +155,10 @@ export default class ListCollectivitesService {
           enfants: SQL.Aliased<CollectiviteResume[]>;
         });
 
+    // Activée : au moins un membre actif. `in` plutôt que `exists` : un seul
+    // parcours des droits, haché, quel que soit le nombre de collectivités.
+    const isActivated = sql<boolean>`${collectiviteTable.id} in (select ${utilisateurCollectiviteAccessTable.collectiviteId} from ${utilisateurCollectiviteAccessTable} where ${utilisateurCollectiviteAccessTable.isActive})`;
+
     const isModeResume = !input.fieldsMode || input.fieldsMode === 'resume';
     const fields = isModeResume
       ? {
@@ -164,6 +169,7 @@ export default class ListCollectivitesService {
           natureInsee: sql<CollectiviteNatureType>`${collectiviteTable.natureInsee}`,
           type: sql<CollectiviteType>`${collectiviteTable.type}`,
           activeCOT: sql<boolean>`coalesce(${cotTable.actif}, false)`,
+          isActivated,
           ...relationsFields,
         }
       : {
@@ -172,6 +178,7 @@ export default class ListCollectivitesService {
           modifiedAt: sqlToDateTimeISO(collectiviteTable.modifiedAt),
           type: sql<CollectiviteType>`${collectiviteTable.type}`,
           activeCOT: sql<boolean>`coalesce(${cotTable.actif}, false)`,
+          isActivated,
           natureInsee: sql<CollectiviteNatureType>`${collectiviteTable.natureInsee}`,
           regionName: regionTable.libelle,
           departementName: departementTable.libelle,

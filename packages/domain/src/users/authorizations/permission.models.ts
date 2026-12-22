@@ -94,6 +94,7 @@ export const permissionsByRole: Record<UserRole, PermissionOperation[]> = {
     'shared.actions-de-reference.mutate',
     'utils.banner.mutate',
     'utils.mcp.read',
+    'users.mutate',
   ],
   [PlatformRole.ADEME]: [
     ...visiteurVerifiePermissions,

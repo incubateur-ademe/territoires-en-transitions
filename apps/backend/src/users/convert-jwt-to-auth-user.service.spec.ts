@@ -7,7 +7,7 @@ import ConfigurationService from '../utils/config/configuration.service';
 import { ConvertJwtToAuthUserService } from './convert-jwt-to-auth-user.service';
 import { AuthRole } from './models/auth.models';
 import { SupabaseSigningKeysService } from './supabase-signing-keys.service';
-import { IsUserDeletedRepository } from './users/is-user-deleted/is-user-deleted.repository';
+import { IsUserBlockedRepository } from './users/is-user-blocked/is-user-blocked.repository';
 
 const SECRET = 'super-secret-jwt-token-with-at-least-32-characters';
 const SUPABASE_URL = 'https://projet.supabase.co';
@@ -29,25 +29,25 @@ const config = {
 describe('ConvertJwtToAuthUserService', () => {
   let service: ConvertJwtToAuthUserService;
   let fetchMock: ReturnType<typeof vi.fn>;
-  let isUserDeleted: Mock<IsUserDeletedRepository['isUserDeleted']>;
+  let isUserBlocked: Mock<IsUserBlockedRepository['isUserBlocked']>;
 
   beforeEach(() => {
     fetchMock = vi.fn(
       async () => new Response(JSON.stringify({ keys: [jwk] }), { status: 200 })
     );
     vi.stubGlobal('fetch', fetchMock);
-    isUserDeleted = vi.fn<IsUserDeletedRepository['isUserDeleted']>(
+    isUserBlocked = vi.fn<IsUserBlockedRepository['isUserBlocked']>(
       async () => ({ success: true, data: false })
     );
-    const isUserDeletedRepository = {
-      isUserDeleted,
-    } as unknown as IsUserDeletedRepository;
+    const isUserBlockedRepository = {
+      isUserBlocked,
+    } as unknown as IsUserBlockedRepository;
     service = new ConvertJwtToAuthUserService(
       // Même enregistrement que `UsersModule` : le secret y est global.
       new JwtService({ secret: SECRET }),
       config,
       new SupabaseSigningKeysService(config),
-      isUserDeletedRepository
+      isUserBlockedRepository
     );
   });
 
@@ -140,17 +140,17 @@ describe('ConvertJwtToAuthUserService', () => {
   });
 
   it("refuse le jeton d'un compte supprimé", async () => {
-    isUserDeleted.mockResolvedValue({ success: true, data: true });
+    isUserBlocked.mockResolvedValue({ success: true, data: true });
     const jwt = sign(claims, SECRET, { algorithm: 'HS256' });
 
     await expect(service.convertJwtToAuthUser(jwt)).rejects.toThrow(
       UnauthorizedException
     );
-    expect(isUserDeleted).toHaveBeenCalledWith(userId);
+    expect(isUserBlocked).toHaveBeenCalledWith(userId);
   });
 
   it('accepte le jeton quand la suppression du compte ne peut pas être vérifiée', async () => {
-    isUserDeleted.mockResolvedValue({
+    isUserBlocked.mockResolvedValue({
       success: false,
       error: 'DATABASE_ERROR',
     });
@@ -167,6 +167,6 @@ describe('ConvertJwtToAuthUserService', () => {
     await expect(service.convertJwtToAuthUser(jwt)).resolves.toMatchObject({
       role: AuthRole.ANON,
     });
-    expect(isUserDeleted).not.toHaveBeenCalled();
+    expect(isUserBlocked).not.toHaveBeenCalled();
   });
 });

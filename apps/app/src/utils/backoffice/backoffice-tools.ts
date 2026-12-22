@@ -6,6 +6,7 @@ import {
   makeCollectiviteActionsDeReferenceUrl,
   makeCollectiviteAffichageReferentielsUrl,
   makeCollectiviteModifierUrl,
+  utilisateursAdminUrl,
 } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
 import type { CollectiviteCurrent } from '@tet/api/collectivites';
@@ -23,7 +24,8 @@ export type BackofficeToolId =
   | 'affichage-referentiels'
   | 'banniere'
   | 'actions-de-reference'
-  | 'labellisations';
+  | 'labellisations'
+  | 'utilisateurs';
 
 export type BackofficeTool = {
   id: BackofficeToolId;
@@ -112,6 +114,14 @@ const backofficeTools: (
     icon: 'award-line',
     href: labellisationsAdminUrl,
     permission: 'labellisations.admin',
+  },
+  {
+    id: 'utilisateurs',
+    label: appLabels.administrationUtilisateurs,
+    description: appLabels.administrationUtilisateursDescription,
+    icon: 'user-search-line',
+    href: utilisateursAdminUrl,
+    permission: 'users.mutate',
   },
 ];
 
