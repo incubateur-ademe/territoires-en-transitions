@@ -1,4 +1,4 @@
-import { SnapshotJalonEnum } from '@tet/domain/referentiels';
+import { computedSnapshotJalonSchema } from '@tet/domain/referentiels';
 import { z } from 'zod';
 
 export const getReferentielScoresRequestSchema = z
@@ -19,8 +19,7 @@ export const getReferentielScoresRequestSchema = z
       .describe(
         `Indique si les scores des actions doivent être calculés à partir des avancement dans les référentiels d'origine. Utilisé pour le bac à sable lors de la création de nouveaux référentiels à partir de référentiels existants`
       ),
-    jalon: z
-      .enum(SnapshotJalonEnum)
+    jalon: computedSnapshotJalonSchema
       .optional()
       .describe(
         `Définit la date par rapport à un jalon spécifique. Prioritaire par rapport à la date. Peut être complété par anneeAudit pour spécifier un audit spécifique`

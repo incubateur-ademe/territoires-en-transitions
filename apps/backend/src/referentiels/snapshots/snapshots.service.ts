@@ -698,6 +698,9 @@ export class SnapshotsService {
     if (!snapshot) {
       return failure(SnapshotsErrorEnum.SNAPSHOT_NOT_FOUND);
     }
+    if (snapshot.jalon === SnapshotJalonEnum.AUDIT_EXTERNE_PARTIEL) {
+      return failure(SnapshotsErrorEnum.SNAPSHOT_RECOMPUTE_FORBIDDEN);
+    }
     this.logger.log(
       `ScoreSnapshot ${snapshotRef} modified at ${
         snapshot.modifiedAt

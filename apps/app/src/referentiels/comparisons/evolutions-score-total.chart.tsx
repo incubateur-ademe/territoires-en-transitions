@@ -1,5 +1,4 @@
-import { escape as escapeHtml, round } from 'es-toolkit';
-import { actionAvancementColors } from '@/app/app/theme';
+import { escape as escapeHtml } from 'es-toolkit';
 import { appLabels } from '@/app/labels/catalog';
 import { getTextFormattedDate } from '@/app/utils/formatUtils';
 import {
@@ -12,7 +11,7 @@ import {
   SnapshotJalon,
   SnapshotJalonEnum,
 } from '@tet/domain/referentiels';
-import type { BarSeriesOption } from 'echarts/charts';
+import { buildScoreEvolutionSeries } from './build-score-evolution-series';
 import { theme as importedTheme } from '../../ui/charts/chartsTheme';
 import { SnapshotListItem } from '../use-snapshot';
 import { hasMixedReferentielVersions } from './has-mixed-referentiel-versions';
@@ -83,125 +82,18 @@ export const ScoreTotalEvolutionsChart = ({
     return `${snapshot.nom}`;
   });
 
-  const dataFait = snapshots.map((snapshot) =>
-    computePercentage(snapshot.pointFait, snapshot.pointPotentiel)
-  );
-  const dataProgramme = snapshots.map((snapshot) =>
-    computePercentage(snapshot.pointProgramme, snapshot.pointPotentiel)
-  );
-  const dataPasFait = snapshots.map((snapshot) =>
-    computePercentage(snapshot.pointPasFait, snapshot.pointPotentiel)
-  );
-  const dataNonRenseigne = snapshots.map((snapshot) =>
-    computePercentage(snapshot.pointNonRenseigne ?? 0, snapshot.pointPotentiel)
-  );
-
-  const series: BarSeriesOption[] = [
-    {
-      name: 'Fait',
-      type: 'bar' as const,
-      stack: 'total',
-      emphasis: {
-        focus: 'series' as const,
-      },
-      itemStyle: {
-        color: actionAvancementColors.fait,
-      },
-      data: dataFait,
-    },
-    {
-      name: 'Programmé',
-      type: 'bar' as const,
-      stack: 'total',
-      emphasis: {
-        focus: 'series' as const,
-      },
-      itemStyle: {
-        color: actionAvancementColors.programme,
-      },
-      data: dataProgramme,
-    },
-    {
-      name: 'Pas fait',
-      type: 'bar' as const,
-      stack: 'total',
-      emphasis: {
-        focus: 'series' as const,
-      },
-      itemStyle: {
-        color: actionAvancementColors.pas_fait,
-      },
-      data: dataPasFait,
-    },
-    {
-      name: 'Non renseigné',
-      type: 'bar' as const,
-      stack: 'total',
-      emphasis: {
-        focus: 'series' as const,
-      },
-      itemStyle: {
-        color: actionAvancementColors.non_renseigne,
-      },
-      data: dataNonRenseigne,
-      label: {
-        show: true,
-        position: 'top' as const,
-        distance: 5,
-        formatter: (params: any) =>
-          makeScoreSnapshotLabel(
-            snapshots[params.dataIndex].pointFait,
-            snapshots[params.dataIndex].pointPotentiel
-          ),
-        align: 'center' as const,
-        fontWeight: 'normal' as const,
-        fontFamily: theme.fontFamily,
-        fontSize: 14,
-        rich: {
-          percent: {
-            fontWeight: 'bold' as const,
-            fontSize: 14,
-          },
-        },
-      },
-    },
-  ];
+  const series = buildScoreEvolutionSeries(snapshots, theme.fontFamily);
 
   const option: EChartsOption = {
     tooltip: {
       trigger: 'item' as const,
-      formatter: (params: any) => {
-        const circle = `<span style="display: inline-block; margin-right: 4px; border-radius: 10px; width: 10px; height: 10px; background-color: ${params.color};"></span>`;
-        const snapshot = snapshots[params.dataIndex];
-        let points = 0;
-
-        switch (params.seriesName) {
-          case 'Fait':
-            points = snapshot.pointFait;
-            break;
-          case 'Programmé':
-            points = snapshot.pointProgramme;
-            break;
-          case 'Pas fait':
-            points = snapshot.pointPasFait;
-            break;
-          case 'Non renseigné':
-            points = snapshot.pointNonRenseigne ?? 0;
-            break;
-        }
-
-        return `${circle}${params.seriesName}: ${params.value}% (${round(
-          points,
-          1
-        )} pts)`;
-      },
       textStyle: {
         fontFamily: theme.fontFamily,
         color: theme.textColor,
       },
     },
     legend: {
-      data: ['Non renseigné', 'Pas fait', 'Programmé', 'Fait'],
+      data: series.map(({ name }) => name).reverse(),
       bottom: 0,
       textStyle: {
         color: theme.textColor,
@@ -306,15 +198,3 @@ const makeSnapshotTooltip = (
   ]
     .filter(Boolean)
     .join('<br/>');
-
-const computePercentage = (point: number, pointPotentiel: number) => {
-  return round((point / pointPotentiel) * 100, 1);
-};
-
-const makeScoreSnapshotLabel = (pointFait: number, pointPotentiel: number) => {
-  const percentage = computePercentage(pointFait, pointPotentiel);
-  return `{percent|${percentage}%}\n${round(pointFait, 1)}/${round(
-    pointPotentiel,
-    1
-  )} pts`;
-};

@@ -14,7 +14,7 @@ import {
   SnapshotJalonEnum,
   snapshotJalonEnumSchema,
 } from '@tet/domain/referentiels';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 import z from 'zod';
 import { snapshotTable } from '../snapshot.table';
 import { isCollectiviteReferentielPreferenceId } from '@tet/domain/collectivites';
@@ -59,6 +59,8 @@ export class ListSnapshotsService {
       jalons
     );
     const filters = [
+      // Les comparaisons détaillées exigent un arbre de scores calculés complet.
+      ne(snapshotTable.jalon, SnapshotJalonEnum.AUDIT_EXTERNE_PARTIEL),
       eq(snapshotTable.collectiviteId, collectiviteId),
       eq(snapshotTable.referentielId, referentielId),
     ];
@@ -145,23 +147,30 @@ export class ListSnapshotsService {
       jalons: effectiveJalons ?? [],
       snapshots: snapshotList.map((row) => {
         const { createdByName, ...snapshot } = row;
-        const baseSnapshot = {
+        // Les colonnes NOT NULL d'un audit partiel contiennent des marqueurs techniques.
+        const partial =
+          snapshot.jalon === SnapshotJalonEnum.AUDIT_EXTERNE_PARTIEL;
+        const { pointFait, pointPasFait, pointProgramme, pointPotentiel } =
+          snapshot;
+        return {
           ...snapshot,
+          referentielVersion: partial ? null : snapshot.referentielVersion,
+          pointProgramme: partial ? null : pointProgramme,
+          pointPasFait: partial ? null : pointPasFait,
+          pointNonVentile: partial
+            ? round(pointPotentiel - pointFait, 2)
+            : undefined,
+          pointNonRenseigne: partial
+            ? undefined
+            : round(
+                pointPotentiel - (pointFait + pointPasFait + pointProgramme),
+                2
+              ) || undefined,
           createdByName:
             canReadCreatedBy && isManualWithCreator(row)
               ? createdByName
               : undefined,
-          pointNonRenseigne:
-            round(
-              snapshot.pointPotentiel -
-                (snapshot.pointFait +
-                  snapshot.pointPasFait +
-                  snapshot.pointProgramme),
-              2
-            ) || undefined,
         };
-
-        return baseSnapshot;
       }),
     };
 

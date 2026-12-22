@@ -18,6 +18,7 @@ import {
   ReferentielLabel,
   ReferentielLabelEnum,
   ScoreComputeModeEnum,
+  SnapshotJalonEnum,
   scoreIndicatifPayloadSchema,
   StatutAvancementCreate,
   StatutAvancementEnum,
@@ -126,7 +127,7 @@ const POTENTIEL_MAX_COLUMN: Column = {
     style: toMerged(Utils.HEADING2, { font: Utils.ITALIC }),
   },
   getValue: ({ scoreRow: row }) =>
-    row.score1.score.pointReferentiel || row.score2?.score.pointReferentiel,
+    row.score1?.score.pointReferentiel || row.score2?.score.pointReferentiel,
 };
 
 // le niveau "exposition faible" n'est volontairement pas affiché
@@ -217,7 +218,7 @@ export function buildColumns(
       getValue: ({ scoreRow: row }) =>
         isTotalRow(row)
           ? 'Total'
-          : row.score1.identifiant ||
+          : row.score1?.identifiant ||
             row.score2?.identifiant ||
             getIdentifiantFromActionId(row.actionId) ||
             '',
@@ -236,7 +237,7 @@ export function buildColumns(
       },
       headCellProps: { style: Utils.HEADING2 },
       getValue: ({ scoreRow: row }) =>
-        isTotalRow(row) ? '' : row.score1.nom || row.score2?.nom,
+        isTotalRow(row) ? '' : row.score1?.nom || row.score2?.nom,
     },
     {
       title: 'Description',
@@ -255,7 +256,7 @@ export function buildColumns(
       },
       headCellProps: { style: Utils.HEADING2 },
       getValue: ({ scoreRow: row }) =>
-        getPhaseLabel(row.score1.categorie || row.score2?.categorie),
+        getPhaseLabel(row.score1?.categorie || row.score2?.categorie),
     },
     // le potentiel max n'a pas de sens pour les nouveaux référentiels (mesures
     // alternatives), qui ont à la place les colonnes volets/thématiques/adaptation
@@ -305,7 +306,7 @@ export function buildColumns(
       },
       headCellProps: { style: Utils.HEADING2 },
       getValue: ({ scoreRow: row }) =>
-        formatPreuves(row.score1.preuves || row.score2?.preuves),
+        formatPreuves(row.score1?.preuves || row.score2?.preuves),
     },
     {
       title: 'Actions liées',
@@ -484,11 +485,20 @@ function buildScoreRowUtils(
 
   /** Génère la valeur/formule associée à une cellule score (en %) */
   function getScoreValueAndFormula(
-    { scoreRow, rowIndex }: GetValueArgs,
+    { data, scoreRow, rowIndex }: GetValueArgs,
     type: ScoreType
   ) {
     const score = getScoreByIndex(scoreRow);
-    const point = score?.[`point${type}`];
+    if (!score) return null;
+    const point = score[`point${type}`];
+    if (
+      data[`snapshot${snapshotIndex}`]?.jalon ===
+      SnapshotJalonEnum.AUDIT_EXTERNE_PARTIEL
+    ) {
+      return type === 'Fait' && point != null && score.pointPotentiel
+        ? round(point / score.pointPotentiel, 4)
+        : null;
+    }
     let value =
       point && score.pointPotentiel
         ? round(point / score.pointPotentiel, 3)
@@ -537,8 +547,16 @@ function buildScoreRowUtils(
     const score = getScoreByIndex(scoreRow);
     if (!score) return null;
 
+    // Les totaux audités sont fixes, les enfants et les autres statuts sont inconnus.
+    if (
+      data[`snapshot${snapshotIndex}`]?.jalon ===
+      SnapshotJalonEnum.AUDIT_EXTERNE_PARTIEL
+    ) {
+      return type === 'Fait' ? score.pointFait : null;
+    }
+
     // valeur en point (résultat initial pour la formule)
-    const value = score[`point${type}`] ?? null;
+    const value = score[`point${type}`] ?? undefined;
 
     // les points "Faits/Programmé/Pas Fait" de référentiel/l'axe/sous-axe/mesure sont la
     // somme des points "Faits/Programmé/Pas Fait" des
@@ -549,9 +567,8 @@ function buildScoreRowUtils(
       scoreRow.actionType === ActionTypeEnum.SOUS_AXE ||
       scoreRow.actionType === ActionTypeEnum.ACTION
     ) {
-      const childIds = scoreRow.score1.actionsEnfant.map(
-        (child) => child.actionId
-      );
+      const childIds =
+        scoreRow[scoreKey]?.actionsEnfant.map((child) => child.actionId) ?? [];
       const colPoint = columnLetterByKey[`point${type}${snapshotIndex}`];
       const offsetRowIndex = rowIndex - scoreRowIndex;
       if (childIds.length && colPoint) {
