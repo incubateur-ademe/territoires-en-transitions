@@ -22,8 +22,9 @@ export const CellSourceName = ({
     chartInfo: { getColorBySourceId, getSourceLabel },
   } = useIndicateurChart();
   const metadonnee = source.metadonnees?.[0];
-  const color = getColorBySourceId(source.source, type);
   const isLocal = source.source === 'collectivite';
+  const lineType: SourceType = isLocal ? 'resultat' : type;
+  const color = getColorBySourceId(source.source, lineType);
   const label = isLocal
     ? appLabels.sourceCollectivite
     : getSourceLabel(
@@ -39,10 +40,9 @@ export const CellSourceName = ({
     >
       <div className="flex items-center min-w-72 gap-2">
         {toggle}
-        {!isLocal &&
-          (type === 'objectif'
-            ? DashedLineSymbol(color)
-            : SolidLineSymbol(color))}
+        {lineType === 'objectif'
+          ? DashedLineSymbol(color)
+          : SolidLineSymbol(color)}
         <span className="min-w-0 flex-1">
           {source.periodiciteSource
             ? appLabels.indicateurSourcePeriodicite(
