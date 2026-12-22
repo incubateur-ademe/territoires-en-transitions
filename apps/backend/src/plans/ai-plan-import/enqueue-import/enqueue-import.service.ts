@@ -118,7 +118,11 @@ export class EnqueueImportService {
       { user }
     );
     if (!admission.success) return admission;
-    const { options: admittedOptions, createProvisionalPlan } = admission.data;
+    const {
+      options: admittedOptions,
+      createProvisionalPlan,
+      requiresConfidentialSource,
+    } = admission.data;
     const profile = admittedOptions.profile;
 
     if (file.size > AI_PLAN_IMPORT_MAX_SOURCE_BYTES) {
@@ -198,7 +202,7 @@ export class EnqueueImportService {
         originalname: file.filename,
         mimetype: mimeType,
       },
-      false,
+      requiresConfidentialSource,
       user
     );
     if (!fichier.success) {
@@ -207,6 +211,11 @@ export class EnqueueImportService {
           ? AiPlanImportErrorEnum.UNAUTHORIZED
           : AiPlanImportErrorEnum.STORAGE_ERROR
       );
+    }
+
+    // Un fichier déjà présent garde ses droits, y compris lors d'un réimport.
+    if (requiresConfidentialSource && !fichier.data.confidentiel) {
+      return failure(AiPlanImportErrorEnum.SOURCE_NOT_CONFIDENTIAL);
     }
 
     const sourcePath = `${collectiviteId}/${randomUUID()}`;

@@ -14,5 +14,6 @@ export type ImportAdmissionInput = {
 export type ImportAdmission = {
   options: AiPlanImportJobOptions & { profile: AiPlanImportProfile };
   createProvisionalPlan: boolean;
+  requiresConfidentialSource: boolean;
   initialStepStates?: StepStates;
 };

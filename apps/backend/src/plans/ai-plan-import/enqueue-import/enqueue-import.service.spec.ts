@@ -1,4 +1,8 @@
 import { ElectrificationDataService } from '@tet/backend/plans/plans/electrification/publish-electrification-data/electrification-data.service';
+import {
+  buildInMemoryElectrificationData,
+  electrificationCatalogueFixture,
+} from '@tet/backend/plans/plans/electrification/publish-electrification-data/electrification-data.test-fixture';
 import { CheckElectrificationCreationService } from '@tet/backend/plans/plans/electrification/check-electrification-creation.service';
 import { CheckElectrificationEligibilityService } from '@tet/backend/plans/plans/electrification/check-electrification-eligibility/check-electrification-eligibility.service';
 import { PermissionService } from '@tet/backend/users/authorizations/permission.service';
@@ -41,14 +45,14 @@ const jobId = '9d760311-40ad-4d81-b1f7-1bd5666b09d2';
 
 const user = { id: 'user-1' } as AuthenticatedUser;
 
-const options: AiPlanImportJobOptions = {
+const options = {
   instructions: '',
   planName: 'Plan importé',
   planType: 4,
   withVerifications: true,
   withSousActions: true,
   disabledFields: [],
-};
+} satisfies AiPlanImportJobOptions;
 
 const job: AiPlanImportJob = {
   id: jobId,
@@ -81,12 +85,12 @@ const toCsvFile = () => {
   };
 };
 
-const toPdfDeclaredAsCsv = () => {
+const toPdfFile = () => {
   const buffer = Buffer.from('%PDF-1.7\ncontenu', 'utf-8');
   return {
     buffer,
-    filename: 'plan.csv',
-    mimeType: 'text/csv',
+    filename: 'plan.pdf',
+    mimeType: 'application/pdf',
     size: buffer.length,
   };
 };
@@ -194,7 +198,10 @@ const buildService = (overrides: MockOverrides = {}) => {
     purgeFailedCheckpoints: vi.fn(async () => success(undefined)),
   } as unknown as AiPlanImportJobRepository;
 
-  const uploadBuffer = vi.fn(async () => success({ id: 7 }));
+  const uploadBuffer = vi.fn(
+    async (_id: number, _file: unknown, confidentiel: boolean) =>
+      success({ id: 7, confidentiel })
+  );
   const storeDocumentService = {
     uploadBuffer,
   } as unknown as StoreDocumentService;
@@ -231,14 +238,14 @@ const buildService = (overrides: MockOverrides = {}) => {
       .fn()
       .mockResolvedValue(overrides.isFeatureEnabled ?? true),
   } as unknown as TrackingService;
+  const data = buildInMemoryElectrificationData({
+    catalogue: () => electrificationCatalogueFixture,
+  }) as unknown as ElectrificationDataService;
   const electrification = new ElectrificationImportProfileAdapter(
     new CheckElectrificationCreationService(trackingService, permissions),
-    {} as CheckElectrificationEligibilityService,
+    new CheckElectrificationEligibilityService(data, permissions),
     listPlanTypesService,
-    {} as ElectrificationDataService
-  );
-  vi.spyOn(electrification, 'authorizeAdmission').mockResolvedValue(
-    failure(AiPlanImportErrorEnum.IMPORT_PROFILE_UNAVAILABLE)
+    data
   );
   const pcaet = new PcaetImportProfileAdapter();
   const capabilities = new ValidateImportProfileService(
@@ -618,7 +625,7 @@ describe('EnqueueImportService', () => {
     await service.enqueue({
       collectiviteId: 10,
       user,
-      file: toPdfDeclaredAsCsv(),
+      file: { ...toPdfFile(), filename: 'plan.csv', mimeType: 'text/csv' },
       options,
     });
 
@@ -856,6 +863,50 @@ describe('EnqueueImportService', () => {
       user
     );
     expect(createWithinQuotas.mock.calls[0][0].fichierId).toBe(7);
+  });
+
+  describe("Confidentialité de l'annexe 3", () => {
+    const setup = () => {
+      const { service, uploadBuffer, createWithinQuotas } = buildService({
+        superAdminRole: true,
+        planTypes: [{ id: 73, ...ELECTRIFICATION_PLAN_TYPE_KEY }],
+        createWithinQuotas: async () =>
+          success({ ...job, createdPlanId: null }),
+      });
+      const enqueue = (confirmReimport = false) =>
+        service.enqueue({
+          collectiviteId: 10,
+          user,
+          file: toPdfFile(),
+          confirmReimport,
+          options: {
+            ...options,
+            planType: 73,
+            profile: AiPlanImportProfileEnum.ELECTRIFICATION,
+          },
+        });
+      return { enqueue, uploadBuffer, createWithinQuotas };
+    };
+
+    it('dépose le document en mode confidentiel dès sa création', async () => {
+      const { enqueue, uploadBuffer } = setup();
+      expect((await enqueue()).success).toBe(true);
+      expect(uploadBuffer).toHaveBeenCalledWith(
+        10,
+        expect.objectContaining({ mimetype: 'application/pdf' }),
+        true,
+        user
+      );
+    });
+
+    it('refuse un fichier déjà partagé même après confirmation du réimport', async () => {
+      const { enqueue, uploadBuffer, createWithinQuotas } = setup();
+      uploadBuffer.mockResolvedValueOnce(
+        success({ id: 7, confidentiel: false })
+      );
+      expect(await enqueue(true)).toEqual(failure('SOURCE_NOT_CONFIDENTIAL'));
+      expect(createWithinQuotas).not.toHaveBeenCalled();
+    });
   });
 
   it('refuse un fichier déjà importé dans un plan existant, sans effet de bord', async () => {

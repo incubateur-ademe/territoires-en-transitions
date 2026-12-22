@@ -56,7 +56,7 @@ sequenceDiagram
     W->>LLM: pipeline d'étapes
     W->>DB: met à jour les étapes et le point de reprise au fil de l'eau
     W->>DB: crée le plan, les axes, les fiches (transaction)
-    W->>S: supprime la source
+    W->>S: supprime la copie de travail
     W-->>U: e-mail « plan importé »
 ```
 
@@ -81,6 +81,14 @@ Garde-fous à l'entrée (`enqueue-import/`, `ai-plan-import.constants.ts`) :
 - le type du fichier est vérifié sur son contenu, pas sur son extension ; une
   archive Office (xlsx, docx) est inspectée avant d'être acceptée ;
 - 25 Mo compressés, 100 Mo décompressés.
+
+Le fichier déposé reste dans la bibliothèque de la collectivité, y compris
+en cas d'échec du traitement. Seule la copie de travail du worker est temporaire.
+Le profil Électrification crée le fichier en mode privé. Si un fichier identique
+existe déjà sans ce mode, l'import s'arrête avant la création du job (409,
+`SOURCE_NOT_CONFIDENTIAL`), même en cas de réimport confirmé. Le support vérifie
+le partage dans la bibliothèque avant de modifier les droits et de réessayer.
+Les autres profils conservent leurs règles de partage.
 
 ## Le pipeline
 
