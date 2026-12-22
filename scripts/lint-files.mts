@@ -4,27 +4,13 @@
 // depuis le fichier linté. Lancé de la racine il ignore les eslint.config.mjs
 // par projet et laisse passer ce que `nx run-many -t lint` (la CI) refuse. On
 // reproduit donc le découpage de nx : un groupe par projet, projet en CWD.
-import { ESLint } from 'eslint';
-import { execFileSync } from 'node:child_process';
+//
+// CLI plutôt qu'API : seule la CLI applique eslint-suppressions.json.
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 
 const CONFIG_NAMES = ['eslint.config.mjs', 'eslint.config.mts'];
-
-// baseline-browser-mapping (transitif de browserslist, tiré par les plugins
-// ESLint) avertit sur console.warn dès son import quand ses données ont plus de
-// deux mois : timestamp figé à la compilation, aucun opt-out. Le message ne dit
-// rien du code linté, on l'écarte pour garder la sortie du hook lisible.
-const warn = console.warn;
-console.warn = (...args: Parameters<typeof console.warn>): void => {
-  if (
-    typeof args[0] === 'string' &&
-    args[0].startsWith('[baseline-browser-mapping]')
-  ) {
-    return;
-  }
-  warn(...args);
-};
 
 const args = process.argv.slice(2).filter(Boolean);
 const shouldFix = args.includes('--fix');
@@ -54,20 +40,23 @@ for (const file of files) {
   groups.set(dir, group);
 }
 
-const formatter = await new ESLint({ cwd: repoRoot }).loadFormatter('stylish');
+const eslintBin = resolve(repoRoot, 'node_modules/.bin/eslint');
 let failed = false;
 
 for (const [dir, group] of groups) {
-  const results = await new ESLint({ cwd: dir, fix: shouldFix }).lintFiles(
-    group
+  const { status, error } = spawnSync(
+    eslintBin,
+    [
+      '--no-warn-ignored',
+      // --quiet écarterait aussi les corrections des règles en avertissement.
+      shouldFix ? '--fix' : '--quiet',
+      '--',
+      ...group,
+    ],
+    { cwd: dir, stdio: 'inherit' }
   );
-  if (shouldFix) {
-    await ESLint.outputFixes(results);
-  }
-  const errors = ESLint.getErrorResults(results);
-  if (!errors.length) continue;
-  failed = true;
-  process.stdout.write(await formatter.format(errors));
+  if (error) console.error(error.message);
+  if (status !== 0) failed = true;
 }
 
 process.exit(failed ? 1 : 0);

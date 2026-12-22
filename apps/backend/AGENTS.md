@@ -22,6 +22,16 @@ plans/fiches/mutate-fiche/
 
 - Keep services under ~300 lines. For complex workflows, split into Application Service (authorization + coordination + side effects) and Domain Service(s) (business rules + persistence).
 
+## Domain boundaries (linted)
+
+A domain imports from its own layer and the ones below, never above:
+
+`utils`, `users`, `shared` < `collectivites` < `indicateurs` < `referentiels`, `plans` < `demarches` < `metrics`
+
+- `no-restricted-imports` enforces it (`layers` in `eslint.config.mjs`), except in tests, fixtures and the composition roots (`utils/trpc/trpc.router.ts`, `utils/mcp/`).
+- `eslint-suppressions.json` freezes the violations that predate the rule. It only shrinks: never add to it to get a new import through. Move the code to the higher domain, or have the higher domain call the lower one.
+- After removing a violation, run `pnpm exec eslint . --prune-suppressions` from `apps/backend`: ESLint fails on stale suppressions.
+
 ## Result pattern (ADR 0012)
 
 Public service methods return `Result<Data, E>` instead of throwing (see `apps/backend/src/utils/result.type.ts` for the type).

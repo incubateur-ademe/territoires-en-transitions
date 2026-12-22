@@ -1,0 +1,342 @@
+{
+  "src/collectivites/analysis/analysis.module.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/analysis/analyze-fiches/analyze-fiches.module.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/analysis/fiche-action-analysis.repository.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/analysis/fiche-action-volet-ges.repository.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/analysis/models/fiche-action-analysis.table.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/analysis/models/fiche-action-volet-ges.table.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/discussions/domain/discussion-query-service.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/collectivites/discussions/infrastructure/discussion.repository.impl.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/discussions/infrastructure/discussion.table.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/documents/edit-preuve-document/edit-preuve-document.repository.ts": {
+    "no-restricted-imports": {
+      "count": 3
+    }
+  },
+  "src/collectivites/documents/list-documents-by-scope/list-documents-by-scope.repository.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/collectivites/documents/models/annexe.table.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/documents/models/bibliotheque-fichier.table.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/documents/models/preuve-action.table.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/collectivites/documents/models/preuve-audit.table.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/documents/models/preuve-complementaire.table.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/documents/models/preuve-labellisation.table.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/collectivites/list-collectivites/list-collectivites.service.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/membres/membre.table.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/personnalisations/import-personnalisation-questions/import-personnalisation-question.service.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/personnalisations/list-personnalisation-questions/list-personnalisation-questions.repository.ts": {
+    "no-restricted-imports": {
+      "count": 3
+    }
+  },
+  "src/collectivites/personnalisations/list-personnalisation-questions/list-personnalisation-questions.service.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/personnalisations/models/personnalisation-regle.table.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/personnalisations/models/personnalisation.table.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/personnalisations/personnalisations.module.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/personnalisations/services/personnalisation-expression-reference-extractor.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/personnalisations/services/verify-personnalisation-expression-references.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/recherches/recherches.repository.ts": {
+    "no-restricted-imports": {
+      "count": 7
+    }
+  },
+  "src/collectivites/services/collectivites.service.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/collectivites/tags/personnes/personne-tag.service.ts": {
+    "no-restricted-imports": {
+      "count": 7
+    }
+  },
+  "src/indicateurs/indicateur/indicateur-action.table.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/indicateurs/indicateurs.module.ts": {
+    "no-restricted-imports": {
+      "count": 3
+    }
+  },
+  "src/indicateurs/indicateurs/add-indicateur-links/add-indicateur-links.service.ts": {
+    "no-restricted-imports": {
+      "count": 3
+    }
+  },
+  "src/indicateurs/indicateurs/list-indicateurs-predefinis/list-indicateurs-predefinis.repository.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/indicateurs/indicateurs/list-indicateurs/list-indicateurs.repository.ts": {
+    "no-restricted-imports": {
+      "count": 5
+    }
+  },
+  "src/indicateurs/indicateurs/upsert-indicateur-fiches/upsert-indicateur-fiches.repository.ts": {
+    "no-restricted-imports": {
+      "count": 3
+    }
+  },
+  "src/indicateurs/indicateurs/upsert-indicateur-fiches/upsert-indicateur-fiches.service.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/indicateurs/valeurs/get-valeurs-reference/valeurs-reference.service.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/indicateurs/valeurs/indicateur-expression.service.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/plans/fiches/fiche-secteurs/fiche-secteurs-eligibilite.repository.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/plans/plans/delete-plan/delete-plan.repository.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/plans/plans/restructure-plan/list-restructuration-candidates.repository.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/plans/plans/restructure-plan/models/plan-restructuration.table.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/plans/plans/restructure-plan/propose-restructuration/propose-restructuration.repository.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/plans/plans/restructure-plan/select-plan-document/list-plan-documents.repository.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/plans/plans/suivi-plan/get-indicateurs-objectifs/get-indicateurs-objectifs.repository.ts": {
+    "no-restricted-imports": {
+      "count": 3
+    }
+  },
+  "src/plans/plans/suivi-plan/suivi-plan-modules/suivi-plan-modules.service.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/plans/plans/verify-plan/plan-verification.repository.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/shared/actions-de-reference/action-de-reference-fiche-table.repository.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/shared/actions-de-reference/actions-de-reference.module.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/shared/actions-de-reference/list-fiches-action-de-reference/list-fiches-action-de-reference.rules.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/shared/actions-de-reference/list-fiches-action-de-reference/list-fiches-action-de-reference.service.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/shared/actions-de-reference/models/action-de-reference-fiche.table.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/shared/actions-de-reference/models/action-de-reference.table.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/shared/departements/departement.service.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/shared/regions/region.service.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/users/authentications/oidc/attach-user-to-organisation/attach-user-to-organisation.service.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/users/authentications/oidc/create-collectivite-from-imports/create-collectivite-from-imports.service.ts": {
+    "no-restricted-imports": {
+      "count": 4
+    }
+  },
+  "src/users/authentications/oidc/get-collectivite-by-siret/get-collectivite-by-siret.service.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/users/authorizations/get-user-roles-and-permissions/get-user-roles-and-permissions.repository.ts": {
+    "no-restricted-imports": {
+      "count": 3
+    }
+  },
+  "src/users/authorizations/permission.repository.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/users/authorizations/permission.service.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/users/authorizations/utilisateur-collectivite-access.table.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/users/models/user-deletion-log.table.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/users/users.module.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/users/users/delete-user/delete-user.repository.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/utils/context/context.service.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/utils/database/supabase.service.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  }
+}
