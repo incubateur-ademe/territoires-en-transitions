@@ -2602,7 +2602,7 @@ describe('Résolution des fiches actions Électrification', () => {
       }
     );
 
-    test('lit ensemble les organismes et les absences sans réécrire leurs noms', async () => {
+    test('distingue les personnes pilotes, les structures et les partenaires en une seule lecture', async () => {
       expectedInterpretationCalls = 1;
       generate.mockResolvedValueOnce(
         success({
@@ -2617,6 +2617,8 @@ describe('Résolution des fiches actions Électrification', () => {
                   },
                   { quote: 'Service énergie', status: 'name' },
                   { quote: 'Pôle climat', status: 'name' },
+                  { quote: 'Léa Martin', status: 'person' },
+                  { quote: 'Anne-Marie Dupont', status: 'person' },
                 ],
               },
               {
@@ -2627,6 +2629,7 @@ describe('Résolution des fiches actions Électrification', () => {
                   { quote: 'ADEME', status: 'name' },
                   { quote: 'Ademe', status: 'name' },
                   { quote: 'DDT (eau, forêt)', status: 'name' },
+                  { quote: 'Paul Durand', status: 'person' },
                   {
                     quote: 'Aucun autre partenaire identifié à ce jour',
                     status: 'absent',
@@ -2643,9 +2646,9 @@ describe('Résolution des fiches actions Électrification', () => {
           'Première partie.\nDeuxième partie avec un montant de 123 euros.',
         "Objectif(s) de l'action": 'Réduire les émissions de 25 %.',
         'Structure pilote (facultatif)':
-          'Direction du patrimoine, bâtiments / énergie; Service énergie\nPôle climat',
+          'Direction du patrimoine, bâtiments / énergie; Service énergie\nPôle climat, Léa Martin ; Anne-Marie Dupont',
         'Partenaire(s) (parties prenantes) (facultatif)':
-          "Agence locale de l'énergie, communes membres / ADEME; Ademe\n• DDT (eau, forêt)\n• Aucun autre partenaire identifié à ce jour",
+          "Agence locale de l'énergie, communes membres / ADEME; Ademe\n• DDT (eau, forêt)\n• Paul Durand\n• Aucun autre partenaire identifié à ce jour",
         'Date de début prévisionnelle': '01/01/2026',
         'Date de fin prévisionnelle': '31/12/2030',
         "État d'avancement au moment de la signature": 'En cours',
@@ -2665,11 +2668,13 @@ describe('Résolution des fiches actions Électrification', () => {
           'Service énergie',
           'Pôle climat',
         ],
+        pilotes: ['Léa Martin', 'Anne-Marie Dupont'],
         partenaires: [
           "Agence locale de l'énergie",
           'communes membres',
           'ADEME',
           'DDT (eau, forêt)',
+          'Paul Durand',
         ],
         dateDebut: '2026-01-01',
         dateFin: '2030-12-31',

@@ -10,17 +10,22 @@ const referenceSchema = z.object({
   validation: z.enum(['pending', 'validated']),
 });
 
+// Une personne pilote doit être nommée dans l'annexe de la collectivité.
+const champsCatalogueSchema = z.omit(ficheImportFieldsSchema, {
+  pilotes: true,
+});
+
 export const electrificationFichesConfigSchema = z.object({
   actions: z.array(
     z.object({
       ...referenceSchema.shape,
       axeNumero: z.int().check(z.positive()),
       sousAxeNumero: z.nullable(nonBlankTextSchema),
-      champs: ficheImportFieldsSchema,
+      champs: champsCatalogueSchema,
       sousActions: z.array(
         z.object({
           code: nonBlankTextSchema,
-          champs: ficheImportFieldsSchema,
+          champs: champsCatalogueSchema,
         })
       ),
       indicateurCodes: z.array(nonBlankTextSchema),

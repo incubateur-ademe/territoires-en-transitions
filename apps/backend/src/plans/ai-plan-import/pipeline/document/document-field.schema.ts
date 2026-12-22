@@ -27,7 +27,7 @@ const documentUnitInterpretationSchema = z.strictObject({
 
 export const documentNameSchema = z.strictObject({
   quote: z.string().trim().min(1),
-  status: z.enum(['name', 'absent', 'unresolved']),
+  status: z.enum(['name', 'person', 'absent', 'unresolved']),
 });
 export type DocumentName = z.infer<typeof documentNameSchema>;
 
@@ -65,7 +65,7 @@ export type DocumentFieldRequest = {
 } & (
   | { kind: 'label'; role: 'section' | 'field'; labels: readonly string[] }
   | { kind: 'date'; boundary: DateBoundary }
-  | { kind: 'names'; field: string; groups: string[] }
+  | { kind: 'names'; field: string; groups: string[]; separatePersons: boolean }
 );
 
 export type DocumentFieldStage =

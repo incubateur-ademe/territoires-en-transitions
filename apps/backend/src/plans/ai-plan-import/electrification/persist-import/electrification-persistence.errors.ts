@@ -1,4 +1,5 @@
 import { createIssueFactory, ImportIssue } from '../../models/import-issue';
+import { ElectrificationImportLocations as Locations } from '../electrification-import-locations';
 import type { PreparedElectrificationIndicateur } from '../resolve-fiches/electrification-fiches.schema';
 
 const messages = {
@@ -30,6 +31,15 @@ const messages = {
 
 export class ElectrificationPersistenceErrors {
   static issue = createIssueFactory(messages);
+
+  static ambiguousPilote(titre: string, nom: string): ImportIssue {
+    return {
+      kind: 'warning',
+      code: 'AMBIGUOUS_ELECTRIFICATION_PILOTE',
+      location: Locations.entity('action', titre),
+      message: `Plusieurs membres de la collectivité correspondent à "${nom}". Sélectionnez la personne pilote sur la fiche.`,
+    };
+  }
 
   static booleanObservation(
     observation: Extract<

@@ -61,6 +61,18 @@ describe('DocumentValues', () => {
     ).toBe(false);
   });
 
+  it('refuse un pilote inventé, incomplet ou confondu avec une liste', () => {
+    for (const [source, quote] of [
+      ['Léa Martin', 'Léa Dupont'],
+      ['ADEME', 'ADEME'],
+      ['Léa Martin, ADEME', 'Léa Martin, ADEME'],
+    ]) {
+      expect(
+        DocumentValues.hasNameEvidence([source], [{ quote, status: 'person' }])
+      ).toBe(false);
+    }
+  });
+
   it('conserve les occurrences distinctes et permet une année commune', () => {
     const text = 'En 2030, 2030 bâtiments et 2 écoles';
     expect(DocumentValues.numbers(text)).toEqual([

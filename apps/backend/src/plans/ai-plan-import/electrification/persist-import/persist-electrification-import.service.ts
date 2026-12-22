@@ -94,11 +94,14 @@ export class PersistElectrificationImportService {
             return failure([
               Errors.issue('ELECTRIFICATION_IMPORT_NOT_ALLOWED'),
             ]);
+          const piloteIssues: ImportIssue[] = [];
           const entities = await this.entities.resolveFicheEntities(
             collectiviteId,
             ElectrificationPlanAdapter.getEntityInputs(prepared),
             tx,
-            context.user
+            context.user,
+            (titre, nom) =>
+              piloteIssues.push(Errors.ambiguousPilote(titre, nom))
           );
           if (!entities.success)
             return failure([
@@ -142,6 +145,7 @@ export class PersistElectrificationImportService {
               ...prepared.report,
               issues: [
                 ...prepared.report.issues,
+                ...piloteIssues,
                 ...ElectrificationIndicateursAdapter.toConflictIssues(
                   indicateurs.data,
                   locations

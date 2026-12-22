@@ -127,6 +127,7 @@ export class ElectrificationFichesDocumentRules {
           source: field.source,
           field: electrificationFichesDocument.fields[key].label,
           groups: Values.nameGroups(field.value, context?.documentKind),
+          separatePersons: key === 'structures',
         },
         context
       );
@@ -134,15 +135,17 @@ export class ElectrificationFichesDocumentRules {
         context?.onWarning?.(
           Errors.valueIssue('REVIEW_ELECTRIFICATION_NAMES', field.source)
         );
-      return reading.names;
+      return reading;
     };
+    const pilotage = readNames('structures');
     const champs: Fiche['champs'] = {
       ...FormRules.createEmptyFields(),
       titre: get('titre'),
       description: get('description'),
       objectifs: get('objectifs'),
-      structures: readNames('structures'),
-      partenaires: readNames('partenaires'),
+      structures: pilotage?.names ?? null,
+      pilotes: pilotage?.persons ?? null,
+      partenaires: readNames('partenaires')?.names ?? null,
     };
     const status = fields.get('statut');
     const label = status?.value;

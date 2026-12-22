@@ -53,8 +53,10 @@ const referenceSchema = z.strictObject({
   sourceId: sourceIdSchema.nullable(),
   value: z.string().trim().min(1).nullable(),
 });
-// Les absences sont explicites ; les champs restent ceux du domaine.
-const champsSchema = mini.required(ficheImportFieldsSchema);
+// Les checkpoints déjà enregistrés peuvent ne pas contenir de personnes pilotes.
+const champsSchema = mini.partial(mini.required(ficheImportFieldsSchema), {
+  pilotes: true,
+});
 const sousActionSchema = ficheImportSchema.shape.sousActions.element.extend({
   source: sourceIdSchema,
   reference: referenceSchema,

@@ -11,6 +11,7 @@ import {
   success,
 } from '@tet/backend/utils/result.type';
 import { Tag, TagEnum } from '@tet/domain/collectivites';
+import { partition } from 'es-toolkit';
 import { ImportActionOrSousAction } from '../schemas/import-action.input';
 import {
   deduplicateById,
@@ -51,15 +52,17 @@ export class ResolveEntityService {
    * @param actions - The actions with string references
    * @param tx - The database transaction
    * @param user - Authenticated user required for instance gouvernance tags
+   * @param onAmbiguousPilote - Report and skip ambiguous pilote names when provided.
    * @returns Resolved entities with database IDs
    */
   async resolveFicheEntities(
     collectiviteId: number,
     actions: ImportActionOrSousAction[],
     tx: Transaction,
-    user: AuthenticatedUser
+    user: AuthenticatedUser,
+    onAmbiguousPilote?: (titre: string, nom: string) => void
   ): Promise<Result<ResolvedFicheEntities[], string>> {
-    const { getOrCreatePersonne } = await createPersonneResolver(
+    const { getOrCreatePersonne, hasHomonymes } = await createPersonneResolver(
       collectiviteId,
       this.listMembresService,
       this.listTagsService,
@@ -124,7 +127,13 @@ export class ResolveEntityService {
 
     const results: Array<Result<ResolvedFicheEntities, string>> = [];
     for (const action of actions) {
-      results.push(await this.resolveSingleAction(action, resolvers, tx));
+      let input = action;
+      if (onAmbiguousPilote && action.pilotes.length) {
+        const [homonymes, pilotes] = partition(action.pilotes, hasHomonymes);
+        for (const nom of homonymes) onAmbiguousPilote(action.titre, nom);
+        input = { ...action, pilotes };
+      }
+      results.push(await this.resolveSingleAction(input, resolvers, tx));
     }
 
     return combineResults(results);
