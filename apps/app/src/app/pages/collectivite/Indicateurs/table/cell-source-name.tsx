@@ -1,6 +1,6 @@
 import { appLabels } from '@/app/labels/catalog';
 import { getIndicateurPeriodPresentation } from '@/app/indicateurs/valeurs/indicateur-period-presentation';
-import { DashedLineSymbol, SolidLineSymbol } from '@/app/ui/charts/ChartLegend';
+import { SeriesLineSymbol } from '@/app/ui/charts/series-line.symbol';
 import { Icon, TableHeaderCell } from '@tet/ui';
 import type { ReactNode } from 'react';
 import { PreparedData } from '../data/prepare-data';
@@ -22,8 +22,9 @@ export const CellSourceName = ({
     chartInfo: { getColorBySourceId, getSourceLabel },
   } = useIndicateurChart();
   const metadonnee = source.metadonnees?.[0];
-  const color = getColorBySourceId(source.source, type);
   const isLocal = source.source === 'collectivite';
+  const lineType: SourceType = isLocal ? 'resultat' : type;
+  const color = getColorBySourceId(source.source, lineType);
   const label = isLocal
     ? appLabels.sourceCollectivite
     : getSourceLabel(
@@ -39,10 +40,10 @@ export const CellSourceName = ({
     >
       <div className="flex items-center min-w-72 gap-2">
         {toggle}
-        {!isLocal &&
-          (type === 'objectif'
-            ? DashedLineSymbol(color)
-            : SolidLineSymbol(color))}
+        <SeriesLineSymbol
+          color={color}
+          variant={lineType === 'objectif' ? 'dashed' : 'solid'}
+        />
         <span className="min-w-0 flex-1">
           {source.periodiciteSource
             ? appLabels.indicateurSourcePeriodicite(

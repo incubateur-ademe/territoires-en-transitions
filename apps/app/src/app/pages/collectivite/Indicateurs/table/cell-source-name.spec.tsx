@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { IndicateurChartProvider } from '../detail/context/indicateur-chart.context';
 import type { IndicateurChartInfo } from '../data/use-indicateur-chart';
+import type { SourceType } from '../types';
 import { CellSourceName } from './cell-source-name';
 
 type Source = Parameters<typeof CellSourceName>[0]['source'];
@@ -19,7 +20,11 @@ const toChartInfo = (
   overrides: Pick<IndicateurChartInfo, 'getColorBySourceId' | 'getSourceLabel'>
 ): IndicateurChartInfo => overrides as IndicateurChartInfo;
 
-const renderCell = (source: Source, getSourceLabel = vi.fn()) => {
+const renderCell = (
+  source: Source,
+  getSourceLabel = vi.fn(),
+  type: SourceType = 'resultat'
+) => {
   const chartInfo = toChartInfo({
     getColorBySourceId: vi.fn(() => '#123456'),
     getSourceLabel: getSourceLabel.mockReturnValue('Libellé injecté'),
@@ -29,7 +34,7 @@ const renderCell = (source: Source, getSourceLabel = vi.fn()) => {
       <table>
         <tbody>
           <tr>
-            <CellSourceName source={source} type="resultat" />
+            <CellSourceName source={source} type={type} />
           </tr>
         </tbody>
       </table>
@@ -62,6 +67,31 @@ describe('CellSourceName', () => {
 
     expect(getSourceLabel).not.toHaveBeenCalled();
   });
+
+  it.each<SourceType>(['resultat', 'objectif'])(
+    'affiche pour les données de la collectivité la ligne continue des résultats de la collectivité, même quand la ligne porte des objectifs (%s)',
+    (type) => {
+      const chartInfo = renderCell(
+        toSource({ source: 'collectivite' }),
+        vi.fn(),
+        type
+      );
+
+      const lineSegments = screen
+        .getByRole('rowheader')
+        .querySelectorAll<HTMLElement>('[style]');
+
+      expect({
+        colorRequest: vi.mocked(chartInfo.getColorBySourceId).mock.calls,
+        lineSegmentColors: [...lineSegments].map(
+          ({ style }) => style.backgroundColor
+        ),
+      }).toEqual({
+        colorRequest: [['collectivite', 'resultat']],
+        lineSegmentColors: ['rgb(18, 52, 86)'],
+      });
+    }
+  );
 
   describe("icône d'information", () => {
     const METADONNEE = { id: 1, nomDonnees: 'Données', dateVersion: '2024' };

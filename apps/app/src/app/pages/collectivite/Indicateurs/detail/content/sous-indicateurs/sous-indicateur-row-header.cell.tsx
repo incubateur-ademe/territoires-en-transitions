@@ -1,5 +1,6 @@
 'use client';
 
+import { SeriesLineSymbol } from '@/app/ui/charts/series-line.symbol';
 import { cn, TableHeaderCell } from '@tet/ui';
 import type { JSX, PropsWithChildren, ReactNode } from 'react';
 
@@ -10,14 +11,6 @@ type Props = PropsWithChildren<{
   toggle?: ReactNode;
   actions?: ReactNode;
 }>;
-
-const SeriesSwatch = ({ color }: { color?: string }): JSX.Element => (
-  <span
-    aria-hidden
-    className="h-1 w-5 shrink-0 rounded-sm"
-    style={{ backgroundColor: color }}
-  />
-);
 
 export const SousIndicateurRowHeaderCell = ({
   color,
@@ -44,7 +37,7 @@ export const SousIndicateurRowHeaderCell = ({
             {toggle}
           </span>
         )}
-        <SeriesSwatch color={color} />
+        <SeriesLineSymbol color={color} variant="solid" />
         <div className="min-w-0 flex-1">{children}</div>
       </div>
       {actions !== null && (
