@@ -1,4 +1,5 @@
-import { getPublicEnv, PUBLIC_ENV_GLOBAL } from './public-env';
+import type { Ref } from 'react';
+import { getPublicEnv, PUBLIC_ENV_GLOBAL, type PublicEnv } from './public-env';
 
 /**
  * Publie la configuration runtime dans le HTML, à destination du navigateur.
@@ -12,16 +13,22 @@ import { getPublicEnv, PUBLIC_ENV_GLOBAL } from './public-env';
  * `'self'` et ne laisse passer que les scripts portant le nonce de la requête
  * (posé par `proxy.ts` dans l'en-tête `x-nonce`).
  */
-export function PublicEnvScript({ nonce }: { nonce?: string }) {
+export function PublicEnvScript({
+  nonce,
+  env = getPublicEnv(),
+  ref,
+}: {
+  nonce?: string;
+  env?: PublicEnv;
+  ref?: Ref<HTMLScriptElement>;
+}) {
   // `<` est échappé pour qu'une valeur contenant `</script>` ne puisse pas
   // refermer la balise.
-  const publicEnv = JSON.stringify(getPublicEnv()).replace(
-    /</g,
-    '\\u003c'
-  );
+  const publicEnv = JSON.stringify(env).replace(/</g, '\\u003c');
 
   return (
     <script
+      ref={ref}
       nonce={nonce}
       dangerouslySetInnerHTML={{
         __html: `window.${PUBLIC_ENV_GLOBAL}=${publicEnv};`,
