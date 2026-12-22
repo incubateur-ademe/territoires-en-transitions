@@ -1,10 +1,12 @@
 import Footer from '@/site/components/layout/Footer';
-import { PublicEnvScript } from '@tet/api/public-env.script';
+import { getPublicEnv } from '@tet/api/public-env';
+import { pick } from 'es-toolkit';
 import { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import { ReactNode } from 'react';
 import { Header } from '../components/layout/Header';
 import { Trackers } from '../providers/posthog';
+import { PublicEnvProvider } from '../providers/public-env-provider';
 import { RootProviders } from '../providers/root-providers';
 import './global.css';
 import { isPcaetLaunched } from '../src/utils/is-pcaet-launched';
@@ -86,29 +88,40 @@ export default async function RootLayout({
   }
 
   const pcaetLaunched = await isPcaetLaunched();
+  const siteEnv = pick(getPublicEnv(), [
+    'APP_URL',
+    'AXEPTIO_ID',
+    'BACKEND_BROWSER_URL',
+    'BACKEND_URL',
+    'CRISP_WEBSITE_ID',
+    'ENV_NAME',
+    'SITE_URL',
+    'STRAPI_URL',
+  ]);
 
   return (
     <html lang="fr">
       <body className="min-h-screen flex flex-col justify-between">
-        <PublicEnvScript nonce={nonce} />
-        <Trackers
-          nonce={nonce}
-          config={{
-            host: process.env.POSTHOG_HOST,
-            key: process.env.POSTHOG_KEY,
-            environment: process.env.ENV_NAME,
-            version:
-              process.env.APPLICATION_VERSION || process.env.GIT_SHORT_HASH,
-          }}
-        >
-          <RootProviders>
-            <div className="grow flex flex-col">
-              <Header showDemarchePcaet={pcaetLaunched} />
-              <div className="grow flex flex-col">{children}</div>
-            </div>
-            <Footer />
-          </RootProviders>
-        </Trackers>
+        <PublicEnvProvider nonce={nonce} env={siteEnv}>
+          <Trackers
+            nonce={nonce}
+            config={{
+              host: process.env.POSTHOG_HOST,
+              key: process.env.POSTHOG_KEY,
+              environment: process.env.ENV_NAME,
+              version:
+                process.env.APPLICATION_VERSION || process.env.GIT_SHORT_HASH,
+            }}
+          >
+            <RootProviders>
+              <div className="grow flex flex-col">
+                <Header showDemarchePcaet={pcaetLaunched} />
+                <div className="grow flex flex-col">{children}</div>
+              </div>
+              <Footer />
+            </RootProviders>
+          </Trackers>
+        </PublicEnvProvider>
       </body>
     </html>
   );

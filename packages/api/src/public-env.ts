@@ -11,8 +11,9 @@
  *   dynamiquement*, ce que le bundler ne sait pas inliner — la valeur est donc
  *   bien relue dans l'environnement du conteneur.
  * - **navigateur** : un `<script>` posé par le layout racine remplit
- *   `window.__TET_PUBLIC_ENV__` avant l'exécution des bundles applicatifs
- *   (cf. `apps/app/app/public-env.script.tsx`).
+ *   `window.__TET_PUBLIC_ENV__` avant l'exécution des bundles applicatifs.
+ *   Le site sélectionne ses propres clés et les initialise au montage
+ *   si Next.js omet le script du HTML d'une 404.
  *
  * `apps/app` et `apps/site` posent tous deux ce script
  * (cf. `./public-env.script.tsx`).
@@ -120,6 +121,11 @@ let cache: PublicEnv | undefined;
 export function getPublicEnv(): PublicEnv {
   if (cache) {
     return cache;
+  }
+
+  // Un module peut lire la configuration avant que le script du layout soit prêt.
+  if (typeof window !== 'undefined' && !window[PUBLIC_ENV_GLOBAL]) {
+    return BUILD_TIME_FALLBACK;
   }
 
   cache =
