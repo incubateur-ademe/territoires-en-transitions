@@ -1,6 +1,6 @@
 import { appLabels } from '@/app/labels/catalog';
 import { getIndicateurPeriodPresentation } from '@/app/indicateurs/valeurs/indicateur-period-presentation';
-import { DashedLineSymbol, SolidLineSymbol } from '@/app/ui/charts/ChartLegend';
+import { SeriesLineSymbol } from '@/app/ui/charts/series-line.symbol';
 import { Icon, TableHeaderCell } from '@tet/ui';
 import type { ReactNode } from 'react';
 import { PreparedData } from '../data/prepare-data';
@@ -40,9 +40,10 @@ export const CellSourceName = ({
     >
       <div className="flex items-center min-w-72 gap-2">
         {toggle}
-        {lineType === 'objectif'
-          ? DashedLineSymbol(color)
-          : SolidLineSymbol(color)}
+        <SeriesLineSymbol
+          color={color}
+          variant={lineType === 'objectif' ? 'dashed' : 'solid'}
+        />
         <span className="min-w-0 flex-1">
           {source.periodiciteSource
             ? appLabels.indicateurSourcePeriodicite(
