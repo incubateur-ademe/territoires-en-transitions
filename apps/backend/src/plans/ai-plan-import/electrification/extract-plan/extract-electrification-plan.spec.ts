@@ -14,6 +14,7 @@ import {
 import { ExtractElectrificationPlan } from './extract-electrification-plan';
 import { InterpretElectrificationValues } from './interpret-electrification-values';
 import { ReadElectrificationPdf } from './read-electrification-pdf';
+import template from './__fixtures__/electrification-v4.template.json';
 import {
   buildDocument,
   buildPage,
@@ -53,7 +54,11 @@ function ocrPage(pageIndex: number, rows: string[][]) {
           .map((text, col) => ({
             text,
             links: [],
-            location: { pageIndex, lineIndex, col: col + 1 },
+            location: {
+              pageIndex,
+              lineIndex,
+              col: row.length > 1 ? col + 1 : undefined,
+            },
           }))
           .filter((cell) => cell.text)
       ),
@@ -62,6 +67,90 @@ function ocrPage(pageIndex: number, rows: string[][]) {
 }
 
 describe('ExtractElectrificationPlan', () => {
+  it("lit l'annexe 3 scannée au milieu d'une convention sans reconstruire ses pages par IA", async () => {
+    const [header, fioul, gaz] = template.sections[0].rows;
+    const pages = [
+      'Convention',
+      'Diagnostic territorial',
+      'Annexe 2 - Partenaires',
+      [
+        'Partenaires de la démarche',
+        '## Annexe 3 - Engagements retenus par le territoire',
+        `| ${header.map((cell) => cell.text).join(' | ')} |`,
+        '| --- | --- | --- | --- |',
+        `| Axe 1 | ${fioul[1].text} | Oui | 85 |`,
+      ].join('\n'),
+      [
+        `| | ${gaz[0].text} | Oui | 0 |`,
+        '| Aucun axe dédié | Socle commun | Oui (socle commun) | Sans objet |',
+        'Important : le plan détaillé sera proposé ultérieurement.',
+      ].join('\n'),
+      '', // Le scan se termine sur une page portant uniquement le pied de page.
+    ];
+    const read = await readDocument(
+      { buffer: Buffer.alloc(0), mimeType: 'application/pdf' },
+      {
+        pdfReader: async () => pages.map((_, index) => buildPage(index, [])),
+        renderPage: async (pageIndex) => ({
+          pageIndex,
+          mimeType: 'image/jpeg',
+          data: Buffer.alloc(0),
+          width: 1,
+          height: 1,
+        }),
+        ocr: {
+          ocrPage: async ({ pageIndex }) =>
+            success(`${pages[pageIndex]}\nSigné le 7 décembre 2026`),
+        },
+      }
+    );
+    assert(read.success);
+    const { result, calls } = await readPdf(read.data, []);
+    expect(calls).toBe(0);
+    assert(result.success, JSON.stringify(result));
+    const extracted = ExtractElectrificationPlan.run({
+      document: result.data.document,
+      catalogue: electrificationCatalogueFixture,
+    });
+    assert(extracted.success, JSON.stringify(extracted));
+    expect(extracted.data.response.engagements).toMatchObject([
+      { code: 'E01', cibles: [{ valeur: 85 }] },
+      { code: 'E02', cibles: [{ valeur: 0 }] },
+    ]);
+  });
+
+  it.each(['42', '42 kWh'])(
+    'garde la valeur isolée %s après le socle dans les fragments à reconstruire',
+    async (value) => {
+      const header = template.sections[0].rows[0].map((cell) => cell.text);
+      const page = ocrPage(0, [
+        ['Annexe 3 - Engagements retenus'],
+        header,
+        ['Axe 1', 'E01', 'Oui', '85'],
+        ['Aucun axe dédié', 'Socle commun', 'Oui (socle commun)', 'Sans objet'],
+        ['Important : le plan détaillé sera proposé ultérieurement.'],
+        [value],
+      ]);
+      const { result, calls } = await readPdf(buildDocument('pdf', [page]), [
+        { type: 'paragraph', fragments: [0] },
+        {
+          type: 'table',
+          rows: [
+            [[1], [2], [3], [4]],
+            [[5], [6], [7], [8]],
+            [[9], [10], [11], [12]],
+          ],
+        },
+        { type: 'paragraph', fragments: [13, 14] },
+      ]);
+      expect(calls).toBe(1);
+      assert(result.success);
+      expect(result.data.document.blocks?.at(-1)).toMatchObject({
+        text: expect.stringContaining(value),
+      });
+    }
+  );
+
   it.each([
     { waitMs: 40_000, readMs: 40_000, succeeds: true, calls: 2 },
     { waitMs: 61_000, readMs: 0, succeeds: false, calls: 1 },

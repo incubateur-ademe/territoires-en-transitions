@@ -84,12 +84,7 @@ export class ElectrificationEngagementsDocumentRules {
         );
         continue;
       }
-      const socle = electrificationEngagementsDocument.socleCommun;
-      if (
-        this.normalize(axeCell.text) === this.normalize(socle.axe) &&
-        this.normalize(selection.text) === this.normalize(socle.selection)
-      )
-        continue;
+      if (this.isSocleCommun(axeCell.text, selection.text)) continue;
       if (axeCell.text.trim()) axe = axeCell.text;
 
       const selectionText = this.normalize(selection.text);
@@ -276,9 +271,24 @@ export class ElectrificationEngagementsDocumentRules {
     return issues.length ? failure(issues) : success(engagements);
   }
 
-  private static getColumns(
-    row: ElectrificationDocumentSource[]
-  ): Columns | null {
+  static isClosingNote(text: string): boolean {
+    const [label, ...content] = text.split(':');
+    return (
+      content.length > 0 &&
+      this.normalize(label) ===
+        this.normalize(electrificationEngagementsDocument.note)
+    );
+  }
+
+  static isSocleCommun(axe: string, selection: string): boolean {
+    const socle = electrificationEngagementsDocument.socleCommun;
+    return (
+      this.normalize(axe) === this.normalize(socle.axe) &&
+      this.normalize(selection) === this.normalize(socle.selection)
+    );
+  }
+
+  static getColumns(row: { text: string }[]): Columns | null {
     const labels = row.map((cell) => this.normalize(cell.text));
     const expected = electrificationEngagementsDocument.columns;
     const columns = {
