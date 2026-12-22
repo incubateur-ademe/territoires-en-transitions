@@ -1,4 +1,5 @@
 import { defineConfig } from 'eslint/config';
+import reactYouMightNotNeedAnEffect from 'eslint-plugin-react-you-might-not-need-an-effect';
 import { frontendEnforceModuleBoundaries } from '../../eslint-frontend.config.mjs';
 import nextjsConfig from '../../eslint-nextjs.config.mjs';
 import baseConfig from '../../eslint.config.mjs';
@@ -7,6 +8,7 @@ import { tetEslintPlugin } from './eslint/no-hardcoded-ui-copy.mjs';
 const eslintConfig = defineConfig([
   ...nextjsConfig,
   ...baseConfig,
+  reactYouMightNotNeedAnEffect.configs.recommended,
   frontendEnforceModuleBoundaries({
     allow: ['../../packages/ui/src/tailwind-preset', '@/app'],
   }),

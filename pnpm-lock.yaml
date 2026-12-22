@@ -842,6 +842,9 @@ importers:
       eslint-plugin-playwright:
         specifier: 2.2.2
         version: 2.2.2(eslint@9.39.2(jiti@2.7.0)(supports-color@8.1.1))
+      eslint-plugin-react-you-might-not-need-an-effect:
+        specifier: 1.4.0
+        version: 1.4.0(eslint@9.39.2(jiti@2.7.0)(supports-color@8.1.1))
       eslint-plugin-storybook:
         specifier: 10.6.6
         version: 10.6.6(@typescript/typescript6@6.0.2)(eslint@9.39.2(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)
@@ -9040,6 +9043,12 @@ packages:
     engines: {node: '>=18'}
     peerDependencies:
       eslint: ^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0-0 || ^9.0.0 || ^10.0.0
+
+  eslint-plugin-react-you-might-not-need-an-effect@1.4.0:
+    resolution: {integrity: sha512-CacSIQlQaGxZUuR8CETSPdjKTm8UZbZ//pZITtano7FeVAP/FJuWo5HBb23PQnDYdkmKItRrsmElUSV7BDt+zA==}
+    engines: {node: '>=14.0.0'}
+    peerDependencies:
+      eslint: '>=8.40.0'
 
   eslint-plugin-react@7.37.5:
     resolution: {integrity: sha512-Qteup0SqU15kdocexFNAJMvCJEfa2xUKNV4CC1xsVMrIIqEy3SQ/rqyxCWNzfrd3/ldy6HMlD2e0JDVpDg2qIA==}
@@ -23286,6 +23295,10 @@ snapshots:
       zod-validation-error: 4.0.2(zod@4.6.6)
     transitivePeerDependencies:
       - supports-color
+
+  eslint-plugin-react-you-might-not-need-an-effect@1.4.0(eslint@9.39.2(jiti@2.7.0)(supports-color@8.1.1)):
+    dependencies:
+      eslint: 9.39.2(jiti@2.7.0)(supports-color@8.1.1)
 
   eslint-plugin-react@7.37.5(eslint@9.39.2(jiti@2.7.0)(supports-color@8.1.1)):
     dependencies:
