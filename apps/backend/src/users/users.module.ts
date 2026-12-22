@@ -53,6 +53,8 @@ import { DeleteUserService } from './users/delete-user/delete-user.service';
 import { UpdateUserRouter } from './users/update-user/update-user.router';
 import { IsUserBlockedRepository } from './users/is-user-blocked/is-user-blocked.repository';
 import { UpdateUserService } from './users/update-user/update-user.service';
+import { GetUserAccountsRouter } from './users/get-user-accounts/get-user-accounts.router';
+import { GetUserAccountsService } from './users/get-user-accounts/get-user-accounts.service';
 import { TransactionModule } from '@tet/backend/utils/transaction/transaction.module';
 
 @Global()
@@ -118,6 +120,9 @@ import { TransactionModule } from '@tet/backend/utils/transaction/transaction.mo
 
     UpdateUserService,
     UpdateUserRouter,
+
+    GetUserAccountsService,
+    GetUserAccountsRouter,
 
     UpdateUserRoleService,
     UpdateUserRoleRouter,
