@@ -34,7 +34,9 @@ export const getUserOrNull = cache(async () => {
     );
 
     return {
-      newEmail: authUser.new_email,
+      // Sous « en tant que », `authUser` reste l'admin : son changement
+      // d'email en attente n'est pas celui de la cible.
+      newEmail: user.impersonation ? undefined : authUser.new_email,
       ...user,
     };
   } catch (error) {
