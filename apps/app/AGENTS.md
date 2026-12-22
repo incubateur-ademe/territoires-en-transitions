@@ -2,6 +2,10 @@
 
 Next.js 16 (App Router) admin dashboard for collectivites's users.
 
+## Skills
+
+When you create or refactor components, or work on rendering or bundle performance, read `.agents/skills/vercel-react-best-practices/SKILL.md` first: agents rarely pick it up on their own, and it covers the React performance pitfalls. For component API design (compound components, context providers, boolean-prop proliferation), also read `.agents/skills/vercel-composition-patterns/SKILL.md`. Where they disagree with this file, this file wins.
+
 ## Layout
 
 - **`apps/app/app/`** = Next.js App Router routes only. **`apps/app/src/`** = all feature code.
