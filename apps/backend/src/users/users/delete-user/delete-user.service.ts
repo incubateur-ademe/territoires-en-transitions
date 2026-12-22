@@ -24,10 +24,10 @@ export class DeleteUserService {
     private readonly getUserRolesAndPermissionsService: GetUserRolesAndPermissionsService
   ) {}
 
-  async deleteUserAsSupport(
-    { userId }: DeleteUserAsSupportInput,
-    { user, tx }: ServiceSecondArg
-  ): Promise<Result<void, DeleteUserError>> {
+  async isAllowedToDeleteUsers({
+    user,
+    tx,
+  }: ServiceSecondArg): Promise<boolean> {
     const permissionResult = await this.permissionService.isAllowed(
       user,
       PermissionOperationEnum['USERS.DELETE'],
@@ -36,10 +36,18 @@ export class DeleteUserService {
       tx
     );
     if (!permissionResult.success) {
-      return failure(DeleteUserErrorEnum.UNAUTHORIZED);
+      return false;
     }
 
-    if (!isHumanSession(user)) {
+    return isHumanSession(user);
+  }
+
+  async deleteUserAsSupport(
+    { userId }: DeleteUserAsSupportInput,
+    { user, tx }: ServiceSecondArg
+  ): Promise<Result<void, DeleteUserError>> {
+    const isAllowedToDelete = await this.isAllowedToDeleteUsers({ user, tx });
+    if (!isAllowedToDelete) {
       return failure(DeleteUserErrorEnum.UNAUTHORIZED);
     }
 

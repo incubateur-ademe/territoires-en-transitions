@@ -51,6 +51,9 @@ import { ListUsersService } from './users/list-users/list-users.service';
 import { DeleteUserRepository } from './users/delete-user/delete-user.repository';
 import { DeleteUserRouter } from './users/delete-user/delete-user.router';
 import { DeleteUserService } from './users/delete-user/delete-user.service';
+import { ListCollectivitesWithoutOtherAdminRepository } from './users/list-collectivites-without-other-admin/list-collectivites-without-other-admin.repository';
+import { ListCollectivitesWithoutOtherAdminRouter } from './users/list-collectivites-without-other-admin/list-collectivites-without-other-admin.router';
+import { ListCollectivitesWithoutOtherAdminService } from './users/list-collectivites-without-other-admin/list-collectivites-without-other-admin.service';
 import { UpdateUserRouter } from './users/update-user/update-user.router';
 import { IsUserDeletedRepository } from './users/is-user-deleted/is-user-deleted.repository';
 import { UpdateUserService } from './users/update-user/update-user.service';
@@ -117,6 +120,10 @@ import { TransactionModule } from '@tet/backend/utils/transaction/transaction.mo
     DeleteUserRepository,
     DeleteUserService,
     DeleteUserRouter,
+
+    ListCollectivitesWithoutOtherAdminRepository,
+    ListCollectivitesWithoutOtherAdminService,
+    ListCollectivitesWithoutOtherAdminRouter,
 
     UpdateUserService,
     UpdateUserRouter,
