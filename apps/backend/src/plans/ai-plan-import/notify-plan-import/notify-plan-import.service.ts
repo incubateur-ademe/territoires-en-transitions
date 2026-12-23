@@ -12,6 +12,7 @@ import {
 import { z } from 'zod';
 import NotifyPlanImportedEmail from './notify-plan-imported.email';
 import { NotifyPlanImportFailedEmail } from './notify-plan-import-failed.email';
+import { notifyPlanImportLabels } from './notify-plan-import.labels';
 import { formatPlanRecap, planRecapSchema } from './plan-recap';
 
 /** Format du champ `notificationData`. */
@@ -61,14 +62,17 @@ export class NotifyPlanImportService {
     createdBy,
     ...notificationData
   }: PlanImportedNotificationData & { createdBy: string }) {
-    const created = await this.notificationsService.createPendingNotification({
-      createdBy,
-      status: NotificationStatusEnum.PENDING,
-      sendTo: createdBy,
-      entityId: String(notificationData.planId),
-      notifiedOn: NotifiedOnEnum['PLANS.AI_IMPORT.PLAN_IMPORTED'],
-      notificationData,
-    });
+    const created = await this.notificationsService.createPendingNotification(
+      notificationData.collectiviteId,
+      {
+        createdBy,
+        status: NotificationStatusEnum.PENDING,
+        sendTo: createdBy,
+        entityId: String(notificationData.planId),
+        notifiedOn: NotifiedOnEnum['PLANS.AI_IMPORT.PLAN_IMPORTED'],
+        notificationData,
+      }
+    );
     if (!created.success) {
       this.logger.error(
         `Notification du plan importé ${notificationData.planId} impossible : ${created.error}`
@@ -81,14 +85,17 @@ export class NotifyPlanImportService {
     createdBy,
     ...notificationData
   }: PlanImportFailedNotificationData & { createdBy: string }) {
-    const created = await this.notificationsService.createPendingNotification({
-      createdBy,
-      status: NotificationStatusEnum.PENDING,
-      sendTo: createdBy,
-      entityId: notificationData.jobId,
-      notifiedOn: NotifiedOnEnum['PLANS.AI_IMPORT.FAILED'],
-      notificationData,
-    });
+    const created = await this.notificationsService.createPendingNotification(
+      notificationData.collectiviteId,
+      {
+        createdBy,
+        status: NotificationStatusEnum.PENDING,
+        sendTo: createdBy,
+        entityId: notificationData.jobId,
+        notifiedOn: NotifiedOnEnum['PLANS.AI_IMPORT.FAILED'],
+        notificationData,
+      }
+    );
     if (!created.success) {
       this.logger.error(
         `Notification de l'import échoué ${notificationData.jobId} impossible : ${created.error}`
@@ -110,8 +117,9 @@ export class NotifyPlanImportService {
     if (!recipient) return failure('USER_NOT_FOUND');
     const { collectiviteId, jobId, planName } = parsed.data;
     return success({
+      source: collectiviteId,
       sendToEmail: recipient.email,
-      subject: `L'import de votre plan "${planName}" n'a pas abouti`,
+      subject: notifyPlanImportLabels.objetEchec(planName),
       content: NotifyPlanImportFailedEmail({
         planName,
         sendToEmail: recipient.email,
@@ -145,8 +153,9 @@ export class NotifyPlanImportService {
     }
 
     const sendToEmail = recipient.email;
-    const subject = `Votre plan « ${planName} » est prêt : vérifiez-le`;
+    const subject = notifyPlanImportLabels.objetSucces(planName);
     return success({
+      source: collectiviteId,
       sendToEmail,
       subject,
       content: NotifyPlanImportedEmail({

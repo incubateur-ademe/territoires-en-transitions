@@ -3,6 +3,7 @@ import { EmailContainer } from '@tet/backend/utils/notifications/components/emai
 import { Footer } from '@tet/backend/utils/notifications/components/footer';
 import * as React from 'react';
 import { NotifyPiloteMultiFichesProps } from './notify-pilote-multi-fiches.props';
+import { notifyPiloteLabels as labels } from './notify-pilote.labels';
 
 /** Génère le contenu de la notification envoyée quand un pilote est attribué à plusieurs fiches */
 export const NotifyPiloteMultiFichesEmail = (
@@ -12,14 +13,9 @@ export const NotifyPiloteMultiFichesEmail = (
 
   return (
     <EmailContainer>
-      <Text>Bonjour {assignedTo},</Text>
-
-      <Text>
-        Vous avez été assigné(e) à plusieurs actions sur Territoires en
-        Transitions.
-      </Text>
-
-      <Heading as="h3">Détails des actions</Heading>
+      <Text>{labels.bonjour(assignedTo)}</Text>
+      <Text>{labels.affectationMultiFiches}</Text>
+      <Heading as="h3">{labels.detailsMultiFiches}</Heading>
       <ul>
         {assignedActions.map(
           ({
@@ -32,17 +28,15 @@ export const NotifyPiloteMultiFichesEmail = (
             <li>
               {isSousAction ? (
                 <>
-                  <b>{sousActionTitre || 'Sans titre'}</b>
+                  <b>{sousActionTitre || labels.sansTitre}</b>
                   {actionTitre && <i> ({actionTitre})</i>}
                 </>
               ) : (
-                <b>{actionTitre || 'Sans titre'}</b>
+                <b>{actionTitre || labels.sansTitre}</b>
               )}
               {planNom ? ` - ${planNom}` : ''}
               <br />
-              <Link href={actionUrl}>
-                Voir {isSousAction ? 'la sous-action' : "l'action"} →
-              </Link>
+              <Link href={actionUrl}>{labels.fiche(isSousAction).voir}</Link>
             </li>
           )
         )}

@@ -18,6 +18,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { PcaetInstructeursRepository } from '../../shared/pcaet-instructeurs.repository';
 import { ListDestinatairesDemarcheService } from '../list-destinataires-demarche.service';
+import { pcaetNotificationLabels as labels } from '../notifications.labels';
 import { NotifyInstructionCloseEmail } from './notify-instruction-close.email';
 import {
   MotifCloture,
@@ -155,6 +156,7 @@ export class NotifyInstructionCloseService {
     }
 
     const result = await this.notificationsService.createPendingNotifications(
+      collectiviteId,
       notifications,
       undefined,
       tx
@@ -238,10 +240,10 @@ export class NotifyInstructionCloseService {
     const props: NotifyInstructionCloseProps = {
       sendToEmail: destinataire.email,
       subject: copie
-        ? `Le projet de PCAET de ${copie.collectiviteNom} est instruit`
+        ? labels.instructionCloseCopie(copie.collectiviteNom)
         : couverture
-        ? `Le projet de PCAET porté par ${couverture.porteurNom} est instruit`
-        : 'Finalisez votre dépôt de PCAET',
+        ? labels.instructionCloseCollectiviteCouverte(couverture.porteurNom)
+        : labels.instructionClose,
       demarcheTitre: demarche.titre,
       motif,
       copie,
@@ -257,6 +259,7 @@ export class NotifyInstructionCloseService {
     return {
       success: true,
       data: {
+        source: collectiviteId,
         sendToEmail: props.sendToEmail,
         subject: props.subject,
         content: NotifyInstructionCloseEmail(props),

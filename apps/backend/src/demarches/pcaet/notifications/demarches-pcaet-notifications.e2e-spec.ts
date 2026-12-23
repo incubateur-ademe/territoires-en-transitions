@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { render } from '@react-email/components';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '@tet/backend/app.module';
+import { CollectivitePreferencesRepository } from '@tet/backend/collectivites/collectivite-preferences/collectivite-preferences.repository';
 import {
   addTestCollectivite,
   addTestCollectiviteAndUser,
@@ -29,6 +30,7 @@ import { collectiviteTypeEnum } from '@tet/domain/collectivites';
 import {
   DGEC_SIREN,
   DemarchePcaetTransitionEnum,
+  type DemarchePcaet,
   PcaetAvisAuTitreDeEnum,
 } from '@tet/domain/demarches';
 import { CollectiviteRole } from '@tet/domain/users';
@@ -75,6 +77,7 @@ describe('Notifications des démarches PCAET', () => {
   let notificationsService: NotificationsService;
   const sendEmail = vi.fn();
 
+  let demarche: DemarchePcaet;
   let demarcheId: number;
   let deposanteId: number;
   let drealId: number;
@@ -192,7 +195,8 @@ describe('Notifications des démarches PCAET', () => {
       },
     });
     deposanteId = deposante.collectiviteId;
-    demarcheId = deposante.demarche.id;
+    demarche = deposante.demarche;
+    demarcheId = demarche.id;
     deposanteAdminId = deposante.user.id;
     deposanteCaller = deposante.caller;
 
@@ -462,6 +466,25 @@ describe('Notifications des démarches PCAET', () => {
       expect(auSupport[0][0].subject).toContain('sans compte');
     });
 
+    it("n'alerte pas le support si les emails de la déposante sont coupés après la transmission", async () => {
+      const preferences = app.get(CollectivitePreferencesRepository);
+      const setEmailEnabled = (emailEnabled: boolean) =>
+        preferences.updatePreferences(deposanteId, {
+          notifications: { emailEnabled },
+        });
+      onTestFinished(async () => {
+        await setEmailEnabled(true);
+      });
+      expect((await setEmailEnabled(false)).success).toBe(true);
+
+      const avant = sendEmail.mock.calls.length;
+      await app.get(NotifyDossierTransmisService).alerterSupport({
+        demarche,
+        services: [{ nom: ddtNom, saisiPourAvis: true }],
+      });
+      expect(sendEmail).toHaveBeenCalledTimes(avant);
+    });
+
     it("n'écrit pas aux autres services nationaux, qui voient tous les dossiers du pays", async () => {
       // Le service est bien saisi : c'est la notification qu'on lui épargne.
       expect(demandeNationaleId).toBeDefined();
@@ -500,6 +523,7 @@ describe('Notifications des démarches PCAET', () => {
         .get(NotifyDossierTransmisService)
         .creerNotifications({
           demarcheId,
+          collectiviteId: deposanteId,
           demandes: demandeRegion,
           createdBy: deposanteAdminId,
         });

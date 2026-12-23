@@ -4,6 +4,7 @@ import { EmailContainer } from '@tet/backend/utils/notifications/components/emai
 import { Footer } from '@tet/backend/utils/notifications/components/footer';
 import { formatDate } from '@tet/backend/utils/notifications/components/format-date.utils';
 import * as React from 'react';
+import { notifyPiloteLabels as labels } from './notify-pilote.labels';
 import { NotifyPiloteProps } from './notify-pilote.props';
 
 /** Génère le contenu de la notification envoyée quand un pilote est attribué à une fiche */
@@ -27,50 +28,38 @@ export const NotifyPiloteEmail = (
     isSousAction,
   } = assignedAction;
 
-  const actionType = isSousAction ? 'la sous-action' : "l'action";
+  const fiche = labels.fiche(isSousAction);
   const dateFin = formatDate(actionDateFin);
 
   return (
     <EmailContainer>
-      <Text>Bonjour {assignedTo},</Text>
-
-      <Text>
-        {assignedBy} vous a assigné(e) une nouvelle{' '}
-        {isSousAction ? 'sous-action' : 'action'} à réaliser.
-      </Text>
-
-      <Heading as="h3">Détails de {actionType}</Heading>
+      <Text>{labels.bonjour(assignedTo)}</Text>
+      <Text>{fiche.affectation(assignedBy)}</Text>
+      <Heading as="h3">{fiche.details}</Heading>
       <ul>
-        {isSousAction ? (
-          <>
-            <li>
-              <b>Sous-action</b> : {sousActionTitre || 'Sans titre'}
-            </li>
-            {actionTitre && (
-              <li>
-                <b>Action parente</b> : {actionTitre}
-              </li>
-            )}
-          </>
-        ) : (
+        <li>
+          <b>{fiche.titre}</b> :{' '}
+          {(isSousAction ? sousActionTitre : actionTitre) || labels.sansTitre}
+        </li>
+        {isSousAction && actionTitre && (
           <li>
-            <b>Action</b> : {actionTitre || 'Sans titre'}
+            <b>{labels.actionParente}</b> : {actionTitre}
           </li>
         )}
         {planNom && (
           <li>
-            <b>Plan</b> : {planNom}
+            <b>{labels.plan}</b> : {planNom}
           </li>
         )}
         {dateFin && (
           <li>
-            <b>Date de fin</b> : {dateFin}
+            <b>{labels.dateFin}</b> : {dateFin}
           </li>
         )}
       </ul>
 
       <Section className="my-8 text-center">
-        <CTAButton href={actionUrl}>Voir {actionType} →</CTAButton>
+        <CTAButton href={actionUrl}>{fiche.voir}</CTAButton>
       </Section>
 
       <Footer toEmail={sendToEmail} unsubscribeUrl={unsubscribeUrl} />

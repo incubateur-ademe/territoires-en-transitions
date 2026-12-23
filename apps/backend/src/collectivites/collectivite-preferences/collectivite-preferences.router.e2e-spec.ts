@@ -12,6 +12,7 @@ import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { TrpcRouter } from '@tet/backend/utils/trpc/trpc.router';
 import {
   Collectivite,
+  collectiviteTypeEnum,
   defaultCollectivitePreferences,
 } from '@tet/domain/collectivites';
 import { CollectiviteRole } from '@tet/domain/users';
@@ -86,6 +87,51 @@ describe('CollectivitePreferencesRouter', () => {
     });
 
     expect(updated.referentiels).toEqual(referentielsWithCaeHidden);
+  });
+
+  test("seul un super-admin peut régler les emails d'un EPCI, indépendamment des référentiels", async () => {
+    const epci = await addTestCollectiviteAndUser(databaseService, {
+      collectivite: { type: collectiviteTypeEnum.EPCI },
+      user: { role: CollectiviteRole.ADMIN },
+    });
+    onTestFinished(epci.cleanup);
+    const admin = router.createCaller({
+      user: getAuthUserFromUserCredentials(epci.user),
+    });
+    const input = {
+      collectiviteId: epci.collectivite.id,
+      preferences: { notifications: { emailEnabled: false } },
+    };
+    await expect(admin.collectivites.preferences.update(input)).rejects.toThrow(
+      'Droits insuffisants'
+    );
+
+    const caller = router.createCaller({ user: authUser });
+    const { cleanup } = await addAndEnableUserSuperAdminMode({
+      app,
+      caller,
+      userId: authUser.id,
+    });
+    onTestFinished(cleanup);
+    const update = caller.collectivites.preferences.update;
+    expect(await update(input)).toEqual({
+      ...defaultCollectivitePreferences,
+      ...input.preferences,
+    });
+    const modified = await update({
+      collectiviteId: epci.collectivite.id,
+      preferences: { referentiels: referentielsWithCaeHidden },
+    });
+    expect(modified.notifications).toEqual({ emailEnabled: false });
+    expect(
+      await update({
+        collectiviteId: epci.collectivite.id,
+        preferences: { notifications: { emailEnabled: true } },
+      })
+    ).toEqual({
+      referentiels: referentielsWithCaeHidden,
+      notifications: { emailEnabled: true },
+    });
   });
 
   test('Support user can set any mode and display combination', async () => {

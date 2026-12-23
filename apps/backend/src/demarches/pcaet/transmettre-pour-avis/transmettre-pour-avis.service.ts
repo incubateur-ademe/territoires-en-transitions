@@ -70,7 +70,12 @@ export class TransmettrePourAvisDemarchePcaetService {
 
         servicesSansCompte =
           await this.notifyDossierTransmisService.creerNotifications(
-            { demarcheId: demarche.id, demandes, createdBy: user.id },
+            {
+              demarcheId: demarche.id,
+              collectiviteId: demarche.collectiviteId,
+              demandes,
+              createdBy: user.id,
+            },
             transaction
           );
 

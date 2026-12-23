@@ -5,7 +5,8 @@ import SpinnerLoader from '@/app/ui/shared/SpinnerLoader';
 import { ErrorCard } from '@/app/utils/error/error.card';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTRPC, type RouterOutput } from '@tet/api';
-import { useCollectiviteId } from '@tet/api/collectivites';
+import { useCurrentCollectivite } from '@tet/api/collectivites';
+import { areEmailNotificationsEnabled } from '@tet/domain/collectivites';
 import { ReactElement, useEffect, useRef } from 'react';
 import { AiImportProgress } from './ai-import-progress';
 import { AiImportStagesList } from './ai-import-stages';
@@ -33,7 +34,7 @@ export const AiImportStatusView = ({
   ) => ReactElement;
   renderStagesProgress?: (stagesList: ReactElement) => ReactElement;
 }) => {
-  const collectiviteId = useCollectiviteId();
+  const { collectiviteId, collectivitePreferences } = useCurrentCollectivite();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const { data: status, error, refetch } = statusQuery;
@@ -119,6 +120,11 @@ export const AiImportStatusView = ({
         renderOutcome(status)
       ) : (
         <AiImportProgress
+          message={
+            areEmailNotificationsEnabled(collectivitePreferences)
+              ? appLabels.importPlanIaEnCours
+              : appLabels.importPlanIaEnCoursSansEmail
+          }
           pending={status.status === 'pending'}
           steps={toImportStepViews(status.stepStates, {
             jobStatus: status.status,

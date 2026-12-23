@@ -30,6 +30,10 @@ const categorieActionShortLabels = {
 } satisfies Record<CategorieAction, string>;
 
 export const collectivitesLabels = {
+  collectiviteNotificationsEmail:
+    'Envoyer les notifications par email pour cette collectivité',
+  collectiviteNotificationsEmailAide:
+    "La désactivation coupe immédiatement les notifications pour tous les destinataires, y compris les services instructeurs et le support pour les dossiers PCAET. Les invitations, les emails de connexion et les alertes antivirus restent actifs.",
   bibliothequeAccesRefuse:
     "Vous n'avez pas les droits nécessaires pour consulter la bibliothèque de cette collectivité.",
   /** Le nom de la collectivité s'insère entre les deux, en gras. */

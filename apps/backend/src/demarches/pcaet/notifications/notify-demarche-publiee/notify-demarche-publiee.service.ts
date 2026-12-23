@@ -20,6 +20,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { PcaetInstructeursRepository } from '../../shared/pcaet-instructeurs.repository';
 import { ListDestinatairesDemarcheService } from '../list-destinataires-demarche.service';
+import { pcaetNotificationLabels as labels } from '../notifications.labels';
 import { NotifyDemarchePublieeEmail } from './notify-demarche-publiee.email';
 import { NotifyDemarchePublieeProps } from './notify-demarche-publiee.props';
 
@@ -101,6 +102,7 @@ export class NotifyDemarchePublieeService {
     );
 
     const result = await this.notificationsService.createPendingNotifications(
+      collectiviteId,
       notifications,
       undefined,
       tx
@@ -157,7 +159,7 @@ export class NotifyDemarchePublieeService {
 
     const props: NotifyDemarchePublieeProps = {
       sendToEmail: destinataire.email,
-      subject: `${demarche.collectiviteNom} a un PCAET adopté !`,
+      subject: labels.demarchePubliee(demarche.collectiviteNom),
       collectiviteNom: demarche.collectiviteNom,
       demarcheTitre: demarche.titre,
       dateAdoption: formatDate(demarche.adoptedAt),
@@ -171,6 +173,7 @@ export class NotifyDemarchePublieeService {
     return {
       success: true,
       data: {
+        source: collectiviteId,
         sendToEmail: props.sendToEmail,
         subject: props.subject,
         content: NotifyDemarchePublieeEmail(props),

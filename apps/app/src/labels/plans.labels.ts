@@ -463,6 +463,10 @@ export const plansLabels = {
   importPlanIaEnCoursCourt: 'Import en cours',
   importPlanIaEnCours:
     "La création se fait en arrière-plan : vous pouvez fermer cette fenêtre et continuer à naviguer. Vous recevrez un email à la fin de l'import, qu'il ait réussi ou échoué.",
+  importPlanIaEnCoursSansEmail:
+    "La création se fait en arrière-plan. Vous pouvez suivre son avancement dans l'historique des imports. Aucun email ne sera envoyé.",
+  rapportTelechargementEnCours:
+    "Gardez cette page ouverte pour télécharger le rapport dès qu'il sera prêt.",
 
   importPlanIaEtapeSecteurs:
     'Identification des secteurs et des effets attendus',
