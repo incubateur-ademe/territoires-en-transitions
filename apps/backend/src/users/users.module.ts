@@ -51,6 +51,8 @@ import { ListUsersService } from './users/list-users/list-users.service';
 import { DeleteUserRepository } from './users/delete-user/delete-user.repository';
 import { DeleteUserRouter } from './users/delete-user/delete-user.router';
 import { DeleteUserService } from './users/delete-user/delete-user.service';
+import { DeletePosthogPersonsService } from './users/delete-user-tools/delete-posthog-persons.service';
+import { PosthogPersonsRepository } from './users/delete-user-tools/posthog-persons.repository';
 import { ListCollectivitesWithoutOtherAdminRepository } from './users/list-collectivites-without-other-admin/list-collectivites-without-other-admin.repository';
 import { ListCollectivitesWithoutOtherAdminRouter } from './users/list-collectivites-without-other-admin/list-collectivites-without-other-admin.router';
 import { ListCollectivitesWithoutOtherAdminService } from './users/list-collectivites-without-other-admin/list-collectivites-without-other-admin.service';
@@ -120,6 +122,8 @@ import { TransactionModule } from '@tet/backend/utils/transaction/transaction.mo
     DeleteUserRepository,
     DeleteUserService,
     DeleteUserRouter,
+    PosthogPersonsRepository,
+    DeletePosthogPersonsService,
 
     ListCollectivitesWithoutOtherAdminRepository,
     ListCollectivitesWithoutOtherAdminService,
