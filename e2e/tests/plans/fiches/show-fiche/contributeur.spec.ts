@@ -87,7 +87,7 @@ test.describe('Contributeur — restrictions sur la fiche action', () => {
     ).toHaveAttribute('aria-readonly', 'true');
   });
 
-  test('description et objectifs sont éditables pour un contributeur pilote', async ({
+  test('un contributeur pilote peut corriger une description trop longue et la sauvegarder', async ({
     page,
     collectivites,
     fiches,
@@ -134,12 +134,39 @@ test.describe('Contributeur — restrictions sur la fiche action', () => {
     await expect(page.getByText('Description de test')).toBeVisible();
     await expect(page.getByText('Objectifs de test')).toBeVisible();
 
-    await expect(
-      page.getByRole('textbox', { name: 'Description' })
-    ).toHaveAttribute('aria-readonly', 'false');
-    await expect(
-      page.getByRole('textbox', { name: 'Objectifs' })
-    ).toHaveAttribute('aria-readonly', 'false');
+    const description = page.getByRole('textbox', { name: 'Description' });
+    const objectifs = page.getByRole('textbox', { name: 'Objectifs' });
+    await expect(description).toHaveAttribute('aria-readonly', 'false');
+    await expect(objectifs).toHaveAttribute('aria-readonly', 'false');
+
+    const updateUrl = '**/trpc/plans.fiches.update*';
+    let saveCount = 0;
+    await page.route(updateUrl, async (route) => {
+      saveCount++;
+      await route.fallback();
+    });
+
+    // Les balises de BlockNote font dépasser la limite de 20 000 caractères.
+    const draft = 'x'.repeat(20_000);
+    await description.press('ControlOrMeta+a');
+    await page.keyboard.insertText(draft);
+    await description.blur();
+    await expect(description).toHaveAttribute('aria-invalid', 'true');
+    await expect(description).toHaveAccessibleDescription(/20 000/);
+    await expect(description).toHaveText(draft);
+    expect(saveCount).toBe(0);
+
+    await description.press('ControlOrMeta+a');
+    await page.keyboard.insertText('Description corrigée');
+    await expect(description).not.toHaveAttribute('aria-invalid');
+    await expect(description).not.toHaveAttribute('aria-describedby');
+    const saved = page.waitForResponse(updateUrl);
+    await description.blur();
+    expect((await saved).ok()).toBe(true);
+    expect(saveCount).toBe(1);
+
+    await page.reload();
+    await expect(description).toHaveText('Description corrigée');
   });
 
   test('le toggle « Détailler par année » est caché pour un contributeur non pilote', async ({

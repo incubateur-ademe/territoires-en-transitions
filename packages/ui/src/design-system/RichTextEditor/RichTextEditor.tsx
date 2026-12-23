@@ -29,6 +29,7 @@ export type RichTextEditorProps = {
   id?: string;
   dataTest?: string;
   ariaLabel?: string;
+  errorMessageId?: string;
   initialValue?: string;
   /** Preserve local edits when initialValue changes, until they are persisted. */
   preserveDraft?: boolean;
@@ -72,6 +73,7 @@ export default function RichTextEditor({
   preserveDraft = false,
   dataTest,
   ariaLabel,
+  errorMessageId,
   placeholder,
   disabled = false,
   autoFocus,
@@ -143,6 +145,22 @@ export default function RichTextEditor({
   };
 
   const editor = useCreateBlockNote(editorOptions, [className]);
+
+  useEffect(() => {
+    if (!errorMessageId || isLoading) return;
+
+    // Changer les options de création de BlockNote réinitialiserait la saisie.
+    const field = editor.domElement;
+    if (!field) return;
+
+    field.setAttribute('aria-invalid', 'true');
+    field.setAttribute('aria-describedby', errorMessageId);
+    return () => {
+      field.removeAttribute('aria-invalid');
+      field.removeAttribute('aria-describedby');
+    };
+  }, [editor, errorMessageId, isLoading]);
+
   const synchronizedDocument = useRef<{
     editor: typeof editor;
     snapshot: string;

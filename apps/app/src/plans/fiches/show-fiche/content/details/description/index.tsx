@@ -6,8 +6,15 @@ import {
 } from '@/app/shared/thematiques/use-get-thematique-and-sous-thematique-options';
 import { DetailedAction } from '@/app/ui/detailed-action/detailed-action.layout';
 import EffetsAttendusDropdown from '@/app/ui/dropdownLists/ficheAction/EffetsAttendusDropdown/EffetsAttendusDropdown';
-import { RichTextEditor, SelectMultiple, Tooltip, VisibleWhen } from '@tet/ui';
-import { useEffect, useMemo } from 'react';
+import { ficheSchema } from '@tet/domain/plans';
+import {
+  FieldMessage,
+  RichTextEditor,
+  SelectMultiple,
+  Tooltip,
+  VisibleWhen,
+} from '@tet/ui';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useFicheContext } from '../../../context/fiche-context';
 import { InlineEditableItem } from '../editable-item';
@@ -61,6 +68,15 @@ export const Description = () => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const initialObjectifs = useMemo(() => fiche.objectifs ?? '', []);
 
+  const descriptionErrorId = useId();
+  const [descriptionError, setDescriptionError] = useState<string>();
+
+  const validateDescription = (html: string) => {
+    const result = ficheSchema.shape.description.safeParse(html);
+    setDescriptionError(result.error?.issues[0]?.message);
+    return result.success;
+  };
+
   const showSousThematiquesTooltip =
     !selectedThematiques || selectedThematiques.length === 0;
 
@@ -82,9 +98,25 @@ export const Description = () => {
             color: 'primary',
           }}
           initialValue={initialDescription}
-          onBlurTextChanged={(html) => setValue('description', html)}
+          errorMessageId={descriptionError ? descriptionErrorId : undefined}
+          onChange={descriptionError ? validateDescription : undefined}
+          onBlurTextChanged={(html) => {
+            if (validateDescription(html)) {
+              setValue('description', html);
+            }
+          }}
           disabled={isReadonly}
         />
+        {descriptionError && (
+          <div id={descriptionErrorId} role="alert">
+            <FieldMessage
+              state="error"
+              message={appLabels.ficheDescriptionNonEnregistree(
+                descriptionError
+              )}
+            />
+          </div>
+        )}
       </div>
       <div className="flex flex-col gap-1">
         <DetailedAction.FieldTitle size="normal">
