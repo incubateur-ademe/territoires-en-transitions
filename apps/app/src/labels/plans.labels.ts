@@ -187,6 +187,8 @@ export const plansLabels = {
   prioriteMoyen: 'Moyen',
   prioriteBas: 'Bas',
 
+  ficheDescriptionNonEnregistree: (motif: string) =>
+    `Description non enregistrée. ${motif}. La mise en forme compte dans cette limite.`,
   ficheObjectif: plural({ one: 'objectif', other: 'objectifs' }),
   ficheObjectifWritePlaceholder: 'Saisir un objectif',
   actionSansPlan: 'Action sans emplacement',
