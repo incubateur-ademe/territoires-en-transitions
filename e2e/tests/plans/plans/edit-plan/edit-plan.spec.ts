@@ -4,6 +4,84 @@ import assert from 'node:assert/strict';
 import { test } from 'tests/main.fixture';
 
 test.describe("Édition d'un plan d'action", () => {
+  test('propose une reconnexion sans fermer la modale ni rejouer la duplication', async ({
+    page,
+    collectivites,
+    plans,
+    editPlanPom,
+  }) => {
+    const { collectivite, user } = await collectivites.addCollectiviteAndUser({
+      userArgs: { role: 'admin', autoLogin: true },
+    });
+    const collectiviteId = collectivite.data.id;
+    const planId = await plans.create(user, {
+      nom: 'Plan de suivi',
+      collectiviteId,
+    });
+    const url = editPlanPom.getPlanUrl(collectiviteId, planId);
+    await editPlanPom.goto(collectiviteId, planId);
+    await page.getByTestId('plans.plan.menu').click();
+    await page
+      .getByRole('button', { name: 'Dupliquer le plan', exact: true })
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'Dupliquer le plan' });
+    const name = dialog.getByRole('textbox');
+    const duplicate = dialog.getByRole('button', {
+      name: 'Dupliquer',
+      exact: true,
+    });
+    const draft = 'Copie en cours de saisie';
+    await name.fill(draft);
+
+    const denied = (errorKey: string) => ({
+      status: 401,
+      json: {
+        error: {
+          code: -32001,
+          message: 'Accès refusé',
+          data: { code: 'UNAUTHORIZED', errorKey },
+        },
+      },
+    });
+    let attempts = 0;
+    await page.route('**/trpc/plans.plans.duplicate*', (route) => {
+      attempts++;
+      return route.fulfill(
+        denied(attempts === 1 ? 'UNAUTHORIZED' : 'AUTHENTICATION_REQUIRED')
+      );
+    });
+    await duplicate.click();
+    await expect(
+      page.getByText("Erreur lors de l'enregistrement", { exact: true })
+    ).toBeVisible();
+    await expect(page.getByTestId('auth.reconnexion')).toHaveCount(0);
+
+    await duplicate.click();
+    const prompt = dialog.getByTestId('auth.reconnexion');
+    await prompt.getByRole('button', { name: 'Fermer' }).click();
+    await expect(prompt).toHaveCount(0);
+    await expect(name).toHaveValue(draft);
+
+    // Au retour sur l'onglet, la vérification des droits échoue elle aussi.
+    await page.route('**/trpc/plans.plans.getCreationCapabilities*', (route) =>
+      route.fulfill(denied('AUTHENTICATION_REQUIRED'))
+    );
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('visibilitychange'))
+    );
+    const signIn = prompt.getByRole('button', { name: 'Se connecter' });
+    await signIn.focus();
+    await expect(signIn).toBeFocused();
+    await expect(name).toHaveValue(draft);
+    await expect(page).toHaveURL(url);
+    await user.logout();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(
+      `/login?redirect_to=${encodeURIComponent(url)}`
+    );
+    expect(attempts).toBe(2);
+  });
+
   test('Conserver le type existant et son édition après fermeture de la création', async ({
     page,
     collectivites,

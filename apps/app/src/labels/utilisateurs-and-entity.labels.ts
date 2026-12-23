@@ -2,6 +2,9 @@ import { plural } from '@tet/ui/labels/plural';
 
 export const utilisateursAndEntityLabels = {
   /** Connexion */
+  authReconnexionTitre: 'Reconnectez-vous pour continuer',
+  authReconnexionConseil:
+    'Avant de quitter cette page, copiez vos modifications non enregistrées.',
   authLienDeConnexionAide:
     'Réservé aux comptes déjà créés : un lien sécurisé vous est envoyé par email. Pas encore de compte ? Créez-le avec ProConnect.',
 

@@ -3,6 +3,38 @@ import type { PublicEnv } from '@tet/api/public-env';
 import { gunzipSync } from 'node:zlib';
 import { test } from 'tests/main.fixture';
 
+test("une page qui demande une reconnexion n'affiche pas de rapport de crash", async ({
+  collectivites,
+  page,
+}) => {
+  await collectivites.addCollectiviteAndUser({
+    userArgs: { autoLogin: true },
+  });
+  await page.route('**/trpc/throwError*', (route) =>
+    route.fulfill({
+      status: 401,
+      json: {
+        error: {
+          code: -32001,
+          message: 'Not authenticated',
+          data: { code: 'UNAUTHORIZED', errorKey: 'AUTHENTICATION_REQUIRED' },
+        },
+      },
+    })
+  );
+  await page.goto('/tests/trpc-error');
+  await expect(
+    page.getByTestId('auth.page-reconnexion.se-connecter')
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Recharger la page' })
+  ).toBeVisible();
+  await expect(page.getByTestId('auth.reconnexion')).toHaveCount(0);
+  await expect(
+    page.getByText('Erreur lors du chargement de la page !')
+  ).toHaveCount(0);
+});
+
 test("l'erreur affichée transmet son contexte et son identifiant à PostHog", async ({
   collectivites,
   page,
