@@ -10,7 +10,7 @@ import { ComponentPropsWithoutRef } from 'react';
 interface TActionPreuvePanelProps extends ComponentPropsWithoutRef<'div'> {
   /** Identifiant de l'action ou de la sous-action concernée */
   action: ActionIdentity;
-  /** indique si les preuves associées aux sous-actions sont également chargées */
+  /** Demande de choisir une sous-mesure à l'ajout d'un document complémentaire. */
   withSubActions?: boolean;
   /** indique si l'avertissement "toutes les preuves ajoutées seront
    * visibles..." doit être affiché */
@@ -25,19 +25,12 @@ interface TActionPreuvePanelProps extends ComponentPropsWithoutRef<'div'> {
  * Affiche le panneau "preuves" d'une action
  */
 const ActionPreuvePanel = (props: TActionPreuvePanelProps) => {
-  const {
-    action,
-    withSubActions,
-    showWarning,
-    hideIdentifier,
-    displayInPanel,
-    ...otherProps
-  } = props;
   const collectiviteId = useCollectiviteId();
   const documents = useListDocumentsMesure({
     collectiviteId,
-    actionId: action.actionId,
-    withSubActions,
+    actionId: props.action.actionId,
+    // Le compteur et l'archive incluent aussi les documents des tâches.
+    withSubActions: true,
   });
 
   if (documents.status === 'loading') {
@@ -50,14 +43,9 @@ const ActionPreuvePanel = (props: TActionPreuvePanelProps) => {
 
   return (
     <ActionDocuments
-      action={action}
-      withSubActions={withSubActions}
+      {...props}
       attendus={documents.attendus}
       complementaires={documents.complementaires}
-      showWarning={showWarning}
-      hideIdentifier={hideIdentifier}
-      displayInPanel={displayInPanel}
-      {...otherProps}
     />
   );
 };
