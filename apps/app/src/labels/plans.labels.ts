@@ -119,6 +119,7 @@ export const plansLabels = {
   /** Action */
   action: plural({ one: 'action', other: 'actions' }),
   actionsLiees: ACTIONS_LIEES_LABEL,
+  ficheConnexionRequise: 'Connectez-vous pour retrouver cette action.',
   ficheNavigation: 'Navigation entre les actions du plan',
   ficheNavigationPrecedente: 'Action précédente',
   ficheNavigationSuivante: 'Action suivante',

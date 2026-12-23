@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { test } from 'tests/main.fixture';
+import { SigninUserPom } from 'tests/users/authentications/signin-user.pom';
 
 test.describe("Navigation depuis le fil d'arianne de la fiche", () => {
   test('navigue vers le plan depuis la fiche', async ({
@@ -179,6 +180,60 @@ test.describe("Navigation depuis le fil d'arianne de la fiche", () => {
 });
 
 test.describe('Navigation entre les actions du plan', () => {
+  test('revient aux notes de la même action du plan après reconnexion', async ({
+    page,
+    collectivites,
+    plans,
+    fiches,
+  }) => {
+    const { collectivite, user } = await collectivites.addCollectiviteAndUser({
+      userArgs: { role: 'admin', autoLogin: true },
+    });
+    const collectiviteId = collectivite.data.id;
+    const planId = await plans.create(user, {
+      nom: 'Plan de suivi',
+      collectiviteId,
+    });
+    const titre = 'Action à retrouver';
+    const [ficheId] = await fiches.create(user, [
+      { titre, collectiviteId, axeId: planId },
+    ]);
+    const url = `/collectivite/${collectiviteId}/actions/${ficheId}/notes?planId=${planId}#suivi`;
+    await page.goto(url);
+    const heading = page.getByRole('heading', { level: 1 });
+    await expect(heading).toHaveText(titre);
+
+    // La sauvegarde aboutit, mais la lecture qui suit n'a plus de session.
+    await page.route(
+      '**/trpc/plans.fiches.update*',
+      async (route) => {
+        const response = await route.fetch();
+        await user.logout();
+        await route.fulfill({ response });
+      },
+      { times: 1 }
+    );
+    await page.getByRole('button', { name: 'Ajouter une note' }).click();
+
+    const signInButton = page.getByRole('button', { name: 'Se connecter' });
+    await expect(signInButton).toBeVisible();
+    await expect(heading).toBeHidden();
+    await expect(
+      page.getByRole('button', { name: 'Recharger la page' })
+    ).toBeVisible();
+    await signInButton.click();
+    await expect(page).toHaveURL(
+      `/login?redirect_to=${encodeURIComponent(url)}`
+    );
+    const signinPom = new SigninUserPom(page);
+    await signinPom.fillAndSubmitLoginForm(user.data.email, user.data.password);
+    await expect(page).toHaveURL(url);
+    await expect(heading).toHaveText(titre);
+    await expect(
+      page.getByRole('table').getByText(/^Créée par /)
+    ).toBeVisible();
+  });
+
   test('parcourt les actions dans l’ordre du plan en conservant l’onglet Notes', async ({
     page,
     collectivites,
