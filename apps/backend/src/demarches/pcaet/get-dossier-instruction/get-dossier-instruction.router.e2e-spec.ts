@@ -199,7 +199,7 @@ describe('getDossierInstruction', () => {
     ]);
   });
 
-  it('compte les sous-actions dans le nombre d’actions, comme l’en-tête du plan', async () => {
+  it("compte les sous-actions rattachées au plan sans les lister à part dans l'arbre", async () => {
     const plan = await attachTestPlanToDemarchePcaet(db, {
       collectiviteId: deposanteCollectiviteId,
       demarcheId,

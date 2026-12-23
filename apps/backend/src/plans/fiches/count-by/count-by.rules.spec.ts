@@ -11,6 +11,27 @@ describe('CountByRules', () => {
   const now = DateTime.fromISO('2030-01-15T12:00:00Z');
   const rules = new CountByRules(now);
 
+  it('compte les sous-actions sans les ajouter au total des actions par statut', () => {
+    const fiches = [
+      { statut: StatutEnum.EN_COURS, sousActionsCount: 2 },
+      { statut: StatutEnum.EN_COURS, sousActionsCount: 3 },
+      { statut: null, sousActionsCount: 0 },
+    ] as FicheWithRelations[];
+
+    const { counts } = getDataOrThrow(
+      rules.countByPropertyWithFiches(fiches, 'statut', {})
+    );
+
+    expect(counts).toMatchObject({
+      total: 3,
+      sousActionsCount: 5,
+      countByResult: {
+        [StatutEnum.EN_COURS]: { count: 2 },
+        null: { count: 1 },
+      },
+    });
+  });
+
   it('classe les dates par rapport à la date fournie et conserve les catégories sans échéance', () => {
     const fiches = [
       { dateFin: now.plus({ months: 3 }).toISO() },

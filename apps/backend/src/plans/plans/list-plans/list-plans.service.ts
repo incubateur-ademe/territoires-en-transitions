@@ -87,8 +87,7 @@ export class ListPlansService {
           : null;
         const status = rootAxe.status;
 
-        // Les axes écartent les sous-fiches : le total suit l'en-tête du plan,
-        // qui les compte.
+        // L'arbre exclut les sous-actions, même celles rattachées à un axe.
         const fiches =
           await this.listFichesBelongingToPlansRepository.listFichesBelongingToPlans(
             { planIds: [planId] },

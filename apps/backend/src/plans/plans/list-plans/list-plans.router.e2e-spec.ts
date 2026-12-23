@@ -97,7 +97,7 @@ describe('Lister les plans', () => {
       expect(Array.isArray(plan?.pilotes)).toBe(true);
     });
 
-    test('Le total des actions compte les sous-actions, comme l’en-tête du plan', async () => {
+    test('Le total des fiches inclut les sous-actions rattachées au plan dans la liste et le détail', async () => {
       const caller = router.createCaller({ user: editorUser });
 
       const { id: planId } = await caller.plans.plans.create({

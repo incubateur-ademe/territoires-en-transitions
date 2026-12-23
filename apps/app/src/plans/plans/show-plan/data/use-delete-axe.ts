@@ -31,6 +31,11 @@ export const useDeleteAxe = (
         queryClient.invalidateQueries({
           queryKey: trpc.plans.plans.list.pathKey(),
         }),
+        queryClient.invalidateQueries({
+          queryKey: trpc.plans.fiches.countBy.queryKey({
+            filter: { planActionIds: [planId] },
+          }),
+        }),
       ]);
       if (redirectURL) router.push(redirectURL);
     },

@@ -55,6 +55,10 @@ export type CountByCalculation<T> = {
 
 export type CountByRuleError = 'NOT_IMPLEMENTED';
 
+export type FichesCountByResponse = CountByResponseType & {
+  sousActionsCount: number;
+};
+
 export class CountByRules {
   private readonly NULL_VALUE_KEY = 'null';
 
@@ -489,16 +493,18 @@ export class CountByRules {
     fiches: FicheWithRelations[],
     countByProperty: CountByPropertyEnumType,
     filters: ListFichesRequestFilters
-  ): Result<CountByCalculation<CountByResponseType>, CountByRuleError> {
-    const countByResponse: CountByResponseType = {
+  ): Result<CountByCalculation<FichesCountByResponse>, CountByRuleError> {
+    const countByResponse: FichesCountByResponse = {
       countByProperty,
       total: fiches.length,
+      sousActionsCount: 0,
       countByResult: {},
     };
 
     this.initializeCountByMap(countByProperty, countByResponse.countByResult);
     const invalidDates: InvalidCountByDate[] = [];
     for (const fiche of fiches) {
+      countByResponse.sousActionsCount += fiche.sousActionsCount ?? 0;
       const result = this.fillCountByMapWithFiche(
         fiche,
         filters,
