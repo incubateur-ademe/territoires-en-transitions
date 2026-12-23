@@ -18,6 +18,8 @@ const formatImportProfiles = (profiles: readonly AiPlanImportProfile[]) =>
     profiles.map((profile) => AI_PLAN_IMPORT_PROFILE_LABELS[profile])
   );
 
+type PositionSousAction = { position: number; total: number };
+
 type ImportPlanContent = {
   axes: number;
   sousAxes: number;
@@ -126,6 +128,17 @@ export const plansLabels = {
   sousAction: plural({ one: 'sous-action', other: 'sous-actions' }),
   sousActionSupprimer: 'Supprimer la sous-action',
   sousActionAjouter: 'Ajouter une sous-action',
+  sousActionDeplacer: 'Déplacer la sous-action',
+  sousActionOrdreErreur: "Impossible d'enregistrer l'ordre des sous-actions",
+  sousActionDeplacementConsigne:
+    'Appuyez sur Espace pour saisir la sous-action, puis sur les flèches haut et bas pour la déplacer. Appuyez de nouveau sur Espace pour la déposer, ou sur Échap pour annuler.',
+  sousActionDeplacementDebut: ({ position, total }: PositionSousAction) =>
+    `Sous-action saisie, position ${position} sur ${total}.`,
+  sousActionDeplacementEnCours: ({ position, total }: PositionSousAction) =>
+    `Position ${position} sur ${total}.`,
+  sousActionDeplacementFin: ({ position, total }: PositionSousAction) =>
+    `Sous-action déposée, position ${position} sur ${total}.`,
+  sousActionDeplacementAnnule: 'Déplacement annulé.',
 
   /** Filtres : périmètre « Actions et sous-actions » */
   filtresPerimetreInfo:

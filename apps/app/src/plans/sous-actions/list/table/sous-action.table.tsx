@@ -18,6 +18,10 @@ import { SousActionDateDebutCell } from './sous-action.date-debut.cell';
 import { SousActionDateCell } from './sous-action.date.cell';
 import { SousActionDescriptionCell } from './sous-action.description.cell';
 import { SousActionPilotesCell } from './sous-action.pilotes.cell';
+import {
+  SousActionPoigneeCell,
+  SousActionSortableRow,
+} from './sous-action.sortable-row';
 import { SousActionStatutCell } from './sous-action.statut.cell';
 import { SousActionTitleCell } from './sous-action.title.cell';
 
@@ -26,6 +30,16 @@ const features = tableFeatures({ columnVisibilityFeature, rowSortingFeature });
 const columnHelper = createColumnHelper<typeof features, FicheWithRelations>();
 
 const columns = columnHelper.columns([
+  columnHelper.display({
+    id: 'poignee',
+    header: () => (
+      <TableHeaderCell
+        className="w-9"
+        aria-label={appLabels.sousActionDeplacer}
+      />
+    ),
+    cell: () => <SousActionPoigneeCell />,
+  }),
   columnHelper.accessor('titre', {
     header: () => (
       <TableHeaderCell title={appLabels.tableauTitre} className="w-80" />
@@ -93,6 +107,7 @@ type Props = Omit<
   createSousAction?: () => void;
   hiddenColumns?: (keyof FicheWithRelations | 'actions')[];
   isReadOnly?: boolean;
+  isReorderable?: boolean;
 };
 
 export const SousActionTable = ({
@@ -104,6 +119,7 @@ export const SousActionTable = ({
   nbLoadingRows = 3,
   isLoadingNewRow,
   isReadOnly,
+  isReorderable = false,
   emptyCard,
 }: Props) => {
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -117,6 +133,7 @@ export const SousActionTable = ({
     state: {
       columnVisibility: {
         actions: !isReadOnly,
+        poignee: isReorderable,
         ...Object.fromEntries(
           (hiddenColumns ?? []).map((column) => [column, false])
         ),
@@ -134,6 +151,15 @@ export const SousActionTable = ({
         nbLoadingRows={nbLoadingRows}
         isLoadingNewRow={isLoadingNewRow}
         isEmpty={isEmpty}
+        rowWrapper={
+          isReorderable
+            ? ({ row, children }) => (
+                <SousActionSortableRow sousActionId={row.original.id}>
+                  {children}
+                </SousActionSortableRow>
+              )
+            : undefined
+        }
         emptyCard={{
           picto: (props) => <PictoAction {...props} />,
           title: appLabels.aucuneSousAction,
