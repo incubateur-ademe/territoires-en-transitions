@@ -13,11 +13,21 @@ import {
   addUserRoleSupport,
 } from '@tet/backend/users/users/users.test-fixture';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
+import { TrackingService } from '@tet/backend/utils/tracking/tracking.service';
 import { TrpcRouter } from '@tet/backend/utils/trpc/trpc.router';
 import { CollectiviteRole, Dcp } from '@tet/domain/users';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import { beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from 'vitest';
 
 describe('users.users.delete', () => {
   let app: INestApplication;
@@ -41,6 +51,14 @@ describe('users.users.delete', () => {
       await fixture.cleanup();
     };
   });
+
+  beforeEach(() => {
+    vi.spyOn(app.get(TrackingService), 'isFeatureEnabled').mockResolvedValue(
+      true
+    );
+  });
+
+  afterEach(() => vi.restoreAllMocks());
 
   async function addUserToDelete(): Promise<Dcp> {
     const { user, cleanup } = await addTestUser(db, {
@@ -108,7 +126,7 @@ describe('users.users.delete', () => {
       user: getAuthUserFromUserCredentials(supportAgent),
     });
 
-    await caller.users.users.delete({ userId: target.id });
+    const output = await caller.users.users.delete({ userId: target.id });
 
     const log = await db.db
       .select({
@@ -117,7 +135,12 @@ describe('users.users.delete', () => {
       })
       .from(userDeletionLogTable)
       .where(eq(userDeletionLogTable.userId, target.id));
-    expect({ deleted: await isUserDeleted(target.id), log }).toEqual({
+    expect({
+      status: output.status,
+      deleted: await isUserDeleted(target.id),
+      log,
+    }).toEqual({
+      status: 'erased',
       deleted: true,
       log: [{ origin: 'support', requestedBy: supportAgent.id }],
     });

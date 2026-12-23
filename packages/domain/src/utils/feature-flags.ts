@@ -12,6 +12,7 @@ export const FEATURE_FLAGS = [
   'is-pcaet-supra-enabled',
   'is-plan-suivi-enabled',
   'is-pcaet-export-enabled',
+  'is-delete-user-enabled',
 ] as const;
 
 export const FeatureFlagEnum = createEnumObject(FEATURE_FLAGS);
