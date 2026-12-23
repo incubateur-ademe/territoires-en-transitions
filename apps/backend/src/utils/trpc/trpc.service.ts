@@ -45,6 +45,18 @@ export type TrpcContext = {
   clientIp?: string;
 };
 
+function authenticationError(user: AuthUser | null, message: string) {
+  return new TRPCError({
+    code: 'UNAUTHORIZED',
+    message,
+    // La cause devient data.errorKey. Une erreur de rôle ne demande pas de reconnexion.
+    cause:
+      !user || isAnonymousUser(user)
+        ? new Error('AUTHENTICATION_REQUIRED')
+        : undefined,
+  });
+}
+
 /**
  * Adresse de l'appelant, pour les limites par IP.
  *
@@ -208,10 +220,7 @@ export class TrpcService {
         });
       }
 
-      throw new TRPCError({
-        code: 'UNAUTHORIZED',
-        message: 'Not authenticated',
-      });
+      throw authenticationError(user, 'Not authenticated');
     })
   );
 
@@ -223,10 +232,7 @@ export class TrpcService {
         return next({ ctx: { user } });
       }
 
-      throw new TRPCError({
-        code: 'UNAUTHORIZED',
-        message: 'Not authenticated or service role',
-      });
+      throw authenticationError(user, 'Not authenticated or service role');
     })
   );
 
