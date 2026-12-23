@@ -338,6 +338,38 @@ export const backendConfigurationSchema = z
       .describe(
         'Clé du jeton API Crisp de suppression ; sans elle, la purge Crisp répond CRISP_NOT_CONFIGURED'
       ),
+    AIRTABLE_DELETE_ACCESS_TOKEN: z
+      .string()
+      .optional()
+      .describe(
+        "Jeton Airtable (data.records:read et data.records:write sur les bases import et CRM) pour supprimer les enregistrements d'un compte effacé ; sans lui, la purge Airtable répond AIRTABLE_NOT_CONFIGURED"
+      ),
+    AIRTABLE_IMPORT_DATABASE_ID: z
+      .string()
+      .optional()
+      .describe(
+        'Base Airtable alimentée depuis la plateforme (personnes, droits)'
+      ),
+    AIRTABLE_CRM_PERSONNES_TABLE_ID: z
+      .string()
+      .optional()
+      .describe('Table des personnes de la base import, par user_id'),
+    AIRTABLE_CRM_DROITS_TABLE_ID: z
+      .string()
+      .optional()
+      .describe('Table des droits de la base import, par user_id'),
+    AIRTABLE_CRM_DATABASE_ID: z
+      .string()
+      .optional()
+      .describe('Base Airtable du CRM (users, prospects)'),
+    AIRTABLE_CRM_USERS_TABLE_ID: z
+      .string()
+      .optional()
+      .describe('Table des users du CRM, par email'),
+    AIRTABLE_CRM_PROSPECTS_TABLE_ID: z
+      .string()
+      .optional()
+      .describe('Table des prospects du CRM, par Email'),
     GITHUB_API_TOKEN: z
       .string()
       .optional()
