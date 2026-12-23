@@ -30,6 +30,14 @@ import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { NotificationStatusEnum } from '@tet/domain/utils';
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { DeleteUserError, DeleteUserErrorEnum } from './delete-user.errors';
+import {
+  AuthRecordsReport,
+  DeleteUserDatabaseReport,
+  InvitationsReport,
+  NotificationsReport,
+  OidcRecordsReport,
+  PlatformRolesReport,
+} from './delete-user.output';
 import { DELETED_ACCOUNT_NAME } from './delete-user.rules';
 
 const anonymizedUserProperties = {
@@ -46,14 +54,28 @@ const anonymizedUserProperties = {
   reauthenticationToken: '',
 } as const satisfies Partial<typeof authUsersTable.$inferInsert>;
 
-function describeDatabaseError(error: unknown): string {
+const describeDatabaseError = (error: unknown): string => {
   if (!isErrorWithCause(error)) {
     return 'unknown error';
   }
   return `code ${error.cause.code ?? 'unknown'}, constraint ${
     error.cause.constraint ?? 'none'
   }`;
+};
+
+const toRowCount = ({ rowCount }: { rowCount: number | null }): number =>
+  rowCount ?? 0;
+
+class AnonymizationPreviewRollback extends Error {
+  constructor(readonly report: DeleteUserDatabaseReport) {
+    super('Anonymization preview rolled back');
+  }
 }
+
+const isAnonymizationPreviewRollback = (
+  error: unknown
+): error is AnonymizationPreviewRollback =>
+  error instanceof AnonymizationPreviewRollback;
 
 type AnonymizeUserInput = {
   userId: string;
@@ -93,20 +115,9 @@ export class DeleteUserRepository {
   async anonymizeUser(
     input: AnonymizeUserInput,
     tx: Transaction
-  ): Promise<Result<void, DeleteUserError>> {
+  ): Promise<Result<DeleteUserDatabaseReport, DeleteUserError>> {
     try {
-      await this.anonymizeAuthUser(input, tx);
-      await this.deleteAuthRecords(input.userId, tx);
-      await this.anonymizeDcp(input, tx);
-      await this.revokeCollectiviteAccess(input.userId, tx);
-      await this.clearMembreDetails(input.userId, tx);
-      await this.forgetInvitations(input, tx);
-      await this.deleteApiKeys(input.userId, tx);
-      await this.deleteOidcIdentities(input.userId, tx);
-      await this.revokePlatformRoles(input.userId, tx);
-      await this.forgetNotifications(input.userId, tx);
-      await this.logDeletion(input, tx);
-      return success(undefined);
+      return success(await this.eraseUser(input, tx));
     } catch (error) {
       this.logger.error(
         `Failed to erase user ${input.userId}: ${describeDatabaseError(error)}`
@@ -115,171 +126,284 @@ export class DeleteUserRepository {
     }
   }
 
+  async previewAnonymization(
+    input: AnonymizeUserInput,
+    tx: Transaction
+  ): Promise<Result<DeleteUserDatabaseReport, DeleteUserError>> {
+    try {
+      return await tx.transaction(async (savepoint): Promise<never> => {
+        const report = await this.eraseUser(input, savepoint);
+        throw new AnonymizationPreviewRollback(report);
+      });
+    } catch (error) {
+      if (isAnonymizationPreviewRollback(error)) {
+        return success(error.report);
+      }
+      this.logger.error(
+        `Failed to preview the erasure of user ${
+          input.userId
+        }: ${describeDatabaseError(error)}`
+      );
+      return failure(DeleteUserErrorEnum.DATABASE_ERROR);
+    }
+  }
+
+  private async eraseUser(
+    input: AnonymizeUserInput,
+    tx: Transaction
+  ): Promise<DeleteUserDatabaseReport> {
+    const authUsers = await this.anonymizeAuthUser(input, tx);
+    const authRecords = await this.deleteAuthRecords(input.userId, tx);
+    const dcp = await this.anonymizeDcp(input, tx);
+    const collectiviteAccesses = await this.revokeCollectiviteAccess(
+      input.userId,
+      tx
+    );
+    const membres = await this.clearMembreDetails(input.userId, tx);
+    const invitations = await this.forgetInvitations(input, tx);
+    const apiKeys = await this.deleteApiKeys(input.userId, tx);
+    const oidcRecords = await this.deleteOidcIdentities(input.userId, tx);
+    const platformRoles = await this.revokePlatformRoles(input.userId, tx);
+    const notifications = await this.forgetNotifications(input.userId, tx);
+    const deletionLogs = await this.logDeletion(input, tx);
+    return {
+      authUsers,
+      ...authRecords,
+      dcp,
+      collectiviteAccesses,
+      membres,
+      ...invitations,
+      apiKeys,
+      ...oidcRecords,
+      ...platformRoles,
+      ...notifications,
+      deletionLogs,
+    };
+  }
+
   private async anonymizeAuthUser(
     { userId, anonymizedEmail }: AnonymizeUserInput,
     tx: Transaction
-  ): Promise<void> {
-    await tx
-      .update(authUsersTable)
-      .set({
-        ...anonymizedUserProperties,
-        email: anonymizedEmail,
-        bannedUntil: sql`now() + interval '100 years'`,
-        updatedAt: sql`now()`,
-      })
-      .where(eq(authUsersTable.id, userId));
+  ): Promise<number> {
+    return toRowCount(
+      await tx
+        .update(authUsersTable)
+        .set({
+          ...anonymizedUserProperties,
+          email: anonymizedEmail,
+          bannedUntil: sql`now() + interval '100 years'`,
+          updatedAt: sql`now()`,
+        })
+        .where(eq(authUsersTable.id, userId))
+    );
   }
 
   private async deleteAuthRecords(
     userId: string,
     tx: Transaction
-  ): Promise<void> {
-    await tx
-      .delete(authIdentitiesTable)
-      .where(eq(authIdentitiesTable.userId, userId));
-    await tx
-      .delete(authRefreshTokensTable)
-      .where(eq(authRefreshTokensTable.userId, userId));
-    await tx
-      .delete(authSessionsTable)
-      .where(eq(authSessionsTable.userId, userId));
-    await tx
-      .delete(authOneTimeTokensTable)
-      .where(eq(authOneTimeTokensTable.userId, userId));
-    await tx
-      .delete(authMfaFactorsTable)
-      .where(eq(authMfaFactorsTable.userId, userId));
-    await tx
-      .delete(authFlowStateTable)
-      .where(eq(authFlowStateTable.userId, userId));
-    await tx
-      .delete(authAuditLogEntriesTable)
-      .where(isAuditLogEntryAbout(userId));
+  ): Promise<AuthRecordsReport> {
+    const authIdentities = toRowCount(
+      await tx
+        .delete(authIdentitiesTable)
+        .where(eq(authIdentitiesTable.userId, userId))
+    );
+    const authRefreshTokens = toRowCount(
+      await tx
+        .delete(authRefreshTokensTable)
+        .where(eq(authRefreshTokensTable.userId, userId))
+    );
+    const authSessions = toRowCount(
+      await tx
+        .delete(authSessionsTable)
+        .where(eq(authSessionsTable.userId, userId))
+    );
+    const authOneTimeTokens = toRowCount(
+      await tx
+        .delete(authOneTimeTokensTable)
+        .where(eq(authOneTimeTokensTable.userId, userId))
+    );
+    const authMfaFactors = toRowCount(
+      await tx
+        .delete(authMfaFactorsTable)
+        .where(eq(authMfaFactorsTable.userId, userId))
+    );
+    const authFlowStates = toRowCount(
+      await tx
+        .delete(authFlowStateTable)
+        .where(eq(authFlowStateTable.userId, userId))
+    );
+    const authAuditLogEntries = toRowCount(
+      await tx
+        .delete(authAuditLogEntriesTable)
+        .where(isAuditLogEntryAbout(userId))
+    );
+    return {
+      authIdentities,
+      authRefreshTokens,
+      authSessions,
+      authOneTimeTokens,
+      authMfaFactors,
+      authFlowStates,
+      authAuditLogEntries,
+    };
   }
 
   private async anonymizeDcp(
     { userId, anonymizedEmail }: AnonymizeUserInput,
     tx: Transaction
-  ): Promise<void> {
-    await tx
-      .update(dcpTable)
-      .set({
-        email: anonymizedEmail,
-        ...DELETED_ACCOUNT_NAME,
-        telephone: null,
-        limited: false,
-        deleted: true,
-      })
-      .where(eq(dcpTable.id, userId));
+  ): Promise<number> {
+    return toRowCount(
+      await tx
+        .update(dcpTable)
+        .set({
+          email: anonymizedEmail,
+          ...DELETED_ACCOUNT_NAME,
+          telephone: null,
+          limited: false,
+          deleted: true,
+        })
+        .where(eq(dcpTable.id, userId))
+    );
   }
 
   private async revokeCollectiviteAccess(
     userId: string,
     tx: Transaction
-  ): Promise<void> {
-    await tx
-      .update(utilisateurCollectiviteAccessTable)
-      .set({ isActive: false })
-      .where(eq(utilisateurCollectiviteAccessTable.userId, userId));
+  ): Promise<number> {
+    return toRowCount(
+      await tx
+        .update(utilisateurCollectiviteAccessTable)
+        .set({ isActive: false })
+        .where(eq(utilisateurCollectiviteAccessTable.userId, userId))
+    );
   }
 
   private async clearMembreDetails(
     userId: string,
     tx: Transaction
-  ): Promise<void> {
-    await tx
-      .update(membreTable)
-      .set({
-        fonction: null,
-        detailsFonction: null,
-        champIntervention: null,
-        estReferent: false,
-      })
-      .where(eq(membreTable.userId, userId));
+  ): Promise<number> {
+    return toRowCount(
+      await tx
+        .update(membreTable)
+        .set({
+          fonction: null,
+          detailsFonction: null,
+          champIntervention: null,
+          estReferent: false,
+        })
+        .where(eq(membreTable.userId, userId))
+    );
   }
 
   private async forgetInvitations(
     { previousEmail, anonymizedEmail }: AnonymizeUserInput,
     tx: Transaction
-  ): Promise<void> {
+  ): Promise<InvitationsReport> {
     if (!previousEmail) {
-      return;
+      return { deletedInvitations: 0, anonymizedInvitations: 0 };
     }
     const isAddressedToPreviousEmail = sql`lower(${invitationTable.email}) = lower(${previousEmail})`;
-    await tx
-      .delete(invitationTable)
-      .where(
-        and(
-          isAddressedToPreviousEmail,
-          isNull(invitationTable.acceptedAt),
-          eq(invitationTable.active, true)
+    const deletedInvitations = toRowCount(
+      await tx
+        .delete(invitationTable)
+        .where(
+          and(
+            isAddressedToPreviousEmail,
+            isNull(invitationTable.acceptedAt),
+            eq(invitationTable.active, true)
+          )
         )
-      );
-    await tx
-      .update(invitationTable)
-      .set({ email: anonymizedEmail })
-      .where(isAddressedToPreviousEmail);
+    );
+    const anonymizedInvitations = toRowCount(
+      await tx
+        .update(invitationTable)
+        .set({ email: anonymizedEmail })
+        .where(isAddressedToPreviousEmail)
+    );
+    return { deletedInvitations, anonymizedInvitations };
   }
 
-  private async deleteApiKeys(userId: string, tx: Transaction): Promise<void> {
-    await tx.delete(userApiKeyTable).where(eq(userApiKeyTable.userId, userId));
+  private async deleteApiKeys(
+    userId: string,
+    tx: Transaction
+  ): Promise<number> {
+    return toRowCount(
+      await tx.delete(userApiKeyTable).where(eq(userApiKeyTable.userId, userId))
+    );
   }
 
   private async deleteOidcIdentities(
     userId: string,
     tx: Transaction
-  ): Promise<void> {
-    await tx
-      .delete(utilisateurIdentiteOidcInvitationTable)
-      .where(eq(utilisateurIdentiteOidcInvitationTable.userId, userId));
-    await tx
-      .delete(utilisateurIdentiteOidcTable)
-      .where(eq(utilisateurIdentiteOidcTable.userId, userId));
+  ): Promise<OidcRecordsReport> {
+    const oidcInvitations = toRowCount(
+      await tx
+        .delete(utilisateurIdentiteOidcInvitationTable)
+        .where(eq(utilisateurIdentiteOidcInvitationTable.userId, userId))
+    );
+    const oidcIdentities = toRowCount(
+      await tx
+        .delete(utilisateurIdentiteOidcTable)
+        .where(eq(utilisateurIdentiteOidcTable.userId, userId))
+    );
+    return { oidcInvitations, oidcIdentities };
   }
 
   private async revokePlatformRoles(
     userId: string,
     tx: Transaction
-  ): Promise<void> {
-    await tx
-      .update(utilisateurSupportTable)
-      .set({
-        isSupport: false,
-        isSuperAdminRoleEnabled: false,
-        hasRoleTeteAdmin: false,
-        hasRoleTeteAuditeur: false,
-      })
-      .where(eq(utilisateurSupportTable.userId, userId));
-    await tx
-      .update(utilisateurVerifieTable)
-      .set({ verifie: false })
-      .where(eq(utilisateurVerifieTable.userId, userId));
+  ): Promise<PlatformRolesReport> {
+    const supportRoles = toRowCount(
+      await tx
+        .update(utilisateurSupportTable)
+        .set({
+          isSupport: false,
+          isSuperAdminRoleEnabled: false,
+          hasRoleTeteAdmin: false,
+          hasRoleTeteAuditeur: false,
+        })
+        .where(eq(utilisateurSupportTable.userId, userId))
+    );
+    const verifications = toRowCount(
+      await tx
+        .update(utilisateurVerifieTable)
+        .set({ verifie: false })
+        .where(eq(utilisateurVerifieTable.userId, userId))
+    );
+    return { supportRoles, verifications };
   }
 
   private async forgetNotifications(
     userId: string,
     tx: Transaction
-  ): Promise<void> {
-    await tx
-      .delete(notificationTable)
-      .where(
-        and(
-          eq(notificationTable.sendTo, userId),
-          ne(notificationTable.status, NotificationStatusEnum.SENT)
+  ): Promise<NotificationsReport> {
+    const deletedNotifications = toRowCount(
+      await tx
+        .delete(notificationTable)
+        .where(
+          and(
+            eq(notificationTable.sendTo, userId),
+            ne(notificationTable.status, NotificationStatusEnum.SENT)
+          )
         )
-      );
-    await tx
-      .update(notificationTable)
-      .set({ sentToEmail: null })
-      .where(eq(notificationTable.sendTo, userId));
+    );
+    const anonymizedNotifications = toRowCount(
+      await tx
+        .update(notificationTable)
+        .set({ sentToEmail: null })
+        .where(eq(notificationTable.sendTo, userId))
+    );
+    return { deletedNotifications, anonymizedNotifications };
   }
 
   private async logDeletion(
     { userId, origin, requestedBy }: AnonymizeUserInput,
     tx: Transaction
-  ): Promise<void> {
-    await tx
-      .insert(userDeletionLogTable)
-      .values({ userId, origin, requestedBy });
+  ): Promise<number> {
+    return toRowCount(
+      await tx
+        .insert(userDeletionLogTable)
+        .values({ userId, origin, requestedBy })
+    );
   }
 }

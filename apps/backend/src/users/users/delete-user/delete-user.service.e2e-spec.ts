@@ -27,11 +27,21 @@ import {
 } from '@tet/backend/users/users/users.test-fixture';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { notificationTable } from '@tet/backend/utils/notifications/models/notification.table';
+import { TrackingService } from '@tet/backend/utils/tracking/tracking.service';
 import { CollectiviteRole, Dcp } from '@tet/domain/users';
 import { NotificationStatusEnum, NotifiedOnEnum } from '@tet/domain/utils';
 import { eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import { beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from 'vitest';
 import { DeleteUserErrorEnum } from './delete-user.errors';
 import { DeleteUserService } from './delete-user.service';
 
@@ -59,6 +69,44 @@ describe('DeleteUserService', () => {
       await fixture.cleanup();
     };
   });
+
+  beforeEach(() => {
+    vi.spyOn(app.get(TrackingService), 'isFeatureEnabled').mockResolvedValue(
+      true
+    );
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  const disableDeletionFlag = (): void => {
+    vi.mocked(app.get(TrackingService).isFeatureEnabled).mockResolvedValue(
+      false
+    );
+  };
+
+  const erasureReportOfUserWithCredentialsAndTraces = {
+    authUsers: 1,
+    authIdentities: 1,
+    authRefreshTokens: 0,
+    authSessions: 1,
+    authOneTimeTokens: 0,
+    authMfaFactors: 0,
+    authFlowStates: 0,
+    authAuditLogEntries: 2,
+    dcp: 1,
+    collectiviteAccesses: 1,
+    membres: 1,
+    deletedInvitations: 1,
+    anonymizedInvitations: 1,
+    apiKeys: 1,
+    oidcInvitations: 0,
+    oidcIdentities: 0,
+    supportRoles: 1,
+    verifications: 1,
+    deletedNotifications: 1,
+    anonymizedNotifications: 1,
+    deletionLogs: 1,
+  };
 
   async function addUserToErase(): Promise<Dcp> {
     const { user, cleanup } = await addTestUser(db, {
@@ -178,7 +226,13 @@ describe('DeleteUserService', () => {
       origin: 'support',
       requestedBy: supportAgent.id,
     });
-    expect(result).toEqual({ success: true, data: undefined });
+    expect(result).toEqual({
+      success: true,
+      data: {
+        status: 'erased',
+        database: erasureReportOfUserWithCredentialsAndTraces,
+      },
+    });
 
     const anonymizedEmail = `supprime-${user.id}@supprime.invalid`;
     const [authUser] = await db.db
@@ -308,6 +362,47 @@ describe('DeleteUserService', () => {
     expect(log).toEqual([{ origin: 'support', requestedBy: supportAgent.id }]);
   });
 
+  test('sans le flag, rend le rapport de la vraie suppression sans rien modifier en base', async () => {
+    const user = await addUserToErase();
+    await addCredentialsAndTraces(user);
+    disableDeletionFlag();
+
+    const dryRun = await deleteUserService.deleteUser({
+      userId: user.id,
+      origin: 'support',
+      requestedBy: supportAgent.id,
+    });
+
+    expect(dryRun).toEqual({
+      success: true,
+      data: {
+        status: 'dry-run',
+        database: erasureReportOfUserWithCredentialsAndTraces,
+      },
+    });
+    expect(app.get(TrackingService).isFeatureEnabled).toHaveBeenCalledWith(
+      'is-delete-user-enabled',
+      supportAgent.id,
+      undefined,
+      { requireExplicitActivation: true }
+    );
+    const [authUser] = await db.db
+      .select({ email: authUsersTable.email })
+      .from(authUsersTable)
+      .where(eq(authUsersTable.id, user.id));
+    expect({
+      email: authUser?.email,
+      sessions: await db.db.$count(
+        authSessionsTable,
+        eq(authSessionsTable.userId, user.id)
+      ),
+      deletionLogs: await db.db.$count(
+        userDeletionLogTable,
+        eq(userDeletionLogTable.userId, user.id)
+      ),
+    }).toEqual({ email: user.email, sessions: 1, deletionLogs: 0 });
+  });
+
   test("garde la fiche dont le compte effacé était pilote et l'affiche « Compte supprimé »", async () => {
     const user = await addUserToErase();
     const router = await getTestRouter(app);
@@ -341,7 +436,10 @@ describe('DeleteUserService', () => {
       requestedBy: supportAgent.id,
     });
 
-    expect(secondResult).toEqual({ success: true, data: undefined });
+    expect(secondResult).toEqual({
+      success: true,
+      data: { status: 'already-erased' },
+    });
     const log = await db.db
       .select({
         origin: userDeletionLogTable.origin,
