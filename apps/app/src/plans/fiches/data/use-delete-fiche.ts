@@ -33,6 +33,9 @@ export const useDeleteFiche = ({
         queryClient.invalidateQueries({
           queryKey: trpc.plans.plans.get.queryKey(),
         });
+        queryClient.invalidateQueries({
+          queryKey: trpc.plans.fiches.countBy.queryKey({ collectiviteId }),
+        });
         // Supprimer une fiche aux secteurs à renseigner peut compléter le
         // dossier d'une démarche PCAET.
         queryClient.invalidateQueries({

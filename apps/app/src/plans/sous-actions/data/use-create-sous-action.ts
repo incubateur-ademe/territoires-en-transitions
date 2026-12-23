@@ -45,6 +45,9 @@ export const useCreateSousAction = (
       queryClient.invalidateQueries({
         queryKey: trpc.plans.fiches.listFiches.queryKey(),
       });
+      queryClient.invalidateQueries({
+        queryKey: trpc.plans.fiches.countBy.queryKey({ collectiviteId }),
+      });
     },
   });
 };

@@ -77,7 +77,7 @@ const planBudgetCalculInfo = ({
   nbFiches,
   totalFiches,
 }: PlanBudgetCalculArgs): string =>
-  `Le budget total est calculé sur la base de ${nbFiches}/${totalFiches} actions.\nLes actions sans budget dépensé HT renseigné ne sont pas incluses dans ce calcul.`;
+  `Le budget total tient compte de ${nbFiches}/${totalFiches} des fiches du plan.\nUne sous-action ne compte que si elle est directement rattachée au plan ou à l'un de ses axes.\nLes fiches sans budget dépensé HT renseigné sont exclues du calcul.`;
 
 export const plansLabels = {
   /** Plan */
@@ -99,7 +99,7 @@ export const plansLabels = {
   ): string =>
     `${planBudgetCalculInfo(
       args
-    )}\nLes actions en accès restreint ne sont pas incluses non plus.`,
+    )}\nLes fiches en accès restreint sont également exclues.`,
   planBudgetACompleterInfo:
     'Complétez les budgets dépensés HT dans les actions pour voir le total ici.',
   planBudgetAucunVisibleInfo:

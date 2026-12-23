@@ -10,7 +10,7 @@ import {
 import { useCurrentCollectivite } from '@tet/api/collectivites';
 import { AggregatedBudget, Plan } from '@tet/domain/plans';
 import { InlineEditWrapper, Select, Tooltip } from '@tet/ui';
-import { plural } from '@tet/ui/labels/plural';
+import { capitalize, plural } from '@tet/ui/labels/plural';
 import { countBy } from 'es-toolkit';
 import FranceIcon from '../components/france-icon.svg';
 import { planTypesToOptions } from '../plan-types-to-options';
@@ -23,12 +23,16 @@ type UpdatePlanFn = ReturnType<typeof useUpdatePlan>['mutate'];
 
 type PlanMetadataProps = {
   plan: Plan;
+  actionsCount?: number;
+  sousActionsCount?: number;
   isReadOnly: boolean;
   updatePlan: UpdatePlanFn;
 };
 
 export const PlanMetadata = ({
   plan,
+  actionsCount = new Set(plan.axes.flatMap((axe) => axe.fiches)).size,
+  sousActionsCount = 0,
   isReadOnly,
   updatePlan,
 }: PlanMetadataProps) => {
@@ -150,14 +154,27 @@ export const PlanMetadata = ({
         />
         <MetadataItem
           dataTest="plan-header-actions"
-          hideSeparator
+          hideSeparator={sousActionsCount === 0}
           icon="file-text-line"
-          label={plural({ one: 'Action', other: 'Actions' })({
-            count: plan.totalFiches ?? 0,
-            withoutCount: true,
-          })}
-          value={plan.totalFiches}
+          label={capitalize(
+            appLabels.action({ count: actionsCount, withoutCount: true })
+          )}
+          value={actionsCount}
         />
+        {sousActionsCount > 0 && (
+          <MetadataItem
+            dataTest="plans.header.sous-actions"
+            hideSeparator
+            icon="node-tree"
+            label={capitalize(
+              appLabels.sousAction({
+                count: sousActionsCount,
+                withoutCount: true,
+              })
+            )}
+            value={sousActionsCount}
+          />
+        )}
       </MetadataLine>
     </div>
   );

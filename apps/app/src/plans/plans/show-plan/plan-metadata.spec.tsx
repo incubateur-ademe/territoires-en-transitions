@@ -58,7 +58,11 @@ const planWithOneBudgetedFicheOutOfThree = {
   id: 1,
   collectiviteId: 10,
   type: null,
-  axes: [],
+  axes: [
+    { depth: 0, fiches: [10] },
+    { depth: 1, fiches: [20] },
+    { depth: 2, fiches: [20] },
+  ],
   pilotes: [],
   referents: [],
   totalFiches: 3,
@@ -69,11 +73,15 @@ const planWithOneBudgetedFicheOutOfThree = {
   },
 } as unknown as Plan;
 
-const renderBudgetTooltipsFor = ({
+const renderPlanMetadata = ({
   canReadFichesRestreintes,
+  actionsCount,
+  sousActionsCount,
 }: {
   canReadFichesRestreintes: boolean;
-}): (string | null)[] => {
+  actionsCount?: number;
+  sousActionsCount?: number;
+}) => {
   mockedUseCurrentCollectivite.mockReturnValue({
     hasCollectivitePermission: () => canReadFichesRestreintes,
   } as unknown as ReturnType<typeof useCurrentCollectivite>);
@@ -81,30 +89,58 @@ const renderBudgetTooltipsFor = ({
   render(
     <PlanMetadata
       plan={planWithOneBudgetedFicheOutOfThree}
+      actionsCount={actionsCount}
+      sousActionsCount={sousActionsCount}
       isReadOnly
       updatePlan={vi.fn()}
     />
   );
-
-  return screen.getAllByRole('tooltip').map((tooltip) => tooltip.textContent);
 };
 
+const getBudgetTooltips = () =>
+  screen.getAllByRole('tooltip').map((tooltip) => tooltip.textContent);
+
+const budgetCalculInfo =
+  "Le budget total tient compte de 1/3 des fiches du plan.\nUne sous-action ne compte que si elle est directement rattachée au plan ou à l'un de ses axes.\nLes fiches sans budget dépensé HT renseigné sont exclues du calcul.";
+
 describe('PlanMetadata', () => {
+  it("distingue les actions des sous-actions dans l'en-tête du plan", () => {
+    renderPlanMetadata({
+      canReadFichesRestreintes: true,
+      actionsCount: 1,
+      sousActionsCount: 4,
+    });
+
+    expect(screen.getByText('Action :').parentElement?.textContent).toBe(
+      'Action : 1'
+    );
+    expect(screen.getByText('Sous-actions :').parentElement?.textContent).toBe(
+      'Sous-actions : 4'
+    );
+  });
+
+  it('compte chaque action une seule fois en attendant les statistiques du plan', () => {
+    renderPlanMetadata({ canReadFichesRestreintes: true });
+
+    expect(screen.getByText('Actions :').parentElement?.textContent).toBe(
+      'Actions : 2'
+    );
+    expect(screen.queryByText(/^Sous-actions? :/)).toBeNull();
+  });
+
   it("précise au non-membre que les actions en accès restreint sont exclues des budgets, y compris quand aucun budget n'est visible", () => {
-    expect(
-      renderBudgetTooltipsFor({ canReadFichesRestreintes: false })
-    ).toEqual([
-      'Le budget total est calculé sur la base de 1/3 actions.\nLes actions sans budget dépensé HT renseigné ne sont pas incluses dans ce calcul.\nLes actions en accès restreint ne sont pas incluses non plus.',
+    renderPlanMetadata({ canReadFichesRestreintes: false });
+    expect(getBudgetTooltips()).toEqual([
+      `${budgetCalculInfo}\nLes fiches en accès restreint sont également exclues.`,
       "Aucun budget dépensé HT n'est visible pour le moment.\nLes actions en accès restreint ne sont pas incluses.",
     ]);
   });
 
   it("n'évoque pas les actions en accès restreint pour qui peut les lire", () => {
-    expect(renderBudgetTooltipsFor({ canReadFichesRestreintes: true })).toEqual(
-      [
-        'Le budget total est calculé sur la base de 1/3 actions.\nLes actions sans budget dépensé HT renseigné ne sont pas incluses dans ce calcul.',
-        'Complétez les budgets dépensés HT dans les actions pour voir le total ici.',
-      ]
-    );
+    renderPlanMetadata({ canReadFichesRestreintes: true });
+    expect(getBudgetTooltips()).toEqual([
+      budgetCalculInfo,
+      'Complétez les budgets dépensés HT dans les actions pour voir le total ici.',
+    ]);
   });
 });

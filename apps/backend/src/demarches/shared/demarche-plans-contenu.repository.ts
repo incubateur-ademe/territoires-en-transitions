@@ -90,8 +90,7 @@ export class DemarchePlansContenuRepository {
         continue;
       }
 
-      // L'arbre écarte les sous-fiches, que l'en-tête du plan compte : le
-      // décompte reprend la même source que lui pour afficher le même chiffre.
+      // Le dossier inclut les sous-actions rattachées au plan, absentes de l'arbre.
       const fichesDuPlan =
         await this.listFichesBelongingToPlansRepository.listFichesBelongingToPlans(
           { planIds: [planId] },

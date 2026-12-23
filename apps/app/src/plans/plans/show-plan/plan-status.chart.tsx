@@ -1,46 +1,25 @@
-import { useFichesCountBy } from '@/app/plans/fiches/data/use-fiches-count-by';
 import { Statuts } from '@/app/plans/plans/components/card/statuts';
+import type { RouterOutput } from '@tet/api';
 import { Statut, statutEnumValues } from '@tet/domain/plans';
 
-const useGetPlanActionStatus = ({
-  planId,
-}: {
-  planId: number;
-}): {
-  ficheActionStatus: Record<Statut, { count: number; value: Statut }>;
-  ficheActionTotal: number;
+type Props = {
+  counts: RouterOutput['plans']['fiches']['countBy'] | undefined;
   isLoading: boolean;
-} => {
-  const { data: countByResponse, isLoading } = useFichesCountBy('statut', {
-    planActionIds: [planId],
-  });
-
-  return {
-    ficheActionStatus: statutEnumValues.reduce((acc, status) => {
-      const { value, count } = countByResponse?.countByResult?.[status] ?? {};
-      if (!value) {
-        return acc;
-      }
-      acc[status] = {
-        count: count ?? 0,
-        value: value as Statut,
-      };
-      return acc;
-    }, {} as Record<Statut, { count: number; value: Statut }>),
-    ficheActionTotal: countByResponse?.total || 0,
-    isLoading,
-  };
 };
 
-export const PlanStatus = ({ planId }: { planId: number }) => {
-  const { ficheActionStatus, ficheActionTotal, isLoading } =
-    useGetPlanActionStatus({
-      planId,
-    });
+export const PlanStatus = ({ counts, isLoading }: Props) => {
+  const statuts = statutEnumValues.reduce((acc, status) => {
+    const { value, count } = counts?.countByResult[status] ?? {};
+    if (value) {
+      acc[status] = { count: count ?? 0, value: value as Statut };
+    }
+    return acc;
+  }, {} as Record<Statut, { count: number; value: Statut }>);
+
   return (
     <Statuts
-      statuts={ficheActionStatus}
-      fichesCount={ficheActionTotal}
+      statuts={statuts}
+      fichesCount={counts?.total ?? 0}
       display="row"
       isLoading={isLoading}
       barClassName="h-2.5 mb-2"
