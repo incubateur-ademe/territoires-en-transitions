@@ -23,13 +23,21 @@ const InviteMembreModal = ({ openState, tagIds }: InvitationModalProps) => {
             <InviteMembreForm
               defaultTagIds={tagIds}
               onCancel={close}
-              onSubmit={({ email, niveau, tagIds }) => {
-                createInvitation({
-                  email: email.toLowerCase(),
-                  role: niveau,
-                  tagIds,
-                });
-                close();
+              onSubmit={async ({ email, niveau, tagIds }, event) => {
+                const form = event?.target;
+                try {
+                  await createInvitation({
+                    email: email.toLowerCase(),
+                    role: niveau,
+                    tagIds,
+                  });
+                } catch {
+                  // useInviteMembre affiche déjà le motif du refus.
+                  return;
+                }
+                if (form instanceof HTMLFormElement && form.isConnected) {
+                  close();
+                }
               }}
             />
           )}

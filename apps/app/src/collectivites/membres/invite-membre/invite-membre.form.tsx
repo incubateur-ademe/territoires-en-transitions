@@ -39,7 +39,7 @@ export const InviteMembreForm = (props: Props) => {
   const { onSubmit, onCancel, defaultTagIds } = props;
   const {
     control,
-    formState: { isValid, isLoading },
+    formState: { isValid, isLoading, isSubmitting },
     handleSubmit,
     register,
   } = useForm<FormData>({
@@ -111,7 +111,7 @@ export const InviteMembreForm = (props: Props) => {
         btnOKProps={{
           'data-test': 'ok',
           type: 'submit',
-          disabled: !isValid || isLoading,
+          disabled: !isValid || isLoading || isSubmitting,
         }}
         btnCancelProps={{ onClick: onCancel }}
       />
