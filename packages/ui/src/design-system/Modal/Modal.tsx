@@ -12,7 +12,17 @@ import {
   useRole,
 } from '@floating-ui/react';
 import { uiLabels } from '@tet/ui/labels/catalog';
-import { JSX, RefObject, cloneElement } from 'react';
+import {
+  JSX,
+  RefObject,
+  cloneElement,
+  createContext,
+  use,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
 
 import { useOpenState } from '../../hooks/use-open-state';
 import { preset } from '../../tailwind-preset';
@@ -22,6 +32,43 @@ import { Button } from '../Button';
 import { Divider } from '../Divider';
 
 export type ModalSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+
+type ModalLayer = { id: string; zIndex: number };
+
+const ModalStackContext = createContext<{
+  register: (layer: ModalLayer) => () => void;
+  activeId?: string;
+  notice: React.ReactNode;
+} | null>(null);
+
+/** Une notification interactive doit rester dans la zone de focus de la modale au premier plan. */
+export function ModalStackProvider({
+  children,
+  notice,
+}: {
+  children: React.ReactNode;
+  notice: React.ReactNode;
+}) {
+  const [layers, setLayers] = useState<ModalLayer[]>([]);
+  const register = useCallback((layer: ModalLayer) => {
+    setLayers((current) => [...current, layer]);
+    return () =>
+      setLayers((current) => current.filter((item) => item !== layer));
+  }, []);
+
+  // À z-index égal, le dernier portail ouvert passe devant.
+  const activeId = layers.toSorted((a, b) => a.zIndex - b.zIndex).at(-1)?.id;
+  const value = useMemo(
+    () => ({ register, activeId, notice }),
+    [register, activeId, notice]
+  );
+  return (
+    <ModalStackContext value={value}>
+      {children}
+      {!activeId && notice}
+    </ModalStackContext>
+  );
+}
 
 const sizeToClass: Record<ModalSize, string> = {
   xs: 'max-w-modal-xs',
@@ -114,13 +161,22 @@ export const Modal = ({
   });
 
   const id = useId();
+  const stack = isOpen ? use(ModalStackContext) : null;
+  const register = stack?.register;
+  const isActive = !stack || stack.activeId === id;
+  const overlayZIndex = zIndex ?? preset.theme.extend.zIndex.modal;
+  useLayoutEffect(
+    () => register?.({ id, zIndex: Number(overlayZIndex) || 0 }),
+    [register, id, overlayZIndex]
+  );
+
   const labelId = `${id}-label`;
   const descriptionId = `${id}-description`;
 
   const { getReferenceProps, getFloatingProps } = useInteractions([
     useClick(context),
     useRole(context),
-    useDismiss(context, { enabled: !disableDismiss }),
+    useDismiss(context, { enabled: isActive && !disableDismiss }),
   ]);
 
   const hasHeader = Boolean(title || subTitle);
@@ -139,18 +195,16 @@ export const Modal = ({
           <FloatingPortal>
             <FloatingOverlay
               lockScroll
+              inert={!isActive}
               style={{
                 display: 'grid',
                 placeItems: 'center',
                 background: preset.theme.extend.colors.overlay,
-                // À défaut, deux modales partagent `zIndex.modal` et c'est la
-                // dernière **ouverte** qui passe devant : le portail n'est créé
-                // qu'à l'ouverture, l'ordre de déclaration n'y change rien.
-                zIndex: zIndex ?? preset.theme.extend.zIndex.modal,
+                zIndex: overlayZIndex,
                 backdropFilter: backdropBlur ? 'blur(10px)' : undefined,
               }}
             >
-              <FloatingFocusManager context={context}>
+              <FloatingFocusManager context={context} disabled={!isActive}>
                 <div
                   data-test={dataTest}
                   {...getFloatingProps({
@@ -226,6 +280,7 @@ export const Modal = ({
                     renderFooter?.({
                       close: handleOpenChange,
                     })}
+                  {isActive && stack?.notice}
                 </div>
               </FloatingFocusManager>
             </FloatingOverlay>
