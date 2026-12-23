@@ -12,7 +12,7 @@ export const useFicheSousActions = (
   } = useListFiches(collectiviteId, {
     filters: { parentsId: [ficheId] },
     queryOptions: {
-      sort: [{ field: 'created_at', direction: 'asc' }],
+      sort: [{ field: 'ordre', direction: 'asc' }],
       limit: 'all',
     },
   });

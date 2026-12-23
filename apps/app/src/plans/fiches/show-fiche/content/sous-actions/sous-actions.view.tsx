@@ -1,6 +1,8 @@
 import { appLabels } from '@/app/labels/catalog';
 import { useCreateSousAction } from '@/app/plans/sous-actions/data/use-create-sous-action';
+import { useUpdateSousActionsOrdre } from '@/app/plans/sous-actions/data/use-update-sous-actions-ordre';
 import { SousActionTable } from '@/app/plans/sous-actions/list/table/sous-action.table';
+import { SousActionsSortable } from '@/app/plans/sous-actions/list/table/sous-actions.sortable';
 import { useCurrentCollectivite } from '@tet/api/collectivites';
 import { Button } from '@tet/ui';
 import { useFicheContext } from '../../context/fiche-context';
@@ -13,6 +15,9 @@ export const SousActionsView = () => {
 
   const { mutate: createSousAction, isPending: isLoadingCreate } =
     useCreateSousAction(fiche.id);
+
+  const { mutate: updateSousActionsOrdre, isPending: isReordering } =
+    useUpdateSousActionsOrdre();
 
   const isEmpty = sousActions.count === 0;
 
@@ -29,15 +34,24 @@ export const SousActionsView = () => {
     <ContentLayout.Root>
       <ContentLayout.Content data={[]}>
         <div className="p-2 bg-white rounded-lg border border-grey-3">
-          <SousActionTable
-            sousActions={sousActions.list}
-            isLoading={sousActions.isLoading}
-            isEmpty={isEmpty}
-            createSousAction={canCreate ? createSousAction : undefined}
-            hiddenColumns={['parentId']}
-            isReadOnly={!canMutate}
-            isLoadingNewRow={isLoadingCreate}
-          />
+          <SousActionsSortable
+            sousActionIds={sousActions.list.map(({ id }) => id)}
+            onReorder={(sousActionIds) =>
+              updateSousActionsOrdre({ ficheId: fiche.id, sousActionIds })
+            }
+            isDisabled={!canMutate || isReordering}
+          >
+            <SousActionTable
+              sousActions={sousActions.list}
+              isLoading={sousActions.isLoading}
+              isEmpty={isEmpty}
+              createSousAction={canCreate ? createSousAction : undefined}
+              hiddenColumns={['parentId']}
+              isReadOnly={!canMutate}
+              isLoadingNewRow={isLoadingCreate}
+              isReorderable={canMutate}
+            />
+          </SousActionsSortable>
           {!isEmpty && canCreate && (
             <Button
               className="m-4"

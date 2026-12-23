@@ -8,6 +8,7 @@ import { ficheActionSecteurAttributionTable } from '@tet/backend/plans/fiches/fi
 import { ficheActionNoteTable } from '@tet/backend/plans/fiches/fiche-action-note/fiche-action-note.table';
 import { ficheActionAxeTable } from '@tet/backend/plans/fiches/shared/models/fiche-action-axe.table';
 import { ficheActionTable } from '@tet/backend/plans/fiches/shared/models/fiche-action.table';
+import { sousActionOrdreTable } from '@tet/backend/plans/fiches/shared/models/sous-action-ordre.table';
 import {
   getAuthUserFromUserCredentials,
   getTestApp,
@@ -279,6 +280,34 @@ describe('PlanActionsService', () => {
         [sousActionRestreinteId, ficheId],
         [ficheRestreinteId, null],
         [sousActionDeFicheRestreinteId, ficheRestreinteId],
+      ]);
+    });
+
+    it("suit l'ordre choisi pour les sous-actions", async () => {
+      const router = await getTestRouter(app);
+      await router.createCaller({ user }).plans.fiches.updateSousActionsOrdre({
+        ficheId,
+        sousActionIds: [
+          sousActionRestreinteId,
+          firstSousActionId,
+          secondSousActionId,
+        ],
+      });
+      onTestFinished(async () => {
+        await db.db
+          .delete(sousActionOrdreTable)
+          .where(eq(sousActionOrdreTable.parentId, ficheId));
+      });
+
+      const plan = await planService.getPlan(input(), user);
+
+      expect(plan.rows.map((row) => row.fiche?.id)).toEqual([
+        ficheId,
+        sousActionRestreinteId,
+        firstSousActionId,
+        secondSousActionId,
+        ficheRestreinteId,
+        sousActionDeFicheRestreinteId,
       ]);
     });
 

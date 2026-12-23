@@ -172,7 +172,14 @@ export class DuplicatePlanService {
     if (actionIds.length === 0) return success({ actions, sousActions: [] });
 
     const matchedChildrenResult = await this.listFichesService.listFichesQuery(
-      { collectiviteId, filters: { parentsId: actionIds } },
+      {
+        collectiviteId,
+        filters: { parentsId: actionIds },
+        queryOptions: {
+          sort: [{ field: 'ordre', direction: 'asc' }],
+          limit: 'all',
+        },
+      },
       { tx }
     );
     if (!matchedChildrenResult.success) return matchedChildrenResult;

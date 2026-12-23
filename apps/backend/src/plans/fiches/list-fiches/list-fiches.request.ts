@@ -10,6 +10,7 @@ export const sortValues = [
   'created_at',
   'titre',
   'dateDebut',
+  'ordre',
 ] as const;
 
 export type ListFichesSortValue = (typeof sortValues)[number];

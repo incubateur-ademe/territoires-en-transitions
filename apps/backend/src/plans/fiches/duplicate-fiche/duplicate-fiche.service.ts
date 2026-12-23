@@ -79,7 +79,14 @@ export class DuplicateFicheService {
 
       const matchedChildrenResult =
         await this.listFichesService.listFichesQuery(
-          { collectiviteId, filters: { parentsId: [ficheId] } },
+          {
+            collectiviteId,
+            filters: { parentsId: [ficheId] },
+            queryOptions: {
+              sort: [{ field: 'ordre', direction: 'asc' }],
+              limit: 'all',
+            },
+          },
           { tx: transaction }
         );
       if (!matchedChildrenResult.success) return matchedChildrenResult;

@@ -229,6 +229,7 @@ groups:
     - fiche_action_structure_tag
     - fiche_action_note
     - fiche_action_etape
+    - sous_action_ordre
     - fiche_action_referent
     - fiche_action_pilote
     - fiche_action_sharing

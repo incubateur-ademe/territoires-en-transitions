@@ -70,6 +70,8 @@ import { FicheActionLinkRepository } from './update-fiche/fiche-action-link.repo
 import { FicheActionLinkService } from './update-fiche/fiche-action-link.service';
 import { UpdateFicheRouter } from './update-fiche/update-fiche.router';
 import UpdateFicheService from './update-fiche/update-fiche.service';
+import { UpdateSousActionsOrdreRouter } from './update-sous-actions-ordre/update-sous-actions-ordre.router';
+import { UpdateSousActionsOrdreService } from './update-sous-actions-ordre/update-sous-actions-ordre.service';
 
 @Module({
   imports: [
@@ -108,6 +110,8 @@ import UpdateFicheService from './update-fiche/update-fiche.service';
     DuplicateFicheRouter,
     UpdateFicheService,
     UpdateFicheRouter,
+    UpdateSousActionsOrdreService,
+    UpdateSousActionsOrdreRouter,
     FicheActionLinkRepository,
     FicheActionLinkService,
     FicheActionEtapeService,

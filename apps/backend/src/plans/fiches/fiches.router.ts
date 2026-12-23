@@ -16,6 +16,7 @@ import { ListPlanSecteursCountsRouter } from './fiche-secteurs/list-plan-secteur
 import { UpsertFicheSecteursRouter } from './fiche-secteurs/upsert-fiche-secteurs.router';
 import { ListFichesRouter } from './list-fiches/list-fiches.router';
 import { UpdateFicheRouter } from './update-fiche/update-fiche.router';
+import { UpdateSousActionsOrdreRouter } from './update-sous-actions-ordre/update-sous-actions-ordre.router';
 
 @Injectable()
 export class FichesRouter {
@@ -24,6 +25,7 @@ export class FichesRouter {
     private readonly listFichesRouter: ListFichesRouter,
     private readonly ficheAnnexesRouter: FicheAnnexesRouter,
     private readonly updateFicheRouter: UpdateFicheRouter,
+    private readonly updateSousActionsOrdreRouter: UpdateSousActionsOrdreRouter,
     private readonly createFicheRouter: CreateFicheRouter,
     private readonly addAnnexeRouter: AddAnnexeRouter,
     private readonly deleteFicheRouter: DeleteFicheRouter,
@@ -45,6 +47,7 @@ export class FichesRouter {
     this.createFicheRouter.router,
     this.addAnnexeRouter.router,
     this.updateFicheRouter.router,
+    this.updateSousActionsOrdreRouter.router,
     this.deleteFicheRouter.router,
     this.duplicateFicheRouter.router,
 

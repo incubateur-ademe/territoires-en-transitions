@@ -1,6 +1,7 @@
+import { ComponentPropsWithRef } from 'react';
 import { cn } from '../../utils/cn';
 
-type Props = React.HTMLAttributes<HTMLTableRowElement>;
+type Props = ComponentPropsWithRef<'tr'>;
 
 export const TableRow = ({ className, ...props }: Props) => (
   <tr

@@ -7,6 +7,8 @@ export class SousActionsPom {
   readonly titleTextarea: Locator;
   readonly emptyStateHeading: Locator;
   readonly confirmDeleteButton: Locator;
+  readonly lignes: Locator;
+  readonly poignees: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -21,6 +23,10 @@ export class SousActionsPom {
     this.confirmDeleteButton = page
       .getByRole('dialog', { name: /Supprimer la sous-action/ })
       .getByRole('button', { name: 'Valider' });
+    this.lignes = page.locator('tbody').getByRole('row');
+    this.poignees = page.getByRole('button', {
+      name: 'Déplacer la sous-action',
+    });
   }
 
   /**
@@ -53,15 +59,35 @@ export class SousActionsPom {
   }
 
   /**
-   * Cible la cellule titre (première colonne) d'une sous-action via le texte
-   * actuellement affiché.
+   * Cible la cellule titre d'une sous-action via le texte actuellement affiché.
    */
   titleCell(currentTitle: string): Locator {
     return this.page
       .getByRole('row')
       .filter({ hasText: currentTitle })
       .getByRole('cell')
+      .filter({ hasText: currentTitle })
       .first();
+  }
+
+  poignee(titre: string): Locator {
+    return this.page
+      .getByRole('row')
+      .filter({ hasText: titre })
+      .getByRole('button', { name: 'Déplacer la sous-action' });
+  }
+
+  async glisser(titre: string, titreCible: string) {
+    await this.poignee(titre).hover();
+    await this.page.mouse.down();
+    const cible = await this.poignee(titreCible).boundingBox();
+    if (!cible) throw new Error(`Sous-action introuvable : ${titreCible}`);
+    await this.page.mouse.move(
+      cible.x + cible.width / 2,
+      cible.y + cible.height / 2,
+      { steps: 10 }
+    );
+    await this.page.mouse.up();
   }
 
   async editTitle(currentTitle: string, newTitle: string) {
