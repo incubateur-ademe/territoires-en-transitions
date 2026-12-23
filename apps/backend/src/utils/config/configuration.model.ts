@@ -326,6 +326,18 @@ export const backendConfigurationSchema = z
       .string()
       .optional()
       .describe('Clé du jeton API Crisp (lecture des conversations)'),
+    CRISP_DELETE_API_IDENTIFIER: z
+      .string()
+      .optional()
+      .describe(
+        "Identifiant du jeton API Crisp (scopes website:people:profiles, website:people:conversations, website:conversation:sessions) pour supprimer les données d'un compte effacé"
+      ),
+    CRISP_DELETE_API_KEY: z
+      .string()
+      .optional()
+      .describe(
+        'Clé du jeton API Crisp de suppression ; sans elle, la purge Crisp répond CRISP_NOT_CONFIGURED'
+      ),
     GITHUB_API_TOKEN: z
       .string()
       .optional()

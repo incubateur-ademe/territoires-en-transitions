@@ -53,6 +53,8 @@ import { DeleteUserRouter } from './users/delete-user/delete-user.router';
 import { DeleteUserService } from './users/delete-user/delete-user.service';
 import { DeletePosthogPersonsService } from './users/delete-user-tools/delete-posthog-persons.service';
 import { PosthogPersonsRepository } from './users/delete-user-tools/posthog-persons.repository';
+import { CrispPeopleRepository } from './users/delete-user-tools/crisp-people.repository';
+import { DeleteCrispPeopleService } from './users/delete-user-tools/delete-crisp-people.service';
 import { ListCollectivitesWithoutOtherAdminRepository } from './users/list-collectivites-without-other-admin/list-collectivites-without-other-admin.repository';
 import { ListCollectivitesWithoutOtherAdminRouter } from './users/list-collectivites-without-other-admin/list-collectivites-without-other-admin.router';
 import { ListCollectivitesWithoutOtherAdminService } from './users/list-collectivites-without-other-admin/list-collectivites-without-other-admin.service';
@@ -124,6 +126,8 @@ import { TransactionModule } from '@tet/backend/utils/transaction/transaction.mo
     DeleteUserRouter,
     PosthogPersonsRepository,
     DeletePosthogPersonsService,
+    CrispPeopleRepository,
+    DeleteCrispPeopleService,
 
     ListCollectivitesWithoutOtherAdminRepository,
     ListCollectivitesWithoutOtherAdminService,
