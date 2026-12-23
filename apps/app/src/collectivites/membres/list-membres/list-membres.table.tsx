@@ -30,7 +30,9 @@ export function ListmembresTable() {
 
   const { hasCollectivitePermission, user } = useCurrentCollectivite();
 
-  const canMutateTags = hasCollectivitePermission('collectivites.tags.mutate');
+  const canMutateTags = hasCollectivitePermission(
+    'collectivites.tags.manage_personnes'
+  );
   const canMutateMembres = hasCollectivitePermission(
     'collectivites.membres.mutate'
   );
@@ -47,10 +49,14 @@ export function ListmembresTable() {
         <Table>
           <TableHead>
             <TableRow>
-              <TableHeaderCell>{appLabels.membreNomEtAdresseMail}</TableHeaderCell>
+              <TableHeaderCell>
+                {appLabels.membreNomEtAdresseMail}
+              </TableHeaderCell>
               <TableHeaderCell>{appLabels.membreRole}</TableHeaderCell>
               <TableHeaderCell>{appLabels.membreIntitulePoste}</TableHeaderCell>
-              <TableHeaderCell>{appLabels.membreChampIntervention}</TableHeaderCell>
+              <TableHeaderCell>
+                {appLabels.membreChampIntervention}
+              </TableHeaderCell>
               <TableHeaderCell className="w-[12%]">
                 {appLabels.membreAcces}
               </TableHeaderCell>

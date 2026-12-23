@@ -390,9 +390,12 @@ const Option = ({
           )}
         </div>
       </button>
-      {isUserCreated && (createProps?.onDelete || createProps?.onUpdate) && (
-        <OptionMenu option={option} {...createProps} />
-      )}
+      {isUserCreated &&
+        (createProps?.onDelete ||
+          createProps?.onUpdate ||
+          createProps?.renderOptionModal) && (
+          <OptionMenu option={option} {...createProps} />
+        )}
     </div>
   );
 };

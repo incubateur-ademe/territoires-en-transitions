@@ -5,6 +5,10 @@ import { TrpcService } from '@tet/backend/utils/trpc/trpc.service';
 import { PermissionOperationEnum, ResourceType } from '@tet/domain/users';
 import { z } from 'zod';
 import { convertToUserErrorConfig } from './convert-to-user.errors';
+import {
+  listRattachementsInput,
+  mutateRattachementsInput,
+} from './rattachements.input';
 import { PermissionService } from '../../../users/authorizations/permission.service';
 
 @Injectable()
@@ -20,21 +24,44 @@ export class PersonneTagRouter {
   );
 
   router = this.trpc.router({
+    listAnciensMembres: this.trpc.authedProcedure
+      .input(listRattachementsInput.pick({ collectiviteId: true }))
+      .query(async ({ ctx, input }) =>
+        this.getResultDataOrThrowError(
+          await this.service.listAnciensMembres(input.collectiviteId, {
+            user: ctx.user,
+          })
+        )
+      ),
+
+    listRattachements: this.trpc.authedProcedure
+      .input(listRattachementsInput)
+      .query(async ({ ctx, input }) =>
+        this.getResultDataOrThrowError(
+          await this.service.listRattachements(input, { user: ctx.user })
+        )
+      ),
+
+    mutateRattachements: this.trpc.authedProcedure
+      .input(mutateRattachementsInput)
+      .mutation(async ({ ctx, input }) =>
+        this.getResultDataOrThrowError(
+          await this.service.mutateRattachements(input, { user: ctx.user })
+        )
+      ),
+
     convertToUser: this.trpc.authedProcedure
       .input(
         z.object({
-          userId: z.string(),
-          tagIds: z.number().array(),
-          collectiviteId: z.number(),
+          userId: z.uuid(),
+          tagIds: z.array(z.number().int().positive()).min(1),
+          collectiviteId: z.number().int().positive(),
         })
       )
       .mutation(async ({ ctx, input }) => {
-        const result = await this.service.convertTagsToUser(
-          input.userId,
-          input.tagIds,
-          input.collectiviteId,
-          ctx.user
-        );
+        const result = await this.service.convertTagsToUser(input, {
+          user: ctx.user,
+        });
         return this.getResultDataOrThrowError(result);
       }),
 

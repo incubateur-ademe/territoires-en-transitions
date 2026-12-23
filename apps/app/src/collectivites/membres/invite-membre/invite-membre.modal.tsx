@@ -23,13 +23,17 @@ const InviteMembreModal = ({ openState, tagIds }: InvitationModalProps) => {
             <InviteMembreForm
               defaultTagIds={tagIds}
               onCancel={close}
-              onSubmit={async ({ email, niveau, tagIds }, event) => {
+              onSubmit={async (
+                { email, niveau, tagIds, rattachementKeys },
+                event
+              ) => {
                 const form = event?.target;
                 try {
                   await createInvitation({
                     email: email.toLowerCase(),
                     role: niveau,
                     tagIds,
+                    rattachementKeys,
                   });
                 } catch {
                   // useInviteMembre affiche déjà le motif du refus.

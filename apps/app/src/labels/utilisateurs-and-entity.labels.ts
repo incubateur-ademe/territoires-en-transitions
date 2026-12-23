@@ -103,10 +103,75 @@ export const utilisateursAndEntityLabels = {
   renvoyerInvitation: "Renvoyer l'invitation",
   invitationDescription:
     'Cette personne ne pourra pas rejoindre les membres de votre collectivité.',
-  associerCompteTag: 'Associer ce compte utilisateur à un tag',
+  associerCompteTag: 'Remplacer des tags par ce compte',
   associerCompteTagDescription:
-    'Associer cette personne à un ou plusieurs tags afin de lui associer des actions, des indicateurs et des mesures.',
-  associerCompteTagChamp: 'Associer cette personne à un ou plusieurs tags',
+    "Le compte remplacera les tags sélectionnés partout. Ces tags seront ensuite supprimés définitivement. Sélectionnez plusieurs tags uniquement s'ils désignent la même personne.",
+  associerCompteTagChamp: 'Tags à remplacer par ce compte',
+  champAssocierTagsPilotes:
+    'Tags à remplacer par le compte de la personne invitée (facultatif)',
+  champAssocierTagsPilotesInfo:
+    'Quand la personne rejoint la collectivité, son compte remplace les tags sélectionnés sur les éléments modifiables. Les tags sans rattachement restant sont supprimés définitivement. Ne regroupez que les variantes de son nom.',
+  personnesPilotesGestion: 'Gestion des personnes pilotes',
+  personnesPilotesAide:
+    "Seuls les éléments attribués à un compte apparaissent dans le suivi personnel. Un tag est un nom saisi à la main. Pour qu'un service ou un organisme reste pilote après un départ, gardez son tag sans l'associer à un compte.",
+  personnesPilotesSource: 'Tags ou compte à gérer',
+  personnesPilotesSourceAide:
+    "Choisissez un compte ou sélectionnez les variantes du nom d'une même personne.",
+  personnesPilotesTags: 'Tags sans compte',
+  personnesPilotesComptes: 'Comptes membres',
+  personnesPilotesAnciensMembres: 'Anciens membres avec des rattachements',
+  personnesPilotesCible: 'Remplacer par',
+  personnesPilotesNom: 'Nom du tag',
+  personnesPilotesCreer: 'Créer un tag',
+  personnesPilotesRenommer: 'Renommer le tag',
+  personnesPilotesDoublons:
+    'Des noms proches existent déjà. Vérifiez la liste avant de créer un tag.',
+  personnesPilotesSuggestions: 'Noms proches déjà utilisés',
+  personnesPilotesSuggestion: (nom: string, compte: boolean) =>
+    `${nom} (${compte ? 'compte' : 'tag'})`,
+  personnesPilotesInvitation:
+    'Ce tag est réservé à une invitation en attente. Vous pouvez consulter ses rattachements.',
+  personnesPilotesErreur:
+    'Impossible de charger les rattachements. Réessayez avant de confirmer.',
+  personnesPilotesErreurListe:
+    'Impossible de charger la liste des personnes pilotes.',
+  personnesPilotesApercuModifie:
+    'Les rattachements ont changé. Fermez cette fenêtre et vérifiez la liste avant de confirmer.',
+  personnesPilotesActualiserApercu: 'Voir la nouvelle liste',
+  personnesPilotesIndisponibles: (noms: string) =>
+    `Ces tags ont été supprimés ou réservés à une autre invitation. Retirez-les pour continuer (${noms}).`,
+  personnesPilotesRetirerIndisponibles: 'Retirer les tags indisponibles',
+  personnesPilotesAucun: 'Aucun rattachement',
+  personnesPilotesSelection: plural({
+    one: 'rattachement sélectionné',
+    other: 'rattachements sélectionnés',
+  }),
+  personnesPilotesTout: 'Tout sélectionner',
+  personnesPilotesListe: 'Voir les éléments concernés',
+  personnesPilotesFiches: plural({
+    one: 'fiche action',
+    other: 'fiches action',
+  }),
+  personnesPilotesFichesSupprimees: plural({
+    one: 'fiche supprimée',
+    other: 'fiches supprimées',
+  }),
+  personnesPilotesMesures: plural({ one: 'mesure', other: 'mesures' }),
+  personnesPilotesDemarches: plural({ one: 'démarche', other: 'démarches' }),
+  personnesPilotesReattribuer: 'Réattribuer la sélection',
+  personnesPilotesTransfert:
+    'Seuls les rattachements cochés seront transférés. Les tags et les accès des membres seront conservés.',
+  personnesPilotesFusionner: 'Fusionner les tags',
+  personnesPilotesFusion:
+    'Le tag choisi remplacera les tags sélectionnés sur tous leurs rattachements. Les tags remplacés seront supprimés définitivement.',
+  personnesPilotesSupprimer: 'Supprimer le tag',
+  personnesPilotesSuppression:
+    'Le tag et tous ses rattachements seront supprimés définitivement. Les éléments eux-mêmes seront conservés.',
+  personnesPilotesConfirmation: (source: string, target: string) =>
+    `Remplacer "${source}" par "${target}"`,
+  personnesPilotesModification: 'Rattachements mis à jour',
+  personnesPilotesEchec:
+    'Aucune modification enregistrée. Vérifiez les droits et les rattachements avant de réessayer.',
 
   // Page de consentement OAuth (connecteurs MCP : Claude.ai, Claude Desktop…)
   oauthConsentTitre: "Autoriser l'accès à Territoires en Transitions",

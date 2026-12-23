@@ -21,6 +21,12 @@ import { SelectBaseButton } from './select.base-button';
 export type CreateOption = {
   userCreatedOptions: OptionValue[];
   onCreate?: (inputValue: string) => void;
+  suggestionHint?: string;
+  renderOptionModal?: (
+    action: 'update' | 'delete',
+    option: Option,
+    openState: OpenState
+  ) => React.ReactNode;
   onDelete?: (id: OptionValue) => void;
   /** Permet la customisation de la modale delete */
   deleteModal?: { title?: string; message?: string };
@@ -234,6 +240,16 @@ export const SelectBase = (props: SelectProps) => {
       containerMaxWidth={custom?.triggerButton?.containerMaxWidth}
       render={({ close }) => (
         <div data-test={dataTest && `${dataTest}-options`}>
+          {createProps?.suggestionHint &&
+            inputValue.trim() &&
+            filteredOptions.length > 0 && (
+              <p
+                role="status"
+                className="m-0 px-3 py-2 text-sm text-primary-9 bg-primary-0"
+              >
+                {createProps.suggestionHint}
+              </p>
+            )}
           {/** Bouton de création d'une option */}
           {createProps?.onCreate &&
             inputValue.trim().length > 0 &&

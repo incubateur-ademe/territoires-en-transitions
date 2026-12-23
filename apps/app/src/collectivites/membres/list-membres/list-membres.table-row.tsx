@@ -1,6 +1,7 @@
 'use client';
 
 import { membreFonctionToLabel, referentielToName } from '@/app/app/labels';
+import { appLabels } from '@/app/labels/catalog';
 import { Membre } from '@/app/collectivites/membres/list-membres/use-list-membres';
 import { TUpdateMembre } from '@/app/collectivites/membres/use-update-membre';
 import DeleteButton from '@/app/ui/buttons/DeleteButton';
@@ -142,8 +143,10 @@ const ListMembresTableRow = ({
           <TableCell>
             <div className="flex gap-2 justify-start items-center">
               {canMutateTags && (
-                <Tooltip label="Associer ce compte à un tag">
+                <Tooltip label={appLabels.associerCompteTag}>
                   <Button
+                    aria-label={appLabels.associerCompteTag}
+                    data-test="personnes.associer"
                     size="xs"
                     variant="grey"
                     icon="user-add-line"

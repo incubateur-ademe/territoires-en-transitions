@@ -1,8 +1,14 @@
 import { INestApplication } from '@nestjs/common';
-import { addTestCollectiviteAndUser } from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
+import {
+  addTestCollectivite,
+  addTestCollectiviteAndUser,
+} from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
 import { personneTagTable } from '@tet/backend/collectivites/tags/personnes/personne-tag.table';
+import { demarchePiloteTable } from '@tet/backend/demarches/shared/models/demarche-pilote.table';
+import { demarcheTable } from '@tet/backend/demarches/shared/models/demarche.table';
 import { pickFreeRegionCode } from '@tet/backend/demarches/pcaet/demarches-pcaet.test-fixture';
 import { ficheActionPiloteTable } from '@tet/backend/plans/fiches/shared/models/fiche-action-pilote.table';
+import { ficheActionTable } from '@tet/backend/plans/fiches/shared/models/fiche-action.table';
 import {
   getAuthUserFromUserCredentials,
   getTestApp,
@@ -17,7 +23,11 @@ import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { EmailService } from '@tet/backend/utils/email/email.service';
 import { TrpcRouter } from '@tet/backend/utils/trpc/trpc.router';
 import { Collectivite, collectiviteTypeEnum } from '@tet/domain/collectivites';
-import { CollectiviteRole } from '@tet/domain/users';
+import {
+  DemarchePcaetStatusEnum,
+  DemarcheTypeEnum,
+} from '@tet/domain/demarches';
+import { CollectiviteRole, permissionsByRole } from '@tet/domain/users';
 import { and, eq } from 'drizzle-orm';
 import { onTestFinished, vi } from 'vitest';
 import { utilisateurCollectiviteAccessTable } from '../../../users/authorizations/utilisateur-collectivite-access.table';
@@ -155,7 +165,22 @@ describe('Test les invitations', () => {
       { ficheId: fiche2.id, tagId: testTag.id, createdBy: adminUser.id },
     ]);
 
-    // Vérifie que l'utilisateur n'est pas vérifié
+    const input = {
+      collectiviteId: collectivite.id,
+      email: invitedUser.email,
+      role: CollectiviteRole.EDITION,
+      tagIds: [testTag.id],
+    };
+    const { invitations } = adminCaller.collectivites.membres;
+    const firstKey = `fichePilote:${fiche1.id}`;
+    await expect(
+      invitations.create({ ...input, rattachementKeys: [firstKey] })
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'RATTACHEMENTS_CHANGED',
+    });
+
+    // L'aperçu incomplet ne doit ni vérifier le compte ni lui donner accès.
     const [verifAvant] = await databaseService.db
       .select()
       .from(utilisateurVerifieTable)
@@ -177,13 +202,10 @@ describe('Test les invitations', () => {
     expect(avantInvitation.length).toBe(0);
 
     // Invite l'utilisateur
-    const invitation =
-      await adminCaller.collectivites.membres.invitations.create({
-        collectiviteId: collectivite.id,
-        email: invitedUser.email,
-        role: CollectiviteRole.EDITION,
-        tagIds: [testTag.id],
-      });
+    const invitation = await invitations.create({
+      ...input,
+      rattachementKeys: [firstKey, `fichePilote:${fiche2.id}`],
+    });
     expect(invitation).toBeNull();
 
     // Vérifie que l'utilisateur est vérifié après avoir été invité
@@ -212,6 +234,58 @@ describe('Test les invitations', () => {
       .from(ficheActionPiloteTable)
       .where(eq(ficheActionPiloteTable.userId, invitedUser.id));
     expect(pilotes.length).toBe(2);
+    await expect(
+      invitations.create({ ...input, email: 'autre@test.fr' })
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', message: 'TAG_NOT_FOUND' });
+  });
+
+  test('une clé sans droit sur les démarches fermées ne peut pas réserver leur pilote par invitation', async () => {
+    const { db } = databaseService;
+    const collectiviteId = collectivite.id;
+    const [tag] = await db
+      .insert(personneTagTable)
+      .values({ nom: 'Pilote du PCAET', collectiviteId })
+      .returning();
+    const [demarche] = await db
+      .insert(demarcheTable)
+      .values({
+        collectiviteId,
+        titre: 'PCAET instruit',
+        type: DemarcheTypeEnum.PCAET,
+        status: DemarchePcaetStatusEnum.INSTRUIT,
+      })
+      .returning();
+    onTestFinished(async () => {
+      await db.delete(demarcheTable).where(eq(demarcheTable.id, demarche.id));
+      await db.delete(personneTagTable).where(eq(personneTagTable.id, tag.id));
+    });
+    await db.insert(demarchePiloteTable).values({
+      demarcheId: demarche.id,
+      tagId: tag.id,
+      createdBy: adminUserId,
+    });
+    const caller = router.createCaller({
+      user: {
+        ...adminUser,
+        jwtPayload: {
+          ...adminUser.jwtPayload,
+          client_id: 'invitations',
+          permissions: permissionsByRole[CollectiviteRole.ADMIN].filter(
+            (permission) =>
+              permission !== 'demarches.pcaet.mutate_pilotes_any_status'
+          ),
+        },
+      },
+    });
+    await expect(
+      caller.collectivites.membres.invitations.create({
+        collectiviteId,
+        email: 'pilote-pcaet@test.fr',
+        role: CollectiviteRole.LECTURE,
+        tagIds: [tag.id],
+        rattachementKeys: [`demarche:${demarche.id}`],
+      })
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 
   test(`Invite un nouvel utilisateur`, async () => {
@@ -321,6 +395,21 @@ describe('Test les invitations', () => {
       tagNom: testTag.nom,
     });
 
+    // Une ancienne fiche partagée conserve le tag mais sort du périmètre de la collectivité.
+    const other = await addTestCollectivite(databaseService);
+    const [hidden] = await databaseService.db
+      .insert(ficheActionTable)
+      .values({
+        collectiviteId: other.collectivite.id,
+        titre: 'Partage retiré',
+      })
+      .returning();
+    await databaseService.db.insert(ficheActionPiloteTable).values({
+      ficheId: hidden.id,
+      tagId: testTag.id,
+      createdBy: adminUser.id,
+    });
+
     // Consume l'invitation
     await caller.collectivites.membres.invitations.consume({
       invitationId: invitationAdded.acceptanceToken,
@@ -349,7 +438,27 @@ describe('Test les invitations', () => {
       .from(ficheActionPiloteTable)
       .where(eq(ficheActionPiloteTable.userId, adminUserId));
 
-    expect(pilotes.length).toBeGreaterThanOrEqual(2);
+    expect(pilotes.map((p) => p.ficheId)).toEqual(
+      expect.arrayContaining([fiche1.id, fiche2.id])
+    );
+    expect(pilotes.map((p) => p.ficheId)).not.toContain(hidden.id);
+    expect(
+      await databaseService.db
+        .select()
+        .from(ficheActionPiloteTable)
+        .where(eq(ficheActionPiloteTable.tagId, testTag.id))
+    ).toMatchObject([{ ficheId: hidden.id }]);
+    await expect(
+      caller.collectivites.tags.personnes.mutateRattachements({
+        operation: 'delete',
+        collectiviteId: collectivite.id,
+        source: { tagIds: [testTag.id] },
+        keys: [],
+      })
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'RATTACHEMENTS_INACCESSIBLES',
+    });
   });
 
   test(`Refuse de consommer une invitation inexistante`, async () => {

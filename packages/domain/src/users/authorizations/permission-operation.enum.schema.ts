@@ -20,6 +20,7 @@ export const PermissionOperations = [
   // Tags
   'collectivites.tags.read',
   'collectivites.tags.mutate',
+  'collectivites.tags.manage_personnes',
   // Documents
   'collectivites.documents.read',
   'collectivites.documents.read_confidentiel',

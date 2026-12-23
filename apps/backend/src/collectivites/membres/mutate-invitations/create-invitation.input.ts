@@ -14,7 +14,8 @@ export const createInvitationInputSchema = z.object({
     .toLowerCase()
     .pipe(z.email({ pattern: z.regexes.unicodeEmail })),
   role: collectiviteRoleSchema,
-  tagIds: z.number().array().optional(),
+  tagIds: z.int().positive().array().optional(),
+  rattachementKeys: z.string().array().optional(),
 });
 
 export type CreateInvitationInput = z.infer<typeof createInvitationInputSchema>;

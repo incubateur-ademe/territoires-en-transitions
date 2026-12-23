@@ -6,12 +6,18 @@ import {
 } from '@nestjs/common';
 import { ListMembresService } from '@tet/backend/collectivites/membres/list-membres/list-membres.service';
 import { PersonneTagService } from '@tet/backend/collectivites/tags/personnes/personne-tag.service';
+import { lockPersonneTags } from '@tet/backend/collectivites/tags/personnes/rattachements.repository';
 import { personneTagTable } from '@tet/backend/collectivites/tags/personnes/personne-tag.table';
 import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
 import { dcpTable } from '@tet/backend/users/models/dcp.table';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
-import { failure, Result, success } from '@tet/backend/utils/result.type';
+import {
+  failure,
+  getDataOrThrow,
+  Result,
+  success,
+} from '@tet/backend/utils/result.type';
 import { collectiviteRoleEnumValues } from '@tet/domain/users';
 import { getErrorMessage } from '@tet/domain/utils';
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -91,56 +97,26 @@ export class InvitationService {
             )
           );
         }
-        await this.databaseService.db.transaction(async (trx) => {
-          // Ajoute ou met à jour l'utilisateur dans la collectivité
-          await trx
-            .insert(utilisateurCollectiviteAccessTable)
-            .values({
-              userId: invitedUser.id,
-              collectiviteId: invitation.collectiviteId,
-              isActive: true,
-              role: invitation.role,
-              invitationId: null,
-            })
-            .onConflictDoUpdate({
-              target: [
-                utilisateurCollectiviteAccessTable.userId,
-                utilisateurCollectiviteAccessTable.collectiviteId,
-              ],
-              set: {
-                isActive: true,
-                role: invitation.role,
-                modifiedAt: new Date().toISOString(),
-              },
-            });
+      }
 
-          await this.roleUpdateService.setIsVerified(invitedUser.id, true, trx);
-
-          // Relie les tags donnés
-          if (invitation.tagIds && invitation.tagIds.length > 0) {
-            const convertTagsResult =
-              await this.personneTagService.convertTagsToUser(
-                invitedUser.id,
-                invitation.tagIds,
-                invitation.collectiviteId,
-                user,
-                trx
-              );
-            if (!convertTagsResult.success) {
-              throw (
-                convertTagsResult.cause ??
-                new Error(convertTagsResult.error)
-              );
-            }
-          }
-        });
-        return success(null);
+      if (
+        invitation.tagIds?.length &&
+        !this.personneTagService.canInviteWithTags(user)
+      ) {
+        return failure(CreateInvitationErrorEnum.UNAUTHORIZED);
       }
 
       const invitationAdded = await this.databaseService.db.transaction(
         async (trx) => {
-          // Vérifie si les tags demandés ne sont pas déjà utilisés par d'autres invitations en attente
-          if (invitation.tagIds && invitation.tagIds.length > 0) {
+          const tagIds = invitation.tagIds ?? [];
+          const tagsToAdd = tagIds.length
+            ? await lockPersonneTags(trx, invitation.collectiviteId, tagIds)
+            : [];
+          if (tagsToAdd.length !== new Set(tagIds).size) {
+            return failure(CreateInvitationErrorEnum.TAG_NOT_FOUND);
+          }
+
+          if (tagsToAdd.length) {
             const existingInvitationTags = await trx
               .select({
                 tagId: invitationPersonneTagTable.tagId,
@@ -153,7 +129,7 @@ export class InvitationService {
               )
               .where(
                 and(
-                  inArray(invitationPersonneTagTable.tagId, invitation.tagIds),
+                  inArray(invitationPersonneTagTable.tagId, tagIds),
                   eq(invitationTable.collectiviteId, invitation.collectiviteId),
                   eq(invitationTable.pending, true),
                   eq(invitationTable.active, true)
@@ -171,6 +147,52 @@ export class InvitationService {
                 )
               );
             }
+          }
+
+          if (invitedUser) {
+            if (tagsToAdd.length) {
+              const converted =
+                await this.personneTagService.convertInvitedTags(
+                  {
+                    userId: invitedUser.id,
+                    tagIds,
+                    collectiviteId: invitation.collectiviteId,
+                    rattachementKeys: invitation.rattachementKeys ?? [],
+                  },
+                  { user, tx: trx }
+                );
+              if (!converted.success) return converted;
+            }
+
+            // Ajoute ou met à jour l'utilisateur dans la collectivité
+            await trx
+              .insert(utilisateurCollectiviteAccessTable)
+              .values({
+                userId: invitedUser.id,
+                collectiviteId: invitation.collectiviteId,
+                isActive: true,
+                role: invitation.role,
+                invitationId: null,
+              })
+              .onConflictDoUpdate({
+                target: [
+                  utilisateurCollectiviteAccessTable.userId,
+                  utilisateurCollectiviteAccessTable.collectiviteId,
+                ],
+                set: {
+                  isActive: true,
+                  role: invitation.role,
+                  modifiedAt: new Date().toISOString(),
+                },
+              });
+
+            await this.roleUpdateService.setIsVerified(
+              invitedUser.id,
+              true,
+              trx
+            );
+
+            return success(null);
           }
 
           // Si l'utilisateur n'existe pas, on crée l'invitation
@@ -192,12 +214,7 @@ export class InvitationService {
           );
 
           // On associe les tags à l'invitation s'ils existent
-          if (invitation.tagIds && invitation.tagIds.length > 0) {
-            const tagsToAdd = await trx
-              .select()
-              .from(personneTagTable)
-              .where(inArray(personneTagTable.id, invitation.tagIds));
-
+          if (tagsToAdd.length) {
             await trx.insert(invitationPersonneTagTable).values(
               tagsToAdd.map((tag) => ({
                 tagId: tag.id,
@@ -307,7 +324,7 @@ export class InvitationService {
 
     try {
       await this.databaseService.db.transaction((trx) =>
-        this.applyInvitation(invitation, user.id, trx)
+        this.applyInvitation(invitation, { user, tx: trx })
       );
     } catch (error) {
       this.logger.error(error);
@@ -328,13 +345,44 @@ export class InvitationService {
       typeof invitationTable.$inferSelect,
       'id' | 'collectiviteId' | 'role'
     >,
-    userId: string,
-    trx: Transaction
+    { user, tx: trx }: { user: AuthenticatedUser; tx: Transaction }
   ): Promise<void> {
+    const userId = user.id;
     await trx
       .update(invitationTable)
       .set({ acceptedAt: new Date().toISOString() })
       .where(eq(invitationTable.id, invitation.id));
+
+    // Comme pour un transfert direct, on verrouille les tags par id avant le compte.
+    // Le nom et la collectivité protègent aussi contre la réutilisation d'un id.
+    const tags = await trx
+      .select({ id: personneTagTable.id })
+      .from(invitationPersonneTagTable)
+      .innerJoin(
+        personneTagTable,
+        and(
+          eq(personneTagTable.id, invitationPersonneTagTable.tagId),
+          eq(personneTagTable.nom, invitationPersonneTagTable.tagNom),
+          eq(personneTagTable.collectiviteId, invitation.collectiviteId)
+        )
+      )
+      .where(eq(invitationPersonneTagTable.invitationId, invitation.id))
+      .orderBy(personneTagTable.id)
+      .for('update', { of: personneTagTable });
+    if (tags.length) {
+      getDataOrThrow(
+        await this.personneTagService.convertInvitedTags(
+          {
+            collectiviteId: invitation.collectiviteId,
+            tagIds: tags.map((tag) => tag.id),
+            userId,
+            // Une invitation différée réserve les tags jusqu'à l'acceptation.
+            rattachementKeys: null,
+          },
+          { user, tx: trx }
+        )
+      );
+    }
 
     await this.roleUpdateService.setIsVerified(userId, true, trx);
 
@@ -364,36 +412,6 @@ export class InvitationService {
           ),
         },
       });
-
-    // Associe l'utilisateur aux tags de l'invitation et supprime les tags
-    const invitationTags = await trx
-      .select()
-      .from(invitationPersonneTagTable)
-      .where(eq(invitationPersonneTagTable.invitationId, invitation.id));
-
-    for (const invitationTag of invitationTags) {
-      // Id, nom et collectivité : le tag a pu être supprimé depuis
-      // l'invitation et son id réattribué à un autre.
-      const [tag] = await trx
-        .select()
-        .from(personneTagTable)
-        .where(
-          and(
-            eq(personneTagTable.id, invitationTag.tagId),
-            eq(personneTagTable.nom, invitationTag.tagNom),
-            eq(personneTagTable.collectiviteId, invitation.collectiviteId)
-          )
-        )
-        .limit(1);
-      if (tag) {
-        await this.personneTagService.changeTagAndDelete(
-          trx,
-          tag.id,
-          userId,
-          userId
-        );
-      }
-    }
   }
 
   /**

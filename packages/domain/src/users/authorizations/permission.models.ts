@@ -44,6 +44,7 @@ const collectiviteEditionPermissions: readonly PermissionOperation[] = [
   'collectivites.priorisation.read',
   'collectivites.membres.mutate_conseillers_referents',
   'collectivites.tags.mutate',
+  'collectivites.tags.manage_personnes',
   'collectivites.documents.mutate',
   'referentiels.mutate',
   'referentiels.labellisations.request',

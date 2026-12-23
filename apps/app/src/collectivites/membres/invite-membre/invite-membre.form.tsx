@@ -2,16 +2,11 @@ import { appLabels } from '@/app/labels/catalog';
 import { listUserCollectiviteRoles } from '@/app/users/authorizations/list-user-collectivite-roles';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { collectiviteRoleSchema } from '@tet/domain/users';
-import {
-  Field,
-  Input,
-  ModalFooterOKCancel,
-  Select,
-  SelectMultiple,
-} from '@tet/ui';
-import { Controller, SubmitHandler, useForm } from 'react-hook-form';
+import { Field, Input, ModalFooterOKCancel, Select } from '@tet/ui';
+import { Controller, SubmitHandler, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
-import { Tag, useListPersonneTags } from '../../tags/use-list-personne-tags';
+import { useTagsToReplace } from '../../tags/personnes/data/use-rattachements';
+import { TagsToReplace } from '../../tags/personnes/rattachements.list';
 
 // validation du formulaire
 const validationSchema = z.object({
@@ -25,7 +20,7 @@ type FormData = z.infer<typeof validationSchema>;
 
 export type Props = {
   /** Fonction appelée à l'envoi du formulaire */
-  onSubmit: SubmitHandler<FormData>;
+  onSubmit: SubmitHandler<FormData & { rattachementKeys?: string[] }>;
   /** Fonction appelée à l'annulation du formulaire */
   onCancel: () => void;
   /** Valeurs par défaut des tags */
@@ -43,18 +38,23 @@ export const InviteMembreForm = (props: Props) => {
     handleSubmit,
     register,
   } = useForm<FormData>({
-    reValidateMode: 'onChange',
+    mode: 'onChange',
+    defaultValues: { tagIds: defaultTagIds },
     resolver: zodResolver(validationSchema),
   });
 
-  const { data: tags = [], isLoading: isLoadingTags } = useListPersonneTags();
-
-  const filteredTags = tags.filter((tag) => !tag.email);
+  const tagIds = useWatch({ control, name: 'tagIds' }) ?? [];
+  const selection = useTagsToReplace(tagIds);
+  const canSubmit = !tagIds.length || !!selection.keys;
 
   return (
     <form
       className="flex flex-col gap-6"
-      onSubmit={handleSubmit(onSubmit)}
+      onSubmit={handleSubmit(
+        (values, event) =>
+          canSubmit &&
+          onSubmit({ ...values, rattachementKeys: selection.keys }, event)
+      )}
       data-test="SendInvite"
     >
       <div className="grid gap-6 lg:grid-cols-9">
@@ -91,17 +91,12 @@ export const InviteMembreForm = (props: Props) => {
       >
         <Controller
           name="tagIds"
-          defaultValue={defaultTagIds}
           control={control}
-          render={({ field: { value, onChange } }) => (
-            <SelectMultiple
-              options={(filteredTags ?? []).map((t: Tag) => ({
-                value: t.tagId,
-                label: t.tagNom,
-              }))}
-              values={value}
-              onChange={({ values }) => onChange(values)}
-              isLoading={isLoadingTags}
+          render={({ field: { onChange } }) => (
+            <TagsToReplace
+              dataTest="personnes.invitation-tags"
+              selection={selection}
+              onChange={onChange}
             />
           )}
         />
@@ -111,7 +106,7 @@ export const InviteMembreForm = (props: Props) => {
         btnOKProps={{
           'data-test': 'ok',
           type: 'submit',
-          disabled: !isValid || isLoading || isSubmitting,
+          disabled: !isValid || isLoading || isSubmitting || !canSubmit,
         }}
         btnCancelProps={{ onClick: onCancel }}
       />

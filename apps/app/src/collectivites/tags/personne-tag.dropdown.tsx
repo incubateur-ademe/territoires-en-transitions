@@ -1,6 +1,8 @@
 import { useCreateTag } from '@/app/collectivites/tags/use-create-tag';
-import { useDeleteTag } from '@/app/collectivites/tags/use-delete-tag';
-import { useUpdateTag } from '@/app/collectivites/tags/use-update-tag';
+import {
+  DeletePersonneTagModal,
+  EditPersonneTagModal,
+} from './personnes/personne-tag.modal';
 import { appLabels } from '@/app/labels/catalog';
 import { useQueryClient } from '@tanstack/react-query';
 import { RouterOutput, useTRPC } from '@tet/api';
@@ -56,6 +58,9 @@ const PersonneTagDropdown = ({
   const isEditionEnabled =
     !disableEdition && hasCollectivitePermission('collectivites.tags.mutate');
 
+  const canManage = hasCollectivitePermission(
+    'collectivites.tags.manage_personnes'
+  );
   const {
     data: personneListe,
     isLoading,
@@ -75,20 +80,6 @@ const PersonneTagDropdown = ({
       ) ?? [],
     [personneListe]
   );
-
-  const { mutate: updateTag } = useUpdateTag({
-    tagType: TagEnum.Personne,
-    onSuccess: () => {
-      refetch();
-    },
-  });
-
-  const { mutate: deleteTag } = useDeleteTag({
-    tagType: TagEnum.Personne,
-    onSuccess: () => {
-      refetch();
-    },
-  });
 
   const { mutateAsync: createTag } = useCreateTag({
     tagType: TagEnum.Personne,
@@ -156,38 +147,43 @@ const PersonneTagDropdown = ({
       createProps={
         isEditionEnabled
           ? {
-              userCreatedOptions:
-                (personneListe as Tag[])
-                  ?.filter(
-                    (p) => p.tagId && p.collectiviteId === collectiviteId
-                  )
-                  .map((p) => p.tagId.toString()) ?? [],
-              onUpdate: (tagId, tagName) => {
-                updateTag({
-                  id: parseInt(tagId as string),
-                  nom: tagName,
-                });
-              },
-              onDelete: (tagId) => {
-                onChange({
-                  personnes: getSelectedPersonnes(
-                    values?.filter((v) => v !== tagId)
-                  ),
-                  selectedPersonne: getSelectedPersonnes(
-                    values?.filter((v) => v === tagId)
-                  )[0],
-                });
-                deleteTag(parseInt(tagId as string));
-              },
+              suggestionHint: appLabels.personnesPilotesDoublons,
+              userCreatedOptions: !canManage
+                ? []
+                : (personneListe as Tag[])
+                    ?.filter(
+                      (p) => p.tagId && p.collectiviteId === collectiviteId
+                    )
+                    .map((p) => p.tagId.toString()) ?? [],
               onCreate: handleTagCreate,
-              updateModal: {
-                title: 'Éditer le tag',
-                fieldTitle: 'Nom de la personne',
-              },
-              deleteModal: {
-                title: 'Supprimer le tag',
-                message:
-                  'En confirmant la suppression, cela supprimera également l’association de cette personne aux actions, indicateurs et mesures des référentiels.',
+              renderOptionModal: (action, option, openState) => {
+                const tag = { id: Number(option.value), nom: option.label };
+                if (action === 'update')
+                  return (
+                    <EditPersonneTagModal tag={tag} openState={openState} />
+                  );
+                return (
+                  <DeletePersonneTagModal
+                    tag={tag}
+                    openState={openState}
+                    onDeleted={() => {
+                      const [selectedPersonne] = getSelectedPersonnes([
+                        option.value,
+                      ]);
+                      if (
+                        selectedPersonne &&
+                        values?.includes(String(option.value))
+                      ) {
+                        onChange({
+                          personnes: getSelectedPersonnes(
+                            values.filter((value) => value !== option.value)
+                          ),
+                          selectedPersonne,
+                        });
+                      }
+                    }}
+                  />
+                );
               },
             }
           : undefined

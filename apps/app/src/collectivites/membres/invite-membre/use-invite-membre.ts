@@ -1,8 +1,10 @@
+import { appLabels } from '@/app/labels/catalog';
 import { useToastContext } from '@/app/utils/toast/toast-context';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTRPC } from '@tet/api';
 import { useCurrentCollectivite } from '@tet/api/collectivites';
 import { useSendInvitation } from './use-send-invitation';
+import { useRefreshPersonnes } from '../../tags/personnes/data/use-rattachements';
 
 export const useInviteMembre = () => {
   const queryClient = useQueryClient();
@@ -10,6 +12,7 @@ export const useInviteMembre = () => {
   const { collectiviteId } = useCurrentCollectivite();
 
   const { mutate: sendInvitation } = useSendInvitation();
+  const refreshPersonnes = useRefreshPersonnes();
 
   const { setToast } = useToastContext();
 
@@ -45,22 +48,33 @@ export const useInviteMembre = () => {
             }),
         });
 
-        queryClient.invalidateQueries({
-          queryKey: trpc.collectivites.tags.personnes.list.queryKey({
-            collectiviteId,
-          }),
-        });
+        if (variables.tagIds?.length) {
+          await refreshPersonnes();
+        } else if (!data) {
+          queryClient.invalidateQueries({
+            queryKey:
+              trpc.collectivites.tags.personnes.listAnciensMembres.queryKey({
+                collectiviteId,
+              }),
+          });
+          await queryClient.invalidateQueries({
+            queryKey: trpc.collectivites.personnes.list.pathKey(),
+          });
+        }
       },
-      onError: async (error) => {
-        // on peut recevoir un message déjà formaté
-        // TODO: utiliser le pattern Result<> dans le service pour distinguer de
-        // manière explicite le cas où l'utilisateur est déjà rattaché à la
-        // collectivité
+      onError: async (error, variables) => {
+        const key = error.data?.errorKey;
         setToast(
           'error',
-          error.message ||
+          (key && appLabels.erreursApi[key]) ||
+            error.message ||
             "L'utilisateur n'a pas pu être ajouté à la collectivité"
         );
+        if (variables.tagIds?.length) {
+          await queryClient.invalidateQueries({
+            queryKey: trpc.collectivites.tags.personnes.pathKey(),
+          });
+        }
       },
       meta: {
         disableToast: true,
