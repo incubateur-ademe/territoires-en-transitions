@@ -1,15 +1,9 @@
 'use client';
 
-import { makeSignInUrl } from '@/app/app/paths';
 import { appLabels } from '@/app/labels/catalog';
-import { sanitizeNextPath } from '@/app/users/authentications/sanitize-next-path';
 import { EmptyCard, PictoPadlock } from '@tet/ui';
-
-function redirectToSignIn() {
-  const { pathname, search, hash } = window.location;
-  const next = sanitizeNextPath(pathname + search + hash);
-  window.location.replace(makeSignInUrl(next));
-}
+import { redirectToSignIn } from './authentication-required';
+import { useAuthenticationRequiredPage } from './authentication-required.provider';
 
 export function AuthenticationRequiredPage({
   title,
@@ -18,6 +12,8 @@ export function AuthenticationRequiredPage({
   title: string;
   dataTest: string;
 }) {
+  useAuthenticationRequiredPage();
+
   return (
     <EmptyCard
       picto={PictoPadlock}

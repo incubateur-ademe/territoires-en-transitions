@@ -4,7 +4,7 @@ import { uiLabels } from '@tet/ui/labels/catalog';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { Modal } from './Modal';
+import { Modal, ModalStackProvider } from './Modal';
 
 /**
  * Le trigger doit être un élément hôte : `Modal` clone `children` et y injecte
@@ -196,6 +196,32 @@ describe('Modal — scrollableContent', () => {
 });
 
 describe('Modal — zIndex', () => {
+  it("garde la notification dans la modale au premier plan même si l'accueil s'ouvre après", async () => {
+    const dialogs = (welcome: boolean, confirm: boolean) => (
+      <ModalStackProvider notice={<button>Se reconnecter</button>}>
+        <Modal title="Saisie" openState={openState()} />
+        {welcome && (
+          <Modal title="Accueil" zIndex={998} openState={openState()} />
+        )}
+        {confirm && <Modal title="Confirmation" openState={openState()} />}
+      </ModalStackProvider>
+    );
+    const expectNoticeIn = (title: string) =>
+      waitFor(() => {
+        expect(screen.getByRole('dialog', { name: title })).toContainElement(
+          screen.getByRole('button', { name: 'Se reconnecter' })
+        );
+      });
+
+    const { rerender } = render(dialogs(false, false));
+    rerender(dialogs(true, false));
+    await expectNoticeIn('Saisie');
+    rerender(dialogs(true, true));
+    await expectNoticeIn('Confirmation');
+    rerender(dialogs(true, false));
+    await expectNoticeIn('Saisie');
+  });
+
   /**
    * L'overlay porte le z-index. Le prop est resté déclaré et documenté sans
    * jamais être appliqué : deux modales ouvertes ensemble n'avaient alors aucun
