@@ -15,7 +15,7 @@ export const UserProviderStoreClient = ({
 
   useEffect(() => {
     setUser(newUser);
-  }, [newUser, user, setUser]);
+  }, [newUser, setUser]);
 
-  return children;
+  return user?.id === newUser.id ? children : null;
 };
