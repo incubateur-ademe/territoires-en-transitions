@@ -418,6 +418,12 @@ export const backendConfigurationSchema = z
       .describe(
         'Clé API personnelle PostHog (lecture) pour les requêtes HogQL du serveur MCP'
       ),
+    POSTHOG_DELETE_PERSONS_API_KEY: z
+      .string()
+      .optional()
+      .describe(
+        "Clé API personnelle PostHog (scopes person:read et person:write) pour retrouver et supprimer les personnes d'un compte effacé ; sans elle, la purge PostHog répond POSTHOG_NOT_CONFIGURED"
+      ),
     POSTHOG_PROJECT_ID: z.coerce
       .number()
       .int()
