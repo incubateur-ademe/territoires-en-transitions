@@ -164,7 +164,7 @@ export class FicheExportPayloadService {
       filters: { parentsId: [fiche.id] },
       queryOptions: {
         limit: 'all',
-        sort: [{ field: 'created_at', direction: 'asc' }],
+        sort: [{ field: 'ordre', direction: 'asc' }],
       },
     });
     if (!result.success) {

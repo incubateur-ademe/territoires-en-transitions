@@ -746,6 +746,7 @@ export class PptBuilderService {
           withAxesAncestors: true,
         },
         queryOptions: {
+          sort: [{ field: 'ordre', direction: 'asc' }],
           limit: 'all',
         },
       });
@@ -1347,8 +1348,8 @@ export class PptBuilderService {
 
   /**
    * Regroupe les fiches d'un axe comme dans l'app : les actions par ordre
-   * alphabétique de titre, chacune avec ses sous-actions triées par date de
-   * création. Une sous-action dont l'action parente n'est pas dans la liste
+   * alphabétique de titre, chacune avec ses sous-actions dans l'ordre reçu.
+   * Une sous-action dont l'action parente n'est pas dans la liste
    * n'est pas reprise : elle n'est affichée que sous son action parente.
    */
   private groupFichesForReport(
@@ -1374,10 +1375,7 @@ export class PptBuilderService {
 
     return actions.map((action) => ({
       action,
-      sousActions: (sousActionsByParentId.get(action.id) ?? []).sort(
-        (a, b) =>
-          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-      ),
+      sousActions: sousActionsByParentId.get(action.id) ?? [],
     }));
   }
 

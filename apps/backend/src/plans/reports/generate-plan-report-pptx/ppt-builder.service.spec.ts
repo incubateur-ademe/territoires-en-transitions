@@ -249,12 +249,12 @@ describe('PptBuilderService', () => {
       ]);
     });
 
-    it('range les sous-actions sous leur action, par date de création (pas par titre)', () => {
+    it('range les sous-actions sous leur action, dans l’ordre reçu (pas par titre)', () => {
       expect(
         groupIds([
           fiche({ id: 1, titre: 'Action A' }),
           fiche({ id: 2, titre: 'Action B' }),
-          // ni dans l'ordre alphabétique, ni dans l'ordre d'insertion
+          // ni dans l'ordre alphabétique, ni par date de création
           fiche({
             id: 21,
             titre: 'Z sous-action',
@@ -270,7 +270,7 @@ describe('PptBuilderService', () => {
         ])
       ).toEqual([
         [1, []],
-        [2, [22, 21]],
+        [2, [21, 22]],
       ]);
     });
 

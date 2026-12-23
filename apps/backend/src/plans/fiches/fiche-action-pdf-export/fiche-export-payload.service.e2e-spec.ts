@@ -176,7 +176,7 @@ describe('buildFicheExportPayload - sous-actions', () => {
     return result.data.sousActions.map((sousAction) => sousAction.id);
   };
 
-  it('inclut les sous-actions lisibles, par ordre de création, sans les supprimées', async () => {
+  it("inclut les sous-actions lisibles, dans l'ordre affiché, sans les supprimées", async () => {
     const db = await getTestDatabase(app);
     const { collectivite, user: admin } = await addTestCollectiviteAndUser(db, {
       user: { role: CollectiviteRole.ADMIN },
@@ -201,6 +201,15 @@ describe('buildFicheExportPayload - sous-actions', () => {
     expect(await sousActionIdsExportees(ficheId, adminUser)).toEqual([
       premiereId,
       restreinteId,
+    ]);
+
+    await caller.plans.fiches.updateSousActionsOrdre({
+      ficheId,
+      sousActionIds: [restreinteId, premiereId],
+    });
+    expect(await sousActionIdsExportees(ficheId, adminUser)).toEqual([
+      restreinteId,
+      premiereId,
     ]);
 
     // Un visiteur non membre ne voit pas la sous-action restreinte.

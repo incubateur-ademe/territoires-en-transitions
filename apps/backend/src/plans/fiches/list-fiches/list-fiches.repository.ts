@@ -42,6 +42,7 @@ import {
 import { PgColumn } from 'drizzle-orm/pg-core';
 import { omit } from 'es-toolkit';
 import { ficheActionPiloteTable } from '../shared/models/fiche-action-pilote.table';
+import { sousActionOrdreTable } from '../shared/models/sous-action-ordre.table';
 import { checkCompletion } from './completion';
 import { FichesReadScope } from './fiches-restreintes.rules';
 import {
@@ -84,12 +85,19 @@ const toUserIdRequiredFailure = (): Result<never, CountPiloteFichesError> =>
     )
   );
 
-const sortColumn: Record<ListFichesSortValue, PgColumn> = {
+const sortColumn: Record<Exclude<ListFichesSortValue, 'ordre'>, PgColumn> = {
   modified_at: ficheActionTable.modifiedAt,
   created_at: ficheActionTable.createdAt,
   dateDebut: ficheActionTable.dateDebut,
   titre: ficheActionTable.titre,
 };
+
+const sousActionOrdre = sql`(
+  select ${sousActionOrdreTable.ordre}
+  from ${sousActionOrdreTable}
+  where ${sousActionOrdreTable.parentId} = ${ficheActionTable.parentId}
+    and ${sousActionOrdreTable.sousActionId} = ${ficheActionTable.id}
+)`;
 
 @Injectable()
 export class ListFichesRepository {
@@ -215,6 +223,16 @@ export class ListFichesRepository {
 
     if (queryOptions?.sort) {
       queryOptions.sort.forEach((sort) => {
+        if (sort.field === 'ordre') {
+          const inDirection = sort.direction === 'asc' ? asc : desc;
+          ficheIdsQuery.orderBy(
+            inDirection(sousActionOrdre),
+            inDirection(ficheActionTable.createdAt),
+            inDirection(ficheActionTable.id)
+          );
+          return;
+        }
+
         const column = sortColumn[sort.field];
 
         if (column === ficheActionTable.titre) {

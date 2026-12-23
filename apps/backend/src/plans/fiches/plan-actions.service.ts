@@ -60,7 +60,7 @@ type PlanContent = {
 
 // même ordre qu'à l'écran
 const SOUS_ACTIONS_QUERY_OPTIONS: QueryOptionsSchema = {
-  sort: [{ field: 'created_at', direction: 'asc' }],
+  sort: [{ field: 'ordre', direction: 'asc' }],
   limit: 'all',
 };
 
