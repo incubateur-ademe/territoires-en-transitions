@@ -1,5 +1,34 @@
 import { expect, test } from '@playwright/test';
+import { trpcUrl } from 'tests/shared/trpc.utils';
 import { hasActiveOidcProvider } from './login-user-with-oidc.helpers';
+
+test.describe('Authentification des appels tRPC', () => {
+  for (const path of ['users.users.get', 'users.apikeys.list']) {
+    test(`invite à se connecter pour ${path} sans session`, async ({
+      request,
+    }) => {
+      const response = await request.get(`${trpcUrl}/${path}`);
+      expect(response.status()).toBe(401);
+      expect((await response.json()).error.data).toMatchObject({
+        code: 'UNAUTHORIZED',
+        errorKey: 'AUTHENTICATION_REQUIRED',
+      });
+    });
+  }
+
+  test('ne propose pas de connexion sur une route réservée au rôle de service', async ({
+    request,
+  }) => {
+    const response = await request.get(`${trpcUrl}/users.users.listByEmails`, {
+      params: { input: JSON.stringify({ emails: [] }) },
+    });
+    expect(response.status()).toBe(401);
+    expect((await response.json()).error.data).not.toHaveProperty(
+      'errorKey',
+      'AUTHENTICATION_REQUIRED'
+    );
+  });
+});
 
 /**
  * Tests du comportement du middleware pour les redirections d'authentification.
