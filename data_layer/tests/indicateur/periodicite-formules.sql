@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(20);
+SELECT plan(21);
 
 SELECT has_function(
     'private',
@@ -60,6 +60,22 @@ SELECT results_eq(
     $$,
     $$ VALUES ('val(test-formule-source-annuelle) + opt_val(test-formule-source-annuelle, citepa)'::text) $$,
     'La formule acceptée est enregistrée sans transformation'
+);
+
+SELECT throws_ok(
+    $$
+        INSERT INTO public.indicateur_definition
+            (identifiant_referentiel, titre, unite, periodicite, valeur_calcule)
+        VALUES
+            ('test-formule-source-annuelle', 'Nouveau titre', 'kWh', 'annuelle', NULL),
+            ('Test-Formule-Source-Secondaire', 'Formule ajoutée', 'kWh', 'annuelle',
+             'val(test-formule-source-inconnue)')
+        ON CONFLICT (identifiant_referentiel) DO UPDATE
+        SET titre = excluded.titre, valeur_calcule = excluded.valeur_calcule
+    $$,
+    23503,
+    NULL,
+    'Un réimport refuse une première formule qui référence une source inconnue'
 );
 
 SELECT throws_ok(

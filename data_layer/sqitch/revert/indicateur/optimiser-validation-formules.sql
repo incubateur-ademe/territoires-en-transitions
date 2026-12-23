@@ -1,0 +1,39 @@
+-- Revert tet:indicateur/optimiser-validation-formules from pg
+
+BEGIN;
+
+CREATE OR REPLACE FUNCTION private.verifier_periodicite_dependances_formule_trigger()
+    RETURNS trigger
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog
+AS $$
+DECLARE
+    indicateur_id_a_verifier integer;
+    sources_a_verifier text[];
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        indicateur_id_a_verifier := NEW.id;
+        sources_a_verifier := ARRAY[lower(NEW.identifiant_referentiel)];
+    ELSIF TG_OP = 'DELETE' THEN
+        sources_a_verifier := ARRAY[lower(OLD.identifiant_referentiel)];
+    ELSE
+        indicateur_id_a_verifier := NEW.id;
+        sources_a_verifier := ARRAY[
+            lower(OLD.identifiant_referentiel),
+            lower(NEW.identifiant_referentiel)
+        ];
+    END IF;
+
+    sources_a_verifier := array_remove(sources_a_verifier, NULL);
+
+    PERFORM private.verifier_periodicite_dependances_formule(
+        indicateur_id_a_verifier,
+        sources_a_verifier
+    );
+
+    RETURN NULL;
+END;
+$$;
+
+COMMIT;
