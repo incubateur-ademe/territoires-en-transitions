@@ -51,27 +51,39 @@ test.describe("Clic sur le header d'une sous-action pour déplier/replier", () =
     await expect(expandButton).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('Le bouton documents ouvre le side panel sans déplier la sous-action', async ({
+  test('Le bouton documents affiche aussi les documents des tâches sans déplier la sous-action', async ({
     page,
+    collectivites,
     referentielScoresPom,
     referentiels: _,
   }) => {
+    const collectivite = collectivites.getCollectivite();
+    const trpc = collectivite.getUser().getTrpcClient();
+    await trpc.referentiels.actions.addPreuveComplementaire.mutate({
+      collectiviteId: collectivite.data.id,
+      actionId: 'cae_1.2.2.4.9',
+      lien: { titre: 'Plan de mobilité', url: 'https://example.com/plan' },
+    });
+
     await referentielScoresPom.goto('cae');
-    await referentielScoresPom.goToActionPage('1.1.1');
+    await referentielScoresPom.goToActionPage('1.2.2');
 
     const expandButton =
-      referentielScoresPom.getSousActionExpandLocator('1.1.1.1');
+      referentielScoresPom.getSousActionExpandLocator('1.2.2.4');
     await expect(expandButton).toHaveAttribute('aria-expanded', 'false');
 
-    // Cliquer sur le bouton documents
-    const sousAction = page.locator('[id="cae_1.1.1.1"]');
-    await sousAction.getByRole('button', { name: /document/i }).click();
+    const sousAction = page.getByTestId('SousAction-1.2.2.4');
+    await sousAction.getByRole('button', { name: '1 document' }).click();
 
-    // Le side panel documents doit s'ouvrir
     await expect(page).toHaveURL(/panel=documents/);
-
-    // La sous-action ne doit pas se déplier
+    await expect(referentielScoresPom.documentsPom.documentCard).toContainText(
+      'Plan de mobilité'
+    );
     await expect(expandButton).toHaveAttribute('aria-expanded', 'false');
+
+    // L'ajout reste directement rattaché à la sous-mesure déjà choisie.
+    await referentielScoresPom.documentsAddPreuveComplementaireButton.click();
+    await expect(referentielScoresPom.documentsPom.fileTab).toBeVisible();
   });
 
   test('Le bouton commentaires ouvre le side panel sans déplier la sous-action', async ({
