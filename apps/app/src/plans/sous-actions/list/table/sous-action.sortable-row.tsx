@@ -29,7 +29,7 @@ export const SousActionSortableRow = ({ sousActionId, children }: Props) => {
       type="button"
       aria-label={appLabels.sousActionDeplacer}
       title={appLabels.sousActionDeplacer}
-      className="flex cursor-grab touch-none text-grey-6 hover:text-primary-9 active:cursor-grabbing"
+      className="mx-auto flex cursor-grab touch-none text-grey-6 hover:text-primary-9 active:cursor-grabbing"
       data-test="plans.sous-actions.deplacer"
       {...attributes}
       {...listeners}
@@ -52,5 +52,5 @@ export const SousActionSortableRow = ({ sousActionId, children }: Props) => {
 };
 
 export const SousActionPoigneeCell = () => (
-  <TableCell className="px-2 align-top">{useContext(PoigneeContext)}</TableCell>
+  <TableCell className="px-2">{useContext(PoigneeContext)}</TableCell>
 );
