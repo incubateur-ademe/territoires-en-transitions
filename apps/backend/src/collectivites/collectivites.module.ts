@@ -40,6 +40,7 @@ import { MutateTagRouter } from '@tet/backend/collectivites/tags/mutate-tag/muta
 import { MutateTagService } from '@tet/backend/collectivites/tags/mutate-tag/mutate-tag.service';
 import { PersonneTagRouter } from '@tet/backend/collectivites/tags/personnes/personne-tag.router';
 import { PersonneTagService } from '@tet/backend/collectivites/tags/personnes/personne-tag.service';
+import { RattachementsRepository } from './tags/personnes/rattachements.repository';
 import { TransactionModule } from '@tet/backend/utils/transaction/transaction.module';
 import { TrackingModule } from '@tet/backend/utils/tracking/tracking.module';
 import { NotificationsModule } from '@tet/backend/utils/notifications/notifications.module';
@@ -145,6 +146,7 @@ import { SiteRouter } from './site/site.router';
     DocumentsRouter,
     DocumentService,
     PersonneTagService,
+    RattachementsRepository,
     PersonneTagRouter,
     MutateTagService,
     MutateTagRepository,

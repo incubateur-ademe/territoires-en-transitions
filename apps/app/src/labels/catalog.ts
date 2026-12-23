@@ -460,6 +460,15 @@ export const appLabels = {
    * serveur nomme la cause, l'app l'écrit.
    */
   erreursApi: {
+    INVITATION_PENDING:
+      'Ce tag est réservé à une invitation en attente. Annulez cette invitation ou attendez son acceptation.',
+    TAG_IN_USE:
+      'Ce tag est encore utilisé. Vérifiez ses rattachements dans la gestion des personnes pilotes avant de le supprimer.',
+    TAG_NOT_FOUND: "Le tag demandé n'existe plus dans cette collectivité.",
+    RATTACHEMENTS_CHANGED:
+      'Les rattachements ont changé. Vérifiez la nouvelle liste avant de confirmer.',
+    RATTACHEMENTS_INACCESSIBLES:
+      "Un tag est encore utilisé sur un élément auquel vous n'avez plus accès. Réattribuez les éléments visibles sans supprimer le tag, ou contactez le support.",
     REFERENTIEL_NOT_WRITABLE: referentielsLabels.erreurReferentielNonModifiable,
     DEMARCHE_PCAET_NOT_FOUND: 'La démarche demandée n’a pas été trouvée.',
     TRANSITION_NOT_ALLOWED:
@@ -607,10 +616,6 @@ export const appLabels = {
   champAjouterCommentaireObjectif: "Ajouter un commentaire sur l'objectif",
   champAdresseEmailInvitation: 'Adresse email de la personne à inviter *',
   champNiveauAccesCollectivite: "Niveau d'accès pour cette collectivité  * ",
-  champAssocierTagsPilotes:
-    "Associer l'utilisateur à un ou plusieurs tag(s) pilote(s)",
-  champAssocierTagsPilotesInfo:
-    "Si vous avez ajouté une personne pilote à une action, une mesure ou un indicateur alors qu'elle n'avait pas encore de compte dans l'application, son nom apparaîtra dans cette liste. En l'associant à l'invitation, tous les éléments qui lui sont attribués seront automatiquement transférés vers son nouveau profil.",
   champDateVisiteAnnuelle: 'Date de la visite annuelle (obligatoire)',
   champDateVisite: 'Date de la visite',
   rechercherNomDescription: 'Rechercher par nom ou description',

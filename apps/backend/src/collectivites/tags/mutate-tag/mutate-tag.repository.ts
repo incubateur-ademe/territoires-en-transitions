@@ -3,6 +3,11 @@ import { financeurTagTable } from '@tet/backend/collectivites/tags/financeur-tag
 import { libreTagTable } from '@tet/backend/collectivites/tags/libre-tag.table';
 import { partenaireTagTable } from '@tet/backend/collectivites/tags/partenaire-tag.table';
 import { personneTagTable } from '@tet/backend/collectivites/tags/personnes/personne-tag.table';
+import {
+  isUnused,
+  lockPersonneTags,
+  noPendingInvitation,
+} from '../personnes/rattachements.repository';
 import { serviceTagTable } from '@tet/backend/collectivites/tags/service-tag.table';
 import { structureTagTable } from '@tet/backend/collectivites/tags/structure-tag.table';
 import { SQL_CURRENT_TIMESTAMP } from '@tet/backend/utils/column.utils';
@@ -10,7 +15,7 @@ import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
 import { TagEnum, TagWithCollectiviteId } from '@tet/domain/collectivites';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { instanceGouvernanceTagTable } from '../instance-gouvernance-tag.table';
 import { MutateTagError, MutateTagErrorEnum } from './mutate-tag.errors';
 import {
@@ -81,39 +86,58 @@ export class MutateTagRepository {
     }
   }
 
+  private async withTagLock<T>(
+    input: DeleteTagInput,
+    tx: Transaction | undefined,
+    mutate: (db: DatabaseService['db'] | Transaction) => Promise<T[]>
+  ): Promise<Result<T, MutateTagError>> {
+    if (input.tagType !== TagEnum.Personne) {
+      const [tag] = await mutate(tx ?? this.databaseService.db);
+      return tag ? success(tag) : failure(MutateTagErrorEnum.TAG_NOT_FOUND);
+    }
+    const run = async (
+      transaction: Transaction
+    ): Promise<Result<T, MutateTagError>> => {
+      const [tag] = await lockPersonneTags(transaction, input.collectiviteId, [
+        input.id,
+      ]);
+      if (!tag) return failure(MutateTagErrorEnum.TAG_NOT_FOUND);
+      const [state] = await transaction
+        .select({
+          available: sql<boolean>`${noPendingInvitation(transaction)}`,
+        })
+        .from(personneTagTable)
+        .where(eq(personneTagTable.id, tag.id));
+      if (!state.available)
+        return failure(MutateTagErrorEnum.INVITATION_PENDING);
+      const [result] = await mutate(transaction);
+      return result ? success(result) : failure(MutateTagErrorEnum.TAG_IN_USE);
+    };
+    return tx ? run(tx) : this.databaseService.db.transaction(run);
+  }
+
   async updateTag(
     input: UpdateTagInput,
     tx?: Transaction
   ): Promise<Result<TagWithCollectiviteId, MutateTagError>> {
     try {
       const table = tagTypeTable[input.tagType];
-      const db = tx ?? this.databaseService.db;
-      const updateData: { nom?: string } = {};
-
-      if (input.nom !== undefined) {
-        updateData.nom = input.nom;
-      }
-
-      const [result] = await db
-        .update(table)
-        .set(updateData)
-        .where(
-          and(
-            eq(table.id, input.id),
-            eq(table.collectiviteId, input.collectiviteId)
+      return await this.withTagLock(input, tx, (db) =>
+        db
+          .update(table)
+          .set({ nom: input.nom })
+          .where(
+            and(
+              eq(table.id, input.id),
+              eq(table.collectiviteId, input.collectiviteId)
+            )
           )
-        )
-        .returning();
-
-      if (!result) {
-        return failure(MutateTagErrorEnum.TAG_NOT_FOUND);
-      }
-
-      return success({
-        id: result.id,
-        nom: result.nom,
-        collectiviteId: result.collectiviteId,
-      });
+          .returning({
+            id: table.id,
+            nom: table.nom,
+            collectiviteId: table.collectiviteId,
+          })
+      );
     } catch (error) {
       this.logger.error('Error updating tag', error);
       return failure(MutateTagErrorEnum.TAG_UPDATE_ERROR, error as Error);
@@ -126,24 +150,20 @@ export class MutateTagRepository {
   ): Promise<Result<void, MutateTagError>> {
     try {
       const table = tagTypeTable[input.tagType];
-      const db = tx ?? this.databaseService.db;
-
-      // Data scoping guardrail: mutate only within the input collectivite.
-      const result = await db
-        .delete(table)
-        .where(
-          and(
-            eq(table.id, input.id),
-            eq(table.collectiviteId, input.collectiviteId)
+      const result = await this.withTagLock(input, tx, (db) =>
+        db
+          .delete(table)
+          .where(
+            and(
+              eq(table.id, input.id),
+              input.tagType === TagEnum.Personne ? isUnused(db) : undefined,
+              eq(table.collectiviteId, input.collectiviteId)
+            )
           )
-        )
-        .returning({ id: table.id });
+          .returning({ id: table.id })
+      );
 
-      if (result.length === 0) {
-        return failure(MutateTagErrorEnum.TAG_NOT_FOUND);
-      }
-
-      return success(undefined);
+      return result.success ? success(undefined) : result;
     } catch (error) {
       this.logger.error('Error deleting tag', error);
       return failure(MutateTagErrorEnum.TAG_DELETE_ERROR, error as Error);

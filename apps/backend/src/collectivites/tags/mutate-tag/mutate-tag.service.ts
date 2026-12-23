@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PermissionService } from '@tet/backend/users/authorizations/permission.service';
 import { ServiceSecondArg } from '@tet/backend/utils/nest/service-second-arg.utils';
 import { failure, Result } from '@tet/backend/utils/result.type';
-import { TagWithCollectiviteId } from '@tet/domain/collectivites';
+import { TagEnum, TagWithCollectiviteId } from '@tet/domain/collectivites';
 import { PermissionOperationEnum, ResourceType } from '@tet/domain/users';
 import { MutateTagError, MutateTagErrorEnum } from './mutate-tag.errors';
 import {
@@ -27,7 +27,7 @@ export class MutateTagService {
   ): Promise<Result<TagWithCollectiviteId, MutateTagError>> {
     const unauthorized = await this.checkPermission(
       user,
-      input.collectiviteId,
+      input,
       'create',
       isUserTrusted
     );
@@ -50,7 +50,7 @@ export class MutateTagService {
   ): Promise<Result<TagWithCollectiviteId, MutateTagError>> {
     const unauthorized = await this.checkPermission(
       user,
-      input.collectiviteId,
+      input,
       'update',
       isUserTrusted
     );
@@ -67,7 +67,7 @@ export class MutateTagService {
   ): Promise<Result<void, MutateTagError>> {
     const unauthorized = await this.checkPermission(
       user,
-      input.collectiviteId,
+      input,
       'delete',
       isUserTrusted
     );
@@ -80,7 +80,10 @@ export class MutateTagService {
 
   private async checkPermission(
     user: ServiceSecondArg['user'],
-    collectiviteId: number,
+    {
+      collectiviteId,
+      tagType,
+    }: Pick<CreateTagInput, 'collectiviteId' | 'tagType'>,
     action: 'create' | 'update' | 'delete',
     isUserTrusted: boolean
   ): Promise<MutateTagError | undefined> {
@@ -88,7 +91,9 @@ export class MutateTagService {
 
     const permissionResult = await this.permissionService.isAllowed(
       user,
-      PermissionOperationEnum['COLLECTIVITES.TAGS.MUTATE'],
+      tagType === TagEnum.Personne && action !== 'create'
+        ? PermissionOperationEnum['COLLECTIVITES.TAGS.MANAGE_PERSONNES']
+        : PermissionOperationEnum['COLLECTIVITES.TAGS.MUTATE'],
       ResourceType.COLLECTIVITE,
       { collectiviteId }
     );

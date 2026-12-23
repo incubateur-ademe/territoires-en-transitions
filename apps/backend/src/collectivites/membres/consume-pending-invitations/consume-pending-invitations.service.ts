@@ -112,7 +112,10 @@ export class ConsumePendingInvitationsService {
         );
 
         for (const invitation of invitations) {
-          await this.invitationService.applyInvitation(invitation, userId, trx);
+          await this.invitationService.applyInvitation(invitation, {
+            user,
+            tx: trx,
+          });
           this.logger.log(
             `Invitation ${invitation.id} reprise par email pour le compte ${userId} (collectivité #${invitation.collectiviteId})`
           );

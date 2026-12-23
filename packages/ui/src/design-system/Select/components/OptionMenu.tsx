@@ -34,6 +34,7 @@ export const OptionMenu = ({
   onUpdate,
   updateModal,
   deleteModal,
+  renderOptionModal,
 }: Props) => {
   /** Gère l'état d'ouverture du menu */
   const [isOpen, setIsOpen] = useState(false);
@@ -56,8 +57,16 @@ export const OptionMenu = ({
   ]);
 
   /** Modales d'édition des labels */
-  const [isEditOpen, setIsEditOpen] = useState(false);
-  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [modal, setModal] = useState<'update' | 'delete'>();
+  const openState = {
+    isOpen: !!modal,
+    setIsOpen: (open: boolean) => {
+      if (!open) {
+        setModal(undefined);
+        setIsOpen(false);
+      }
+    },
+  };
 
   return (
     <>
@@ -86,26 +95,20 @@ export const OptionMenu = ({
                 evt.stopPropagation();
               }}
             >
-              {onUpdate && (
+              {(onUpdate || renderOptionModal) && (
                 // Edition de l'option
                 <>
                   <button
-                    onClick={() => setIsEditOpen(true)}
+                    onClick={() => setModal('update')}
                     className="flex items-center w-full py-2 pr-4 pl-3 text-xs text-grey-8 hover:bg-grey-2"
                     type="button"
                   >
                     <Icon icon="edit-line" size="xs" className="mr-2" />
                     {uiLabels.editer}
                   </button>
-                  {isEditOpen && (
+                  {modal === 'update' && onUpdate && !renderOptionModal && (
                     <UpdateOptionModal
-                      openState={{
-                        isOpen: isEditOpen,
-                        setIsOpen: (state) => {
-                          setIsEditOpen(state);
-                          if (state === false) setIsOpen(false);
-                        },
-                      }}
+                      openState={openState}
                       tagName={option.label}
                       title={updateModal?.title}
                       fieldTitle={updateModal?.fieldTitle}
@@ -115,26 +118,20 @@ export const OptionMenu = ({
                 </>
               )}
 
-              {onDelete && (
+              {(onDelete || renderOptionModal) && (
                 // Suppression de l'option
                 <>
                   <button
-                    onClick={() => setIsDeleteOpen(true)}
+                    onClick={() => setModal('delete')}
                     className="flex items-center w-full py-2 pr-4 pl-3 text-xs text-grey-8 hover:bg-grey-2"
                     type="button"
                   >
                     <Icon icon="delete-bin-6-line" size="xs" className="mr-2" />
                     {uiLabels.supprimer}
                   </button>
-                  {isDeleteOpen && (
+                  {modal === 'delete' && onDelete && !renderOptionModal && (
                     <DeleteOptionModal
-                      openState={{
-                        isOpen: isDeleteOpen,
-                        setIsOpen: (state) => {
-                          setIsDeleteOpen(state);
-                          if (state === false) setIsOpen(false);
-                        },
-                      }}
+                      openState={openState}
                       tagName={option.label}
                       title={deleteModal?.title}
                       message={deleteModal?.message}
@@ -143,6 +140,7 @@ export const OptionMenu = ({
                   )}
                 </>
               )}
+              {modal && renderOptionModal?.(modal, option, openState)}
             </div>
           </FloatingFocusManager>
         </FloatingPortal>

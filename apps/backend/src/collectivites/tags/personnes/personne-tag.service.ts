@@ -1,74 +1,67 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { ListMembresService } from '@tet/backend/collectivites/membres/list-membres/list-membres.service';
-import { ListPersonneTagsOutput } from '@tet/backend/collectivites/tags/personnes/list-personne-tags.output';
-import { personneTagTable } from '@tet/backend/collectivites/tags/personnes/personne-tag.table';
-import { demarchePiloteTable } from '@tet/backend/demarches/shared/models/demarche-pilote.table';
-import { indicateurPiloteTable } from '@tet/backend/indicateurs/shared/models/indicateur-pilote.table';
-import { ficheActionPiloteTable } from '@tet/backend/plans/fiches/shared/models/fiche-action-pilote.table';
-import { ficheActionReferentTable } from '@tet/backend/plans/fiches/shared/models/fiche-action-referent.table';
-import { planPiloteTable } from '@tet/backend/plans/fiches/shared/models/plan-pilote.table';
-import { planReferentTable } from '@tet/backend/plans/fiches/shared/models/plan-referent.table';
-import { actionPiloteTable } from '@tet/backend/referentiels/models/action-pilote.table';
+import { Injectable } from '@nestjs/common';
+import { CollectivitePreferencesRepository } from '@tet/backend/collectivites/collectivite-preferences/collectivite-preferences.repository';
 import { PermissionService } from '@tet/backend/users/authorizations/permission.service';
-import { AuthUser } from '@tet/backend/users/models/auth.models';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
+import { ServiceSecondArg } from '@tet/backend/utils/nest/service-second-arg.utils';
 import { failure, Result, success } from '@tet/backend/utils/result.type';
-import { PermissionOperationEnum, ResourceType } from '@tet/domain/users';
-import { getErrorMessage } from '@tet/domain/utils';
-import { AnyColumn, and, eq, getTableName, inArray, sql } from 'drizzle-orm';
-import { PgTable } from 'drizzle-orm/pg-core';
+import { TransactionManager } from '@tet/backend/utils/transaction/transaction-manager.service';
+import { defaultCollectivitePreferences } from '@tet/domain/collectivites';
+import { isDemarchePcaetAmontModifiable } from '@tet/domain/demarches';
 import {
-  ConvertToUserError,
-  ConvertToUserErrorEnum,
-} from './convert-to-user.errors';
+  isReferentielOperationAllowed,
+  PermissionOperation,
+  PermissionOperationEnum,
+  ResourceType,
+} from '@tet/domain/users';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { invitationTable } from '../../membres/invitation.table';
 import { invitationPersonneTagTable } from '../../membres/mutate-invitations/invitation-personne-tag.table';
+import { ConvertToUserError } from './convert-to-user.errors';
+import { ListPersonneTagsOutput } from './list-personne-tags.output';
+import { personneTagTable } from './personne-tag.table';
+import {
+  ListRattachementsInput,
+  MutateRattachementsInput,
+  Target,
+} from './rattachements.input';
+import {
+  Rattachement,
+  RattachementsRepository,
+} from './rattachements.repository';
 
-type PersonneTable = PgTable & { tagId: AnyColumn; userId: AnyColumn };
+type Conversion = Omit<
+  Extract<MutateRattachementsInput, { operation: 'merge' }>,
+  'keys'
+>;
 
-const transferredTable = <T extends PersonneTable>(
-  table: T,
-  targetColumns: (keyof T['$inferSelect'] & string)[]
-) => ({ table, targetColumns });
-
-type TransferredTable = { table: PersonneTable; targetColumns: string[] };
-
-/** Liste des tables ayant une référence vers personne_tag */
-export const transferredTables: TransferredTable[] = [
-  transferredTable(ficheActionPiloteTable, ['ficheId']),
-  transferredTable(ficheActionReferentTable, ['ficheId']),
-  transferredTable(indicateurPiloteTable, ['indicateurId', 'collectiviteId']),
-  transferredTable(actionPiloteTable, ['collectiviteId', 'actionId']),
-  transferredTable(demarchePiloteTable, ['demarcheId']),
-  transferredTable(planPiloteTable, ['planId']),
-  transferredTable(planReferentTable, ['planId']),
-];
+const writePermissions = {
+  fichePilote: 'plans.fiches.update',
+  ficheReferent: 'plans.fiches.update',
+  planPilote: 'plans.mutate',
+  planReferent: 'plans.mutate',
+  indicateur: 'indicateurs.indicateurs.update',
+  demarche: 'demarches.pcaet.mutate',
+  mesure: 'referentiels.mutate',
+} as const satisfies Record<Rattachement['type'], PermissionOperation>;
 
 @Injectable()
 export class PersonneTagService {
-  private readonly logger = new Logger(PersonneTagService.name);
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly permissionService: PermissionService,
-    private readonly listMembresService: ListMembresService
+    private readonly transactionManager: TransactionManager,
+    private readonly preferences: CollectivitePreferencesRepository,
+    private readonly repository: RattachementsRepository
   ) {}
 
-  /**
-   * Récupèrer les personne_tag demandés ainsi que leurs informations concernant les invitations
-   * @param collectiviteId
-   * @param tagIds
-   * @param user
-   */
   async listPersonneTags(
     collectiviteId: number,
     tagIds: number[]
   ): Promise<ListPersonneTagsOutput[]> {
-    // Crée les conditions
     const conditionCol = eq(personneTagTable.collectiviteId, collectiviteId);
     const conditionId = inArray(personneTagTable.id, tagIds);
 
-    // Crée et retourne la requête
     return this.databaseService.db
       .select({
         tagId: personneTagTable.id,
@@ -95,208 +88,261 @@ export class PersonneTagService {
         invitationTable,
         and(
           eq(invitationPersonneTagTable.invitationId, invitationTable.id),
-          eq(invitationTable.active, true)
+          eq(invitationTable.pending, true),
+          eq(invitationTable.active, true),
+          eq(invitationTable.collectiviteId, collectiviteId)
         )
       )
       .where(tagIds.length > 0 ? and(conditionCol, conditionId) : conditionCol)
       .groupBy(personneTagTable.id, personneTagTable.nom);
   }
 
-  /**
-   * Attribue des tags à un utilisateur
-   * @param userId
-   * @param tagIds
-   * @param collectiviteId
-   * @param token
-   * @param trx
-   */
-  async convertTagsToUser(
-    userId: string,
-    tagIds: number[],
-    collectiviteId: number,
-    token: AuthUser,
-    trx?: Transaction
+  async listAnciensMembres(collectiviteId: number, context: ServiceSecondArg) {
+    const allowed = await this.canManage(collectiviteId, context);
+    if (!allowed.success) return allowed;
+    return success(
+      await this.repository.listAnciensMembres(collectiviteId, context.tx)
+    );
+  }
+
+  private canManage(collectiviteId: number, { user, tx }: ServiceSecondArg) {
+    return this.permissionService.isAllowed(
+      user,
+      PermissionOperationEnum['COLLECTIVITES.TAGS.MANAGE_PERSONNES'],
+      ResourceType.COLLECTIVITE,
+      { collectiviteId },
+      tx
+    );
+  }
+
+  private async checkPersonnes(
+    { collectiviteId, source }: ListRattachementsInput,
+    target: Target | null,
+    { user, tx }: ServiceSecondArg
   ): Promise<Result<void, ConvertToUserError>> {
-    const execute = async (
-      tx: Transaction
-    ): Promise<Result<void, ConvertToUserError>> => {
-      const isMember = await this.listMembresService.isActiveMember({
-        userId,
-        collectiviteId,
-        tx,
-      });
+    const allowed = await this.canManage(collectiviteId, { user, tx });
+    if (!allowed.success) return failure('UNAUTHORIZED');
 
-      if (!isMember) {
-        return failure(
-          ConvertToUserErrorEnum.USER_NOT_MEMBER,
-          new Error(
-            `L'utilisateur ${userId} n'est pas rattaché à la collectivité ${collectiviteId}.`
-          )
-        );
-      }
-
-      const tagsToAdd = await tx
-        .select()
-        .from(personneTagTable)
-        .where(inArray(personneTagTable.id, tagIds));
-
-      for (const tag of tagsToAdd) {
-        if (tag.collectiviteId !== collectiviteId) {
-          return failure(
-            ConvertToUserErrorEnum.TAG_COLLECTIVITE_MISMATCH,
-            new Error(
-              `Le tag "${tag.nom}" (${tag.id}) appartient à la collectivité ${tag.collectiviteId} et non à la collectivité donnée ${collectiviteId}`
-            )
-          );
-        }
-
-        this.logger.log(
-          `Remplace le tag ${tag.nom} (${tag.id}) de la collectivité ${tag.collectiviteId} par l'utilisateur ${userId} :`
-        );
-        await this.changeTagAndDelete(tx, tag.id, userId, token.id ?? userId);
-      }
-
-      return success(undefined);
-    };
-
-    const isControlledFailure = (
-      error: unknown
-    ): error is Result<void, ConvertToUserError> => {
-      return (
-        typeof error === 'object' &&
-        error !== null &&
-        'success' in error &&
-        error.success === false
+    const tagIds = 'tagIds' in source ? [...new Set(source.tagIds)] : [];
+    const userIds = 'userId' in source ? [source.userId] : [];
+    if (target && 'tagId' in target) {
+      if (tagIds.includes(target.tagId)) return failure('SAME_PERSONNE');
+      tagIds.push(target.tagId);
+    }
+    if (target && 'userId' in target) {
+      if (userIds.includes(target.userId)) return failure('SAME_PERSONNE');
+      userIds.push(target.userId);
+    }
+    const found = await this.repository.findPersonnes(
+      collectiviteId,
+      tagIds,
+      userIds,
+      tx
+    );
+    if (found.tags.length !== tagIds.length)
+      return failure('TAG_COLLECTIVITE_MISMATCH');
+    if (tx && found.tags.some((tag) => !tag.available))
+      return failure('INVITATION_PENDING');
+    const missing = userIds.find(
+      (id) =>
+        !found.users.some(
+          (u) =>
+            u.id === id &&
+            (u.active || ('userId' in source && source.userId === id))
+        )
+    );
+    if (missing)
+      return failure(
+        'USER_NOT_MEMBER',
+        new Error(
+          `L'utilisateur ${missing} n'est pas rattaché à la collectivité ${collectiviteId}.`
+        )
       );
-    };
+    return success(undefined);
+  }
 
-    try {
-      const permissionResult = await this.permissionService.isAllowed(
-        token,
-        PermissionOperationEnum['COLLECTIVITES.TAGS.MUTATE'],
+  async listRattachements(
+    input: ListRattachementsInput,
+    context: ServiceSecondArg
+  ): Promise<Result<Rattachement[], ConvertToUserError>> {
+    const checked = await this.checkPersonnes(input, null, context);
+    if (!checked.success) return checked;
+    return success(await this.repository.list(input, context.tx));
+  }
+
+  async convertTagsToUser(
+    {
+      collectiviteId,
+      tagIds,
+      userId,
+    }: { collectiviteId: number; tagIds: number[]; userId: string },
+    context: ServiceSecondArg
+  ) {
+    return this.mutateRattachements(
+      {
+        operation: 'merge',
+        collectiviteId,
+        source: { tagIds },
+        target: { userId },
+      },
+      context
+    );
+  }
+
+  async mutateRattachements(
+    input: MutateRattachementsInput | Conversion,
+    { user, tx }: ServiceSecondArg
+  ): Promise<Result<void, ConvertToUserError>> {
+    return this.transactionManager.executeSingle<void, ConvertToUserError>(
+      async (transaction) => {
+        const { collectiviteId, source, operation } = input;
+        const target = operation === 'delete' ? null : input.target;
+        const checked = await this.checkPersonnes(input, target, {
+          user,
+          tx: transaction,
+        });
+        if (!checked.success) return checked;
+
+        const items = await this.repository.list(input, transaction);
+        const keys = 'keys' in input ? new Set(input.keys) : null;
+        const selected = keys
+          ? items.filter((item) => keys.has(item.key))
+          : items;
+        if (
+          (keys && selected.length !== keys.size) ||
+          (operation !== 'transfer' && selected.length !== items.length)
+        ) {
+          return failure('RATTACHEMENTS_CHANGED');
+        }
+        const writable = await this.canWrite(collectiviteId, selected, {
+          user,
+          tx: transaction,
+        });
+        if (!writable.success) return writable;
+
+        await this.repository.replace(
+          input,
+          selected,
+          target,
+          user.id,
+          transaction
+        );
+        if (operation !== 'transfer') {
+          const deleted = await this.repository.deleteUnused(
+            collectiviteId,
+            [...new Set(source.tagIds)],
+            transaction
+          );
+          if (!deleted) return failure('RATTACHEMENTS_INACCESSIBLES');
+        }
+        return success(undefined);
+      },
+      tx
+    );
+  }
+
+  private async canWrite(
+    collectiviteId: number,
+    items: Rattachement[],
+    { user, tx }: ServiceSecondArg
+  ): Promise<Result<void, ConvertToUserError>> {
+    // Les fiches sont détenues ou partagées ici. Le rôle d'édition couvre les deux,
+    // mais une clé peut limiter les opérations de son propriétaire.
+    for (const operation of new Set(
+      items.map((item) => writePermissions[item.type])
+    )) {
+      if (!this.permissionService.isApiKeyAllowed(user, operation).success) {
+        return failure('UNAUTHORIZED');
+      }
+    }
+    const referentiels = new Set(
+      items.flatMap((item) => (item.referentielId ? [item.referentielId] : []))
+    );
+    for (const referentielId of referentiels) {
+      const writable = await this.permissionService.isAllowed(
+        user,
+        PermissionOperationEnum['REFERENTIELS.MUTATE'],
+        ResourceType.REFERENTIEL,
+        { collectiviteId, referentielId },
+        tx
+      );
+      if (!writable.success) return writable;
+    }
+    if (
+      items.some(
+        (item) => item.status && !isDemarchePcaetAmontModifiable(item.status)
+      )
+    ) {
+      return this.permissionService.isAllowed(
+        user,
+        PermissionOperationEnum['DEMARCHES.PCAET.MUTATE_PILOTES_ANY_STATUS'],
         ResourceType.COLLECTIVITE,
         { collectiviteId },
-        trx
-      );
-      if (!permissionResult.success) {
-        return failure(
-          ConvertToUserErrorEnum.UNAUTHORIZED,
-          permissionResult.cause ?? new Error(permissionResult.error)
-        );
-      }
-
-      if (tagIds.length === 0) {
-        return success(undefined);
-      }
-
-      if (trx) {
-        return await execute(trx);
-      }
-
-      return await this.databaseService.db.transaction(async (newTrx) => {
-        const result = await execute(newTrx);
-        if (!result.success) {
-          throw result;
-        }
-        return result;
-      });
-    } catch (error) {
-      if (isControlledFailure(error)) {
-        return error;
-      }
-
-      this.logger.error(
-        `Erreur lors de la conversion de tags en utilisateur: ${getErrorMessage(
-          error
-        )}`
-      );
-      return failure(
-        ConvertToUserErrorEnum.DATABASE_ERROR,
-        error instanceof Error ? error : new Error(String(error))
+        tx
       );
     }
+    return success(undefined);
   }
 
-  /**
-   * Change le tagId par userId dans toutes les tables liées puis supprime le tag
-   * @trx
-   * @tagId
-   * @userId
-   * @authorId auteur des relations recréées qui n'en avaient pas (antérieures
-   * à l'ajout de created_by)
-   */
-  async changeTagAndDelete(
-    trx: Transaction,
-    tagId: number,
-    userId: string,
-    authorId: string
-  ) {
-    for (const transferred of transferredTables) {
-      await this.changeTagToUser(trx, tagId, userId, authorId, transferred);
-    }
-    // Supprime le tag
-    await trx.delete(personneTagTable).where(eq(personneTagTable.id, tagId));
+  canInviteWithTags(user: ServiceSecondArg['user']) {
+    // Les rattachements et le statut des démarches peuvent évoluer avant l'acceptation.
+    const required: PermissionOperation[] = [
+      'collectivites.tags.manage_personnes',
+      'demarches.pcaet.mutate_pilotes_any_status',
+      ...Object.values(writePermissions),
+    ];
+    return required.every(
+      (operation) =>
+        this.permissionService.isApiKeyAllowed(user, operation).success
+    );
   }
 
-  /**
-   * Change tagId par userId dans la table demandée
-   * @param trx
-   * @param tagId
-   * @param userId
-   * @param authorId
-   * @param transferred
-   * @private
-   */
-  private async changeTagToUser(
-    trx: Transaction,
-    tagId: number,
-    userId: string,
-    authorId: string,
-    { table, targetColumns }: TransferredTable
-  ) {
-    // Récupère les enregistrements de la table
-    const tags = await trx.select().from(table).where(eq(table.tagId, tagId));
-
-    if (tags.length > 0) {
-      const heldByUser = await trx
-        .select()
-        .from(table)
-        .where(eq(table.userId, userId));
-      const isHeldByUser = (tag: Record<string, unknown>) =>
-        heldByUser.some((held: Record<string, unknown>) =>
-          targetColumns.every((key) => held[key] === tag[key])
-        );
-
-      const tagsToTransfer = tags.filter((tag) => !isHeldByUser(tag));
-
-      // Transforme les enregistrements pour mettre userId au lieu de tagId
-      const pilotesToAdd = tagsToTransfer.map(({ id, ...tag }) => {
-        this.logger.log(
-          `- Tag ${
-            tag.tagId
-          } => Utilisateur ${userId} sur la table ${getTableName(
-            table
-          )} (${tag})`
-        );
-        return {
-          ...tag,
-          // Une relation antérieure à l'ajout de created_by n'a pas d'auteur :
-          // la recréer sans en poser un violerait la contrainte created_by.
-          ...('createdBy' in tag
-            ? { createdBy: tag.createdBy ?? authorId }
-            : {}),
-          tagId: null,
-          userId: userId,
-        };
-      });
-
-      // Ajoute les lignes transformées
-      if (pilotesToAdd.length > 0) {
-        await trx.insert(table).values(pilotesToAdd).onConflictDoNothing();
-      }
-
-      // Supprime les anciens enregistrements ayant les tags
-      await trx.delete(table).where(eq(table.tagId, tagId));
+  // L'invitation a déjà été autorisée par l'admin. Le nouveau membre peut être en lecture seule.
+  async convertInvitedTags(
+    {
+      collectiviteId,
+      tagIds,
+      userId,
+      rattachementKeys,
+    }: {
+      collectiviteId: number;
+      tagIds: number[];
+      userId: string;
+      rattachementKeys: string[] | null;
+    },
+    { user, tx }: ServiceSecondArg & { tx: Transaction }
+  ): Promise<Result<void, 'RATTACHEMENTS_CHANGED' | 'DATABASE_ERROR'>> {
+    const input = { collectiviteId, source: { tagIds } };
+    await this.repository.lockComptes([userId], tx);
+    const items = await this.repository.list(input, tx);
+    if (rattachementKeys !== null) {
+      const expected = new Set(rattachementKeys);
+      if (
+        items.length !== expected.size ||
+        items.some((item) => !expected.has(item.key))
+      )
+        return failure('RATTACHEMENTS_CHANGED');
     }
+    let writable = items;
+    if (items.some((item) => item.referentielId)) {
+      const prefs = await this.preferences.getPreferencesByCollectiviteId(
+        collectiviteId,
+        { tx }
+      );
+      if (!prefs.success) return failure('DATABASE_ERROR', prefs.cause);
+      writable = items.filter(
+        (item) =>
+          !item.referentielId ||
+          isReferentielOperationAllowed(
+            'referentiels.mutate',
+            item.referentielId,
+            (prefs.data ?? defaultCollectivitePreferences).referentiels
+          )
+      );
+    }
+    await this.repository.replace(input, writable, { userId }, user.id, tx);
+    // Une mesure en lecture seule ou une fiche qui n'est plus partagée garde son tag.
+    await this.repository.deleteUnused(collectiviteId, tagIds, tx);
+    return success(undefined);
   }
 }

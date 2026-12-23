@@ -1,17 +1,13 @@
 import { Membre } from '@/app/collectivites/membres/list-membres/use-list-membres';
 import { appLabels } from '@/app/labels/catalog';
-import {
-  Alert,
-  Button,
-  Field,
-  Modal,
-  OptionValue,
-  SelectMultiple,
-} from '@tet/ui';
+import { Alert, Field, Modal, ModalFooterOKCancel } from '@tet/ui';
 import { OpenState } from '@tet/ui/utils/types';
 import { useState } from 'react';
-import { useLinkMembreToPersonneTag } from '../use-link-membre-to-personne-tag';
-import { Tag, useListPersonneTags } from '../../tags/use-list-personne-tags';
+import {
+  useMutateRattachements,
+  useTagsToReplace,
+} from '../../tags/personnes/data/use-rattachements';
+import { TagsToReplace } from '../../tags/personnes/rattachements.list';
 
 type Props = {
   openState: OpenState;
@@ -24,63 +20,54 @@ const LinkMembreToPersonneTagModal = ({
   collectiviteId,
   user,
 }: Props) => {
-  const [selectedTags, setSelectedTags] = useState<OptionValue[] | undefined>();
-
-  const { data: tags, isLoading: isLoadingTags } = useListPersonneTags();
-
-  const sortedTags: Tag[] | undefined = tags?.sort((a: Tag, b: Tag) => {
-    const nameA = a.tagNom.toUpperCase();
-    const nameB = b.tagNom.toUpperCase();
-    if (nameA < nameB) return -1;
-    if (nameA > nameB) return 1;
-    return 0;
-  });
-
-  const filteredTags: Tag[] = (sortedTags ?? []).filter(
-    (tag: Tag) => !tag.email
-  );
-
-  const { mutate: linkTag } = useLinkMembreToPersonneTag();
-
-  const options = (filteredTags ?? []).map((t: Tag) => ({
-    value: t.tagId,
-    label: t.tagNom,
-  }));
+  const [tagIds, setTagIds] = useState<number[]>([]);
+  const selection = useTagsToReplace(tagIds);
+  const mutation = useMutateRattachements();
 
   return (
     <Modal
       openState={openState}
+      size="md"
       title={appLabels.associerCompteTag}
       subTitle={`${user.prenom} ${user.nom} ${user.email}`}
       render={() => (
         <>
-          <Alert description={appLabels.associerCompteTagDescription} />
+          <Alert
+            state="warning"
+            description={appLabels.associerCompteTagDescription}
+          />
           <Field title={appLabels.associerCompteTagChamp}>
-            <SelectMultiple
-              options={options}
-              values={selectedTags}
-              onChange={({ values }) => setSelectedTags(values)}
-              isLoading={isLoadingTags}
+            <TagsToReplace
+              dataTest="personnes.associer-tags"
+              selection={selection}
+              onChange={setTagIds}
             />
           </Field>
         </>
       )}
       renderFooter={({ close }) => (
-        <Button
-          disabled={!selectedTags || selectedTags.length === 0 || !user.userId}
-          onClick={() => {
-            if (selectedTags && selectedTags.length > 0 && user.userId)
-              linkTag({
-                userId: user.userId,
-                tagIds: selectedTags as number[],
-                collectiviteId,
-              });
-            close();
+        <ModalFooterOKCancel
+          btnCancelProps={{ onClick: close }}
+          btnOKProps={{
+            'data-test': 'personnes.confirmer-association',
+            children: appLabels.associerCompteTag,
+            loading: mutation.isPending,
+            disabled: !selection.keys || mutation.isPending,
+            onClick: () => {
+              if (selection.keys)
+                mutation.mutate(
+                  {
+                    collectiviteId,
+                    source: { tagIds },
+                    target: { userId: user.userId },
+                    operation: 'merge',
+                    keys: selection.keys,
+                  },
+                  { onSuccess: close }
+                );
+            },
           }}
-          className="ml-auto"
-        >
-          {appLabels.valider}
-        </Button>
+        />
       )}
     />
   );

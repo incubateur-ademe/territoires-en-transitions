@@ -15,6 +15,12 @@ export const useRemoveMembre = () => {
       onSuccess: () => {
         if (collectiviteId) {
           queryClient.invalidateQueries({
+            queryKey:
+              trpc.collectivites.tags.personnes.listAnciensMembres.queryKey({
+                collectiviteId,
+              }),
+          });
+          queryClient.invalidateQueries({
             queryKey: trpc.collectivites.membres.list.queryKey({
               collectiviteId,
             }),

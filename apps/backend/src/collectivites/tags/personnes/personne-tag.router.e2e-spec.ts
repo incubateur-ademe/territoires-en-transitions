@@ -1,12 +1,19 @@
 import { INestApplication } from '@nestjs/common';
-import { addTestCollectiviteAndUser } from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
-import { transferredTables } from '@tet/backend/collectivites/tags/personnes/personne-tag.service';
+import { REFERENTIEL_NOT_WRITABLE_MESSAGE } from '@tet/backend/collectivites/collectivite-referentiel-mode/referentiel-mode-guard.errors';
+import {
+  addTestCollectivite,
+  addTestCollectiviteAndUser,
+} from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
 import { personneTagTable } from '@tet/backend/collectivites/tags/personnes/personne-tag.table';
 import { demarchePiloteTable } from '@tet/backend/demarches/shared/models/demarche-pilote.table';
 import { demarcheTable } from '@tet/backend/demarches/shared/models/demarche.table';
+import { indicateurDefinitionTable } from '@tet/backend/indicateurs/indicateur/indicateur-definition.table';
+import { indicateurPiloteTable } from '@tet/backend/indicateurs/shared/models/indicateur-pilote.table';
+import { actionPiloteTable } from '@tet/backend/referentiels/models/action-pilote.table';
 import { ficheActionPiloteTable } from '@tet/backend/plans/fiches/shared/models/fiche-action-pilote.table';
 import { ficheActionReferentTable } from '@tet/backend/plans/fiches/shared/models/fiche-action-referent.table';
 import { createPlan } from '@tet/backend/plans/fiches/fiches.test-fixture';
+import { ficheActionSharingTable } from '@tet/backend/plans/fiches/share-fiches/fiche-action-sharing.table';
 import { ficheActionTable } from '@tet/backend/plans/fiches/shared/models/fiche-action.table';
 import { planPiloteTable } from '@tet/backend/plans/fiches/shared/models/plan-pilote.table';
 import { planReferentTable } from '@tet/backend/plans/fiches/shared/models/plan-referent.table';
@@ -23,9 +30,11 @@ import { TrpcRouter } from '@tet/backend/utils/trpc/trpc.router';
 import { Collectivite, TagEnum } from '@tet/domain/collectivites';
 import { DemarcheTypeEnum } from '@tet/domain/demarches';
 import { CollectiviteRole } from '@tet/domain/users';
-import { eq, getTableName, inArray, sql } from 'drizzle-orm';
-import { onTestFinished } from 'vitest';
+import { and, eq, getTableName, inArray, sql } from 'drizzle-orm';
+import { onTestFinished, vi } from 'vitest';
 import { invitationTable } from '../../membres/invitation.table';
+import { PersonneTagService } from './personne-tag.service';
+import { transferredTables } from './rattachements.repository';
 
 describe('Test PersonneTagService', () => {
   let app: INestApplication;
@@ -182,13 +191,26 @@ describe('Test PersonneTagService', () => {
     // Est-ce qu'il y a bien 2 tags ayant une invitation ?
     expect(result.filter((tag) => tag.email).length).toBe(2);
 
-    // Récupère les deux tags créés
-    const resultTwo = await caller.collectivites.tags.personnes.list({
-      collectiviteId: collectivite.id,
-      tagIds,
+    await expect(
+      caller.collectivites.tags.personnes.mutateRattachements({
+        operation: 'delete',
+        collectiviteId: collectivite.id,
+        source: { tagIds: [createdTag1.id] },
+        keys: [],
+      })
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+
+    await expect(
+      caller.collectivites.tags.update({
+        tagType: TagEnum.Personne,
+        collectiviteId: collectivite.id,
+        id: createdTag1.id,
+        nom: 'Autre nom',
+      })
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'INVITATION_PENDING',
     });
-    // Retourne 2 tags ?
-    expect(resultTwo.length).toBe(2);
 
     // Si on annule l'invitation, le tag ne doit plus avoir d'invitation associée
     await caller.collectivites.membres.invitations.deletePending({
@@ -217,7 +239,9 @@ describe('Test PersonneTagService', () => {
 
   test("convertToUser renvoie BAD_REQUEST quand l'utilisateur n'est pas membre", async () => {
     const caller = router.createCaller({ user: adminUser });
-    const outsider = await addTestUser(databaseService, { collectiviteId: null });
+    const outsider = await addTestUser(databaseService, {
+      collectiviteId: null,
+    });
     const tag = await caller.collectivites.tags.create({
       tagType: TagEnum.Personne,
       nom: 'Convert outsider tag',
@@ -247,9 +271,12 @@ describe('Test PersonneTagService', () => {
 
   test('convertToUser renvoie BAD_REQUEST si le tag appartient à une autre collectivité', async () => {
     const caller = router.createCaller({ user: adminUser });
-    const otherCollectivite = await addTestCollectiviteAndUser(databaseService, {
-      user: { role: CollectiviteRole.ADMIN },
-    });
+    const otherCollectivite = await addTestCollectiviteAndUser(
+      databaseService,
+      {
+        user: { role: CollectiviteRole.ADMIN },
+      }
+    );
     const otherCaller = router.createCaller({
       user: getAuthUserFromUserCredentials(otherCollectivite.user),
     });
@@ -272,8 +299,359 @@ describe('Test PersonneTagService', () => {
       })
     ).rejects.toMatchObject({
       code: 'BAD_REQUEST',
-      message: `Le tag "${otherTag.nom}" (${otherTag.id}) appartient à la collectivité ${otherCollectivite.collectivite.id} et non à la collectivité donnée ${collectivite.id}`,
+      message: 'Un tag est introuvable dans cette collectivité.',
     });
+    await expect(
+      caller.collectivites.tags.personnes.mutateRattachements({
+        operation: 'merge',
+        collectiviteId: collectivite.id,
+        source: { tagIds: [tag1Id] },
+        target: { tagId: otherTag.id },
+        keys: [],
+      })
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
+  test('un contributeur peut créer un tag mais pas gérer les rattachements de la collectivité', async () => {
+    const collectiviteId = collectivite.id;
+    const { user, cleanup } = await addTestUser(databaseService, {
+      collectiviteId,
+      role: CollectiviteRole.EDITION_FICHES_INDICATEURS,
+    });
+    const { tags } = router.createCaller({
+      user: getAuthUserFromUserCredentials(user),
+    }).collectivites;
+    const tag = await tags.create({
+      collectiviteId,
+      tagType: TagEnum.Personne,
+      nom: 'Tag du contributeur',
+    });
+    const source = { tagIds: [tag.id] };
+    onTestFinished(async () => {
+      await databaseService.db
+        .delete(personneTagTable)
+        .where(eq(personneTagTable.id, tag.id));
+      await cleanup();
+    });
+    await expect(
+      tags.personnes.convertToUser({
+        collectiviteId,
+        ...source,
+        userId: user.id,
+      })
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(
+      tags.personnes.listRattachements({ collectiviteId, source })
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(
+      tags.delete({ collectiviteId, tagType: TagEnum.Personne, id: tag.id })
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  test('une clé limitée aux tags ne peut pas transférer un rôle sur une fiche partagée', async () => {
+    const { db } = databaseService;
+    const other = await addTestCollectivite(databaseService);
+    const collectiviteId = collectivite.id;
+    const [fiche] = await db
+      .insert(ficheActionTable)
+      .values({
+        collectiviteId: other.collectivite.id,
+        titre: 'Fiche partagée',
+      })
+      .returning();
+    await db
+      .insert(ficheActionSharingTable)
+      .values({ ficheId: fiche.id, collectiviteId, createdBy: adminUserId });
+    await db
+      .insert(ficheActionReferentTable)
+      .values({ ficheId: fiche.id, tagId: tag1Id, createdBy: adminUserId });
+    const caller = router.createCaller({
+      user: {
+        ...adminUser,
+        jwtPayload: {
+          ...adminUser.jwtPayload,
+          client_id: 'tags',
+          permissions: ['collectivites.tags.manage_personnes'],
+        },
+      },
+    });
+    const transfer = {
+      collectiviteId,
+      source: { tagIds: [tag1Id] },
+      target: { userId: adminUserId },
+      operation: 'transfer' as const,
+      keys: [`ficheReferent:${fiche.id}`],
+    };
+    await expect(
+      caller.collectivites.tags.personnes.mutateRattachements(transfer)
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await router
+      .createCaller({ user: adminUser })
+      .collectivites.tags.personnes.mutateRattachements(transfer);
+  });
+
+  test("un référentiel en lecture seule bloque la conversion explicite mais pas l'invitation", async () => {
+    const { collectivite, user } = await addTestCollectiviteAndUser(
+      databaseService,
+      {
+        collectivite: {
+          preferences: {
+            referentiels: {
+              cae: { display: true, mode: 'readonly' },
+              eci: { display: true, mode: 'write' },
+              te: { display: true, mode: 'write' },
+            },
+          },
+        },
+        user: { role: CollectiviteRole.ADMIN },
+      }
+    );
+    const collectiviteId = collectivite.id;
+    const caller = router.createCaller({
+      user: getAuthUserFromUserCredentials(user),
+    });
+    const tag = await caller.collectivites.tags.create({
+      collectiviteId,
+      tagType: TagEnum.Personne,
+      nom: 'Service',
+    });
+    await databaseService.db
+      .insert(actionPiloteTable)
+      .values({ collectiviteId, actionId: 'cae_5.1.1.1.3', tagId: tag.id });
+    const tagIds = [tag.id];
+    await expect(
+      caller.collectivites.tags.personnes.convertToUser({
+        collectiviteId,
+        tagIds,
+        userId: user.id,
+      })
+    ).rejects.toThrow(REFERENTIEL_NOT_WRITABLE_MESSAGE);
+    const invite = await addTestUser(databaseService, { collectiviteId: null });
+    const invitation = await caller.collectivites.membres.invitations.create({
+      collectiviteId,
+      email: invite.user.email,
+      role: CollectiviteRole.LECTURE,
+      tagIds,
+      rattachementKeys: ['mesure:cae_5.1.1.1.3'],
+    });
+    expect(invitation).toBeNull();
+    expect(
+      await caller.collectivites.tags.personnes.listRattachements({
+        collectiviteId,
+        source: { tagIds },
+      })
+    ).toHaveLength(1);
+  });
+
+  test("le transfert après le départ d'un membre préserve la même mesure pilotée dans une autre collectivité", async () => {
+    const { db } = databaseService;
+    const collectiviteId = collectivite.id;
+    const other = await addTestCollectivite(databaseService);
+    const membre = await addTestUser(databaseService, { collectiviteId });
+    const actionId = 'cae_5.1.1.1.3';
+    const source = { userId: membre.user.id };
+    const target = { userId: adminUserId };
+    const {
+      membres,
+      tags: { personnes },
+    } = router.createCaller({ user: adminUser }).collectivites;
+    await db.insert(actionPiloteTable).values([
+      { collectiviteId, actionId, ...source },
+      { collectiviteId: other.collectivite.id, actionId, ...source },
+    ]);
+    onTestFinished(async () => {
+      await other.cleanup();
+      await db
+        .delete(actionPiloteTable)
+        .where(
+          and(
+            eq(actionPiloteTable.collectiviteId, collectiviteId),
+            eq(actionPiloteTable.actionId, actionId),
+            inArray(actionPiloteTable.userId, [source.userId, target.userId])
+          )
+        );
+      await membre.cleanup();
+    });
+
+    await membres.remove({ collectiviteId, ...source });
+    expect(
+      await personnes.listAnciensMembres({ collectiviteId })
+    ).toMatchObject([source]);
+    await personnes.mutateRattachements({
+      collectiviteId,
+      source,
+      target,
+      operation: 'transfer',
+      keys: [`mesure:${actionId}`],
+    });
+    expect(
+      await personnes.listRattachements({ collectiviteId, source })
+    ).toEqual([]);
+    expect(
+      await db
+        .select()
+        .from(actionPiloteTable)
+        .where(eq(actionPiloteTable.userId, source.userId))
+    ).toMatchObject([{ collectiviteId: other.collectivite.id, actionId }]);
+    expect(
+      await personnes.listRattachements({ collectiviteId, source: target })
+    ).toContainEqual(expect.objectContaining({ type: 'mesure', id: actionId }));
+    expect(await personnes.listAnciensMembres({ collectiviteId })).toEqual([]);
+    await expect(
+      personnes.mutateRattachements({
+        collectiviteId,
+        source: target,
+        target: source,
+        operation: 'transfer',
+        keys: [`mesure:${actionId}`],
+      })
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
+  test('un éditeur répartit les rôles entre compte et tag, puis fusionne sans doublon', async () => {
+    const collectiviteId = collectivite.id;
+    const { user } = await addTestUser(databaseService, {
+      collectiviteId,
+      role: CollectiviteRole.EDITION,
+    });
+    const { tags } = router.createCaller({
+      user: getAuthUserFromUserCredentials(user),
+    }).collectivites;
+    const { db } = databaseService;
+    const [tag, target] = await db
+      .insert(personneTagTable)
+      .values([
+        { collectiviteId, nom: 'Camille' },
+        { collectiviteId, nom: 'CAMILLE' },
+      ])
+      .returning();
+    const [fiche] = await db
+      .insert(ficheActionTable)
+      .values({ collectiviteId, titre: 'Rénovation' })
+      .returning();
+    const [enfant] = await db
+      .insert(ficheActionTable)
+      .values({ collectiviteId, parentId: fiche.id, titre: 'Diagnostic' })
+      .returning();
+    await db.insert(ficheActionPiloteTable).values([
+      { ficheId: fiche.id, tagId: tag.id, createdBy: user.id },
+      { ficheId: enfant.id, tagId: tag.id, createdBy: user.id },
+      { ficheId: fiche.id, tagId: target.id, createdBy: user.id },
+    ]);
+    await db
+      .insert(ficheActionReferentTable)
+      .values({ ficheId: enfant.id, tagId: tag.id, createdBy: user.id });
+    const [indicateur] = await db
+      .insert(indicateurDefinitionTable)
+      .values({
+        collectiviteId,
+        titre: 'Surface',
+        unite: 'm²',
+        createdBy: user.id,
+      })
+      .returning();
+    await db
+      .insert(indicateurPiloteTable)
+      .values({ collectiviteId, indicateurId: indicateur.id, tagId: tag.id });
+    await db
+      .insert(actionPiloteTable)
+      .values({ collectiviteId, actionId: 'cae_5.1.1.1.3', tagId: tag.id });
+
+    const source = { tagIds: [tag.id] };
+    const compte = { userId: user.id };
+    const list = (personne: typeof source | typeof compte) =>
+      tags.personnes.listRattachements({ collectiviteId, source: personne });
+    const items = await list(source);
+    expect(items).toHaveLength(5);
+    expect(items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'fichePilote',
+          titre: 'Rénovation',
+          sousAction: false,
+        }),
+        expect.objectContaining({
+          type: 'fichePilote',
+          titre: 'Diagnostic',
+          sousAction: true,
+        }),
+        expect.objectContaining({ type: 'ficheReferent', titre: 'Diagnostic' }),
+        expect.objectContaining({ type: 'indicateur', titre: 'Surface' }),
+        expect.objectContaining({ type: 'mesure', id: 'cae_5.1.1.1.3' }),
+      ])
+    );
+    const keys = items
+      .filter(
+        (item) =>
+          item.type === 'indicateur' ||
+          item.type === 'mesure' ||
+          (item.type === 'fichePilote' && item.sousAction)
+      )
+      .map((item) => item.key);
+    await tags.personnes.mutateRattachements({
+      collectiviteId,
+      source,
+      target: compte,
+      operation: 'transfer',
+      keys,
+    });
+    expect((await list(compte)).map((item) => item.key).sort()).toEqual(
+      keys.sort()
+    );
+    const remaining = await list(source);
+    expect(remaining.map((item) => item.type).sort()).toEqual([
+      'fichePilote',
+      'ficheReferent',
+    ]);
+
+    const merge = {
+      collectiviteId,
+      source,
+      target: { tagId: target.id },
+      operation: 'merge' as const,
+    };
+    await expect(
+      tags.personnes.mutateRattachements({
+        ...merge,
+        keys: items.map((item) => item.key),
+      })
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(await list(source)).toHaveLength(2);
+    await tags.personnes.mutateRattachements({
+      ...merge,
+      keys: remaining.map((item) => item.key),
+    });
+    expect(
+      await tags.personnes.list({ collectiviteId, tagIds: source.tagIds })
+    ).toEqual([]);
+    await tags.personnes.mutateRattachements({
+      collectiviteId,
+      source: compte,
+      target: { tagId: target.id },
+      operation: 'transfer',
+      keys,
+    });
+    expect(await list(compte)).toEqual([]);
+    const merged = await list({ tagIds: [target.id] });
+    expect(merged).toHaveLength(5);
+    await expect(
+      tags.delete({ collectiviteId, tagType: TagEnum.Personne, id: target.id })
+    ).rejects.toMatchObject({ code: 'CONFLICT', message: 'TAG_IN_USE' });
+    await tags.personnes.mutateRattachements({
+      collectiviteId,
+      source: { tagIds: [target.id] },
+      operation: 'delete',
+      keys: merged.map((item) => item.key),
+    });
+    expect(
+      await tags.personnes.list({ collectiviteId, tagIds: [target.id] })
+    ).toEqual([]);
+    expect(
+      await db
+        .select()
+        .from(ficheActionTable)
+        .where(eq(ficheActionTable.id, fiche.id))
+    ).toHaveLength(1);
   });
 
   test('convertToUser', async () => {
@@ -444,6 +822,7 @@ describe('Test PersonneTagService', () => {
       { planId: plan1.id, tagId: otherTag.id, createdBy: adminUserId },
       { planId: plan2.id, tagId: tag.id, createdBy: adminUserId },
       { planId: plan2.id, userId: adminUserId, createdBy: adminUserId },
+      { planId: plan2.id, userId: adminUserId, createdBy: adminUserId },
     ]);
     await databaseService.db.insert(planReferentTable).values({
       planId: plan1.id,
@@ -490,6 +869,87 @@ describe('Test PersonneTagService', () => {
       .from(planReferentTable)
       .where(eq(planReferentTable.planId, plan1.id));
     expect(planReferents).toEqual([{ userId: adminUserId, tagId: null }]);
+  });
+
+  test("deux transferts concurrents ne laissent qu'un rôle par compte et par fiche", async () => {
+    const { db } = databaseService;
+    const collectiviteId = collectivite.id;
+    const caller = router.createCaller({ user: adminUser });
+    const [fiche] = await db
+      .insert(ficheActionTable)
+      .values({ collectiviteId, titre: 'Rôles simultanés' })
+      .returning();
+    const tags = await db
+      .insert(personneTagTable)
+      .values(
+        ['Variante A', 'Variante B'].map((nom) => ({ collectiviteId, nom }))
+      )
+      .returning();
+    onTestFinished(async () => {
+      await db
+        .delete(ficheActionReferentTable)
+        .where(eq(ficheActionReferentTable.ficheId, fiche.id));
+      await db
+        .delete(ficheActionTable)
+        .where(eq(ficheActionTable.id, fiche.id));
+      await db.delete(personneTagTable).where(
+        inArray(
+          personneTagTable.id,
+          tags.map((tag) => tag.id)
+        )
+      );
+    });
+    await db.insert(ficheActionReferentTable).values(
+      tags.map(({ id }) => ({
+        ficheId: fiche.id,
+        tagId: id,
+        createdBy: adminUserId,
+      }))
+    );
+    const transfer = (tagId: number) => ({
+      collectiviteId,
+      operation: 'transfer' as const,
+      source: { tagIds: [tagId] },
+      target: { userId: adminUserId },
+      keys: [`ficheReferent:${fiche.id}`],
+    });
+
+    let second: Promise<unknown> = Promise.resolve();
+    try {
+      await db.transaction(async (tx) => {
+        const first = await app
+          .get(PersonneTagService)
+          .mutateRattachements(transfer(tags[0].id), { user: adminUser, tx });
+        expect(first.success).toBe(true);
+        let finished = false;
+        second = caller.collectivites.tags.personnes
+          .mutateRattachements(transfer(tags[1].id))
+          .catch((error: unknown) => error)
+          .finally(() => {
+            finished = true;
+          });
+        // La première écriture reste invisible jusqu'à ce que le second transfert attende ou termine.
+        await vi.waitFor(
+          async () => {
+            const { rows } = await tx.execute(sql`
+              select pid from pg_locks
+              where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))
+          `);
+            expect(finished || rows.length > 0).toBe(true);
+          },
+          { timeout: 3000, interval: 20 }
+        );
+      });
+    } finally {
+      await second;
+    }
+    await expect(second).resolves.toBeUndefined();
+
+    const referents = await db
+      .select({ userId: ficheActionReferentTable.userId })
+      .from(ficheActionReferentTable)
+      .where(eq(ficheActionReferentTable.ficheId, fiche.id));
+    expect(referents).toEqual([{ userId: adminUserId }]);
   });
 
   test('Toutes les tables qui référencent personne_tag sont transférées', async () => {
