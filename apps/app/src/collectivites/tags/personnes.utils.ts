@@ -1,5 +1,7 @@
+import { SHARE_ICON } from '@/app/plans/fiches/share-fiche/fiche-share-info';
 import { PersonneTagOrUser } from '@tet/domain/collectivites';
 import { ListFichesRequestFilters as Filtres } from '@tet/domain/plans';
+import type { Option } from '@tet/ui';
 
 /**
  * Renvoie l'id en string d'un type Personne qui est soit un tag_id number ou un user_id string
@@ -12,6 +14,34 @@ export const getPersonneStringId = (personne: PersonneTagOrUser): string =>
 /** Une personne membre de la collectivité, par opposition à un tag saisi librement */
 export const isMembre = (personne: PersonneTagOrUser): boolean =>
   !!personne.userId;
+
+export type PersonneOption = Option & { value: string };
+
+export const toPersonneOptions = (
+  personnes: PersonneTagOrUser[],
+  collectiviteId: number,
+  disabledOptionsIds?: string[]
+): PersonneOption[] =>
+  personnes.map((personne) => {
+    const value = getPersonneStringId(personne);
+    const isSharedTag =
+      personne.tagId &&
+      personne.collectiviteId != null &&
+      personne.collectiviteId !== collectiviteId;
+    const icon = isSharedTag
+      ? SHARE_ICON
+      : isMembre(personne)
+      ? 'user-follow-line'
+      : undefined;
+
+    return {
+      value,
+      label: personne.nom,
+      disabled: disabledOptionsIds?.includes(value),
+      icon,
+      iconClassname: icon ? 'text-success-1' : undefined,
+    };
+  });
 
 /** Renvoie un object avec les utilisateurs et les tags séparés pilotes */
 export const splitPilotePersonnesAndUsers = (

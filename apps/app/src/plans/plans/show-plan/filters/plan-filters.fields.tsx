@@ -1,7 +1,7 @@
+import { PersonneOption } from '@/app/collectivites/tags/personnes.utils';
 import { appLabels } from '@/app/labels/catalog';
 import PrioritesFilterDropdown from '@/app/ui/dropdownLists/ficheAction/priorites/PrioritesFilterDropdown';
 import StatutsFilterDropdown from '@/app/ui/dropdownLists/ficheAction/statuts/StatutsFilterDropdown';
-import { TOption } from '@/app/ui/shared/select/commons';
 import { SANS_PILOTE_LABEL, SANS_REFERENT_LABEL } from '@tet/domain/plans';
 import { Field, SelectFilter } from '@tet/ui';
 import { capitalize } from '@tet/ui/labels/plural';
@@ -33,7 +33,7 @@ export const PlanFiltersFields = ({
 }: {
   filters: FormFilters;
   setFilters: (filters: FormFilters) => void;
-  personneOptions: TOption[];
+  personneOptions: PersonneOption[];
   hiddenKeys?: PlanFilterKey[];
 }) => {
   const getFilterLabel = (key: PlanFilterKey) => planFilterLabels[key];
@@ -42,6 +42,7 @@ export const PlanFiltersFields = ({
       {!hiddenKeys.includes('pilotes') && (
         <Field title={getFilterLabel('pilotes')}>
           <SelectFilter
+            dataTest="plans.filtres.pilotes"
             values={filters.pilotes ?? []}
             options={[
               {
