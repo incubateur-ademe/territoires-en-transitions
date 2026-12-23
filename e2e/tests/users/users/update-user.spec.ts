@@ -45,6 +45,7 @@ test.describe('Modification du profil utilisateur', () => {
 
     // Vérifier que les données sont mises à jour sur la page
     await pom.expectPrenomNom(`${newPrenom} ${newNom}`);
+    await expect(pom.modifierButton).toBeFocused();
     await pom.expectTelephone(newTelephone);
     // L'email ne devrait pas changer car on ne modifie que prenom, nom et telephone
     await pom.expectEmail(user.data.email);

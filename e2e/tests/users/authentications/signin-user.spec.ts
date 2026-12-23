@@ -8,7 +8,6 @@ import { SigninUserPom } from './signin-user.pom';
 const EXISTING_USER_EMAIL = 'YoLO@dodo.com';
 const INVALID_PASSWORD = "n'importe quoi";
 
-const successfulLoginUrl = /collectivite\/\d+\/tableau-de-bord\/*/;
 const finaliserMonInscriptionUrl = /\/finaliser-mon-inscription$/;
 
 const test = testWithCollectivites;
@@ -41,13 +40,22 @@ test.describe('Login avec mot de passe', () => {
     await pom.goToAuthUrl();
   });
 
-  test("en tant qu'utilisateur déjà rattaché", async ({
+  test('affiche le tableau de bord personnel après connexion', async ({
     page,
     collectivites,
   }) => {
-    const { user } = await collectivites.addCollectiviteAndUser();
+    const { collectivite, user } = await collectivites.addCollectiviteAndUser();
     await pom.fillAndSubmitLoginForm(user.data.email, user.data.password);
-    await expect(page).toHaveURL(successfulLoginUrl);
+    await expect(page).toHaveURL(
+      `/collectivite/${collectivite.data.id}/tableau-de-bord/personnel`
+    );
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: `Bonjour ${user.data.prenom}`,
+        exact: true,
+      })
+    ).toBeVisible();
   });
 
   test("en tant qu'utilisateur non encore rattaché", async ({
