@@ -2,14 +2,13 @@ import { useCreateTag } from '@/app/collectivites/tags/use-create-tag';
 import { useDeleteTag } from '@/app/collectivites/tags/use-delete-tag';
 import { useUpdateTag } from '@/app/collectivites/tags/use-update-tag';
 import { appLabels } from '@/app/labels/catalog';
-import { SHARE_ICON } from '@/app/plans/fiches/share-fiche/fiche-share-info';
 import { useQueryClient } from '@tanstack/react-query';
 import { RouterOutput, useTRPC } from '@tet/api';
 import { useCurrentCollectivite } from '@tet/api/collectivites';
 import { PersonneTagOrUser, TagEnum } from '@tet/domain/collectivites';
-import { Option, OptionValue, SelectFilter, SelectFilterProps } from '@tet/ui';
+import { OptionValue, SelectFilter, SelectFilterProps } from '@tet/ui';
 import { useCallback } from 'react';
-import { getPersonneStringId } from './personnes.utils';
+import { getPersonneStringId, toPersonneOptions } from './personnes.utils';
 import { usePersonneListe } from './use-list-personnes';
 
 type Tag = RouterOutput['collectivites']['personnes']['list'][number];
@@ -63,25 +62,11 @@ const PersonneTagDropdown = ({
     refetch,
   } = usePersonneListe(collectiviteIds);
 
-  const getOptionIcon = (personne: Tag) => {
-    if (personne.tagId && personne.collectiviteId !== collectiviteId) {
-      return { icon: SHARE_ICON, iconClassname: 'text-success-1' };
-    }
-    if (personne.userId) {
-      return { icon: 'user-follow-line', iconClassname: 'text-success-1' };
-    }
-    return { icon: undefined, iconClassname: undefined };
-  };
-
-  const options: Option[] = personneListe
-    ? (personneListe as Tag[]).map((personne) => ({
-        value: getPersonneStringId(personne),
-        label: personne.nom,
-        disabled: disabledOptionsIds?.includes(getPersonneStringId(personne)),
-        icon: getOptionIcon(personne).icon,
-        iconClassname: getOptionIcon(personne).iconClassname,
-      }))
-    : [];
+  const options = toPersonneOptions(
+    personneListe ?? [],
+    collectiviteId,
+    disabledOptionsIds
+  );
 
   const getSelectedPersonnes = useCallback(
     (values?: OptionValue[]) =>

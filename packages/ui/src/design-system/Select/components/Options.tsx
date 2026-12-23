@@ -375,8 +375,16 @@ const Option = ({
             <span
               className={classNames('leading-6 text-grey-8', {
                 'text-primary-7': isActive,
+                'flex items-center gap-1': option.icon,
               })}
             >
+              {option.icon && (
+                <Icon
+                  icon={option.icon}
+                  size="xs"
+                  className={option.iconClassname}
+                />
+              )}
               {option.label}
             </span>
           )}

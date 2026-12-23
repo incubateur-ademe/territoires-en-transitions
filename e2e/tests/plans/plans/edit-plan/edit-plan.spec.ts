@@ -216,8 +216,10 @@ test.describe("Édition d'un plan d'action", () => {
   });
 
   test("Éditer le pilote et le référent d'un plan", async ({
+    page,
     collectivites,
     plans,
+    fiches,
     editPlanPom,
     personneTags,
   }) => {
@@ -231,6 +233,10 @@ test.describe("Édition d'un plan d'action", () => {
       nom: planNom,
       collectiviteId: collectivite.data.id,
     });
+
+    await fiches.create(user, [
+      { collectiviteId: collectivite.data.id, axeId: planId, titre: 'Action' },
+    ]);
 
     const piloteTag = await personneTags.createPersonneTag({
       collectiviteId: collectivite.data.id,
@@ -250,6 +256,22 @@ test.describe("Édition d'un plan d'action", () => {
     await editPlanPom.editPlanReferent(referentTag.nom);
     await editPlanPom.expectPiloteExists(piloteTag.nom);
     await editPlanPom.expectReferentExists(referentTag.nom);
+
+    await test.step('Distinguer les comptes dans le filtre "Personne pilote"', async () => {
+      await page.getByRole('button', { name: 'Filtrer' }).click();
+      await page.getByTestId('plans.filtres.pilotes').click();
+      const options = page.getByTestId('plans.filtres.pilotes-options');
+      const membre = options.getByTestId(user.data.id);
+      await expect(
+        membre.locator('.ri-user-follow-line.text-success-1')
+      ).toBeVisible();
+
+      for (const name of [piloteTag.nom, 'Sans pilote']) {
+        const option = options.getByRole('button', { name, exact: true });
+        await expect(option).toBeVisible();
+        await expect(option.locator('.ri-user-follow-line')).toHaveCount(0);
+      }
+    });
   });
 
   test("Ouvrir tous les axes/sous-axes d'un plan", async ({

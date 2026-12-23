@@ -1,13 +1,15 @@
 'use client';
 
-import { getPersonneStringId } from '@/app/collectivites/tags/personnes.utils';
+import {
+  PersonneOption,
+  toPersonneOptions,
+} from '@/app/collectivites/tags/personnes.utils';
 import { usePersonneListe } from '@/app/collectivites/tags/use-list-personnes';
 import {
   SousActionsMatches,
   useCountSousActionsMatches,
 } from '@/app/plans/fiches/list-all-fiches/data/use-count-sous-actions-matches';
 import { FicheListItem } from '@/app/plans/fiches/list-all-fiches/data/use-list-fiches';
-import { TOption } from '@/app/ui/shared/select/commons';
 import { useCollectiviteId } from '@tet/api/collectivites';
 import { Plan, SecteurReglementaire } from '@tet/domain/plans';
 import { FilterValueWithLabel } from '@tet/ui';
@@ -44,7 +46,7 @@ type PlanActionFiltersContextType = {
   onDeleteFilterCategory: (
     key: CurrentFiltersKeys | CurrentFiltersKeys[]
   ) => void;
-  personneOptions: TOption[];
+  personneOptions: PersonneOption[];
   onDeleteFilterValue: ({
     categoryKey,
     valueToDelete,
@@ -100,14 +102,10 @@ export const PlanFiltersProvider = ({
     setFilters(newFilters);
   };
 
-  const personneOptions = useMemo(() => {
-    return (
-      personnes?.map((personne) => ({
-        value: getPersonneStringId(personne),
-        label: personne.nom,
-      })) ?? []
-    );
-  }, [personnes]);
+  const personneOptions = useMemo(
+    () => toPersonneOptions(personnes ?? [], collectiviteId),
+    [personnes, collectiviteId]
+  );
 
   /** Libellé affiché dans un badge pour une valeur de filtre */
   const getValueLabel = (key: CurrentFiltersKeys, value: string): string => {
