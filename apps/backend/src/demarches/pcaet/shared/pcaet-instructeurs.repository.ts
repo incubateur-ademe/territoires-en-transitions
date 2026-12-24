@@ -4,6 +4,7 @@ import { demarcheTable } from '@tet/backend/demarches/shared/models/demarche.tab
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
 import {
+  areEmailNotificationsEnabled,
   CollectiviteType,
   collectiviteTypeEnum,
 } from '@tet/domain/collectivites';
@@ -324,13 +325,16 @@ export class PcaetInstructeursRepository {
     return service?.nom ?? null;
   }
 
-  /** Le dossier est-il celui d'une collectivité de test ? */
-  async isDossierDeTest(
+  /** Un dossier de test ne doit jamais solliciter les services ni le support. */
+  async canNotifyServices(
     demarcheId: number,
     tx?: Transaction
   ): Promise<boolean> {
     const [deposante] = await (tx ?? this.databaseService.db)
-      .select({ type: collectiviteTable.type })
+      .select({
+        type: collectiviteTable.type,
+        preferences: collectiviteTable.preferences,
+      })
       .from(demarcheTable)
       .innerJoin(
         collectiviteTable,
@@ -339,6 +343,10 @@ export class PcaetInstructeursRepository {
       .where(eq(demarcheTable.id, demarcheId))
       .limit(1);
 
-    return deposante?.type === collectiviteTypeEnum.TEST;
+    return (
+      !!deposante &&
+      deposante.type !== collectiviteTypeEnum.TEST &&
+      areEmailNotificationsEnabled(deposante.preferences)
+    );
   }
 }

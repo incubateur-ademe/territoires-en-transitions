@@ -6,6 +6,10 @@ import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { failure, success } from '@tet/backend/utils/result.type';
 import { DocumentStorageService } from '@tet/backend/utils/supabase/document-storage.service';
 import { notificationTable } from '@tet/backend/utils/notifications/models/notification.table';
+import {
+  collectiviteTypeEnum,
+  defaultCollectivitePreferences,
+} from '@tet/domain/collectivites';
 import { CollectiviteRole } from '@tet/domain/users';
 import { NotifiedOnEnum } from '@tet/domain/utils';
 import { and, eq } from 'drizzle-orm';
@@ -103,6 +107,13 @@ describe('ScanFichiersService', () => {
     app = await getTestApp();
     db = await getTestDatabase(app);
     const { collectivite, users } = await addTestCollectiviteAndUsers(db, {
+      collectivite: {
+        type: collectiviteTypeEnum.TEST,
+        preferences: {
+          ...defaultCollectivitePreferences,
+          notifications: { emailEnabled: false },
+        },
+      },
       users: [{ role: CollectiviteRole.ADMIN }],
     });
     collectiviteId = collectivite.id;
@@ -281,7 +292,7 @@ describe('ScanFichiersService', () => {
     expect(await getVerdict(document.hash)).toBeUndefined();
   });
 
-  test('mode enforce : supprime le blob, garde la ligne, prévient les administrateurs une fois', async () => {
+  test('en mode enforce, supprime le blob, garde la ligne et alerte les administrateurs même si les notifications sont désactivées', async () => {
     mode = 'enforce';
     const document = await upload(`contenu ${INFECTED_MARKER}`);
 

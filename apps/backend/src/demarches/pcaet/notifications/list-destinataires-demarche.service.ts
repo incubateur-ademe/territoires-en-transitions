@@ -177,7 +177,9 @@ export class ListDestinatairesDemarcheService {
     },
     tx?: Transaction
   ): Promise<DestinataireEnCopie[]> {
-    if (await this.instructeursRepository.isDossierDeTest(demarcheId, tx)) {
+    if (
+      !(await this.instructeursRepository.canNotifyServices(demarcheId, tx))
+    ) {
       return [];
     }
     const demandes = (

@@ -15,6 +15,7 @@ import NotifyReportCompletedEmail from './notify-report-completed.email';
 import { NotifyReportFailedEmail } from './notify-report-failed.email';
 import { NotifyReportFailedProps } from './notify-report-failed.props';
 import { NotifyReportError } from './notify-report.errors';
+import { notifyReportLabels } from './notify-report.labels';
 
 /** Format des données pour le champ `notificationData`  */
 const reportNotificationDataSchema = z.object({
@@ -72,7 +73,10 @@ export class NotifyReportService {
       notificationData: notificationData,
     };
 
-    return this.notificationsService.createPendingNotification(notification);
+    return this.notificationsService.createPendingNotification(
+      notificationData.collectiviteId,
+      notification
+    );
   }
 
   /**
@@ -105,6 +109,7 @@ export class NotifyReportService {
     return {
       success: true,
       data: {
+        source: templateData.notificationData.collectiviteId,
         sendToEmail,
         subject,
         content: NotifyReportCompletedEmail({
@@ -135,6 +140,7 @@ export class NotifyReportService {
     return {
       success: true,
       data: {
+        source: ret.data.notificationData.collectiviteId,
         sendToEmail,
         subject,
         content: NotifyReportFailedEmail(templateData),
@@ -183,8 +189,8 @@ export class NotifyReportService {
       subject:
         notificationType ===
         NotifiedOnEnum['PLANS.REPORTS.GENERATE_PLAN_REPORT_COMPLETED']
-          ? `Votre rapport de plan est prêt à être téléchargé`
-          : `Erreur lors de la génération du rapport de plan`,
+          ? notifyReportLabels.objetSucces
+          : notifyReportLabels.objetEchec,
       reportName: data.reportName,
     };
 

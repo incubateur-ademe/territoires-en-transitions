@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { render } from '@react-email/components';
+import { CollectivitePreferencesRepository } from '@tet/backend/collectivites/collectivite-preferences/collectivite-preferences.repository';
 import { addTestCollectiviteAndUser } from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
 import {
   getAuthUserFromUserCredentials,
@@ -8,16 +9,20 @@ import {
 } from '@tet/backend/test';
 import { AuthenticatedUser } from '@tet/backend/users/models/auth.models';
 import { UserPreferencesService } from '@tet/backend/users/preferences/user-preferences.service';
-import { addTestUser } from '@tet/backend/users/users/users.test-fixture';
+import {
+  addTestUser,
+  setUserCollectiviteRole,
+} from '@tet/backend/users/users/users.test-fixture';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { NotificationContentGenerator } from '@tet/backend/utils/notifications/models/notification-template.dto';
 import { notificationTable } from '@tet/backend/utils/notifications/models/notification.table';
 import { NotificationsService } from '@tet/backend/utils/notifications/notifications.service';
 import { TrpcRouter } from '@tet/backend/utils/trpc/trpc.router';
-import { Collectivite } from '@tet/domain/collectivites';
+import { Collectivite, collectiviteTypeEnum } from '@tet/domain/collectivites';
 import { CollectiviteRole } from '@tet/domain/users';
 import { NotificationStatusEnum, NotifiedOnEnum } from '@tet/domain/utils';
 import { eq, inArray, sql } from 'drizzle-orm';
+import assert from 'node:assert';
 import { describe, expect, test, vi } from 'vitest';
 import { createFiche } from '../fiches.test-fixture';
 import { ficheActionPiloteTable } from '../shared/models/fiche-action-pilote.table';
@@ -259,6 +264,8 @@ describe("Notifications envoyées lors de la mise à jour d'une fiche action", (
     // ajoute manuellement une notification pour user3 (qui ne sera plus assigné)
     await databaseService.db.insert(notificationTable).values({
       sendTo: user3.id,
+      // Sans le délai des autres pilotes, un worker de test peut déjà l'envoyer.
+      sendAfter: notifications[0].sendAfter,
       status: NotificationStatusEnum.PENDING,
       notifiedOn: NotifiedOnEnum.UPDATE_FICHE_PILOTE,
       notificationData: { ficheIds: [ficheId], piloteId: user3.id },
@@ -410,6 +417,64 @@ describe("Notifications envoyées lors de la mise à jour d'une fiche action", (
       piloteId: user1.id,
     });
     expect(notifications[0].entityId).toBeNull();
+  });
+
+  test("un pilote commun ne reçoit que les fiches autorisées, même si la préférence change après l'assignation", async ({
+    onTestFinished,
+  }) => {
+    const pilote = await createTestUser();
+    const demo = await addTestCollectiviteAndUser(databaseService, {
+      collectivite: { type: collectiviteTypeEnum.TEST },
+      user: { role: CollectiviteRole.EDITION },
+    });
+    onTestFinished(demo.cleanup);
+    await setUserCollectiviteRole(databaseService, {
+      collectiviteId: demo.collectivite.id,
+      userId: pilote.id,
+      role: CollectiviteRole.EDITION,
+    });
+    const assigner = async (
+      user: AuthenticatedUser,
+      collectiviteId: number,
+      titre: string
+    ) => {
+      const ficheId = await createFiche({
+        caller: router.createCaller({ user }),
+        ficheInput: { collectiviteId, titre, pilotes: [{ userId: pilote.id }] },
+      });
+      testFicheIds.push(ficheId);
+      return ficheId;
+    };
+    const editorDemo = getAuthUserFromUserCredentials(demo.user);
+    const demoId = await assigner(
+      editorDemo,
+      demo.collectivite.id,
+      'Première démo'
+    );
+    const [demoOnly] = await getNotificationsForUser(pilote.id);
+    const realId = await assigner(editorUser, collectivite.id, 'Fiche réelle');
+    const [avant] = await getNotificationsForUser(pilote.id);
+    expect(avant.notificationData).toMatchObject({
+      ficheIds: [demoId, realId],
+    });
+    await app
+      .get(CollectivitePreferencesRepository)
+      .updatePreferences(demo.collectivite.id, {
+        notifications: { emailEnabled: false },
+      });
+    await assigner(editorDemo, demo.collectivite.id, 'Seconde démo');
+    expect(await getNotificationsForUser(pilote.id)).toEqual([avant]);
+    expect(await generateNotificationContent(demoOnly)).toEqual({
+      success: true,
+      data: null,
+    });
+    const result = await generateNotificationContent(avant);
+    if (!result.success) throw new Error(result.error);
+    assert(result.data);
+    const html = await render(result.data.content);
+    expect(html).toContain('Fiche réelle');
+    expect(html).not.toContain('Première démo');
+    expect(html).not.toContain(`${demo.user.prenom} ${demo.user.nom}`);
   });
 
   test('regroupe plusieurs fiches dans une seule notification', async () => {
@@ -716,6 +781,7 @@ describe("Notifications envoyées lors de la mise à jour d'une fiche action", (
     const contentResult = await generateNotificationContent(notification);
     expect(contentResult.success).toBe(true);
     if (contentResult.success) {
+      assert(contentResult.data);
       expect(contentResult.data.subject).toBe(
         'Vous avez été assigné(e) à plusieurs actions sur Territoires en Transitions'
       );
@@ -961,6 +1027,7 @@ describe("Notifications envoyées lors de la mise à jour d'une fiche action", (
       const contentResult = await generateNotificationContent(notifications[0]);
       expect(contentResult.success).toBe(true);
       if (contentResult.success) {
+        assert(contentResult.data);
         // vérifie que le sujet correspond à une seule action (pas "plusieurs actions")
         expect(contentResult.data.subject).toBe(
           'Vous avez été assigné(e) à une action sur Territoires en Transitions'
@@ -1079,6 +1146,7 @@ describe("Notifications envoyées lors de la mise à jour d'une fiche action", (
       const contentResult = await generateNotificationContent(notifications[0]);
       expect(contentResult.success).toBe(true);
       if (contentResult.success) {
+        assert(contentResult.data);
         expect(contentResult.data.sendToEmail).toBe(user1.email);
         expect(contentResult.data.subject).toBe(
           'Vous avez été assigné(e) à une sous-action sur Territoires en Transitions'

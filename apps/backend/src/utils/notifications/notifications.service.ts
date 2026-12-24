@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { render } from '@react-email/components';
+import { collectiviteTable } from '@tet/backend/collectivites/shared/models/collectivite.table';
+import { areEmailNotificationsEnabled } from '@tet/domain/collectivites';
 import {
   getErrorMessage,
   Notification,
@@ -7,16 +9,16 @@ import {
   NotificationStatusEnum,
   NotifiedOn,
 } from '@tet/domain/utils';
-import { and, eq, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import { DateTime, DurationLike } from 'luxon';
 import { DatabaseService } from '../database/database.service';
 import { Transaction } from '../database/transaction.utils';
 import { EmailService } from '../email/email.service';
-import { Result } from '../result.type';
+import { failure, Result, success } from '../result.type';
 import { CommonErrorEnum } from '../trpc/common-errors';
 import {
-  GetNotificationContent,
   NotificationContentGenerator,
+  NotificationSource,
 } from './models/notification-template.dto';
 import { notificationTable } from './models/notification.table';
 
@@ -45,21 +47,60 @@ export class NotificationsService {
   }
 
   async createPendingNotification(
+    collectiviteId: number,
     notification: NotificationInsert,
     delayBeforeSending?: DurationLike
-  ): Promise<Result<Notification, typeof CommonErrorEnum.DATABASE_ERROR>> {
+  ): Promise<
+    Result<Notification | null, typeof CommonErrorEnum.DATABASE_ERROR>
+  > {
     const result = await this.createPendingNotifications(
+      collectiviteId,
       [notification],
       delayBeforeSending
     );
-    return result.success ? { success: true, data: result.data[0] } : result;
+    return result.success
+      ? { success: true, data: result.data[0] ?? null }
+      : result;
+  }
+
+  async getDisabledCollectiviteIds(
+    collectiviteIds: number[],
+    tx?: Transaction
+  ): Promise<Result<Set<number>, typeof CommonErrorEnum.DATABASE_ERROR>> {
+    if (!collectiviteIds.length) return success(new Set<number>());
+    try {
+      const rows = await (tx ?? this.databaseService.db)
+        .select({
+          id: collectiviteTable.id,
+          preferences: collectiviteTable.preferences,
+        })
+        .from(collectiviteTable)
+        .where(inArray(collectiviteTable.id, [...new Set(collectiviteIds)]));
+      const disabled = rows.filter(
+        ({ preferences }) => !areEmailNotificationsEnabled(preferences)
+      );
+      return success(new Set(disabled.map(({ id }) => id)));
+    } catch (error) {
+      return failure(CommonErrorEnum.DATABASE_ERROR, error as Error);
+    }
+  }
+
+  private async isDisabled(source: NotificationSource, tx?: Transaction) {
+    if (typeof source !== 'number') return success(false);
+    const result = await this.getDisabledCollectiviteIds([source], tx);
+    return result.success ? success(result.data.has(source)) : result;
   }
 
   async createPendingNotifications(
+    source: NotificationSource,
     notifications: NotificationInsert[],
     delayBeforeSending?: DurationLike,
     tx?: Transaction
   ): Promise<Result<Notification[], typeof CommonErrorEnum.DATABASE_ERROR>> {
+    if (!notifications.length) return success([]);
+    const disabled = await this.isDisabled(source, tx);
+    if (!disabled.success) return disabled;
+    if (disabled.data) return success([]);
     const now = DateTime.now();
     const sendAfter = (delayBeforeSending ? now.plus(delayBeforeSending) : now)
       .toUTC()
@@ -105,51 +146,50 @@ export class NotificationsService {
     }
   }
 
-  /**
-   * Charge et envoi la notification
-   */
-  private async sendNotification(notification: Notification) {
-    const contentGenerator = this.registeredGenerator[notification.notifiedOn];
-    if (!contentGenerator) {
-      return;
-    }
-    const ret = await contentGenerator(notification);
-    if (!ret.success) {
-      // met à jour la notification dans la base
-      await this.databaseService.db
-        .update(notificationTable)
-        .set({
-          status:
-            notification.retries < MAX_SEND_RETRIES - 1
-              ? NotificationStatusEnum.PENDING
-              : NotificationStatusEnum.FAILED,
-          retries: notification.retries + 1,
-          errorMessage: ret.error,
-        })
-        .where(eq(notificationTable.id, notification.id));
-
-      return;
-    }
-
-    return this.sendNotificationEmail({
-      notification,
-      notificationContent: ret.data,
-    });
+  private async recordPreparationFailure(
+    notification: Notification,
+    errorMessage: string
+  ) {
+    await this.databaseService.db
+      .update(notificationTable)
+      .set({
+        status:
+          notification.retries < MAX_SEND_RETRIES - 1
+            ? NotificationStatusEnum.PENDING
+            : NotificationStatusEnum.FAILED,
+        retries: notification.retries + 1,
+        errorMessage,
+      })
+      .where(eq(notificationTable.id, notification.id));
   }
 
-  /**
-   * Envoi la notification par mail et met à jour la notification dans la base
-   */
-  private async sendNotificationEmail({
-    notification,
-    notificationContent,
-  }: {
-    notification: Notification;
-    notificationContent: GetNotificationContent;
-  }) {
-    // fait le rendu html du mail
-    const { sendToEmail, subject, content } = notificationContent;
+  private async cancelPendingNotification(notification: Notification) {
+    // Une nouvelle affectation peut avoir rejoint le groupe pendant la préparation.
+    await this.databaseService.db
+      .delete(notificationTable)
+      .where(
+        and(
+          eq(notificationTable.id, notification.id),
+          eq(notificationTable.status, NotificationStatusEnum.PENDING),
+          eq(notificationTable.notificationData, notification.notificationData)
+        )
+      );
+  }
+
+  private async sendNotification(notification: Notification) {
+    const contentGenerator = this.registeredGenerator[notification.notifiedOn];
+    if (!contentGenerator) return;
+    const result = await contentGenerator(notification);
+    if (!result.success)
+      return this.recordPreparationFailure(notification, result.error);
+    if (!result.data) return this.cancelPendingNotification(notification);
+
+    const { sendToEmail, subject, content, source } = result.data;
     const html = await render(content);
+    const disabled = await this.isDisabled(source);
+    if (!disabled.success)
+      return this.recordPreparationFailure(notification, disabled.error);
+    if (disabled.data) return this.cancelPendingNotification(notification);
 
     // essaye d'envoyer le mail
     const sendMailResult = await this.emailService.sendEmail({

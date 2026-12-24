@@ -3,7 +3,7 @@ import ListFichesService from '@tet/backend/plans/fiches/list-fiches/list-fiches
 import { UserPreferencesService } from '@tet/backend/users/preferences/user-preferences.service';
 import { ListUsersService } from '@tet/backend/users/users/list-users/list-users.service';
 import ConfigurationService from '@tet/backend/utils/config/configuration.service';
-import { GetNotificationContentResult } from '@tet/backend/utils/notifications/models/notification-template.dto';
+import { GetNotificationContent } from '@tet/backend/utils/notifications/models/notification-template.dto';
 import { NotificationsService } from '@tet/backend/utils/notifications/notifications.service';
 import { Result } from '@tet/backend/utils/result.type';
 import { FicheWithRelations } from '@tet/domain/plans';
@@ -13,6 +13,7 @@ import { NotifyPiloteMultiFichesEmail } from './notify-pilote-multi-fiches.email
 import { NotifyPiloteMultiFichesProps } from './notify-pilote-multi-fiches.props';
 import { onUpdateFichePiloteNotificationDataSchema } from './notify-pilote-notification-data.schema';
 import { NotifyPiloteEmail } from './notify-pilote.email';
+import { notifyPiloteLabels } from './notify-pilote.labels';
 import { NotifyPiloteProps } from './notify-pilote.props';
 
 @Injectable()
@@ -27,7 +28,7 @@ export class GeneratePiloteNotificationContentService {
     private readonly listUsersService: ListUsersService,
     private readonly userPreferencesService: UserPreferencesService,
     private readonly getPlanUrlService: GetPlanUrlService,
-    notificationsService: NotificationsService
+    private readonly notificationsService: NotificationsService
   ) {
     notificationsService.registerContentGenerator(
       NotifiedOnEnum.UPDATE_FICHE_PILOTE,
@@ -46,7 +47,7 @@ export class GeneratePiloteNotificationContentService {
    */
   async generate(
     notification: Notification
-  ): Promise<GetNotificationContentResult> {
+  ): Promise<Result<GetNotificationContent | null, string>> {
     // charge les données
     const ret = await this.getPiloteNotificationTemplateData(notification);
     if (!ret.success) {
@@ -54,6 +55,7 @@ export class GeneratePiloteNotificationContentService {
       return ret;
     }
 
+    if (!ret.data) return { success: true, data: null };
     const templateData = ret.data;
     const { sendToEmail, subject } = templateData;
 
@@ -70,6 +72,7 @@ export class GeneratePiloteNotificationContentService {
     return {
       success: true,
       data: {
+        source: 'fiches',
         sendToEmail,
         subject,
         content,
@@ -83,7 +86,9 @@ export class GeneratePiloteNotificationContentService {
    */
   private async getPiloteNotificationTemplateData(
     notification: Notification
-  ): Promise<Result<NotifyPiloteProps | NotifyPiloteMultiFichesProps, string>> {
+  ): Promise<
+    Result<NotifyPiloteProps | NotifyPiloteMultiFichesProps | null, string>
+  > {
     const { createdBy, notificationData } = notification;
     const { data, success, error } =
       onUpdateFichePiloteNotificationDataSchema.safeParse(notificationData);
@@ -130,10 +135,18 @@ export class GeneratePiloteNotificationContentService {
       this.logger.error(error, result.cause);
       return { success: false, error };
     }
+    const disabledResult =
+      await this.notificationsService.getDisabledCollectiviteIds(
+        result.data.data.map((fiche) => fiche.collectiviteId)
+      );
+    if (!disabledResult.success) return disabledResult;
+    const disabled = disabledResult.data;
     for (const ficheId of ficheIds) {
       const fiche = result.data.data.find((f) => f.id === ficheId);
       if (!fiche) {
         this.logger.error(`Action ${ficheId} non trouvée`);
+      } else if (disabled.has(fiche.collectiviteId)) {
+        continue;
       } else if (
         (!fiche.parentId && !isNotifyPiloteActionEnabled) ||
         (fiche.parentId && !isNotifyPiloteSousActionEnabled)
@@ -149,6 +162,7 @@ export class GeneratePiloteNotificationContentService {
     }
 
     if (!fiches.length) {
+      if (disabled.size) return { success: true, data: null };
       const error = `Echec de préparation des données pour notifier le pilote ${piloteId} des fiches ${ficheIds}`;
       this.logger.error(error);
       return {
@@ -157,17 +171,6 @@ export class GeneratePiloteNotificationContentService {
       };
     }
 
-    const createdByUser = await this.listUsersService.getUserBasicInfo({
-      userId: createdBy,
-    });
-    if (!createdByUser) {
-      const error = `Auteur ${createdBy} de l'assignation du pilote ${piloteId} non trouvé`;
-      this.logger.error(error);
-      return {
-        success: false,
-        error,
-      };
-    }
     const pilote = await this.listUsersService.getUserBasicInfo({
       userId: piloteId,
     });
@@ -180,6 +183,20 @@ export class GeneratePiloteNotificationContentService {
     // si une seule fiche, utilise le format simple
     if (fiches.length === 1) {
       const fiche = fiches[0];
+      // L'auteur conservé pour tout le groupe peut provenir d'une fiche écartée.
+      let assignedBy = null;
+      if (!disabled.size) {
+        const author = await this.listUsersService.getUserBasicInfo({
+          userId: createdBy,
+        });
+        if (!author) {
+          return {
+            success: false,
+            error: `Auteur ${createdBy} de l'assignation du pilote ${piloteId} non trouvé`,
+          };
+        }
+        assignedBy = [author.prenom, author.nom].join(' ');
+      }
       let ficheParente;
       if (fiche.parentId) {
         const getParentResult = await this.listFichesService.getFicheById({
@@ -196,16 +213,15 @@ export class GeneratePiloteNotificationContentService {
         ficheParente = getParentResult.data;
       }
 
+      const assignedAction = this.getAssignedActionData(fiche, ficheParente);
       return {
         success: true,
         data: {
           sendToEmail: pilote.email,
-          subject: `Vous avez été assigné(e) à une ${
-            fiche.parentId ? 'sous-' : ''
-          }action sur Territoires en Transitions`,
+          subject: notifyPiloteLabels.fiche(assignedAction.isSousAction).objet,
           assignedTo: pilote.prenom,
-          assignedBy: [createdByUser.prenom, createdByUser.nom].join(' '),
-          assignedAction: this.getAssignedActionData(fiche, ficheParente),
+          assignedBy,
+          assignedAction,
           unsubscribeUrl: this.getUnsubscribeUrl(),
         },
       };
@@ -244,8 +260,7 @@ export class GeneratePiloteNotificationContentService {
       success: true,
       data: {
         sendToEmail: pilote.email,
-        subject:
-          'Vous avez été assigné(e) à plusieurs actions sur Territoires en Transitions',
+        subject: notifyPiloteLabels.objetMultiFiches,
         assignedTo: pilote.nom,
         assignedActions,
         unsubscribeUrl: this.getUnsubscribeUrl(),

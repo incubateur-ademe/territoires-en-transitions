@@ -17,7 +17,11 @@ import { CustomZodValidationPipe } from '@tet/backend/utils/nest/custom-zod-vali
 import { notificationTable } from '@tet/backend/utils/notifications/models/notification.table';
 import { TrpcRouter } from '@tet/backend/utils/trpc/trpc.router';
 import { collectiviteTypeEnum } from '@tet/domain/collectivites';
-import { DGEC_SIREN, PcaetAvisAuTitreDeEnum } from '@tet/domain/demarches';
+import {
+  type DemarchePcaet,
+  DGEC_SIREN,
+  PcaetAvisAuTitreDeEnum,
+} from '@tet/domain/demarches';
 import { CollectiviteRole } from '@tet/domain/users';
 import { NotifiedOnEnum, type NotifiedOn } from '@tet/domain/utils';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -29,6 +33,7 @@ import {
 } from '../demarches-pcaet.test-fixture';
 import { pcaetAvisTable } from '../shared/models/pcaet-avis.table';
 import { pcaetDemandeAvisTable } from '../shared/models/pcaet-demande-avis.table';
+import { NotifyDossierTransmisService } from './notify-dossier-transmis/notify-dossier-transmis.service';
 
 /**
  * Le dossier d'une collectivité de test saisit les services qui la couvrent,
@@ -41,6 +46,7 @@ describe("Notifications du dossier d'une collectivité de test", () => {
   const sendEmail = vi.fn();
   const cleanups: Array<() => Promise<void>> = [];
 
+  let demarche: DemarchePcaet;
   let demarcheId: number;
   let demandeDrealId: number;
   let demandeDrAdemeId: number;
@@ -90,7 +96,8 @@ describe("Notifications du dossier d'une collectivité de test", () => {
         nom: 'Collectivité de test notifications',
       },
     });
-    demarcheId = deposante.demarche.id;
+    demarche = deposante.demarche;
+    demarcheId = demarche.id;
     await db.db.insert(demarchePiloteTable).values({
       demarcheId,
       userId: deposante.user.id,
@@ -239,6 +246,17 @@ describe("Notifications du dossier d'une collectivité de test", () => {
         )
       );
     expect(auxServices).toEqual([]);
+  });
+
+  it("n'alerte pas le support même si la liste des services sans compte est déjà prête", async () => {
+    await app.get(NotifyDossierTransmisService).alerterSupport({
+      demarche,
+      services: [{ nom: 'DDT', saisiPourAvis: true }],
+    });
+
+    expect(sendEmail).not.toHaveBeenCalledWith(
+      expect.objectContaining({ to: 'contact@territoiresentransitions.fr' })
+    );
   });
 
   it("prévient toujours la déposante de l'avis rendu", async () => {

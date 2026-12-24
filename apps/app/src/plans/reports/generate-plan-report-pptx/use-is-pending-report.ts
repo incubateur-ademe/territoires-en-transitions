@@ -84,5 +84,6 @@ export const useIsPendingReport = () => {
   return {
     renderToast,
     isPending: !!pendingReportId,
+    startDownload: setPendingReportId,
   };
 };

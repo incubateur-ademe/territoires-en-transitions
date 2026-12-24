@@ -7,7 +7,10 @@ import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { Transaction } from '@tet/backend/utils/database/transaction.utils';
 import { GetNotificationContentResult } from '@tet/backend/utils/notifications/models/notification-template.dto';
 import { NotificationsService } from '@tet/backend/utils/notifications/notifications.service';
-import { PcaetAvisAuTitreDeEnum } from '@tet/domain/demarches';
+import {
+  PCAET_AVIS_AU_TITRE_DE_LABELS,
+  type PcaetAvisAuTitreDe,
+} from '@tet/domain/demarches';
 import {
   Notification,
   NotificationInsert,
@@ -21,6 +24,7 @@ import { pcaetAvisTable } from '../../shared/models/pcaet-avis.table';
 import { pcaetDemandeAvisTable } from '../../shared/models/pcaet-demande-avis.table';
 import { PcaetInstructeursRepository } from '../../shared/pcaet-instructeurs.repository';
 import { ListDestinatairesDemarcheService } from '../list-destinataires-demarche.service';
+import { pcaetNotificationLabels as labels } from '../notifications.labels';
 import { NotifyAvisRecuEmail } from './notify-avis-recu.email';
 import { NotifyAvisRecuProps } from './notify-avis-recu.props';
 
@@ -55,12 +59,6 @@ type AvisRecuNotificationInsert = Omit<
 
 /** La collectivité déposante, distincte du service qui s'est prononcé. */
 const deposanteTable = alias(collectiviteTable, 'deposante');
-
-/** Les libellés des titres, pour le corps du message. */
-const libelleAuTitreDe: Record<string, string> = {
-  [PcaetAvisAuTitreDeEnum.PREFET_REGION]: 'Préfet de région',
-  [PcaetAvisAuTitreDeEnum.PRESIDENT_REGION]: 'Président du conseil régional',
-};
 
 @Injectable()
 export class NotifyAvisRecuService {
@@ -169,6 +167,7 @@ export class NotifyAvisRecuService {
     }
 
     const result = await this.notificationsService.createPendingNotifications(
+      cible.collectiviteId,
       notifications,
       undefined,
       tx
@@ -234,13 +233,13 @@ export class NotifyAvisRecuService {
     const props: NotifyAvisRecuProps = {
       sendToEmail: destinataire.email,
       subject: copie
-        ? `Avis rendu par ${avis.serviceNom} sur le projet de PCAET de ${avis.collectiviteNom}`
+        ? labels.avisRecuCopie(avis.serviceNom, avis.collectiviteNom)
         : couverture
-        ? `Avis rendu sur le projet de PCAET porté par ${couverture.porteurNom}`
-        : "Consultez l'avis rendu sur votre projet de PCAET",
+        ? labels.avisRecuCollectiviteCouverte(couverture.porteurNom)
+        : labels.avisRecu,
       demarcheTitre: avis.demarcheTitre,
       serviceNom: avis.serviceNom,
-      auTitreDe: libelleAuTitreDe[avis.auTitreDe] ?? null,
+      auTitreDe: PCAET_AVIS_AU_TITRE_DE_LABELS[avis.auTitreDe] ?? null,
       copie,
       couverture,
       // L'EPCI couvert lit le dépôt sous l'identifiant du porteur, comme lui.
@@ -259,6 +258,7 @@ export class NotifyAvisRecuService {
     return {
       success: true,
       data: {
+        source: avis.collectiviteId,
         sendToEmail: props.sendToEmail,
         subject: props.subject,
         content: NotifyAvisRecuEmail(props),
@@ -279,7 +279,7 @@ export class NotifyAvisRecuService {
     collectiviteNom: string;
     demarcheTitre: string;
     serviceNom: string;
-    auTitreDe: string;
+    auTitreDe: PcaetAvisAuTitreDe;
   } | null> {
     const rows = await this.databaseService.db
       .select({

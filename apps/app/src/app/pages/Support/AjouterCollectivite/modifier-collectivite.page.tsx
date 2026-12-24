@@ -15,13 +15,19 @@ import {
   CollectiviteOutput,
   useSelectCollectivite,
 } from '@/app/app/pages/Support/AjouterCollectivite/use-select-collectivite';
+import { useUpdateCollectivitePreferences } from '@/app/collectivites/preferences/use-update-collectivite-preferences';
 import { appLabels } from '@/app/labels/catalog';
-import { useCollectiviteId } from '@tet/api/collectivites';
-import { Button, Divider, Field, Input, InputNumber } from '@tet/ui';
+import { useSuperAdminMode } from '@/app/users/authorizations/super-admin-mode/super-admin-mode.provider';
+import { useCurrentCollectivite } from '@tet/api/collectivites';
+import { areEmailNotificationsEnabled } from '@tet/domain/collectivites';
+import { Button, Checkbox, Divider, Field, Input, InputNumber } from '@tet/ui';
 import { useState } from 'react';
 
 export const ModifierCollectivitePage = () => {
-  const collectiviteId = useCollectiviteId();
+  const { collectiviteId, collectivitePreferences } = useCurrentCollectivite();
+  const { isSuperAdminRoleEnabled } = useSuperAdminMode();
+  const { mutate: updatePreferences, isPending: isUpdatingPreferences } =
+    useUpdateCollectivitePreferences();
 
   const { mutate: saveCollectivite } = useSaveCollectivite();
   const { data } = useSelectCollectivite(collectiviteId);
@@ -191,6 +197,27 @@ export const ModifierCollectivitePage = () => {
           )}
         </div>
       </div>
+      {isSuperAdminRoleEnabled && (
+        <>
+          <Divider color="primary" />
+          <Checkbox
+            variant="switch"
+            data-test="collectivites.preferences.notifications-email"
+            label={appLabels.collectiviteNotificationsEmail}
+            message={appLabels.collectiviteNotificationsEmailAide}
+            checked={areEmailNotificationsEnabled(collectivitePreferences)}
+            disabled={isUpdatingPreferences}
+            onChange={(event) =>
+              updatePreferences({
+                collectiviteId,
+                preferences: {
+                  notifications: { emailEnabled: event.target.checked },
+                },
+              })
+            }
+          />
+        </>
+      )}
     </div>
   );
 };

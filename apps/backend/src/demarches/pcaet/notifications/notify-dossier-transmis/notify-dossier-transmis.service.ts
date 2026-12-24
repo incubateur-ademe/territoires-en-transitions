@@ -36,6 +36,7 @@ import {
   PcaetInstructeursRepository,
   type DemandeAvisDestinataire,
 } from '../../shared/pcaet-instructeurs.repository';
+import { pcaetNotificationLabels as labels } from '../notifications.labels';
 import { NotifyDossierTransmisEmail } from './notify-dossier-transmis.email';
 import { NotifyDossierTransmisProps } from './notify-dossier-transmis.props';
 import { NotifySupportServicesSansCompteEmail } from './notify-support-services-sans-compte.email';
@@ -111,16 +112,20 @@ export class NotifyDossierTransmisService {
   async creerNotifications(
     {
       demarcheId,
+      collectiviteId,
       demandes,
       createdBy,
     }: {
       demarcheId: number;
+      collectiviteId: number;
       demandes: DemandeAvisDestinataire[];
       createdBy: string;
     },
     tx?: Transaction
   ): Promise<ServiceSansCompte[]> {
-    if (await this.instructeursRepository.isDossierDeTest(demarcheId, tx)) {
+    if (
+      !(await this.instructeursRepository.canNotifyServices(demarcheId, tx))
+    ) {
       return [];
     }
     const regionsNotifiees = this.configurationService.get(
@@ -173,6 +178,7 @@ export class NotifyDossierTransmisService {
 
     if (notifications.length > 0) {
       const result = await this.notificationsService.createPendingNotifications(
+        collectiviteId,
         notifications,
         undefined,
         tx
@@ -228,22 +234,29 @@ export class NotifyDossierTransmisService {
       .where(eq(collectiviteTable.id, demarche.collectiviteId))
       .limit(1);
 
+    const subject = labels.servicesSansCompte(
+      collectivite?.nom ?? demarche.collectiviteId
+    );
     const html = await render(
       NotifySupportServicesSansCompteEmail({
         sendToEmail: SUPPORT_EMAIL,
-        subject: '',
+        subject,
         collectiviteNom:
-          collectivite?.nom ?? `collectivité ${demarche.collectiviteId}`,
+          collectivite?.nom ??
+          labels.collectiviteSansNom(demarche.collectiviteId),
         demarcheTitre: demarche.titre,
         services,
       })
     );
 
+    // Le type ou les préférences de la déposante ont pu changer depuis la transmission.
+    if (!(await this.instructeursRepository.canNotifyServices(demarche.id))) {
+      return;
+    }
+
     const result = await this.emailService.sendEmail({
       to: SUPPORT_EMAIL,
-      subject: `[PCAET] Services consultés sans compte sur la plateforme — ${
-        collectivite?.nom ?? demarche.collectiviteId
-      }`,
+      subject,
       html,
     });
     if (!result.success) {
@@ -285,8 +298,8 @@ export class NotifyDossierTransmisService {
     const props: NotifyDossierTransmisProps = {
       sendToEmail: destinataire.email,
       subject: saisiPourAvis
-        ? `Déposez votre avis pour le projet de PCAET de ${saisine.collectiviteNom}`
-        : `Projet de PCAET de ${saisine.collectiviteNom} : transmis pour information`,
+        ? labels.dossierPourAvis(saisine.collectiviteNom)
+        : labels.dossierPourInformation(saisine.collectiviteNom),
       collectiviteNom: saisine.collectiviteNom,
       serviceNom: saisine.serviceNom,
       saisiPourAvis,
@@ -312,6 +325,7 @@ export class NotifyDossierTransmisService {
     return {
       success: true,
       data: {
+        source: saisine.collectiviteId,
         sendToEmail: props.sendToEmail,
         subject: props.subject,
         content: NotifyDossierTransmisEmail(props),

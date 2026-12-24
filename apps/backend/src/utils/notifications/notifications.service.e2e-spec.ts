@@ -1,11 +1,16 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '@tet/backend/app.module';
+import { addTestCollectiviteAndUser } from '@tet/backend/collectivites/collectivites/collectivites.test-fixture';
+import { CollectivitePreferencesRepository } from '@tet/backend/collectivites/collectivite-preferences/collectivite-preferences.repository';
+import { NotifyReportService } from '@tet/backend/plans/reports/generate-plan-report-pptx/notify-report.service';
 import { getTestDatabase } from '@tet/backend/test';
 import { addTestUser } from '@tet/backend/users/users/users.test-fixture';
 import { DatabaseService } from '@tet/backend/utils/database/database.service';
 import { EmailService } from '@tet/backend/utils/email/email.service';
 import { Result } from '@tet/backend/utils/result.type';
+import { collectiviteTypeEnum } from '@tet/domain/collectivites';
+import { CollectiviteRole } from '@tet/domain/users';
 import {
   NotificationStatusEnum,
   NotifiedOn,
@@ -15,7 +20,15 @@ import {
 import { eq } from 'drizzle-orm';
 import { DateTime } from 'luxon';
 import React from 'react';
-import { afterEach, beforeEach, describe, expect, Mock, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  Mock,
+  test,
+  vi,
+} from 'vitest';
 import { ContextStoreService } from '../context/context.service';
 import { CustomZodValidationPipe } from '../nest/custom-zod-validation.pipe';
 import { NotificationContentGenerator } from './models/notification-template.dto';
@@ -49,6 +62,7 @@ describe('NotificationsService', () => {
     return vi.fn<NotificationContentGenerator>().mockResolvedValue({
       success: true,
       data: {
+        source: 'fiches',
         sendToEmail: TEST_EMAIL,
         subject: TEST_SUBJECT,
         content: React.createElement('div', null, TEST_CONTENT),
@@ -184,6 +198,63 @@ describe('NotificationsService', () => {
     } finally {
       await app.close();
     }
+  });
+
+  test('désactiver les emails pendant un lot annule le second mail de rapport et empêche les suivants', async () => {
+    const { collectivite, user, cleanup } = await addTestCollectiviteAndUser(
+      databaseService,
+      {
+        collectivite: { type: collectiviteTypeEnum.COMMUNE },
+        user: { role: CollectiviteRole.EDITION },
+      }
+    );
+    const userId = user.id;
+    testUsers.push({ userId, cleanup });
+    const reports = app.get(NotifyReportService);
+    const event =
+      NotifiedOnEnum['PLANS.REPORTS.GENERATE_PLAN_REPORT_COMPLETED'];
+    const notify = () =>
+      reports.createReportNotification(event, {
+        collectiviteId: collectivite.id,
+        planId: 1,
+        createdBy: userId,
+        reportId: crypto.randomUUID(),
+        reportName: 'Rapport de démonstration',
+      });
+    const notifications = () =>
+      databaseService.db
+        .select()
+        .from(notificationTable)
+        .where(eq(notificationTable.sendTo, userId));
+
+    await notify();
+    await notify();
+    const [first, second] = await notifications();
+    registerGenerator(async (notification) => {
+      if (notification.id === second.id) {
+        await expect
+          .poll(() => findNotificationById(first.id))
+          .toMatchObject({
+            status: NotificationStatusEnum.SENT,
+          });
+        await app
+          .get(CollectivitePreferencesRepository)
+          .updatePreferences(collectivite.id, {
+            notifications: { emailEnabled: false },
+          });
+      }
+      return reports.getCompletedReportNotificationContent(notification);
+    }, event);
+
+    await notificationsService.sendPendingNotifications();
+    expect(await findNotificationById(second.id)).toBeUndefined();
+    expect(
+      emailServiceMock.sendEmail.mock.calls.filter(
+        ([mail]) => mail.to === user.email
+      )
+    ).toHaveLength(1);
+    expect(await notify()).toEqual({ success: true, data: null });
+    expect(await notifications()).toHaveLength(1);
   });
 
   test('sendPendingNotifications appelle le générateur enregistré pour chaque notification pending', async () => {

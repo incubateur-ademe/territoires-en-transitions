@@ -6,6 +6,7 @@
  */
 import {
   COLLECTIVITE_PCAET_OBLIGATION_LABELS,
+  PCAET_AVIS_AU_TITRE_DE_LABELS,
   PCAET_STATUT_INSTRUCTION_LABELS,
   type DemarcheDocumentEtape,
   type DemarchePcaetGuardId,
@@ -722,6 +723,8 @@ export const demarchesLabels = {
   demarcheHeaderPilotePluriel: 'Pilotes',
   demarchePilotesTooltip:
     'Ces personnes recevront les notifications mails liées à la démarche',
+  demarchePilotesSansEmail:
+    'Les notifications par email sont désactivées pour cette collectivité.',
   demarcheListeTitre: ({ type }: { type: DemarcheTypeLabels }) =>
     `Démarches ${type.nom}`,
   demarcheListeCommencerDepot: 'Commencer un dépôt',
@@ -785,7 +788,7 @@ export const demarchesLabels = {
   demarcheRemettreEnElaboration: 'Passer en « En élaboration »',
   demarcheRemettreEnElaborationEffets: [
     'Le dossier revient en élaboration : la collectivité pourra le transmettre pour avis par la plateforme.',
-    'Les services instructeurs ne le voient plus jusqu’à cette transmission, qui les notifiera.',
+    "Les services instructeurs ne le voient plus jusqu'à cette transmission.",
   ],
   demarcheRemettreEnElaborationSucces:
     'La démarche est passée en « En élaboration »',
@@ -997,16 +1000,13 @@ export const demarchesLabels = {
   instructionFinaliserFichierRefuse: ({ max }: { max: number }) =>
     `Chaque fichier doit être un PDF de 20 Mo maximum, ${max} fichiers au plus.`,
   instructionFinaliserErreur: 'Le dépôt de l’avis a échoué',
-  instructionFinaliseeTitre: 'Le pilote du PCAET va être notifié !',
+  instructionFinaliseeTitre: 'Votre avis est déposé',
   instructionFinaliseeBravo:
     'Bravo, vous venez de finaliser votre instruction.',
   instructionFinaliseeNotification:
-    'Le pilote du PCAET va être notifié automatiquement par la plateforme.',
+    'La collectivité peut consulter votre avis dans les documents de sa démarche.',
   instructionFinaliseeFermer: 'Fermer',
-  demarchePcaetAvisAuTitreDeLabels: {
-    prefet_region: 'Préfet de région',
-    president_region: 'Président du conseil régional',
-  },
+  demarchePcaetAvisAuTitreDeLabels: PCAET_AVIS_AU_TITRE_DE_LABELS,
   pcaetDiagnosticAnneeReferenceBasculee:
     'Année de référence mise à jour, les valeurs saisies ont suivi.',
   pcaetDiagnosticAnneeReferenceEchec:

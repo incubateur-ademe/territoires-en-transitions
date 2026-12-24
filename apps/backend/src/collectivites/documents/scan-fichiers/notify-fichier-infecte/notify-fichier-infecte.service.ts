@@ -14,6 +14,7 @@ import {
   ScanFichiersRepository,
 } from '../scan-fichiers.repository';
 import { NotifyFichierInfecteEmail } from './notify-fichier-infecte.email';
+import { notifyFichierInfecteLabels } from './notify-fichier-infecte.labels';
 import { NotifyFichierInfecteProps } from './notify-fichier-infecte.props';
 
 const fichierInfecteNotificationDataSchema = z.object({
@@ -63,6 +64,7 @@ export class NotifyFichierInfecteService {
         }
         const result =
           await this.notificationsService.createPendingNotifications(
+            'antivirus',
             adminIds.map((sendTo) => ({
               entityId: `${object.bucketId}/${object.objectName}`,
               status: NotificationStatusEnum.PENDING,
@@ -116,14 +118,17 @@ export class NotifyFichierInfecteService {
 
     const props: NotifyFichierInfecteProps = {
       sendToEmail: destinataire.email,
-      subject: 'Un fichier infecté a été supprimé de votre espace',
-      collectiviteNom: fichiers[0].collectiviteNom ?? 'votre collectivité',
+      subject: notifyFichierInfecteLabels.objet,
+      collectiviteNom:
+        fichiers[0].collectiviteNom ??
+        notifyFichierInfecteLabels.collectiviteSansNom,
       filenames: [...new Set(fichiers.map(({ filename }) => filename))],
     };
 
     return {
       success: true,
       data: {
+        source: 'antivirus',
         sendToEmail: props.sendToEmail,
         subject: props.subject,
         content: NotifyFichierInfecteEmail(props),

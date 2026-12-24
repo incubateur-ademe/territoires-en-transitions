@@ -12,7 +12,7 @@ export interface AssignedAction {
 // données attendues par le template
 export interface NotifyPiloteProps extends NotificationTemplate {
   assignedTo: string;
-  assignedBy: string;
+  assignedBy: string | null;
   assignedAction: AssignedAction;
   unsubscribeUrl?: string;
 }

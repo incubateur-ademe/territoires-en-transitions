@@ -71,11 +71,18 @@ export type ReferentielDisplayMap = {
 
 export const collectivitePreferencesSchema = z.object({
   referentiels: collectiviteReferentielPreferencesSchema,
+  notifications: z.optional(z.object({ emailEnabled: z.boolean() })),
 });
 
 export type CollectivitePreferences = z.infer<
   typeof collectivitePreferencesSchema
 >;
+
+export function areEmailNotificationsEnabled(
+  preferences: CollectivitePreferences
+) {
+  return preferences.notifications?.emailEnabled ?? true;
+}
 
 export const defaultCollectivitePreferences: CollectivitePreferences = {
   referentiels: {

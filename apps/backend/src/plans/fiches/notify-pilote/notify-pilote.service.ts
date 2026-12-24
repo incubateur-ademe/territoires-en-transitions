@@ -78,11 +78,23 @@ export class NotifyPiloteService {
       return { success: false, error: 'User Id non valide' };
     }
     const userId = user.id;
-    let insertedCount = 0;
-
-    const executeInTransaction = async (transaction: Transaction) => {
+    const executeInTransaction = async (
+      transaction: Transaction
+    ): Promise<UpsertNotificationsResult> => {
+      const disabled =
+        await this.notificationsService.getDisabledCollectiviteIds(
+          fichesPairs
+            .filter(({ updatedFiche }) => updatedFiche.pilotes?.length)
+            .map(({ updatedFiche }) => updatedFiche.collectiviteId),
+          transaction
+        );
+      if (!disabled.success) return disabled;
       const { pilotesByUserId, fichesToCleanup } =
-        this.getPilotesByUserIdAndFichesToCleanup(fichesPairs, userId);
+        this.getPilotesByUserIdAndFichesToCleanup(
+          fichesPairs,
+          userId,
+          disabled.data
+        );
 
       // nettoie les notifications pour les pilotes qui ne sont plus assignés
       const allFicheIds = fichesToCleanup.map((f) => f.ficheId);
@@ -95,7 +107,7 @@ export class NotifyPiloteService {
       });
 
       if (pilotesByUserId.size === 0) {
-        return;
+        return { success: true, data: { count: 0 } };
       }
 
       // récupère les notifications existantes pour tous les pilotes concernés
@@ -119,12 +131,12 @@ export class NotifyPiloteService {
         sendAfter,
       });
 
-      insertedCount = result.insertedCount;
+      return { success: true, data: { count: result.insertedCount } };
     };
 
     try {
       // Utilise la transaction fournie ou en crée une nouvelle
-      await (tx
+      return await (tx
         ? executeInTransaction(tx)
         : this.databaseService.db.transaction(async (newTx) =>
             executeInTransaction(newTx)
@@ -135,11 +147,6 @@ export class NotifyPiloteService {
       );
       return { success: false, error: (error as DatabaseError).message };
     }
-
-    return {
-      success: true,
-      data: { count: insertedCount },
-    };
   }
 
   /**
@@ -260,7 +267,10 @@ export class NotifyPiloteService {
           eq(notificationTable.notifiedOn, NotifiedOnEnum.UPDATE_FICHE_PILOTE),
           inArray(notificationTable.sendTo, piloteUserIds)
         )
-      );
+      )
+      // Une annulation concurrente ne doit pas supprimer le groupe entre lecture et ajout.
+      .orderBy(notificationTable.id)
+      .for('update');
 
     return new Map(existingNotifications.map((n) => [n.sendTo, n]));
   }
@@ -342,6 +352,7 @@ export class NotifyPiloteService {
     if (notificationsToInsert.length > 0) {
       const insertedNotifications =
         await this.notificationsService.createPendingNotifications(
+          'fiches',
           notificationsToInsert,
           delayBeforeSending,
           transaction
@@ -401,7 +412,8 @@ export class NotifyPiloteService {
       previousFiche: FicheWithRelations;
       updatedFiche: FicheWithRelations;
     }>,
-    userId: string
+    userId: string,
+    disabled: ReadonlySet<number>
   ): {
     pilotesByUserId: Map<string, { pilote: UserWithEmail; ficheIds: number[] }>;
     fichesToCleanup: Array<{
@@ -419,11 +431,6 @@ export class NotifyPiloteService {
     }> = [];
 
     for (const { previousFiche, updatedFiche } of fichesPairs) {
-      const pilotes = this.getNewlyAssignedPilotes(
-        updatedFiche,
-        previousFiche,
-        userId
-      );
       const ficheId = updatedFiche.id;
 
       fichesToCleanup.push({
@@ -431,6 +438,12 @@ export class NotifyPiloteService {
         currentPiloteUserIds: this.getPiloteUserIds(updatedFiche),
       });
 
+      if (disabled.has(updatedFiche.collectiviteId)) continue;
+      const pilotes = this.getNewlyAssignedPilotes(
+        updatedFiche,
+        previousFiche,
+        userId
+      );
       for (const pilote of pilotes) {
         const existing = pilotesByUserId.get(pilote.userId);
         if (existing) {

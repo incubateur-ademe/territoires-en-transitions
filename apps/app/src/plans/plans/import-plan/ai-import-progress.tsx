@@ -124,6 +124,7 @@ const toProgressPercent = (steps: ImportStepView[]) => {
 type AiImportProgressProps = {
   pending?: boolean;
   steps: ImportStepView[];
+  message?: string;
   /** Plan PCAET : l'import propose aussi les secteurs réglementaires. */
   withSecteurs?: boolean;
 };
@@ -131,6 +132,7 @@ type AiImportProgressProps = {
 export const AiImportProgress = ({
   pending = false,
   steps,
+  message = appLabels.importPlanIaEnCours,
   withSecteurs = false,
 }: AiImportProgressProps) => (
   <div className="flex flex-col gap-6 py-4">
@@ -146,6 +148,6 @@ export const AiImportProgress = ({
       <AiImportProgressBar percent={toProgressPercent(steps)} />
     </div>
     <ImportStepList steps={steps} withSecteurs={withSecteurs} />
-    <p className="mb-0 text-sm text-grey-7">{appLabels.importPlanIaEnCours}</p>
+    <p className="mb-0 text-sm text-grey-7">{message}</p>
   </div>
 );

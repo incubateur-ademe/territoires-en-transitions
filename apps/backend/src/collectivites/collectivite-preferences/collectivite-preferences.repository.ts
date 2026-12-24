@@ -36,6 +36,7 @@ const referentielPreferenceInputSchema = z.object({
  */
 export const updateCollectivitePreferencesPublicInputSchema = z
   .object({
+    notifications: collectivitePreferencesSchema.shape.notifications,
     referentiels: z.object({
       cae: referentielPreferenceInputSchema,
       eci: referentielPreferenceInputSchema,
@@ -87,10 +88,15 @@ export class CollectivitePreferencesRepository {
     preferences: UpdateCollectivitePreferencesInput,
     tx?: Transaction
   ): Promise<Result<CollectivitePreferences, CollectivitePreferencesError>> {
-    const db = tx ?? this.db;
+    if (!tx) {
+      return this.db.transaction((transaction) =>
+        this.updatePreferences(collectiviteId, preferences, transaction)
+      );
+    }
+
     const currentResult = await this.getPreferencesByCollectiviteId(
       collectiviteId,
-      { tx }
+      { tx, withLock: true }
     );
     if (!currentResult.success) {
       return currentResult;
@@ -106,7 +112,7 @@ export class CollectivitePreferencesRepository {
       );
     }
     const updated = parsed.data;
-    const result = await db
+    const result = await tx
       .update(collectiviteTable)
       .set({ preferences: updated })
       .where(eq(collectiviteTable.id, collectiviteId));

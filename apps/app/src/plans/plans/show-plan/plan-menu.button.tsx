@@ -6,6 +6,7 @@ import {
 import { useDemarcheLinkedToPlan } from '@/app/demarches/pcaet/use-demarche-linked-to-plan';
 import SpinnerLoader from '@/app/ui/shared/SpinnerLoader';
 import { useCurrentCollectivite } from '@tet/api/collectivites';
+import { areEmailNotificationsEnabled } from '@tet/domain/collectivites';
 import { useTRPC } from '@tet/api';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -39,7 +40,9 @@ export const PlanMenuButton = () => {
   const { mutate: exportPlanAction, isPending } = useExportPlanAction(plan.id);
   const { mutateAsync: duplicatePlan, isPending: isDuplicating } =
     useDuplicatePlan(plan.id);
-  const { hasCollectivitePermission } = useCurrentCollectivite();
+  const { hasCollectivitePermission, collectivitePreferences } =
+    useCurrentCollectivite();
+  const downloadInApp = !areEmailNotificationsEnabled(collectivitePreferences);
   const trpc = useTRPC();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { isAvailable: canReadImport } = useAiImportAccess();
@@ -61,8 +64,11 @@ export const PlanMenuButton = () => {
 
   const [isOpenGenerateReportModal, setIsOpenGenerateReportModal] =
     useState(false);
-  const { isPending: isPendingGenerateReport, renderToast } =
-    useIsPendingReport();
+  const {
+    isPending: isPendingGenerateReport,
+    renderToast,
+    startDownload,
+  } = useIsPendingReport();
 
   const canMutatePlan = hasCollectivitePermission('plans.mutate');
   const canExportPlan = hasCollectivitePermission('plans.export');
@@ -189,10 +195,15 @@ export const PlanMenuButton = () => {
 
   return (
     <>
-      {isPending && (
-        <div className="inline-flex bg-white gap-2 items-center border rounded-md h-8 px-2 text-xs text-primary-5 font-bold min-w-max">
+      {(isPending || (downloadInApp && isPendingGenerateReport)) && (
+        <div
+          role="status"
+          className="inline-flex bg-white gap-2 items-center border rounded-md min-h-8 px-2 text-xs text-primary-5 font-bold"
+        >
           <Icon icon="download-line" />
-          {appLabels.exportEnCours}
+          {isPending
+            ? appLabels.exportEnCours
+            : appLabels.rapportTelechargementEnCours}
           <SpinnerLoader />
         </div>
       )}
@@ -258,6 +269,14 @@ export const PlanMenuButton = () => {
       {isOpenGenerateReportModal && (
         <GenerateReportPlanModal
           plan={plan}
+          onGenerationStarted={
+            downloadInApp
+              ? (id) => {
+                  void startDownload(id);
+                  setIsOpenGenerateReportModal(false);
+                }
+              : undefined
+          }
           openState={{
             isOpen: isOpenGenerateReportModal,
             setIsOpen: setIsOpenGenerateReportModal,
